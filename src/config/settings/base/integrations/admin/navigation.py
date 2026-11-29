@@ -5,7 +5,6 @@ from .visibility import (
     _SENDING_METHOD_PATH,
     _can_open_legacy_viewer,
     _helpdesk_link,
-    _helpdesk_view_item,
     _is_admin,
     _is_email_sending_method,
     _is_mail_delivery_operations,
@@ -98,14 +97,7 @@ SIDEBAR = {
             # Tickets awaiting a staff reply (every Admin works every ticket): the "Awaiting Reply" view lists them.
             "badge": "apps.helpdesk.admin.tickets.filters.awaiting_reply_badge",
             "items": [
-                _helpdesk_view_item("Queue", "", "queue"),
-                _helpdesk_view_item("Awaiting Reply", "?reply=awaiting", "awaiting"),
-                _helpdesk_view_item("SLA Breached", "?sla=breached", "breached"),
-                _helpdesk_view_item("Automated & Spam", "?mail=automated&status=any", "automated"),
-                _helpdesk_link("Ingest Problems", "ingestrecord"),
-                _helpdesk_link("Categories", "ticketcategory"),
-                _helpdesk_link("SLA Targets", "slatarget"),
-                _helpdesk_link("Response Templates", "responsetemplate"),
+                _helpdesk_link("Queue", "ticket"),
                 _helpdesk_link("Settings", "helpdesksettings"),
             ],
         },

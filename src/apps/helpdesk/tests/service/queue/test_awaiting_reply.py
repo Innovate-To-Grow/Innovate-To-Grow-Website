@@ -153,7 +153,7 @@ class AwaitingViewTests(QueueCase):
     def helpdesk_group(self, response) -> dict:
         return next(group for group in response.context["sidebar_navigation"] if group["title"] == "Helpdesk")
 
-    def test_the_sidebar_shows_the_count_on_helpdesk_and_lights_awaiting_reply(self):
+    def test_the_sidebar_shows_the_count_on_helpdesk_and_the_awaiting_reply_tab_lights(self):
         for number in range(3):
             asked(f"Asked {number}")
 
@@ -164,14 +164,12 @@ class AwaitingViewTests(QueueCase):
         self.assertEqual(str(group["badge_callback"]), "3")
         html = response.content.decode()
         self.assertRegex(html, re.compile(r"Helpdesk\s*<span[^>]*>\s*3\s*</span>"))
-        items = {item["title"]: item for item in group["items"]}
-        self.assertEqual(items["Awaiting Reply"]["link"], "/admin/helpdesk/ticket/?reply=awaiting")
-        self.assertTrue(items["Awaiting Reply"]["active"])
-        self.assertFalse(items["Queue"]["active"])
+        # The view itself is a tab of the Queue tab group; the sidebar keeps a single Queue entry.
+        self.assertContains(response, 'href="/admin/helpdesk/ticket/?reply=awaiting" class="active"')
+        self.assertNotContains(response, 'href="/admin/helpdesk/ticket/" class="active"')
 
     def test_the_plain_queue_lights_queue_not_awaiting_reply(self):
         response = self.get()
 
-        items = {item["title"]: item for item in self.helpdesk_group(response)["items"]}
-        self.assertTrue(items["Queue"]["active"])
-        self.assertFalse(items["Awaiting Reply"]["active"])
+        self.assertContains(response, 'href="/admin/helpdesk/ticket/" class="active"')
+        self.assertNotContains(response, 'href="/admin/helpdesk/ticket/?reply=awaiting" class="active"')

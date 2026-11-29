@@ -26,7 +26,12 @@ owner (I2G-HELPDESK-01; the assignment groups, assignees and assignment emails o
 
 ## For staff
 
-| Sidebar entry | What it shows |
+The sidebar's **Helpdesk** section has two entries, **Queue** and **Settings**; each opens a row of tabs. The
+Queue tabs are **Queue**, **Awaiting Reply**, **SLA Breached**, **Automated & Spam** and **Ingest Problems**; the
+Settings tabs are **Categories**, **SLA Targets**, **Response Templates** and **Settings**. A ticket's page keeps the
+tab it was opened from lit.
+
+| Entry or tab | What it shows |
 |---|---|
 | **Helpdesk** (the heading) | Its badge counts the tickets **awaiting a staff reply** (as **Awaiting Reply** lists them), the same number for every Admin; no badge at 0, "99+" above 99. The count is one query, shared for 30 seconds, so it can lag a reply or a new message by up to that long. |
 | **Queue** | People's open tickets (new, in progress, on hold), most recent activity first. A dot marks an unread customer message. |

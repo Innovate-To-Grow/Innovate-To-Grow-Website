@@ -170,19 +170,6 @@ class ActionTests(_ActionCase):
 
 
 class SidebarTests(TestCase):
-    def active_items(self, path):
-        request = RequestFactory().get(path)
-        section = next(item for item in navigation.SIDEBAR["navigation"] if item["title"] == "Helpdesk")
-        return [item["title"] for item in section["items"] if callable(item.get("active")) and item["active"](request)]
-
-    def test_each_view_of_the_ticket_list_lights_its_own_entry(self):
-        self.assertEqual(self.active_items("/admin/helpdesk/ticket/"), ["Queue"])
-        self.assertEqual(self.active_items("/admin/helpdesk/ticket/?reply=awaiting"), ["Awaiting Reply"])
-        self.assertEqual(self.active_items("/admin/helpdesk/ticket/?sla=breached"), ["SLA Breached"])
-        self.assertEqual(self.active_items("/admin/helpdesk/ticket/?mail=automated&status=any"), ["Automated & Spam"])
-        self.assertEqual(self.active_items("/admin/helpdesk/ticket/?mail=all&status=any"), ["Queue"])
-        self.assertEqual(self.active_items("/admin/helpdesk/ingestrecord/"), [])
-
     def test_the_section_is_shown_to_admins_only(self):
         section = next(item for item in navigation.SIDEBAR["navigation"] if item["title"] == "Helpdesk")
         request = RequestFactory().get("/admin/")

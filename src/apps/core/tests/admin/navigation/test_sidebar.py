@@ -49,7 +49,9 @@ class AdminSidebarNavigationTest(SimpleTestCase):
                 sidebar_links.append((section["title"], item["title"], item["link"]))
 
         for tab in settings.UNFOLD["TABS"]:
-            tab_key = tab.get("page") or ", ".join(tab.get("models", []))
+            tab_key = tab.get("page") or ", ".join(
+                model if isinstance(model, str) else model["name"] for model in tab.get("models", [])
+            )
             tab_links = {item["link"] for item in tab["items"]}
             exposed_items = [
                 (section_title, item_title, link)
