@@ -103,13 +103,7 @@ class RegistrationChangelistToolbarTest(TestCase):
         for index, event in enumerate((self.fall_2026, self.spring_2026, self.fall_2025)):
             member = make_member(email=f"attendee{index}@example.com")
             self.registrations[event.pk] = make_registration(
-                member,
-                event,
-                make_ticket(event),
-                attendee_first_name="Alex",
-                attendee_last_name=f"Doe{index}",
-                # Fixed codes: the default is random hex, which can contain "2026" and match the event-name searches.
-                ticket_code=f"I2G-TEST{index}",
+                member, event, make_ticket(event), attendee_last_name=f"Doe{index}", ticket_code=f"I2G-FIXED-{index}"
             )
 
     def _result_events(self, response):
