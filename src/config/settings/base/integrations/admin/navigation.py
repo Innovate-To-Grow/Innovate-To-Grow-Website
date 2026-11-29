@@ -94,6 +94,8 @@ SIDEBAR = {
         {
             "title": "Helpdesk",
             "permission": _is_admin,
+            # Tickets awaiting a staff reply (every Admin works every ticket): the "Awaiting Reply" view lists them.
+            "badge": "apps.helpdesk.admin.tickets.filters.awaiting_reply_badge",
             "items": [
                 _helpdesk_link("Queue", "ticket"),
                 _helpdesk_link("Settings", "helpdesksettings"),

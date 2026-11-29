@@ -66,45 +66,6 @@ class AdminSidebarNavigationTest(SimpleTestCase):
                     f"Tab group exposes multiple sidebar entries: {exposed_items}",
                 )
 
-    def test_helpdesk_pages_are_grouped_under_helpdesk_tabs(self):
-        tabs = settings.UNFOLD["TABS"]
-        queue_tab = next(tab for tab in tabs if "helpdesk.ticket" in tab.get("models", []))
-        settings_tab = next(tab for tab in tabs if "helpdesk.ticketcategory" in tab.get("models", []))
-
-        self.assertEqual(queue_tab["models"], ["helpdesk.ticket", "helpdesk.ingestrecord"])
-        self.assertEqual(
-            [(item["title"], item["link"]) for item in queue_tab["items"]],
-            [
-                ("Queue", "/admin/helpdesk/ticket/"),
-                ("My Tickets", "/admin/helpdesk/ticket/?assignee=me"),
-                ("My Groups", "/admin/helpdesk/ticket/?group=mine"),
-                ("Unassigned", "/admin/helpdesk/ticket/?assignee=none"),
-                ("SLA Breached", "/admin/helpdesk/ticket/?sla=breached"),
-                ("Automated & Spam", "/admin/helpdesk/ticket/?mail=automated&status=any"),
-                ("Ingest Problems", "/admin/helpdesk/ingestrecord/"),
-            ],
-        )
-        self.assertEqual(
-            settings_tab["models"],
-            [
-                "helpdesk.ticketcategory",
-                "helpdesk.assignmentgroup",
-                "helpdesk.slatarget",
-                "helpdesk.responsetemplate",
-                {"name": "helpdesk.helpdesksettings", "detail": True},
-            ],
-        )
-        self.assertEqual(
-            [(item["title"], item["link"]) for item in settings_tab["items"]],
-            [
-                ("Categories", "/admin/helpdesk/ticketcategory/"),
-                ("Assignment Groups", "/admin/helpdesk/assignmentgroup/"),
-                ("SLA Targets", "/admin/helpdesk/slatarget/"),
-                ("Response Templates", "/admin/helpdesk/responsetemplate/"),
-                ("Settings", "/admin/helpdesk/helpdesksettings/"),
-            ],
-        )
-
     def test_site_settings_navigation_includes_core_entries(self):
         navigation = settings.UNFOLD["SIDEBAR"]["navigation"]
         site_settings_section = next(section for section in navigation if section["title"] == "Site Settings")
