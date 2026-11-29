@@ -38,7 +38,9 @@ def _view_tab(title, query, name):
 
 HELPDESK_TABS = [
     {
-        "models": ["helpdesk.ticket", "helpdesk.ingestrecord"],
+        # The plain entry shows the tabs on the list; the detail one on a ticket's page too, where they light the
+        # view it was opened from.
+        "models": ["helpdesk.ticket", {"name": "helpdesk.ticket", "detail": True}, "helpdesk.ingestrecord"],
         "items": [
             _view_tab("Queue", "", "queue"),
             _view_tab("Awaiting Reply", "?reply=awaiting", "awaiting"),

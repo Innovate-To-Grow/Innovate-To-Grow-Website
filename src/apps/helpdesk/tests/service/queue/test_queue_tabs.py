@@ -57,7 +57,10 @@ class TabGroupTests(TestCase):
 
     def test_the_queue_tabs_are_the_views_of_the_list_and_ingest_problems(self):
         group = tab_group("helpdesk.ticket")
-        self.assertEqual(group["models"], ["helpdesk.ticket", "helpdesk.ingestrecord"])
+        self.assertEqual(
+            group["models"],
+            ["helpdesk.ticket", {"name": "helpdesk.ticket", "detail": True}, "helpdesk.ingestrecord"],
+        )
         self.assertEqual([(item["title"], item["link"]) for item in group["items"]], QUEUE_TABS)
 
     def test_the_settings_tabs_are_the_configuration_pages(self):
@@ -144,5 +147,21 @@ class RenderedTabTests(TestCase):
             with self.subTest(query=query):
                 response = self.client.get(f"{reverse('admin:helpdesk_ticket_changelist')}{query}")
 
+                self.assertContains(response, f'href="{link.replace("&", "&amp;")}" class="active"')
+                self.assertContains(response, 'class="active"', count=1)
+
+    def test_a_ticket_page_renders_the_queue_tabs_and_lights_the_view_it_was_opened_from(self):
+        ticket = new_ticket()
+        page = reverse("admin:helpdesk_ticket_change", args=[ticket.pk])
+        for filters, (_title, link) in (
+            ("", QUEUE_TABS[0]),
+            ("reply=awaiting", QUEUE_TABS[1]),
+            ("assignee=me", QUEUE_TABS[0]),
+        ):
+            with self.subTest(filters):
+                response = self.client.get(f"{page}?{urlencode({'_changelist_filters': filters})}")
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'id="tabs-items"')
                 self.assertContains(response, f'href="{link.replace("&", "&amp;")}" class="active"')
                 self.assertContains(response, 'class="active"', count=1)
