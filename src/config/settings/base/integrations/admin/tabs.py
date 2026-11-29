@@ -1,5 +1,6 @@
 """Unfold tab groups for related models and custom admin pages."""
 
+from .helpdesk import HELPDESK_TABS
 from .system_intelligence import SYSTEM_INTELLIGENCE_TABS
 
 _DELIVERY_RATES_PATH = "/admin/mail/settings/rates/"
@@ -24,6 +25,7 @@ def _is_notification_delivery(request):
 
 
 TABS = [
+    *HELPDESK_TABS,
     {
         "models": list(SERVICE_CREDENTIAL_MODELS),
         "items": [

@@ -6,6 +6,7 @@ list without it. Who replied last (and when) shows in the list and on the page i
 from datetime import timedelta
 from urllib.parse import quote
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -96,14 +97,20 @@ class RemovedViewsTests(PageCase):
         self.assertFalse({"assignee", "group"} & parameters)
         self.assertNotContains(response, "Assign to me")
 
-    def test_no_assignment_groups_page_and_no_removed_sidebar_views(self):
+    def test_no_assignment_groups_page_and_no_removed_views(self):
         self.assertEqual(self.client.get("/admin/helpdesk/assignmentgroup/").status_code, 404)
 
         response = self.client.get(CHANGELIST)
         helpdesk = next(group for group in response.context["sidebar_navigation"] if group["title"] == "Helpdesk")
         titles = [item["title"] for item in helpdesk["items"]]
-        self.assertEqual(titles[:4], ["Queue", "Awaiting Reply", "SLA Breached", "Automated & Spam"])
-        self.assertFalse(set(REMOVED_VIEWS) & set(titles))
+        self.assertEqual(titles, ["Queue", "Settings"])
+        tabs = [item["title"] for tab in settings.UNFOLD["TABS"] for item in tab["items"]]
+        self.assertEqual(
+            [title for title in tabs if title in {"Queue", "Awaiting Reply", "SLA Breached", "Automated & Spam"}],
+            ["Queue", "Awaiting Reply", "SLA Breached", "Automated & Spam"],
+        )
+        self.assertFalse(set(REMOVED_VIEWS) & set(titles + tabs))
+        self.assertNotContains(response, "/admin/helpdesk/assignmentgroup/")
 
     def test_a_ticket_page_opened_from_a_removed_view_still_opens(self):
         ticket = new_ticket()
