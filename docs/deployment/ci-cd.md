@@ -12,7 +12,7 @@ not depend on the Ubuntu release. The repository has no self-hosted runners
 |------|---------|---------|
 | `.github/workflows/ci.yml` | Full lint, test, build, and security pipeline; reports the required `CI Result` check | Every pull request, merge-queue groups, and pushes to `main` that touch a CI path |
 | `.github/workflows/lint.yml` | Python style, Bandit, and code-structure checks | Reusable workflow, called by `ci.yml` |
-| `.github/workflows/codeql.yml` | CodeQL for Python and JavaScript/TypeScript | Push to `main`, weekly |
+| `.github/workflows/codeql.yml` | CodeQL for Python and JavaScript/TypeScript | Pull requests to `main`, push to `main`, weekly |
 | `.github/workflows/dependency-audit.yml` | `npm audit` and `pip-audit` against the live advisory databases | Weekly, manual |
 | `.github/workflows/deploy-production.yml` | Unified production approval and deployment orchestration | CI success on `main`, or manual on `main`; see [Pausing and resuming deployments](#pausing-and-resuming-deployments) |
 | `.github/workflows/deploy-backend.yml` | Backend deployment to ECS | Reusable workflow call |
