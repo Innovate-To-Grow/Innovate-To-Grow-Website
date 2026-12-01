@@ -1,10 +1,11 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password
 from django.core.cache import cache
 from rest_framework.test import APITestCase
 
-from apps.authn.models import ContactEmail
+from apps.authn.models import ContactEmail, EmailAuthChallenge
 
 Member = get_user_model()
 
@@ -131,7 +132,10 @@ class EmailCodeAuthRegisterTests(APITestCase):
         self.assertEqual(response.status_code, 202)
         self.assertEqual(ContactEmail.objects.filter(email_address="pending@example.com").count(), 1)
         self.assertEqual(pending.first_name, "Updated")
-        self.assertTrue(pending.check_password(self.password))
+        # The chosen password waits on the challenge until this caller's token verifies the code.
+        self.assertFalse(pending.has_usable_password())
+        challenge = EmailAuthChallenge.objects.get(member=pending, purpose="register", status="pending")
+        self.assertTrue(check_password(self.password, challenge.pending_password))
         self.assertTrue(
             ContactEmail.objects.get(email_address="pending@example.com").subscribe,
         )

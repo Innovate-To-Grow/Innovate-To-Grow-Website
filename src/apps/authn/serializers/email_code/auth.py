@@ -17,6 +17,7 @@ from apps.authn.services import (
     resolve_auth_email,
     verify_email_code_for_purposes,
 )
+from apps.authn.services.email.challenges.registration_password import latest_registration_secret
 
 from .base import _CODE_RE, PURPOSE, BaseCodeVerifySerializer, BaseEmailSerializer
 
@@ -160,6 +161,8 @@ class UnifiedEmailAuthVerifySerializer(BaseEmailSerializer):
 
 class RegisterVerifyCodeSerializer(BaseCodeVerifySerializer):
     purpose = PURPOSE.REGISTER
+    # The token /register/ returned to the caller that chose the password; without it the password is not applied.
+    registration_token = serializers.CharField(required=False, allow_blank=True, max_length=128, write_only=True)
 
 
 class RegisterResendCodeSerializer(BaseEmailSerializer):
@@ -167,11 +170,16 @@ class RegisterResendCodeSerializer(BaseEmailSerializer):
         member = get_pending_registration_member(self.validated_data["email"])
         if member is None:
             raise serializers.ValidationError({"email": "No pending registration was found for this email."})
+        # The new code replaces the old one, so it carries the chosen password over; it still needs that
+        # registration's token to apply, so a resend requested by anyone else cannot change whose password it is.
+        pending_password, token_hash = latest_registration_secret(member, self.validated_data["email"])
         issue_email_challenge(
             member=member,
             purpose=PURPOSE.REGISTER,
             target_email=self.validated_data["email"],
             link_flow="register",
             link_source="register",
+            pending_password=pending_password,
+            registration_token_hash=token_hash,
         )
         return {"message": "Verification code sent."}

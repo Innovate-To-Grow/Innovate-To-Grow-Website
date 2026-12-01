@@ -5,6 +5,7 @@ import { withVerifiedSend } from '@/features/auth/verification';
 import { authApi } from '../session/client';
 import {persistAuthSession} from '../session/storage';
 import type {LoginResponse, MessageResponse, RegisterResponse} from '../contracts/types';
+import {forgetRegistrationToken, readRegistrationToken, rememberRegistrationToken} from './registrationToken';
 
 const isEncryptionFailure = (error: unknown): boolean => {
   if (!error) return false;
@@ -47,6 +48,9 @@ export const register = async (
           title,
           ...verification,
         });
+        if (response.data.registration_token) {
+          rememberRegistrationToken(email, response.data.registration_token);
+        }
         return response.data;
       },
     });
@@ -77,7 +81,13 @@ export const login = async (email: string, password: string): Promise<LoginRespo
 };
 
 export const verifyRegistrationCode = async (email: string, code: string): Promise<LoginResponse> => {
-  const response = await authApi.post<LoginResponse>('/authn/register/verify-code/', { email, code });
+  const registrationToken = readRegistrationToken(email);
+  const response = await authApi.post<LoginResponse>('/authn/register/verify-code/', {
+    email,
+    code,
+    ...(registrationToken ? {registration_token: registrationToken} : {}),
+  });
+  forgetRegistrationToken();
   persistAuthSession(response.data);
   return response.data;
 };

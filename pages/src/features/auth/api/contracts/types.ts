@@ -52,6 +52,8 @@ export interface EmailAuthVerifyResponse extends LoginResponse {
 export interface RegisterResponse {
   message: string;
   next_step: string;
+  /** Returned only to the browser that chose the password; send it back with the code to apply that password. */
+  registration_token?: string;
 }
 
 export interface MessageResponse {

@@ -99,6 +99,20 @@ class EmailAuthChallenge(ProjectControlModel):
         blank=True,
         help_text="Last time the code email was sent.",
     )
+    pending_password = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Password hash chosen at /register/; applied only when its registration token verifies this code.",
+    )
+    registration_token_hash = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="SHA-256 of the token returned to the /register/ caller that chose pending_password.",
+    )
 
     class Meta:
         ordering = ["-created_at"]

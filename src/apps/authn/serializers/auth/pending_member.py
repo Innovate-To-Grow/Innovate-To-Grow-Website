@@ -17,7 +17,7 @@ Member = get_user_model()
 class PendingMemberMixin:
     """``_create_pending_member`` for ``RegisterSerializer``: the claim on the address can race another registration."""
 
-    def _create_pending_member(self, email, password, first_name, last_name) -> Member:
+    def _create_pending_member(self, email, first_name, last_name) -> Member:
         """Create an inactive member owning ``email``, or reuse the pending registration that already does.
 
         Claiming the address can race another registration for it; the loser deletes its new row and
@@ -26,7 +26,7 @@ class PendingMemberMixin:
         from apps.authn.models import ContactEmail
 
         member = Member.objects.create_user(
-            password=password,
+            password=None,  # unusable: the chosen password waits on the registration challenge
             first_name=first_name,
             last_name=last_name,
             is_active=False,
