@@ -23,9 +23,14 @@ from .message import (
     _prepare_ticket_login_link,
     # Re-exported: mail.services.sms.ticket imports it from here (lazily, inside a function).
     ticket_login_redirect_path,  # noqa: F401
+    ticket_recipients,
 )
 
 logger = logging.getLogger(__name__)
+
+
+class TicketEmailNoRecipient(Exception):
+    """The registration has no email address (a phone-only registrant): there is no ticket email to send."""
 
 
 def _load_config():
@@ -162,8 +167,14 @@ def send_ticket_email(
     Send a ticket confirmation email with an inline barcode.
 
     Updates registration.ticket_email_sent_at on success or
-    registration.ticket_email_error on failure.
+    registration.ticket_email_error on failure. A registration without any
+    email address raises ``TicketEmailNoRecipient`` and records no error.
     """
+    if not ticket_recipients(registration):
+        if registration.ticket_email_error:
+            registration.ticket_email_error = ""
+            registration.save(update_fields=["ticket_email_error"])
+        raise TicketEmailNoRecipient("This registration has no email address to send the ticket to.")
     delivery = _TicketDelivery(registration, before_provider_call)
     try:
         _deliver_ticket(delivery, before_token_mutation=before_token_mutation)

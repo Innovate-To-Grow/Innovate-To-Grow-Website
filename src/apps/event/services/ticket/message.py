@@ -84,8 +84,18 @@ def _prepare_ticket_login_link(registration: EventRegistration):
     )
 
 
-def _build_ticket_message(registration: EventRegistration, *, config, login_url: str):
-    """The ticket email: confirmation body, inline barcode and calendar invite, to both attendee addresses."""
+def ticket_recipients(registration: EventRegistration) -> list[str]:
+    """The registration's email addresses; a phone-only registrant may have none, or only a secondary one."""
+    return [
+        address
+        for address in (registration.attendee_email, registration.attendee_secondary_email)
+        if (address or "").strip()
+    ]
+
+
+def _build_ticket_message(registration: EventRegistration, *, config, login_url: str, recipients=None):
+    """The ticket email: confirmation body, inline barcode and calendar invite, to ``recipients`` (by default every
+    address of the registration)."""
     event = registration.event
     google_cal_url = build_google_calendar_url(
         event_name=event.name,
@@ -119,15 +129,11 @@ def _build_ticket_message(registration: EventRegistration, *, config, login_url:
         event_description=event.description,
     )
 
-    recipients = [registration.attendee_email]
-    if registration.attendee_secondary_email:
-        recipients.append(registration.attendee_secondary_email)
-
     subject = f"Your Ticket: {event.name} - Innovate to Grow"
     return _build_mime_message(
         subject=subject,
         from_address=config.source_address,
-        recipients=recipients,
+        recipients=ticket_recipients(registration) if recipients is None else recipients,
         html_body=html_body,
         barcode_bytes=barcode_bytes,
         ics_data=ics_data,
