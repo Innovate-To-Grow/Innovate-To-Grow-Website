@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action, display
 
-from apps.core.admin.confirmation.post_only import post_only_action
+from apps.core.admin.mixins.post_only import post_only_action
 from apps.core.models import AWSCredentialConfig
 from apps.core.services.aws.credentials import resolve_aws_credentials
 

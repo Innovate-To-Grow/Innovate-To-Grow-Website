@@ -81,29 +81,6 @@ class ConfirmActionMixin(ConfirmationBaseMixin):
         confirm_url = reverse(f"admin:{self.opts.app_label}_{self.opts.model_name}_confirm_action")
         return HttpResponseRedirect(confirm_url)
 
-    def _bound_action_form(self, request):
-        """The changelist's action form bound to the chosen action (as Django does it); None if none was chosen."""
-        try:
-            action_index = int(request.POST.get("index", 0))
-        except ValueError:
-            action_index = 0
-        data = request.POST.copy()
-        data.pop(helpers.ACTION_CHECKBOX_NAME, None)
-        data.pop("index", None)
-        try:
-            data.update({"action": data.getlist("action")[action_index]})
-        except IndexError:
-            return None
-        action_form = self.action_form(data, auto_id=None)
-        action_form.fields["action"].choices = self.get_action_choices(request)
-        return action_form
-
-    def _action_description(self, description) -> str:
-        try:
-            return str(description) % {"verbose_name_plural": self.opts.verbose_name_plural}
-        except (KeyError, TypeError, ValueError):
-            return str(description)
-
     def _action_skips_confirmation(self, action_name, request):
         exempt = set()
         for cls in type(self).__mro__:
