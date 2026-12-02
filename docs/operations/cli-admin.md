@@ -100,7 +100,7 @@ i2g-admin --profile staging --output json records list projects Semester
 | `--max-attempts <n>` | `1` | Max HTTP attempts; transient `429/5xx` are retried with exponential backoff + jitter, honoring `Retry-After`. Separately, a read or the token exchange refused with `429` always waits out `Retry-After` (at most 60 s; 20 s for the exchange) and is resent up to 3 times; writes never are. |
 | `--connect-timeout <s>` | `5` | Per-request connect timeout (seconds). |
 | `--read-timeout <s>` | `30` | Per-request read timeout (seconds). |
-| `--debug` | off | Emit extra detail (the error `repr`) on failures. |
+| `--debug` | off | Emit extra detail on failures: the error `repr`, or for a network failure the connection error's text. |
 | `--version` | — | Print the version and exit. |
 
 The per-command `--json` flag is a back-compat alias for `--output json`.
@@ -227,6 +227,7 @@ Deletes expired authorization codes and expired/revoked access tokens. Run it on
 |---|---|
 | `token expired or invalid. Run 'i2g-admin login'` | The 8h token expired or was revoked — log in again |
 | `base_url must be https, or http on a loopback host` | Set an `https` URL (or loopback `http` for local dev) |
+| `Could not connect to <host> (ConnectionError)` or `The request to <host> timed out (ReadTimeout)` | The backend gave no answer (down, wrong `base_url`, VPN or network off, a query slower than `--read-timeout`). Check `configure get base_url` and retry; `--debug` adds the connection error's text. The CLI never prints a traceback with variables, so the token cannot leak into a pasted error |
 | `OAuth state mismatch; aborting` | The browser callback's `state` didn't match — re-run `login`; do not reuse a stale browser tab |
 | `Write/Read access is not allowed for authn.Member` (or similar) | Identity/auth models are intentionally off-limits to the CLI — use the Django admin UI |
 | Delete returns `400` mentioning cascade | The delete would remove related rows — re-run with `--confirm-cascade` |
