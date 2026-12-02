@@ -46,9 +46,14 @@ async function copyText(text: string): Promise<boolean> {
   return copyBySelection(text);
 }
 
+/** A message equal to the one showing would leave a live region unchanged and silent; a repeat toggles a trailing
+ * no-break space so it is read out again (the grid's announcer does the same). */
+const nextStatus = (previous: string, message: string) => (previous === message ? `${message}\u00a0` : message);
+
 /**
  * Copies a link to the clipboard and reports the outcome for a role=status message that clears itself:
  * `status` is the message and `tone` whether the copy worked, both cleared together after four seconds.
+ * Copying again while the same message shows changes it (see nextStatus), so the repeat is announced too.
  * `copy` resolves to whether the copy worked, for a caller that also announces it elsewhere.
  */
 export function useCopyLink({copied, failed}: CopyLinkMessages) {
@@ -60,7 +65,11 @@ export function useCopyLink({copied, failed}: CopyLinkMessages) {
   const copy = useCallback(
     async (text: string) => {
       const ok = await copyText(text);
-      setOutcome(ok ? {status: copied, tone: 'success'} : {status: failed, tone: 'error'});
+      setOutcome((previous) =>
+        ok
+          ? {status: nextStatus(previous.status, copied), tone: 'success'}
+          : {status: nextStatus(previous.status, failed), tone: 'error'},
+      );
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setOutcome({status: '', tone: ''}), STATUS_MS);
       return ok;
