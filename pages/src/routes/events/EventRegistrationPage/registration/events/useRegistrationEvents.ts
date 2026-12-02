@@ -85,6 +85,12 @@ export function useRegistrationEvents({
     setSelectedEventSlug,
     setStep,
     hasEvents: events.length > 0,
+    reloadEvent: (eventSlug) => {
+      setStep('loading');
+      void (isAuthenticated
+        ? loadOptionsAndRoute(eventSlug, true)
+        : loadPublicOptionsForEmailStep(eventSlug));
+    },
   });
 
   /** The event the visitor is registering for, chosen or from the link. */

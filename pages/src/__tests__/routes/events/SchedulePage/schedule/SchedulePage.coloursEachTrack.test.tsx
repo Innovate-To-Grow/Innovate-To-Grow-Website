@@ -87,27 +87,16 @@ describe('SchedulePage', () => {
     expect(cse.querySelectorAll('thead tr:nth-child(2) th')).toHaveLength(6);
   });
 
-  it('shows the event description as the lede only when there is one', () => {
-    const payload = schedulePayload();
-    useCurrentEventScheduleMock.mockReturnValue({data: payload, loading: false, error: null});
+  it('shows the event name as the heading (the API sends no date, location or description)', () => {
+    useCurrentEventScheduleMock.mockReturnValue({data: schedulePayload(), loading: false, error: null});
 
-    const {container, unmount} = render(
+    const {container} = render(
       <MemoryRouter>
         <SchedulePage />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', {name: 'Demo Day', level: 1})).toBeInTheDocument();
-    expect(screen.getByText('May 7, 2026 · Conference Center')).toBeInTheDocument();
-    expect(container.querySelector('.schedule-page-text')).toHaveTextContent('Presentation schedule');
-    unmount();
-
-    payload.event.description = '';
-    const {container: emptyContainer} = render(
-      <MemoryRouter>
-        <SchedulePage />
-      </MemoryRouter>,
-    );
-    expect(emptyContainer.querySelector('.schedule-page-text')).toBeNull();
+    expect(container.querySelector('.schedule-page-text')).toBeNull();
   });
 
   it('falls back to the unavailable message when there is neither data nor error', () => {

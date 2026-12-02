@@ -11,6 +11,8 @@ const NameFields = ({form, errors, showError, errorClass}: FormSectionProps) => 
       <input
         id="first-name"
         type="text"
+        aria-invalid={showError && errors.missingFirstName ? true : undefined}
+        aria-describedby={showError && errors.missingFirstName ? 'first-name-error' : undefined}
         className="itg-input event-reg-input"
         value={form.attendeeFirstName}
         onChange={(e) => form.onFirstNameChange(e.target.value)}
@@ -18,7 +20,7 @@ const NameFields = ({form, errors, showError, errorClass}: FormSectionProps) => 
         disabled={form.submitting}
       />
       {showError && errors.missingFirstName ? (
-        <p className="event-reg-field-error">First name is required.</p>
+        <p id="first-name-error" role="alert" className="event-reg-field-error">First name is required.</p>
       ) : null}
     </div>
 
@@ -44,6 +46,8 @@ const NameFields = ({form, errors, showError, errorClass}: FormSectionProps) => 
       <input
         id="last-name"
         type="text"
+        aria-invalid={showError && errors.missingLastName ? true : undefined}
+        aria-describedby={showError && errors.missingLastName ? 'last-name-error' : undefined}
         className="itg-input event-reg-input"
         value={form.attendeeLastName}
         onChange={(e) => form.onLastNameChange(e.target.value)}
@@ -51,7 +55,7 @@ const NameFields = ({form, errors, showError, errorClass}: FormSectionProps) => 
         disabled={form.submitting}
       />
       {showError && errors.missingLastName ? (
-        <p className="event-reg-field-error">Last name is required.</p>
+        <p id="last-name-error" role="alert" className="event-reg-field-error">Last name is required.</p>
       ) : null}
     </div>
   </div>
@@ -61,9 +65,9 @@ const NameFields = ({form, errors, showError, errorClass}: FormSectionProps) => 
 const OrganizationFields = ({form, errors, showError, errorClass}: FormSectionProps) => (
   <>
     <div className={`event-reg-form-group${errorClass(errors.missingOrganization)}`}>
-      <label className="itg-label event-reg-label">
+      <span className="itg-label event-reg-label">
         Organization <span className="required-mark">*</span>
-      </label>
+      </span>
       <div className="auth-org-toggle event-reg-org-toggle--editable">
         <button
           type="button"
@@ -88,6 +92,9 @@ const OrganizationFields = ({form, errors, showError, errorClass}: FormSectionPr
         <input
           id="attendee-organization"
           type="text"
+          aria-label="Organization name"
+          aria-invalid={showError && errors.missingOrganization ? true : undefined}
+          aria-describedby={showError && errors.missingOrganization ? 'attendee-organization-error' : undefined}
           className="itg-input event-reg-input"
           value={form.attendeeOrganization}
           onChange={(e) => form.onOrganizationChange(e.target.value)}
@@ -97,7 +104,7 @@ const OrganizationFields = ({form, errors, showError, errorClass}: FormSectionPr
         />
       )}
       {showError && errors.missingOrganization ? (
-        <p className="event-reg-field-error">Organization name is required.</p>
+        <p id="attendee-organization-error" role="alert" className="event-reg-field-error">Organization name is required.</p>
       ) : null}
     </div>
 

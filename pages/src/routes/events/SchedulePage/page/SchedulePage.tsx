@@ -35,16 +35,6 @@ const ScheduleMessage = ({children, isError = false}: {children: ReactNode; isEr
   </div>
 );
 
-type ScheduleEvent = NonNullable<ReturnType<typeof useCurrentEventSchedule>['data']>['event'];
-
-/** The event's date and location under the title. */
-const ScheduleMeta = ({event}: {event: ScheduleEvent}) => {
-  const parts = [event.date, event.location]
-    .map((s) => (typeof s === 'string' ? s.trim() : ''))
-    .filter((p) => p.length > 0);
-  return parts.length > 0 ? <p className="itg-page-meta schedule-page-meta">{parts.join(' · ')}</p> : null;
-};
-
 interface ScheduleProjectsSectionProps {
   items: ProjectGridItem[];
   table: ReturnType<typeof useProjectGridTable>;
@@ -148,8 +138,6 @@ export const SchedulePage = ({scheduleId}: SchedulePageProps = {}) => {
     <div className="schedule-page">
       <header className="schedule-page-header" data-embed-section="schedule-header">
         <h1 className="itg-page-title schedule-page-title">{data.event.name}</h1>
-        <ScheduleMeta event={data.event} />
-        {data.event.description ? <p className="itg-lead schedule-page-text">{data.event.description}</p> : null}
       </header>
 
       {data.show_winners && orderedSections.some((s) => s.tracks.some((t) => t.winner)) && (
