@@ -22,6 +22,12 @@ PRIMARY_EMAIL_PROMOTION_ERROR = _(
 )
 
 
+PRIMARY_EMAIL_UNVERIFIED_ERROR = _(
+    "A member's first primary email must be marked verified. An unverified primary email cannot be used to sign in. "
+    "Tick Verified, or choose another type."
+)
+
+
 def _primary_identity_changed(current, candidate) -> bool:
     """Return whether an update would rewrite the identity/type of a primary row."""
     return (
@@ -42,11 +48,20 @@ class ContactEmailAdminForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        if not self.instance.pk:
+        current = ContactEmail.objects.filter(pk=self.instance.pk).first() if self.instance.pk else None
+        adopted = current is None or current.member_id is None
+        if (
+            adopted
+            and cleaned_data.get("member") is not None
+            and cleaned_data.get("email_type") == "primary"
+            and not cleaned_data.get("verified", False)
+        ):
+            # Same rule as the member page's inline: a row given an owner here would otherwise silently make that
+            # member's primary an address nobody has proven (model clean() only refuses a second primary).
+            raise forms.ValidationError(PRIMARY_EMAIL_UNVERIFIED_ERROR)
+        if current is None:
             return cleaned_data
-
-        current = ContactEmail.objects.filter(pk=self.instance.pk).first()
-        if current is None or current.member_id is None:
+        if current.member_id is None:
             # An unowned row has no sign-in address to protect; let an admin adopt or fix it.
             return cleaned_data
 
