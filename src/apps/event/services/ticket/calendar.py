@@ -45,7 +45,7 @@ def generate_ics(
         "END:VEVENT",
         "END:VCALENDAR",
     ]
-    return "\r\n".join(lines)
+    return "\r\n".join(_fold(line) for line in lines)
 
 
 def build_google_calendar_url(
@@ -75,5 +75,20 @@ def build_google_calendar_url(
 
 
 def _ics_escape(text):
-    """Escape special characters for ICS format."""
+    """Escape special characters for ICS format; every line break (CRLF, CR or LF) becomes an escaped newline."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+def _fold(line, limit=75):
+    """Fold a content line longer than ``limit`` octets (RFC 5545 3.1), never inside a UTF-8 character."""
+    parts, current, size = [], "", 0
+    for char in line:
+        width = len(char.encode("utf-8"))
+        if size + width > limit:
+            parts.append(current)
+            current, size = " ", 1  # A continuation line starts with one space, which counts toward its octets.
+        current += char
+        size += width
+    parts.append(current)
+    return "\r\n".join(parts)
