@@ -50,8 +50,8 @@ def compute_change_diff(model_class, object_id, form):
         try:
             field = model_class._meta.get_field(field_name)
             old_value = getattr(old_obj, field_name)
-            if isinstance(field, models.ForeignKey):
-                old_value = getattr(old_obj, field_name)
+            if isinstance(field, models.ManyToManyField):
+                old_value = old_value.all()
         except Exception:
             old_value = getattr(old_obj, field_name, None)
 
