@@ -1,4 +1,4 @@
-"""Send As isolation: a reply From another mailbox goes out through the Sender Mailbox, which needs an Exchange "Send
+"""Send As isolation: an admin-inbox reply From another mailbox goes out through the Sender Mailbox, which needs an Exchange "Send
 As" grant on that mailbox. Exchange refusing it (403 ``ErrorSendAsDenied``) fails that one message for good and
 leaves the Sender Mailbox's permission breaker closed; the same refusal for the Sender Mailbox itself still opens it.
 """
@@ -32,12 +32,18 @@ class SendAsRefusalTests(GraphTrafficMixin, TestCase):
         super().setUp()
         cache.clear()
         self.clock = FakeClock().install(self)
-        patcher = patch(RESOLVE, side_effect=lambda config, **options: make_provider(from_email=config.from_email))
+        patcher = patch(
+            RESOLVE,
+            side_effect=lambda config, **options: make_provider(
+                from_email=config.from_email, isolate_send_as=getattr(config, "isolate_send_as", False)
+            ),
+        )
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def send(self, from_email):
         config = EmailServiceConfig(name="Mail", is_active=True, provider="graph", from_email=from_email)
+        config.isolate_send_as = True  # what the admin inbox's reply stand-in carries (SendIdentity.delivery_config)
         return deliver_email(simple_message(), config=config)
 
     def state(self):

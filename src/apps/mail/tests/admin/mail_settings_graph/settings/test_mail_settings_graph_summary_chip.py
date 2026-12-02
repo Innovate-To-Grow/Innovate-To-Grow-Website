@@ -124,7 +124,7 @@ class SendTestEmailTests(GraphSettingsTestCase):
             response = self.client.post(self.test_email_url, {"recipient": "ops@example.com"}, follow=True)
 
         self.assertContains(
-            response, "Failed to send test email: Exchange refused to send as the From address (ErrorSendAsDenied)"
+            response, "Failed to send test email: Microsoft Graph rejected the request (ErrorSendAsDenied)."
         )
         self.assertEqual(len(transport.sent), 1)
         for leaked in ("leaky detail", FAKE_TOKEN, *private_key_lines()):

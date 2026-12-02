@@ -145,8 +145,9 @@ def send_mail_error(response: HttpResponse, *, fresh_token: bool = False, send_a
     in the signal), not an expired token. The error is PR #643's either way (transient, the token dropped): a queued
     message waits for the stop to clear.
 
-    ``send_as_other``: the From address is another mailbox than the URL (Sender) mailbox. Exchange refusing Send As
-    for it fails that message for good without a breaker: the Sender Mailbox may still send its own mail.
+    ``send_as_other``: an admin-inbox reply whose From address is another mailbox than the URL (Sender) mailbox.
+    Exchange refusing Send As for it fails that reply for good without a breaker: the Sender Mailbox may still send
+    its own mail. Other sends never set it, so a missing grant for their From address pauses Graph mail instead.
     """
     if send_as_other and response.status == 403 and _SEND_AS_DENIED_CODES & set(_error_codes(response.body)):
         error = PermanentEmailDeliveryError(

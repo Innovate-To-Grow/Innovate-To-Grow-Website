@@ -60,6 +60,8 @@ class SendIdentity:
             from_name=base.from_name,
             is_active=True,
             gmail_account_id=self.gmail_account_id,
+            # A Graph Send As refusal for this reply fails only the reply, not all Graph mail (registry).
+            isolate_send_as=True,
         )
 
 
