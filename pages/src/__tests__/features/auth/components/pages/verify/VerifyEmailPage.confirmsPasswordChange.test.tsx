@@ -103,7 +103,7 @@ describe('VerifyEmailPage', () => {
     (flow) => {
       renderPage(`/verify-email?flow=${flow}&email=ada@example.com`);
 
-      expect(screen.getByRole('textbox', {name: '6-digit verification code'})).not.toHaveFocus();
+      expect(screen.getByRole('textbox', {name: 'Verification Code'})).not.toHaveFocus();
     },
   );
 });

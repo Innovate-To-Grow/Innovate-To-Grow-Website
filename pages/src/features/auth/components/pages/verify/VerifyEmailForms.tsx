@@ -80,6 +80,7 @@ export const VerifyCodeForm = ({
         Verification Code
       </label>
       <CodeInput
+        id="verify-email-code"
         value={code}
         onChange={onCodeChange}
         disabled={isLoading}

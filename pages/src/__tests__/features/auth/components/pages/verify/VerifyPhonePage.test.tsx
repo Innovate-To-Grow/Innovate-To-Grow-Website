@@ -52,7 +52,7 @@ describe('VerifyPhonePage', () => {
     const authValue = mockUseAuth.mock.results.at(-1)?.value;
     authValue.verifyPhoneAuthCode.mockResolvedValue({next_step: 'complete_profile', requires_profile_completion: true});
 
-    fireEvent.change(screen.getByRole('textbox', {name: '6-digit verification code'}), {target: {value: '654321'}});
+    fireEvent.change(screen.getByRole('textbox', {name: 'Verification Code'}), {target: {value: '654321'}});
     fireEvent.click(screen.getByRole('button', {name: 'Verify'}));
 
     await waitFor(() => {
@@ -66,7 +66,7 @@ describe('VerifyPhonePage', () => {
     const authValue = mockUseAuth.mock.results.at(-1)?.value;
     authValue.verifyPhoneAuthCode.mockResolvedValue({next_step: 'account', requires_profile_completion: false});
 
-    fireEvent.change(screen.getByRole('textbox', {name: '6-digit verification code'}), {target: {value: '654321'}});
+    fireEvent.change(screen.getByRole('textbox', {name: 'Verification Code'}), {target: {value: '654321'}});
     fireEvent.click(screen.getByRole('button', {name: 'Verify'}));
 
     await waitFor(() => {
@@ -99,7 +99,7 @@ describe('VerifyPhonePage', () => {
 
     expect(screen.getByText(PHONE_CODE_HINT)).toBeInTheDocument();
     expect(PHONE_CODE_HINT).toContain('Only a verified phone number can be used to sign in');
-    expect(screen.getByRole('textbox', {name: '6-digit verification code'})).toHaveAccessibleDescription(PHONE_CODE_HINT);
+    expect(screen.getByRole('textbox', {name: 'Verification Code'})).toHaveAccessibleDescription(PHONE_CODE_HINT);
   });
 
   it('stays on the verify screen when verification fails', async () => {
@@ -107,7 +107,7 @@ describe('VerifyPhonePage', () => {
     const authValue = mockUseAuth.mock.results.at(-1)?.value;
     authValue.verifyPhoneAuthCode.mockRejectedValue(new Error('invalid code'));
 
-    fireEvent.change(screen.getByRole('textbox', {name: '6-digit verification code'}), {target: {value: '000000'}});
+    fireEvent.change(screen.getByRole('textbox', {name: 'Verification Code'}), {target: {value: '000000'}});
     fireEvent.click(screen.getByRole('button', {name: 'Verify'}));
 
     await waitFor(() => {

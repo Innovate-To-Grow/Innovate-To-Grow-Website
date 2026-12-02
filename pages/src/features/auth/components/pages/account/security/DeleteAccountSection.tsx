@@ -73,7 +73,7 @@ export const DeleteAccountSection = ({
             <form className="account-password-form" onSubmit={onDeleteVerifyCode}>
               <div className="auth-form-group">
                 <label className="itg-label auth-form-label" htmlFor="account-delete-code">Deletion Code</label>
-                <CodeInput value={deleteCode} onChange={onDeleteCodeChange} disabled={deleteLoading} />
+                <CodeInput id="account-delete-code" value={deleteCode} onChange={onDeleteCodeChange} disabled={deleteLoading} />
               </div>
               <div className="account-action-row">
                 <button

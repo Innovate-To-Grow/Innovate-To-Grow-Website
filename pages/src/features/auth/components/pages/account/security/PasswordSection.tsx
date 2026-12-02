@@ -61,7 +61,7 @@ export const PasswordSection = ({
         <form className="account-password-form" onSubmit={onPasswordVerifyCode}>
           <div className="auth-form-group">
             <label className="itg-label auth-form-label" htmlFor="account-password-code">Verification Code</label>
-            <CodeInput value={passwordCode} onChange={onPasswordCodeChange} disabled={passwordLoading} />
+            <CodeInput id="account-password-code" value={passwordCode} onChange={onPasswordCodeChange} disabled={passwordLoading} />
           </div>
           <div className="account-action-row">
             <button
