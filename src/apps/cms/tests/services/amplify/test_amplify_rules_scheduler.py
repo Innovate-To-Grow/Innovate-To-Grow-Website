@@ -1,8 +1,13 @@
 from unittest.mock import MagicMock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
+from apps.cms.services.amplify import (
+    AMPLIFY_REDIRECT_JOB_KIND,
+    schedule_amplify_redirect_sync,
+)
 from apps.cms.services.amplify import reconcile as amplify_reconcile
+from apps.core.models import BackgroundJob
 
 from .amplify_helpers import _base_rules
 
@@ -39,3 +44,10 @@ class AmplifyRuleMergeTests(SimpleTestCase):
             "SELECT pg_advisory_xact_lock(%s)",
             [amplify_reconcile._AMPLIFY_SCHEDULE_LOCK_ID],
         )
+
+
+@override_settings(AMPLIFY_APP_ID="", BACKGROUND_JOBS_ENABLED=True)
+class AmplifyUnconfiguredSchedulerTests(TestCase):
+    def test_missing_app_id_leaves_redirect_pending_without_a_job(self):
+        self.assertIsNone(schedule_amplify_redirect_sync(immediate=True))
+        self.assertFalse(BackgroundJob.objects.filter(kind=AMPLIFY_REDIRECT_JOB_KIND).exists())

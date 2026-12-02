@@ -35,6 +35,16 @@ jobs:
       - name: Run Ruff formatter check
         run: ruff format --check .
 
+      # The CLI, the archive site and the CI/deploy scripts are Python too, and
+      # nothing else lints them. Same pinned Ruff and the root pyproject.toml
+      # rules (none of these directories has its own Ruff config).
+      - name: Run Ruff on the CLI, archive and scripts
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          ruff check cli archive/page scripts
+          ruff format --check cli archive/page scripts
+
       # Size / complexity / nesting limits and app dependency boundaries. Hard
       # limits fail; advisory findings are printed only. Rules and exceptions:
       # docs/standards/code-quality.md.

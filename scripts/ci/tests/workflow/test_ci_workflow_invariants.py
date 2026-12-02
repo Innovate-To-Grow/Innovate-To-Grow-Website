@@ -87,7 +87,7 @@ class BackendVirtualenvCacheTests(unittest.TestCase):
 class RequiredResultGateTests(unittest.TestCase):
     """The roll-ups that must not pass a run whose required jobs never ran."""
 
-    SKIPPED_IS_FAILURE = {"e2e-required-result", "frontend-required"}
+    SKIPPED_IS_FAILURE = {"backend-required-result", "e2e-required-result", "frontend-required"}
 
     def setUp(self) -> None:
         self.jobs = load_ci()["jobs"]
@@ -122,6 +122,24 @@ class RequiredResultGateTests(unittest.TestCase):
         for name in self.SKIPPED_IS_FAILURE:
             with self.subTest(job=name):
                 self.assertIn("--skipped-is-failure", run_scripts(self.rollups[name]))
+
+    def test_a_rollup_gated_like_all_its_needs_treats_skipped_as_failure(self) -> None:
+        """Derived, so a new roll-up cannot repeat PR #439.
+
+        When a roll-up and every need it checks run under the same area gate
+        (`needs.changes.outputs.<area> == 'true'`), none of those needs can be
+        legitimately path-filtered while the roll-up runs: a skipped need means
+        an upstream failure cascaded.
+        """
+        gate = re.compile(r"needs\.changes\.outputs\.(\w+) == 'true'")
+        for name, job in self.rollups.items():
+            own = set(gate.findall(str(job.get("if", ""))))
+            if len(own) != 1:
+                continue
+            needs = [n for n in job["needs"] if n != "changes"]
+            if all(set(gate.findall(str(self.jobs[n].get("if", "")))) == own for n in needs):
+                with self.subTest(job=name):
+                    self.assertIn(name, self.SKIPPED_IS_FAILURE)
 
     def test_path_filtered_rollups_accept_skipped_jobs(self) -> None:
         for name in set(self.rollups) - self.SKIPPED_IS_FAILURE:

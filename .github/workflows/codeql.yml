@@ -3,6 +3,13 @@ name: CodeQL
 on:
   push:
     branches: [main]
+  # Analyze pull requests too, so a new alert is reported on the pull request
+  # that introduces it instead of only after it reaches main. Informational:
+  # `CI Result` stays the only required check. `pull_request` (never
+  # `pull_request_target`) runs a fork's code with no secrets and a token
+  # GitHub caps at read-only for forks.
+  pull_request:
+    branches: [main]
   schedule:
     # Weekly rescan of main (Mondays 03:00 UTC): new CodeQL queries surface
     # alerts even in a week without pushes.
