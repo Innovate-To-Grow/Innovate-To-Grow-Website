@@ -100,6 +100,30 @@ const postRefresh = (refresh: string) =>
   });
 
 /**
+ * Run `task` while no other tab refreshes (Web Locks, where available). Two tabs posting the same
+ * refresh token would otherwise race: the loser gets a 401 for the token the winner just rotated,
+ * and would sign every tab out before the winner stored the new pair.
+ */
+const withCrossTabLock = <T>(task: () => Promise<T>): Promise<T> =>
+  typeof navigator !== 'undefined' && navigator.locks
+    ? navigator.locks.request('i2g-token-refresh', task)
+    : task();
+
+/** Refresh for `guard`, unless another tab already rotated its token while this one waited for the lock. */
+const rotateStoredRefresh = (guard: SessionGuard): Promise<RefreshAttempt> => {
+  const current = getStoredSession();
+  if (!current || current.generation !== guard.generation) {
+    return Promise.resolve({result: null, failure: 'session_changed'});
+  }
+  if (current.refresh !== guard.refresh) {
+    return Promise.resolve({result: {access: current.access, generation: current.generation}});
+  }
+  return postRefresh(current.refresh)
+    .then((response) => storeRefreshedTokens(response.data, guard, current.refresh))
+    .catch((error: unknown) => refreshFailure(error, guard));
+};
+
+/**
  * Refresh the current generation only. If another tab logs out or replaces the
  * account while the request is in flight, the response is discarded.
  */
@@ -122,11 +146,7 @@ export async function refreshAccessTokenAttempt(
   const key = `${guard.generation}:${guard.refresh}`;
   if (refreshInFlight?.key === key) return refreshInFlight.promise;
 
-  const promise: Promise<RefreshAttempt> = postRefresh(snapshot.refresh)
-    .then((response) =>
-      storeRefreshedTokens(response.data, guard, snapshot.refresh),
-    )
-    .catch((error: unknown) => refreshFailure(error, guard))
+  const promise: Promise<RefreshAttempt> = withCrossTabLock(() => rotateStoredRefresh(guard))
     .finally(() => {
       if (refreshInFlight?.key === key) refreshInFlight = null;
     });
