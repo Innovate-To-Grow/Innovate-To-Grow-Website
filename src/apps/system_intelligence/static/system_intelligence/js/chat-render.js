@@ -94,7 +94,12 @@
     (action.warnings || []).forEach((text) => {
       const warning = document.createElement("p");
       warning.className = "si-action-warning";
-      warning.textContent = text;
+      warning.setAttribute("role", "note");
+      const label = document.createElement("strong");
+      label.textContent = "Warning: ";
+      const message = document.createElement("span");
+      message.textContent = text;
+      warning.append(label, message);
       node.append(warning);
     });
     node.append(diff, app.renderActionButtons(action));

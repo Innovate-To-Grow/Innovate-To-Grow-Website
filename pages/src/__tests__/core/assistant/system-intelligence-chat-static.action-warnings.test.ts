@@ -41,7 +41,9 @@ describe('System Intelligence action card warnings', () => {
 
     const shown = card.querySelectorAll('.si-action-warning');
     expect(shown).toHaveLength(1);
-    expect(shown[0].textContent).toBe(warning);
+    expect(shown[0].getAttribute('role')).toBe('note');
+    expect(shown[0].querySelector('strong')?.textContent).toBe('Warning: ');
+    expect(shown[0].querySelector('span')?.textContent).toBe(warning);
     expect(card.querySelector('b')).toBeNull();
   });
 
