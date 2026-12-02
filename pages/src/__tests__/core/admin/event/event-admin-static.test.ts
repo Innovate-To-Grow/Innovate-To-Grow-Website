@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../..');
 
 const script_dates = readFileSync(
   resolve(repoRoot, 'src/apps/event/static/event/js/event_admin/event_admin.js'),

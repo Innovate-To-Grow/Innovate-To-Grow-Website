@@ -48,8 +48,7 @@ class ContactEmail(ProjectControlModel):
         default=False, help_text="Whether the email address has been verified", verbose_name="Verified"
     )
 
-    # True when a signed-in member typed this value in: nobody proved they own it, so until it is verified it
-    # must not stop the real owner from signing up with it.
+    # Typed in by a signed-in member: unproven, so until verified it must not block the real owner's signup.
     self_added = models.BooleanField(default=False, db_default=False, editable=False)
 
     class Meta:
@@ -131,8 +130,7 @@ class ContactPhone(ProjectControlModel):
         verbose_name="Verified",
     )
 
-    # True when a signed-in member typed this value in: nobody proved they own it, so until it is verified it
-    # must not stop the real owner from signing up with it.
+    # Typed in by a signed-in member: unproven, so until verified it must not block the real owner's signup.
     self_added = models.BooleanField(default=False, db_default=False, editable=False)
 
     class Meta:
