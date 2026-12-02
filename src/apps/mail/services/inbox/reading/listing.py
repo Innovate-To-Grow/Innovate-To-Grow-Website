@@ -118,11 +118,15 @@ def list_all_inbox_messages(
         raise InboxError("No inbox account could be read.")
     merged = [message for _account, _start, rows in read.values() for message in rows]
     merged.sort(key=lambda message: message.get("timestamp") or 0.0, reverse=True)
-    listing.messages = merged[:limit]
-    kept = {id(message) for message in listing.messages}
+    page = {id(message) for message in merged[:limit]}
+    shown = {}
+    for account, start, rows in read.values():
+        shown[account.key] = paging.prefix(account, rows, [row for row in rows if id(row) in page])
+    kept = {id(row) for rows in shown.values() for row in rows}
+    listing.messages = [message for message in merged[:limit] if id(message) in kept]
     for account, start, rows in read.values():
         if start is not None:  # a held-back account's last list moves nothing: it is read again next time
-            paging.advance(cursor, account, start, rows, [row for row in rows if id(row) in kept], limit)
+            paging.advance(cursor, account, start, rows, shown[account.key], limit)
     return listing
 
 

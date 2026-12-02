@@ -26,7 +26,7 @@ class OddOutputTests(SimpleTestCase):
 
     def test_non_list_reasons(self):
         for raw in ("3", "true", "{}"):
-            result = _review('{"verdict":"scam","risk_score":5,"reasons":%s}' % raw)
+            result = _review('{"verdict":"scam","risk_score":5,"reasons":' + raw + "}")
             self.assertEqual(result["reasons"], [])
 
     def test_string_reasons_are_one_reason(self):
