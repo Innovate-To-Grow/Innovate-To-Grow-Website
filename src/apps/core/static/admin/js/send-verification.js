@@ -29,9 +29,17 @@
       var url = configuration.statusUrl.replace("00000000-0000-0000-0000-000000000000", pendingRequestId);
       return fetch(url, {credentials: "same-origin", signal: controller.signal, headers: {Accept: "application/json"}});
     }).then(function (response) {
+      // 400/404: the server never recorded this id (the request was refused before it was reserved), so
+      // nothing was sent and nothing will ever resolve it: forget it instead of blocking every later send.
+      if (response.status === 400 || response.status === 404) return {status: "not_found"};
       if (!response.ok) throw new Error("Unable to check the previous request.");
       return response.json();
     }).then(function (record) {
+      if (record.status === "not_found") {
+        rememberRequest(null);
+        setStatus("");
+        return;
+      }
       if (record.status === "provider_accepted" || record.status === "definitely_failed") {
         rememberRequest(null);
         setStatus(record.status === "provider_accepted" ? "Your previous code request was accepted. Check your messages." : "The previous request failed. You can request another code.");
