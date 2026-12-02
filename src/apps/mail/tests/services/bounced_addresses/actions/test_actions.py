@@ -144,13 +144,16 @@ class SuppressionTests(ActionTestCase):
         self.assertIsNone(row.suppressed_at)
 
     def test_an_admin_changes_another_admins_account(self):
-        make_person("boss@example.org", is_staff=True)
+        boss = make_person("boss@example.org", is_staff=True)
         row = make_row("boss@example.org")
 
         apply(self.actor, row, Action.MARK_UNDELIVERABLE)
 
         row.refresh_from_db()
         self.assertIsNotNone(row.suppressed_at)
+        self.assertEqual(row.suppression, "undeliverable")
+        entry = BouncedAddressAction.objects.get(action=Action.MARK_UNDELIVERABLE)
+        self.assertEqual((entry.member, entry.actor), (boss, self.actor))
 
     def test_an_ambiguous_address_is_marked_for_every_owner_but_allows_no_contact_change(self):
         first = make_person("Twin@Example.org", first="Ann")

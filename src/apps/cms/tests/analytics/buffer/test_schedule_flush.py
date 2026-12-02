@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.db import DatabaseError
 from django.test import TestCase
@@ -16,17 +16,28 @@ class ScheduleFlushTests(TestCase):
         flush_sync()
 
     def test_schedule_cancels_existing_timer(self):
-        sentinel_timer = patch("apps.cms.services.analytics.buffer.threading.Timer").start()
-        self.addCleanup(patch.stopall)
+        # Distinct timers per call, so the test can tell the replaced timer from its replacement.
+        # Stop only this patcher: ``patch.stopall`` would also stop the test runner's virtual clock.
+        timer_patcher = patch(
+            "apps.cms.services.analytics.buffer.threading.Timer", side_effect=lambda *a, **k: MagicMock()
+        )
+        self.addCleanup(setattr, buffer_module, "_timer", buffer_module._timer)
+        timer_cls = timer_patcher.start()
+        self.addCleanup(timer_patcher.stop)
 
-        # First schedule creates a timer.
         _schedule_flush_locked()
         first_timer = buffer_module._timer
         self.assertIsNotNone(first_timer)
+        first_timer.start.assert_called_once()
 
         # Second schedule must cancel the existing timer before replacing it.
         _schedule_flush_locked()
+        second_timer = buffer_module._timer
+        self.assertIsNot(second_timer, first_timer)
+        self.assertEqual(timer_cls.call_count, 2)
         first_timer.cancel.assert_called_once()
+        second_timer.cancel.assert_not_called()
+        second_timer.start.assert_called_once()
 
 
 class FlushSyncErrorTests(TestCase):

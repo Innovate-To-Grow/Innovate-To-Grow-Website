@@ -24,6 +24,7 @@ const renderAt = (path: string) =>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/verify-phone" element={<VerifyPhonePage />} />
+        <Route path="/login" element={<h1>Sign in</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -92,6 +93,7 @@ describe('VerifyPhonePage', () => {
   it('redirects to /login when the phone param is not a valid US number', () => {
     renderAt('/verify-phone?phone=123');
     expect(screen.queryByRole('button', {name: 'Verify'})).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'Sign in'})).toBeInTheDocument();
   });
 
   it('says what to do when no text arrives, as the code field description', () => {

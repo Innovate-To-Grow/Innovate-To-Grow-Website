@@ -5,8 +5,11 @@ and enqueues; and which message a reply quotes."""
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 
+from apps.authn.models import Member
+
 from ....models import HelpdeskSettings, TicketEvent, TicketMessage
-from ....services.outbound import replies
+from ....services.outbound import activity, replies
+from ...helpers import helpdesk_staff
 from ...helpers.service import Status, new_ticket, sending_settings
 
 Kind = TicketEvent.Kind
@@ -82,3 +85,17 @@ class ParseCcTests(TestCase):
             replies.ReplyRefused, "i2g@g.ucmerced.edu is the helpdesk's own address: it is never copied on a reply."
         ):
             replies.parse_cc("lee@example.org; I2G@g.ucmerced.edu")
+
+
+# Who a staff reply is shown as: the member's name now, their address without one, else the name it went under.
+class RepliedByTests(TestCase):
+    def test_a_member_with_a_name_is_shown_by_it(self):
+        self.assertEqual(activity.replied_by(TicketMessage(author=helpdesk_staff(), from_name="Old")), "Avery Agent")
+
+    def test_a_member_without_a_name_is_shown_as_the_member(self):
+        nameless = Member.objects.create_user(email="nameless@example.com", password="x", is_active=True)
+        self.assertEqual(activity.replied_by(TicketMessage(author=nameless, from_name="Old")), str(nameless))
+
+    def test_a_reply_whose_author_is_gone_keeps_the_name_it_was_sent_under(self):
+        self.assertEqual(activity.replied_by(TicketMessage(author=None, from_name="Sam Staff")), "Sam Staff")
+        self.assertEqual(activity.replied_by(TicketMessage(author=None, from_name="")), "a former staff member")

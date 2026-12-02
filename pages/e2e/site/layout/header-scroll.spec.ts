@@ -7,6 +7,7 @@ import {
   rowState,
   SCROLLED_Y,
   scrollTo,
+  settleFrames,
   signInAs,
   waitForPinnedRow,
 } from './headerScrollFixtures';
@@ -45,15 +46,18 @@ test('scrolling pins only the white menu row, with the round i2G logo at its fro
 test('the row condenses exactly when it pins, and lets go 8px before it unpins', async ({page}) => {
   await openPage(page, 1280);
   const pinAt = await page.evaluate(() => document.querySelector('.site-header-bar')!.getBoundingClientRect().height);
-  const condensedAt = async (y: number) => {
+  // Wait for the state the scroll should produce, then let more frames pass so a late flip still fails the test
+  // (the -8 step must hold, not merely start, condensed).
+  const expectCondensedAt = async (y: number, condensed: boolean) => {
     await scrollTo(page, y);
-    await page.waitForTimeout(150);
-    return (await rowState(page)).condensed;
+    await expect.poll(async () => (await rowState(page)).condensed).toBe(condensed);
+    await settleFrames(page);
+    expect((await rowState(page)).condensed).toBe(condensed);
   };
-  expect(await condensedAt(Math.ceil(pinAt) - 2)).toBe(false);
-  expect(await condensedAt(Math.ceil(pinAt))).toBe(true);
-  expect(await condensedAt(Math.ceil(pinAt) - 8)).toBe(true);
-  expect(await condensedAt(Math.ceil(pinAt) - 10)).toBe(false);
+  await expectCondensedAt(Math.ceil(pinAt) - 2, false);
+  await expectCondensedAt(Math.ceil(pinAt), true);
+  await expectCondensedAt(Math.ceil(pinAt) - 8, true);
+  await expectCondensedAt(Math.ceil(pinAt) - 10, false);
 });
 
 test('with reduced motion the logo and the items switch without transitions', async ({page}) => {

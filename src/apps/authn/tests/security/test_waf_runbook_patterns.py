@@ -172,6 +172,7 @@ class WafRunbookPatternTests(_WafRunbookPatternCase):
                     re.compile(pattern)
 
     def test_the_documented_paths_are_real_routes(self):
+        self.assertTrue(LISTED_PATHS)
         for path in sorted(LISTED_PATHS):
             with self.subTest(path=path):
                 resolve(path)
