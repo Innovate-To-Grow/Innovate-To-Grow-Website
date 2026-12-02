@@ -6,10 +6,8 @@ file is parsed (defusedxml), so prefixed (``<s:script>``) and entity-encoded (``
 spellings are judged exactly as a browser's XML parser sees them, whatever the file's encoding.
 """
 
-from xml.etree.ElementTree import ParseError
-
 from defusedxml.common import DefusedXmlException
-from defusedxml.ElementTree import DefusedXMLParser
+from defusedxml.ElementTree import DefusedXMLParser, ParseError
 
 SVG_NS = "http://www.w3.org/2000/svg"
 # Editor metadata that browsers build as inert generic elements (Inkscape, Illustrator, RDF/CC/DC, Sketch).
