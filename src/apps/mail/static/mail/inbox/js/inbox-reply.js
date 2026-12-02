@@ -11,14 +11,18 @@
     replyArea.setAttribute('data-inbox-reply-url', url);
     replyArea.innerHTML = LOADING_HTML;
     replyArea.style.display = 'block';
+    var token = (replyArea._i2gLoadToken = (replyArea._i2gLoadToken || 0) + 1);
+    var isCurrent = function () { return replyArea._i2gLoadToken === token; };
     return ns.getFragment(url)
       .then(function (html) {
+        if (!isCurrent()) return;
         replyArea.innerHTML = html;
         if (replyArea.scrollIntoView) replyArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
         var body = replyArea.querySelector('textarea[name="reply_body"]');
         if (body) body.focus();
       })
       .catch(function () {
+        if (!isCurrent()) return;
         replyArea.replaceChildren(ns.errorBox('Could not load the reply form.'));
       });
   };
