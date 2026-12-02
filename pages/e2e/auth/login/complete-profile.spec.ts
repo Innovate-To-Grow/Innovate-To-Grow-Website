@@ -42,11 +42,8 @@ test('profile with organization type fields', async ({page}) => {
   await page.goto('/complete-profile', {waitUntil: 'domcontentloaded'});
   await page.getByLabel('First Name').fill('Ada');
   await page.getByLabel('Last Name').fill('Lovelace');
-  // Organization type radio — select "Organization"
-  const orgRadio = page.getByLabel(/organization/i).first();
-  if (await orgRadio.isVisible()) {
-    await orgRadio.check();
-  }
+  // Organization type toggle: select "Organization" (the "Organization" label names the organization name input)
+  await page.getByRole('button', {name: 'Organization', exact: true}).click();
   await page.getByPlaceholder('Company or organization name').fill('Acme Corp');
   await page.getByPlaceholder('Your title or position').fill('Director');
   await page.getByRole('button', {name: 'Continue to Account'}).click();

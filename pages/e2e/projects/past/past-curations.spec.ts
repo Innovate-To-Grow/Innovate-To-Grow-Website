@@ -91,7 +91,8 @@ test('a curation draft outlives the tab, and a saved curation is listed on Past 
   await notice.getByRole('link', {name: 'Past Projects'}).click();
   const curations = next.getByRole('region', {name: 'My Curations'});
   await expect(curations.getByRole('link', {name: 'Water picks'})).toHaveAttribute('href', '/past-projects/share-new');
-  await expect(curations.getByText('1 project · updated Oct 19, 2026')).toBeVisible();
+  // Never edited since it was saved (updated_at == created_at), so the panel says "saved".
+  await expect(curations.getByText('1 project · saved Oct 19, 2026')).toBeVisible();
   // The saved draft is gone.
   await expect(next.locator('#past-projects-saved-results')).toHaveCount(0);
 });
