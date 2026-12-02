@@ -140,19 +140,19 @@ class SendVerificationAPITests(APITestCase):
 
     def test_pause_fails_closed(self):
         with override_settings(SEND_VERIFICATION_MODE="pause"):
-            proof = None
-            try:
-                proof = mint_send_verification(self.client, OP_LOGIN_REQUEST_CODE, {"email": self.email})
-            except AssertionError:
-                proof = {
-                    FIELD_CHALLENGE_ID: str(uuid4()),
-                    FIELD_PAYLOAD: "x",
-                    FIELD_REQUEST_ID: str(uuid4()),
-                }
+            # A paused policy issues no challenge at all, so the send below can only carry a made-up proof.
+            with self.assertRaisesMessage(AssertionError, "Challenge issuance failed: 503"):
+                mint_send_verification(self.client, OP_LOGIN_REQUEST_CODE, {"email": self.email})
+            self.assertFalse(SendVerificationChallenge.objects.exists())
+            proof = {
+                FIELD_CHALLENGE_ID: str(uuid4()),
+                FIELD_PAYLOAD: "x",
+                FIELD_REQUEST_ID: str(uuid4()),
+            }
             with patch("apps.authn.services.email.send_email.send_verification_email") as mock_send:
                 response = self.client.post(
                     "/authn/login/request-code/",
-                    {"email": self.email, **(proof or {})},
+                    {"email": self.email, **proof},
                     format="json",
                 )
             self.assertEqual(response.status_code, 503)
