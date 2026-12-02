@@ -51,9 +51,16 @@
     var memberPanel = buildPanel("member-info-panel");
     if (memberRow) memberRow.parentNode.insertBefore(memberPanel, memberRow.nextSibling);
 
+    // Only the response for the select's current value may write a panel (responses can arrive out of order,
+    // and the native and jQuery change listeners both fire for one selection).
+    var memberRequested = "";
+    var eventRequested = "";
+
     function showMemberInfo(id) {
+      memberRequested = id || "";
       if (!id) { memberPanel.style.display = "none"; return; }
       fetchJson(BASE + "member-info/" + id + "/", function (d) {
+        if (memberRequested !== id) return;
         var html = renderRows([
           ["Name", d.name],
           ["Email", (d.emails || []).join(", ")],
@@ -73,8 +80,10 @@
     if (eventRow) eventRow.parentNode.insertBefore(eventPanel, eventRow.nextSibling);
 
     function showEventInfo(id) {
+      eventRequested = id || "";
       if (!id) { eventPanel.style.display = "none"; return; }
       fetchJson(BASE + "event-info/" + id + "/", function (d) {
+        if (eventRequested !== id) return;
         var lines = [];
         var L = function (label, val) {
           if (!val) return;

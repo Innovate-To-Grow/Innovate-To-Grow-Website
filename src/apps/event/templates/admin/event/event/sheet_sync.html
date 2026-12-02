@@ -147,7 +147,7 @@
 
             <section class="sheet-sync-card" aria-labelledby="sync-timing-heading">
                 <h2 id="sync-timing-heading">Sync timing</h2>
-                <div class="sheet-sync-field">{{ form.sync_mode }}{{ form.sync_mode.errors }}</div>
+                <div class="sheet-sync-field" role="radiogroup" aria-labelledby="sync-timing-heading">{{ form.sync_mode }}{{ form.sync_mode.errors }}</div>
                 <p class="sheet-sync-hint" data-timing-hint="automatic">Wait 15 seconds after a change, with a maximum delay of 60 seconds while edits continue.</p>
                 <div class="sheet-sync-field sheet-sync-interval" data-interval-settings><label for="{{ form.interval_minutes.id_for_label }}">{{ form.interval_minutes.label }}</label>{{ form.interval_minutes }}{{ form.interval_minutes.errors }}<p>Changes are collected until the next interval. Additional edits do not push that time back.</p></div>
                 <p class="sheet-sync-hint" data-timing-hint="manual">Changes stay pending until you choose Sync now.</p>

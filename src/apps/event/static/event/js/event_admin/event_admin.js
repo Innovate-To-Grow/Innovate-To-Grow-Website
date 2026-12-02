@@ -79,20 +79,28 @@
       durationDays = Math.round((initialEnd - initialStart) / millisecondsPerDay);
     }
     var endDateManuallyEdited = false;
+    // The value this script last wrote. Django's calendar picker sets the end date without firing any event,
+    // so an end value that differs from it was picked by the user and must not be overwritten.
+    var lastWrittenEnd = endInput.value;
 
     function markEndDateManuallyEdited() {
       endDateManuallyEdited = true;
     }
 
     function syncEndDate() {
+      if (endInput.value !== lastWrittenEnd) endDateManuallyEdited = true;
       if (endDateManuallyEdited) return;
       var start = parseDateOnly(startInput.value);
-      endInput.value = start === null ? "" : formatDateOnly(start + durationDays * millisecondsPerDay);
+      lastWrittenEnd = start === null ? "" : formatDateOnly(start + durationDays * millisecondsPerDay);
+      endInput.value = lastWrittenEnd;
     }
 
     endInput.addEventListener("input", markEndDateManuallyEdited);
     startInput.addEventListener("input", syncEndDate);
     startInput.addEventListener("change", syncEndDate);
+    // The calendar picker sets the start value and focuses the field without an event.
+    startInput.addEventListener("focus", syncEndDate);
+    startInput.addEventListener("blur", syncEndDate);
     if (initialStart !== null && initialEnd === null) syncEndDate();
   }
 

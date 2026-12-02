@@ -2,6 +2,7 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect
 from django.urls import path, reverse
 from unfold.decorators import action
@@ -75,6 +76,9 @@ class ScheduleSheetPullMixin:
         # Custom URL: re-check the ModelAdmin's permission hook before a schedule sync.
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to sync the schedule.")
+        if request.method != "POST":
+            # The sync rebuilds the schedule: a GET (link, prefetch, cross-site navigation) must not run it.
+            return HttpResponseNotAllowed(["POST"])
         changelist_url = reverse("admin:event_currentprojectschedule_changelist")
         config = self._overview_schedule()
         if not config:

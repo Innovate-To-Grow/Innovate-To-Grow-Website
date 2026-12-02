@@ -98,8 +98,9 @@ class RegistrationSheetSyncForm(forms.Form):
                 widget=forms.TextInput(attrs={"placeholder": "Automatic", "list": "sheet-column-options"}),
             )
         for field in self.fields.values():
-            field.widget.attrs.setdefault("class", "sheet-sync-input")
-            field.widget.attrs.setdefault("aria-label", field.label)
+            attrs = field.widget.attrs
+            attrs.setdefault("class", "sheet-sync-input")
+            attrs.update({} if isinstance(field.widget, forms.RadioSelect) else {"aria-label": field.label})
 
     @property
     def field_rows(self):
@@ -140,8 +141,7 @@ class RegistrationSheetSyncForm(forms.Form):
                 cleaned["worksheet_id"] = int(gid)
         settings = self.existing_field_settings.copy()
         mappings = {}
-        used_columns = {}
-        enabled_labels = {}
+        used_columns, enabled_labels = {}, {}
         for index, field in enumerate(self.schema):
             key = field["key"]
             enabled = cleaned.get(f"field_{index}_enabled", False)
