@@ -5,6 +5,7 @@ import uuid
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin import helpers
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseBase, HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -175,6 +176,18 @@ class ConfirmActionMixin(ConfirmationBaseMixin):
             request.session.pop(self._session_action_key(), None)
             return HttpResponseRedirect(self._changelist_url())
 
+        # Claim the pending action before running it: the shared-cache add() lets exactly one of two concurrent
+        # submits through (the session alone cannot, both read it before either saves), and the session slot is
+        # dropped now so a later submit finds nothing.
+        session_key = self._session_action_key()
+        token = pending.get("token")
+        if token and not cache.add(f"{session_key}:claim:{token}", 1, timeout=300):
+            messages.warning(request, "This action was already submitted and is running or finished.")
+            return HttpResponseRedirect(self._changelist_url())
+        request.session.pop(session_key, None)
+        if hasattr(request.session, "save"):
+            request.session.save()
+
         func = actions[action_name][0]
         queryset_pks = pending.get("queryset_pks")
         if queryset_pks is None:
@@ -191,8 +204,6 @@ class ConfirmActionMixin(ConfirmationBaseMixin):
             response = func(self, request, queryset)
         finally:
             request.POST = original_post
-
-        request.session.pop(self._session_action_key(), None)
 
         if isinstance(response, HttpResponseBase):
             return response
