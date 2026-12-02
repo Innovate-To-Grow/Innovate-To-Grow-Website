@@ -154,6 +154,8 @@ Customizable HTML content for the site footer. Loaded as part of the layout API 
 
 `CMSAsset` stores uploaded files (images, PDFs) for use in CMS blocks. In production, files are stored on S3; locally, they use the filesystem.
 
+SVG uploads are parsed and rejected (never cleaned) when they hold anything that could run script once the file is opened on the media origin: `<script>`, `<foreignObject>` and similar elements in any namespace spelling, XHTML or other non-SVG elements (Inkscape, Illustrator, RDF/CC/DC editor metadata is allowed), `on*` event handlers, `javascript:`/`vbscript:` URLs, `data:` URLs other than embedded PNG/JPEG/GIF/WebP images, animated `href`s, `xml-stylesheet` instructions and DTD entity or attribute declarations. Re-export such a file as plain SVG, or upload a PNG.
+
 CKEditor 5 handles inline rich text uploads within block content, with uploads restricted to staff users.
 
 ## Related pages

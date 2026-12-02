@@ -2,13 +2,13 @@
 
 import io
 import os
-import re
 import zipfile
 
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
+from apps.cms.services.sanitization.svg_assets import find_svg_hazard
 from apps.core.models import ProjectControlModel
 
 IMAGE_ASSET_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
@@ -23,7 +23,6 @@ _OFFICE_OOXML_ROOTS = {
     "pptx": "ppt/",
 }
 _OLE_COMPOUND_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
-_SVG_EVENT_HANDLER_RE = re.compile(rb"(?<![a-zA-Z0-9_-])on[a-z0-9_-]+\s*=", re.IGNORECASE)
 
 
 def _asset_extension(file):
@@ -91,16 +90,9 @@ def validate_asset_file_type(file):
 
 
 def _validate_svg_asset(file):
-    content = _read_file(file)
-    stripped = content.lstrip()
-    if stripped.startswith(b"\xef\xbb\xbf"):
-        stripped = stripped[3:].lstrip()
-    if not stripped.startswith((b"<?xml", b"<svg")) and b"<svg" not in stripped[:512].lower():
-        raise ValidationError("SVG file content is invalid.")
-
-    lowered = content.lower()
-    if b"<script" in lowered or b"javascript:" in lowered or _SVG_EVENT_HANDLER_RE.search(content):
-        raise ValidationError("SVG contains scripts or inline event handlers and was rejected as unsafe.")
+    problem = find_svg_hazard(_read_file(file))
+    if problem:
+        raise ValidationError(problem)
 
 
 def _validate_ooxml_asset(file, ext):
