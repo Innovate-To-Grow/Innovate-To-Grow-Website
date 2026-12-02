@@ -134,7 +134,8 @@ def _deliver_ticket(delivery: _TicketDelivery, *, before_token_mutation) -> None
 
     with transaction.atomic():
         if delivery.issued_login_link is not None:
-            revoke_login_links(registration.login_tokens.exclude(pk=delivery.issued_login_link.pk))
+            # Only links issued before this one: a concurrent newer send's link must stay valid.
+            revoke_login_links(registration.login_tokens.filter(pk__lt=delivery.issued_login_link.pk))
         registration.ticket_email_sent_at = timezone.now()
         registration.ticket_email_error = ""
         registration.save(update_fields=["ticket_email_sent_at", "ticket_email_error"])
