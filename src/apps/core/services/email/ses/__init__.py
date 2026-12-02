@@ -58,7 +58,12 @@ class SESProvider:
         return {"pace_cost": recipients, "budget_cost": recipients, "message_cost": 1}
 
     def send(self, message: EmailMessage, *, before_provider_call=None) -> DeliveryResult:
-        mime = build_mime_message(message, from_email=self.from_email, from_name=self.from_name)
+        try:
+            raw_message = transport_bytes(
+                build_mime_message(message, from_email=self.from_email, from_name=self.from_name)
+            )
+        except (ValueError, UnicodeError) as exc:
+            raise PermanentEmailDeliveryError("The email could not be composed for AWS SES.") from exc
         try:
             credentials = resolve_aws_credentials("ses")
             client_options = {
@@ -73,7 +78,7 @@ class SESProvider:
             kwargs = {
                 "Source": self.from_email,
                 "Destinations": list(message.envelope_recipients),
-                "RawMessage": {"Data": transport_bytes(mime)},
+                "RawMessage": {"Data": raw_message},
             }
             if self.configuration_set:
                 kwargs["ConfigurationSetName"] = self.configuration_set
