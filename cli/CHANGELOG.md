@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- After `configure set base_url <other>`, commands no longer keep going to the host the
+  cached token was minted for until it expires: a token is reused only for the
+  base URL the profile resolves to now, else the CLI logs in to the new host.
 - A request that gets no answer (connection refused or reset, DNS failure, timeout) is
   reported in one line naming the host, and exits 1. It used to end in Typer's
   traceback, whose variables printed the request headers, bearer token

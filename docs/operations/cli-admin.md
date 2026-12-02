@@ -66,6 +66,7 @@ i2g-admin configure                                       # back-compat: persist
 
 - For safety, the base URL **must be `https`** — `http` is only allowed for loopback hosts (`127.0.0.1` / `localhost` / `::1`), so a bearer token is never sent in cleartext to a remote host.
 - Credentials are cached at `${XDG_CONFIG_HOME:-~/.config}/i2g-admin/credentials.json` with `0600` permissions (directory `0700`), holding `{base_url, access_token, expires_at}`.
+- A cached token is used only while its `base_url` matches the URL the profile resolves to. After `configure set base_url <other>`, the next command opens the browser login for the new host instead of sending the old host's token anywhere.
 
 ### Profiles
 
