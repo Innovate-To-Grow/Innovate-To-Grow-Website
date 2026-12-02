@@ -13,7 +13,6 @@ export * from './auth';
 export * from './factories';
 export * from './factoriesProjects';
 export * from './factoriesContent';
-export * from './factoriesSchedule';
 // `page.route` installers, by area (each stubs one flow's endpoints), in e2e/mocks/.
 export * from '../mocks/authFlows';
 export * from '../mocks/passwordFlows';
