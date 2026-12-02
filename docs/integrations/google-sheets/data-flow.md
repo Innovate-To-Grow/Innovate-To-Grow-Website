@@ -213,11 +213,12 @@ browser** using a hardcoded API key; the key now lives only in the backend servi
 1. An admin clicks **Pull Past Projects** in Django admin (Projects → Past Projects Sheet), or
    `python manage.py sync_past_projects` runs on a schedule.
 2. `fetch_past_project_records()` reads the configured worksheet (by **name**) from the configured spreadsheet.
-3. Each row's `Year-Semester` cell is parsed by `resolve_project_row` into a `Semester` FK (auto-creating and
-   publishing the semester); the other columns are mapped by header text to `Project` fields. Text cells other
-   than Class and Team# (the sync key) have their whitespace tidied the same way as the schedule sync's.
-4. Rows with an unparseable/empty `Year-Semester`, an out-of-range season, a blank title, or a duplicate
-   `(semester, class_code, team_number)` are skipped and counted.
+3. Each row's columns are mapped by header text to `Project` fields. Text cells other than Class and Team# (the
+   sync key) have their whitespace tidied the same way as the schedule sync's.
+4. Rows with an unparseable/empty `Year-Semester`, a season other than 1 (Spring) or 2 (Fall), or a blank title
+   are skipped and counted before anything is written, so a skipped row creates and publishes no semester. For
+   every other row, `resolve_project_row` turns `Year-Semester` into a `Semester` FK (auto-creating and publishing
+   the semester). A duplicate `(semester, class_code, team_number)` is skipped and counted too.
 5. In one transaction, **all `Project` rows with `source="sheet"` are deleted and recreated** from the sheet —
    a full replace. Rows with `source="manual"` (CSV-imported or hand-entered in admin) are **never touched**.
 6. The `projects:past-all` cache is cleared (explicitly, since `bulk_create` does not fire `post_save`), and a

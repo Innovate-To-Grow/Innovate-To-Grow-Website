@@ -12,8 +12,10 @@ Tests monkeypatch these symbols on ``i2g_admin.core.runtime`` (e.g. ``runtime._c
 import json
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 import click
+import requests
 import typer
 
 from .. import auth, config  # noqa: F401  (auth/config re-exported for command modules + tests)
@@ -21,6 +23,7 @@ from ..client import ApiClient
 from ..output import emit
 from .context import Context, build_client
 from .errors import CliError
+from .network import network_error
 
 
 def _current_context() -> Context | None:
@@ -61,10 +64,18 @@ def _execute(action, *, as_json: bool = False) -> None:
                 query=(context.query if context else None),
             )
     except CliError as exc:
-        typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        if context and context.debug:
-            typer.secho(repr(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1) from exc
+        _fail(str(exc), repr(exc), context, exc)
+    except requests.RequestException as exc:
+        # No HTTP answer (refused, reset, DNS, timeout): one line, never a traceback (core/network.py).
+        error = network_error(exc)
+        _fail(str(error), error.detail, context, exc)
+
+
+def _fail(message: str, detail: str, context: Context | None, cause: Exception) -> NoReturn:
+    typer.secho(message, fg=typer.colors.RED, err=True)
+    if context and context.debug:
+        typer.secho(detail, fg=typer.colors.RED, err=True)
+    raise typer.Exit(code=1) from cause
 
 
 def _load_data(value: str):

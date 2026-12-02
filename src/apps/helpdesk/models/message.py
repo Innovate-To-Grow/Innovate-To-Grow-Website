@@ -11,7 +11,7 @@ Attachments are stored in the database too (``content``), except blocked file ty
 anything of a message cut off at the read limit, which keep only their metadata and the reason.
 """
 
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 
 from django.conf import settings
@@ -20,6 +20,28 @@ from django.db import models
 from apps.core.models import ProjectControlModel
 
 from .ticket import Ticket
+
+# A time zone's offset is under a day, so a time at least a day inside the calendar converts to every zone.
+_EARLIEST = datetime.min.replace(tzinfo=UTC) + timedelta(days=1)
+_LATEST = datetime.max.replace(tzinfo=UTC) - timedelta(days=1)
+
+
+def representable_time(value: datetime | None) -> datetime | None:
+    """``value`` (a naive one read as UTC) when every time zone can show it, else None.
+
+    A sender's Date header can name an instant past the end of the calendar: 'Fri, 31 Dec 9999 23:59:59 -1400' is in
+    year 10000 in UTC. Showing it in the site's time zone raises OverflowError, and PostgreSQL stores it but it can
+    never be read back (the row then breaks every page that loads it), so such a date is dropped and the header text
+    is shown as written instead.
+    """
+    if value is None:
+        return None
+    aware = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    try:
+        instant = aware.astimezone(UTC)
+    except OverflowError:
+        return None
+    return aware if _EARLIEST <= instant <= _LATEST else None
 
 
 class TicketMessage(ProjectControlModel):
@@ -113,7 +135,7 @@ class TicketMessage(ProjectControlModel):
                 sent = parsedate_to_datetime(str(item.get("date") or "")) if item.get("date") else None
             except (TypeError, ValueError, IndexError, OverflowError):
                 sent = None
-            shown.append({**item, "sent": sent.replace(tzinfo=sent.tzinfo or UTC) if sent else None})
+            shown.append({**item, "sent": representable_time(sent)})
         return shown
 
     @property

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.core.utils.text import collapse_whitespace, normalize_paragraphs
-from apps.projects.services.sheet_sync.hooks import resolve_project_row
+from apps.projects.services.sheet_sync.hooks import YEAR_SEMESTER_RE, resolve_project_row
 
 from .shared import PastProjectSyncStats
 
@@ -59,10 +59,12 @@ def _importable_row(raw: dict[str, Any]) -> dict[str, Any] | None:
     for field, normalize in _TEXT_NORMALIZERS.items():
         mapped[field] = normalize(mapped[field])
     mapped["Year-Semester"] = str(row.get("Year-Semester", "")).strip()
-    resolved = resolve_project_row(mapped, sheet_link=None)
-    if resolved is None or resolved["semester"].season not in _VALID_SEASONS or not resolved.get("project_title"):
+    # Check the row before resolve_project_row, which creates and publishes its semester: a skipped row must leave
+    # no semester behind (nor one outside the Season choices, such as "2025-3 Summer").
+    match = YEAR_SEMESTER_RE.match(mapped["Year-Semester"])
+    if match is None or int(match.group(2)) not in _VALID_SEASONS or not mapped["project_title"]:
         return None
-    return resolved
+    return resolve_project_row(mapped, sheet_link=None)
 
 
 def _parse_records(records, stats: PastProjectSyncStats):

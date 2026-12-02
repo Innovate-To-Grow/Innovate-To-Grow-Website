@@ -36,6 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- After `configure set base_url <other>`, commands no longer keep going to the host the
+  cached token was minted for until it expires: a token is reused only for the
+  base URL the profile resolves to now, else the CLI logs in to the new host.
+- A request that gets no answer (connection refused or reset, DNS failure, timeout) is
+  reported in one line naming the host, and exits 1. It used to end in Typer's
+  traceback, whose variables printed the request headers, bearer token
+  included; tracebacks no longer show variables at all.
 - The CLI no longer imports `.env` from its current working directory and only
   accepts its two `I2G_ADMIN_*` keys from the package-owned development file.
 - OAuth and API sessions ignore ambient proxy/netrc environment configuration,

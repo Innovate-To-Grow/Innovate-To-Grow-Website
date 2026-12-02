@@ -88,6 +88,10 @@ class PastProjectsSheetConfigAdmin(BaseModelAdmin):
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to sync past projects.")
         changelist_url = reverse("admin:projects_pastprojectssheetconfig_changelist")
+        # Only the page's POST form (CSRF-checked by admin_view) syncs: a GET, such as a link followed from another
+        # site with the admin's session cookie, must not rewrite the sheet projects.
+        if request.method != "POST":
+            return redirect(changelist_url)
         config = PastProjectsSheetConfig.load()
         if not config:
             messages.error(request, "No configuration found. Add one first.")

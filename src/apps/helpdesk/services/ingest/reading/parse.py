@@ -16,6 +16,7 @@ database.
 from apps.core.services.email.inbound.classification import headers as mime
 from apps.core.services.email.telemetry import text
 
+from ....models.message import representable_time
 from .message import ParsedMessage
 from .mime import _Walker
 from .tree import parse_mime
@@ -48,4 +49,12 @@ def _read_envelope(parsed: ParsedMessage, headers: dict) -> None:
     parsed.in_reply_to = text.message_id(mime.first(headers, "in-reply-to"))
     parsed.references = mime.message_ids(mime.joined(headers, "references"))
     parsed.date_header = text.clean(mime.first(headers, "date"), 64)
-    parsed.sent_at = mime.date(mime.first(headers, "date"))
+    parsed.sent_at = _sent_at(mime.first(headers, "date"))
+
+
+def _sent_at(value: str):
+    """The Date header as a time, or None when it is not one every time zone can show (``representable_time``)."""
+    try:
+        return representable_time(mime.date(value))
+    except OverflowError:  # a year too long for the calendar ("31 Dec 99999999999999999999")
+        return None

@@ -1,5 +1,6 @@
 import json
 
+from django.core.exceptions import FieldError
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import DataError
 from rest_framework import status
@@ -19,12 +20,12 @@ from apps.core.services.db_tools.safe_orm.constants import MAX_ROWS
 from ..auth.throttles import CliReadThrottle, CliWriteThrottle
 from ..services.audit import write_audit
 from ..services.crud import cli_create, cli_delete, cli_update
+from ..services.listing import TRUE_VALUES, ordered, parse_filters
 from ..services.resolve import cli_get_object, resolve_cli_model
 from .base import AdminAPIView
 from .helpers import client_ip
 
 EXPECTED_SNAPSHOT_HEADER = "HTTP_X_EXPECTED_SNAPSHOT"
-TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 
 
 def _int_param(params, name, default):
@@ -82,13 +83,7 @@ class RecordCollectionView(AdminAPIView):
         selected = request.query_params.getlist("field")
         selected_fields = validate_selected_fields(selected, safe_names) if selected else sorted(safe_names)
 
-        filters = {}
-        for raw in request.query_params.getlist("filter"):
-            if "=" not in raw:
-                raise ActionRequestError("filter must be in 'key=value' form.")
-            key, value = raw.split("=", 1)
-            validate_query_key(key, safe_names)
-            filters[key] = value
+        filters = parse_filters(request.query_params.getlist("filter"), safe_names)
 
         orderings = request.query_params.getlist("order")
         for key in orderings:
@@ -106,8 +101,7 @@ class RecordCollectionView(AdminAPIView):
             if count_only:
                 # ?count=1 — return only the count, never fetch/serialize rows.
                 return Response({"model": model._meta.label, "count": qs.count()})
-            if orderings:
-                qs = qs.order_by(*orderings)
+            qs = ordered(qs, orderings)
             rows = [json_safe(row) for row in qs.values(*selected_fields)[offset : offset + limit]]
             if offset == 0 and len(rows) < limit:
                 # First page returned fewer rows than the limit -> the queryset is
@@ -116,9 +110,10 @@ class RecordCollectionView(AdminAPIView):
                 count = len(rows)
             else:
                 count = qs.count()
-        except (ValueError, TypeError, DjangoValidationError, DataError) as exc:
-            # Field/lookup KEYS are validated above; a bad filter/order VALUE
-            # (e.g. year__gt=abc) only fails at query execution — map it to 400.
+        except (ValueError, TypeError, DjangoValidationError, DataError, FieldError) as exc:
+            # Field/lookup KEYS are validated above; a bad filter/order VALUE (e.g. year__gt=abc), or a lookup the
+            # field does not support (team_name__year, an ordering by team_name__icontains), fails only when the
+            # query is built or run — map it to 400.
             raise ActionRequestError(f"Invalid filter or ordering value: {exc}") from exc
         return Response(
             {
