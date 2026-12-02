@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {hydrateProjectGridRowsSettled, needsProjectGridHydration} from '@/features/projects/api';
 import {createProjectGridRowMatcher, type ProjectGridRow} from '../../grid/contracts/projectGrid';
 import {describeSaveResult} from '../utils/saveResults';
+import {getShareErrorMessage} from '../utils/shareHelpers';
 import type {SearchTableSaveHelpers, SearchTableSaveResult} from '../../search/state/types';
 
 // The share API refuses more rows than this (PastProjectShareSerializer.validate_rows).
@@ -86,11 +87,15 @@ export function useAddToShare({currentRows, isAlreadyShared, onAddRows, onMessag
           {added: 'added.', already: 'in this curation', place: 'in this curation', retryLabel: 'Add to Curation'},
         );
         return {...result, retainedIndexes: failedIndexes.map((index) => toAdd[index])};
-      } catch {
+      } catch (error) {
         // Keep the user's selection so they can retry without re-checking rows.
         return {
           tone: 'error',
-          message: 'Unable to add selected projects. They are still selected, so you can try again.',
+          // The API's own reason when it gives one (row cap, unpublished projects): retrying would not help.
+          message: getShareErrorMessage(
+            error,
+            'Unable to add selected projects. They are still selected, so you can try again.',
+          ),
         };
       } finally {
         saveControllers.current.delete(controller);

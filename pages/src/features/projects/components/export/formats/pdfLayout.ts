@@ -42,6 +42,7 @@ const FIELD_FONT = 9;
 const FIELD_LINE = FIELD_FONT * 0.5;
 const LABEL_GAP = 1.5;
 const BLOCK_PADDING = 3;
+const TITLE_LINE_HEIGHT = 4.5;
 const TITLE_BAR_HEIGHT = 9;
 
 /** The document being written and where the next line goes. */
@@ -164,17 +165,24 @@ const drawField = (page: PdfPage, field: {label: string; value: string}, tinted:
 
 export const drawProjectBlock = (page: PdfPage, row: ProjectGridRow, index: number) => {
   const {pdf} = page;
-  // Title bar.
-  ensureSpace(page, TITLE_BAR_HEIGHT + FIELD_LINE * 2);
+  // Title bar: grows with the wrapped title so a long title is never cut.
+  pdf.setFont(page.typeface.family, 'bold');
+  pdf.setFontSize(10);
+  const titleText = `Project ${index + 1}: ${showValue(page, row.project_title) || 'N/A'}`;
+  const titleWidth = page.contentWidth - BLOCK_PADDING * 2;
+  const titleLines = pdf.splitTextToSize(titleText, titleWidth) as string[];
+  const barHeight = TITLE_BAR_HEIGHT + (titleLines.length - 1) * TITLE_LINE_HEIGHT;
+  ensureSpace(page, barHeight + FIELD_LINE * 2);
   pdf.setFillColor(BRAND_BLUE_RGB[0], BRAND_BLUE_RGB[1], BRAND_BLUE_RGB[2]);
-  pdf.rect(MARGIN, page.cursorY, page.contentWidth, TITLE_BAR_HEIGHT, 'F');
+  pdf.rect(MARGIN, page.cursorY, page.contentWidth, barHeight, 'F');
+  // ensureSpace may have drawn a page header (8pt, its own font): restore the title style.
   pdf.setFont(page.typeface.family, 'bold');
   pdf.setFontSize(10);
   pdf.setTextColor(255, 255, 255);
-  const titleText = `Project ${index + 1}: ${showValue(page, row.project_title) || 'N/A'}`;
-  const titleWidth = page.contentWidth - BLOCK_PADDING * 2;
-  pdf.text((pdf.splitTextToSize(titleText, titleWidth) as string[])[0], MARGIN + BLOCK_PADDING, page.cursorY + 6);
-  page.cursorY += TITLE_BAR_HEIGHT;
+  titleLines.forEach((titleLine, lineIndex) => {
+    pdf.text(titleLine, MARGIN + BLOCK_PADDING, page.cursorY + 6 + lineIndex * TITLE_LINE_HEIGHT);
+  });
+  page.cursorY += barHeight;
 
   for (const field of detailFieldsFor(row, (value) => showValue(page, value))) {
     drawField(page, field, index % 2 === 1);

@@ -76,7 +76,21 @@ export function useWidgetHandover({rows, loading, addRows, reportDraftChange, re
                 return;
             }
             Promise.resolve(addRows(found, {tableId: HANDOVER_SOURCE_ID, reportProgress: () => {}})).then(
-                (result) => reportDraftChange(`From the ${copy.widgetName}: ${result.message} ${missingNote}`.trim()),
+                (result) => {
+                    // Nothing is left selected for a handover, so the search-table "still selected" wording
+                    // would mislead; failed rows are reported separately with how to retry.
+                    const failed = result.retainedIndexes?.length ?? 0;
+                    if (failed) {
+                        reportElsewhere(
+                            `${failed === 1 ? '1 project' : `${failed} projects`} from the ${copy.widgetName} ` +
+                                `could not be loaded. Go back to the ${copy.widgetName} and continue again to retry.`,
+                        );
+                    }
+                    if (failed < found.length) {
+                        const added = result.message.replace(/[^.]*still selected\. Click [^.]*to try again\./, '').trim();
+                        reportDraftChange(`From the ${copy.widgetName}: ${added} ${missingNote}`.trim());
+                    }
+                },
                 () =>
                     reportElsewhere(`The projects from the ${copy.widgetName} could not be added to the curation draft.`),
             );

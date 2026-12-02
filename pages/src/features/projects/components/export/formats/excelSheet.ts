@@ -14,6 +14,7 @@ import {
     type ProjectGridRow,
 } from '../support/exportTypes';
 import {parseRichTextRuns, runsToPlainText, type StyledRun} from '../richText/exportRichText';
+import {fitRunsToExcelCell} from '../richText/excelCellLimit';
 
 // Per-column widths (last entry = Student Names). Abstract is wide and wraps to multiple lines.
 export const COLUMN_WIDTHS = [16, 12, 10, 24, 34, 28, 18, 60, 30];
@@ -130,7 +131,7 @@ const addMergedTextRow = (worksheet: Worksheet, text: string, fill = 'FFFFFF') =
 
 // The share-level note is rich text; render it into the merged cell preserving emphasis.
 export const addNoteSection = (worksheet: Worksheet, noteHtml: string) => {
-  const noteRuns = parseRichTextRuns(noteHtml);
+  const noteRuns = fitRunsToExcelCell(parseRichTextRuns(noteHtml));
   if (!noteRuns.length) {
     return;
   }
