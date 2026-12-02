@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action, display
 from unfold.widgets import UnfoldAdminFileFieldWidget, UnfoldAdminTextareaWidget
 
+from apps.core.admin.confirmation.post_only import post_only_action
 from apps.core.models import GoogleCredentialConfig
 
 from ...common.base import BaseModelAdmin
@@ -88,6 +89,11 @@ class GoogleCredentialConfigAdmin(BaseModelAdmin):
         return obj.client_email or "—"
 
     @action(description="Activate this config", url_path="activate", icon="check_circle")
+    @post_only_action(
+        title="Activate this config",
+        message="Make this the active Google credential config? The currently active one is deactivated.",
+        button="Activate",
+    )
     def activate_this_config(self, request, object_id):
         obj = GoogleCredentialConfig.objects.get(pk=object_id)
         obj.is_active = True

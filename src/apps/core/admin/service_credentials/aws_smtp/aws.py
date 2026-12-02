@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action, display
 
+from apps.core.admin.confirmation.post_only import post_only_action
 from apps.core.models import AWSCredentialConfig
 from apps.core.services.aws.credentials import resolve_aws_credentials
 
@@ -83,6 +84,11 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
         return "—"
 
     @action(description="Activate this config", url_path="activate", icon="check_circle")
+    @post_only_action(
+        title="Activate this config",
+        message="Make this the active AWS credential config? The currently active one is deactivated.",
+        button="Activate",
+    )
     def activate_this_config(self, request, object_id):
         obj = AWSCredentialConfig.objects.get(pk=object_id)
         obj.is_active = True
@@ -96,6 +102,11 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
         _clear_usage_dashboard_cache()
 
     @action(description="Test Bedrock API", url_path="test-bedrock", icon="science")
+    @post_only_action(
+        title="Test Bedrock API",
+        message="Sends one minimal, billable Converse request to Bedrock with this config.",
+        button="Run test",
+    )
     def test_bedrock_api(self, request, object_id):
         """Send a minimal Converse call to verify credentials + model work."""
         import boto3

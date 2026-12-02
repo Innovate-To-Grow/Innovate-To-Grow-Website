@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action, display
 from unfold.widgets import UnfoldAdminPasswordToggleWidget
 
+from apps.core.admin.confirmation.post_only import post_only_action
 from apps.core.models import GmailAccessAccount
 
 from ...common.base import BaseModelAdmin
@@ -76,6 +77,11 @@ class GmailAccessAccountAdmin(BaseModelAdmin):
         return "Inactive", "danger"
 
     @action(description="Activate this config", url_path="activate", icon="check_circle")
+    @post_only_action(
+        title="Activate this config",
+        message="Make this the active Gmail access account? The currently active one is deactivated.",
+        button="Activate",
+    )
     def activate_this_config(self, request, object_id):
         obj = GmailAccessAccount.objects.get(pk=object_id)
         obj.is_active = True
