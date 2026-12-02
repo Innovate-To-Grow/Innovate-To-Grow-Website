@@ -77,6 +77,16 @@ def hit(bucket: str, period: int, now: float, *, keep: int | None = None) -> int
         return 0
 
 
+def unhit(name: str) -> None:
+    """Take back one count from the window counter ``name`` (``window_key``); nothing when it is gone already."""
+    try:
+        _cache().decr(name)
+    except ValueError:
+        pass  # expired or culled: there is nothing left to give back
+    except Exception:
+        logger.warning("request_limits.store_unavailable", exc_info=True)
+
+
 def get(name: str):
     try:
         return _cache().get(name)

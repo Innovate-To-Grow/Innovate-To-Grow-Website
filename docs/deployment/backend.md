@@ -193,6 +193,8 @@ is not affected.
 
 PostgreSQL with SSL required. Connection parameters are injected via environment variables. Persistent Django connections default to off in production (`DB_CONN_MAX_AGE=0`) to keep the `db.t4g.micro` connection count below its ceiling.
 
+The background worker (`run_background_worker`) has no request cycle, so it applies these settings itself: at the start of every cycle, and after a step fails, it closes a connection that is broken or older than `DB_CONN_MAX_AGE` (as Django does around each web request), and the next query reconnects. A database failover, reboot or maintenance upgrade therefore costs the worker at most one failed cycle; it no longer stops delivering jobs until the task is restarted.
+
 ## Static and media files
 
 Served from S3 via `django-storages`:

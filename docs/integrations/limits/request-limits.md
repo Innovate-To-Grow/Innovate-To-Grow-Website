@@ -111,7 +111,11 @@ them on the policy, never raise them; a deployment that lowers one applies to ex
 Each web process measures its own signals in 15-second windows (`controller` in `runtime.py`): p95 response time,
 the 5xx share (both once a window has 20 requests, over P0–P2 scopes only, without `legacy-proxy`: AI, exports and
 full lists are slow by nature and the archive's errors are not this site's load), the mean share of its concurrency
-slots in use, and requests refused for lack of a slot. The first request to finish after a window ends assesses it
+slots in use, and requests refused for lack of a slot. A **503 is not counted as a server error**: the app answers it
+on purpose (an endpoint that is not configured, such as the SES webhook without a topic; a code the delivery rate
+holds back; a provider that is down), and uvicorn's own overload 503 never reaches Django, so it says nothing about
+this site's load. Every other 5xx (an unhandled exception, a failing upstream) counts. The first request to finish
+after a window ends assesses it
 (`apps/core/services/request_limits/runtime/smart.py`; no background worker):
 
 - **Overload** (any of: slots ≥ 75 % in use, a slot refusal, 5xx ≥ 5 %, p95 ≥ 1,500 ms): every sheddable scope of

@@ -89,6 +89,13 @@ def _window(scope: str, bucket: str, now: float):
     return rate, store.window_key(f"fail|{scope}|{bucket}", rate.period, now)
 
 
+def _allowed(rate, now: float) -> int:
+    if not settings.REQUEST_RATE_LIMITS_ENABLED:
+        return rate.requests
+    # Per-process counters (no shared store): each process allows its share, so the site-wide total holds.
+    return max(1, math.ceil(rate.requests / live_processes(now)))
+
+
 def failure_lockout(scope: str, bucket: str = "*") -> int | None:
     """Seconds until ``bucket`` may try again when it has used up the per-view limit ``scope``'s failures in the
     current window (fixed windows in the counter store), else None."""
@@ -96,14 +103,42 @@ def failure_lockout(scope: str, bucket: str = "*") -> int | None:
     rate, name = _window(scope, bucket, now)
     if rate is None:
         return None
-    allowed = rate.requests
-    if settings.REQUEST_RATE_LIMITS_ENABLED:
-        # Per-process counters (no shared store): each process allows its share, so the site-wide total holds.
-        allowed = max(1, math.ceil(allowed / live_processes(now)))
     failures = store.get(name)
-    if isinstance(failures, int) and failures >= allowed:
+    if isinstance(failures, int) and failures >= _allowed(rate, now):
         return store.window_reset(rate.period, now)
     return None
+
+
+@dataclass
+class Attempt:
+    """One attempt at a check limited by its failures, counted before the check runs (``reserve_attempt``)."""
+
+    counter: str | None = None
+    # Seconds until the bucket may try again when this attempt is over the limit (it must then be refused), else None.
+    retry_after: int | None = None
+
+    def succeeded(self) -> None:
+        """A successful attempt is no failure: give its count back."""
+        if self.counter is not None and self.retry_after is None:
+            store.unhit(self.counter)
+            self.counter = None
+
+
+def reserve_attempt(scope: str, bucket: str = "*") -> Attempt:
+    """Count one attempt of ``bucket`` against the per-view limit ``scope``'s failures before it is checked.
+
+    The count is one atomic increment, so concurrent attempts cannot all pass a limit read before any of them was
+    counted (a slow check, such as a password hash, would otherwise let a burst through at once). Call
+    ``Attempt.succeeded`` when the check passes; a failed one stays counted.
+    """
+    now = context.clock()
+    rate, name = _window(scope, bucket, now)
+    if rate is None:
+        return Attempt()
+    attempt = Attempt(counter=name)
+    if store.hit(f"fail|{scope}|{bucket}", rate.period, now) > _allowed(rate, now):
+        attempt.retry_after = store.window_reset(rate.period, now)
+    return attempt
 
 
 def record_failure(scope: str, bucket: str = "*") -> None:

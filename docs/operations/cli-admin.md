@@ -173,7 +173,7 @@ Reachability is decided by a shared denylist (used by both this CLI and the AI a
 
 - **Create / update** run `full_clean()` before saving; invalid data returns `400`.
 - **Optimistic concurrency** — supply the `X-Expected-Snapshot` header (the JSON you previously read: a record from `records get`, a row from `records list`, or any subset of its fields) on an update/delete; if one of those fields changed since (including `updated_at`), the request fails with `409` instead of clobbering. A field the record does not show, or a header that is not a JSON object, is a `400`.
-- **Cascade safety** — a delete that would remove related rows is refused with `400` unless `--confirm-cascade` is given; the cascade impact is reported and recorded.
+- **Cascade safety** — a delete that would remove related rows is refused with `400` unless `--confirm-cascade` is given; the cascade impact is reported and recorded. Every row the delete removes counts, including children Django deletes with a single query and many-to-many links (the same rows the Django admin delete page lists).
 - Every write attempt — success or failure — is recorded in the audit log.
 
 ## The `/admin-api/` surface (reference)

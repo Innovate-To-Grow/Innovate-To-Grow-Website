@@ -42,7 +42,7 @@ class OverloadTests(TestCase):
         self.bearer = {"HTTP_AUTHORIZATION": f"Bearer {RefreshToken.for_user(self.member).access_token}"}
 
     def round(self, *, errors: int):
-        """One signal window of mixed traffic (``errors`` P1 requests answer 503), then the clock moves on."""
+        """One signal window of mixed traffic (``errors`` P1 requests answer 500), then the clock moves on."""
         results = {"p0": [], "p3": []}
         for _ in range(2):
             results["p0"].append(self.client.post("/p0/", **self.bearer).status_code)
