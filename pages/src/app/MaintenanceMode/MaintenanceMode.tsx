@@ -1,12 +1,36 @@
 import './MaintenanceMode.css';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Icon } from '@/components/Icon/Icon';
+
+/** true = accepted, false = wrong password, string = the server's reason it could not check. */
+export type BypassOutcome = boolean | string;
 
 interface MaintenanceModeProps {
   message?: string;
   maintenance?: boolean;
-  onBypass?: (password: string) => Promise<boolean>;
+  onBypass?: (password: string) => Promise<BypassOutcome>;
 }
+
+const COVERED_ROOTS = ['menu-root', 'footer-root', 'chatbot-root'];
+
+/** Keeps the header, footer and chat launcher under the overlay out of focus and the reading order. */
+const useInertCoveredRoots = () => {
+  useEffect(() => {
+    const roots = COVERED_ROOTS.map((id) => document.getElementById(id)).filter(
+      (el): el is HTMLElement => el !== null,
+    );
+    roots.forEach((el) => {
+      el.setAttribute('inert', '');
+      el.setAttribute('aria-hidden', 'true');
+    });
+    return () => {
+      roots.forEach((el) => {
+        el.removeAttribute('inert');
+        el.removeAttribute('aria-hidden');
+      });
+    };
+  }, []);
+};
 
 /** The staff bypass state; kept by the page so the typed password survives hiding the form. */
 const useBypassForm = (onBypass: MaintenanceModeProps['onBypass']) => {
@@ -21,8 +45,10 @@ const useBypassForm = (onBypass: MaintenanceModeProps['onBypass']) => {
     setError('');
     setLoading(true);
     try {
-      const success = await onBypass(password);
-      if (!success) {
+      const outcome = await onBypass(password);
+      if (typeof outcome === 'string') {
+        setError(outcome);
+      } else if (!outcome) {
         setError('Incorrect password.');
       }
     } catch {
@@ -73,6 +99,7 @@ export const MaintenanceMode = ({ message, maintenance, onBypass }: MaintenanceM
 
   const [showForm, setShowForm] = useState(false);
   const bypassForm = useBypassForm(onBypass);
+  useInertCoveredRoots();
 
   const canBypass = Boolean(maintenance && onBypass);
 
