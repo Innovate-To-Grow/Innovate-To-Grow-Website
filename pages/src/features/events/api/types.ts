@@ -126,6 +126,8 @@ export interface ScheduleSlot {
   student_names: string;
   tooltip: string;
   project_id: string | null;
+  /** null when the slot has no linked project (e.g. a break). */
+  is_presenting: boolean | null;
 }
 
 export interface ScheduleTrack {
@@ -170,7 +172,8 @@ export interface ScheduleProjectRow {
 }
 
 export interface EventSchedulePayload {
-  event: RegistrationEvent;
+  /** Only id and name are sent: the schedule has no event date, location or description. */
+  event: {id: string; name: string};
   show_winners: boolean;
   grand_winners: {section: string; winner: string}[];
   expo: ScheduleAgendaSection;
