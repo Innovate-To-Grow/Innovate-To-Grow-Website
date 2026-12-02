@@ -8,7 +8,7 @@ from django.http import Http404
 def get_campaign_or_404(model, object_id):
     """The campaign for ``object_id``; a missing or malformed id is a 404, like Django's own admin views."""
     try:
-        return model.objects.get(pk=unquote(object_id))
+        return model.objects.get(pk=unquote(str(object_id)))
     except (model.DoesNotExist, ValidationError, ValueError):
         raise Http404(f"{model._meta.verbose_name} not found.") from None
 
