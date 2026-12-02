@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from apps.authn.services import (
     claim_unclaimed_contact_email,
+    evict_unproven_email_claims,
     get_pending_registration_member,
 )
 
@@ -32,6 +33,7 @@ class PendingMemberMixin:
             is_active=False,
             registration_pending=True,
         )
+        evict_unproven_email_claims(email)
         if claim_unclaimed_contact_email(email, member=member) is not None:
             return member
         pending_member = get_pending_registration_member(email)

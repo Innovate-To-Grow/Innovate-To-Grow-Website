@@ -13,6 +13,7 @@ from apps.authn.services import (
     get_pending_registration_member,
     is_deactivated_member_email,
     issue_email_challenge,
+    evict_unproven_email_claims,
     registration_email_conflicts,
     resolve_auth_email,
     verify_email_code_for_purposes,
@@ -65,6 +66,7 @@ class UnifiedEmailAuthRequestSerializer(BaseEmailSerializer):
         )
         member.set_unusable_password()
         member.save()
+        evict_unproven_email_claims(email)
         if claim_unclaimed_contact_email(email, member=member) is None:
             pending_member = get_pending_registration_member(email)
             if pending_member is not None:

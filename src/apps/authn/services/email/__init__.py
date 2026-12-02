@@ -7,6 +7,7 @@ from .auth_email import (
     get_pending_registration_member,
     is_deactivated_member_email,
     normalize_email,
+    evict_unproven_email_claims,
     registration_email_conflicts,
     resolve_auth_email,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "issue_email_challenge",
     "mark_challenge_verified",
     "normalize_email",
+    "evict_unproven_email_claims",
     "registration_email_conflicts",
     "resolve_auth_email",
     "send_admin_invitation_email",

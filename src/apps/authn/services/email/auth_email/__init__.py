@@ -170,4 +170,20 @@ def registration_email_conflicts(email: str, *, exclude_member_id=None, allow_un
         qs = qs.exclude(member_id=exclude_member_id)
     if allow_unclaimed:
         qs = qs.exclude(member__isnull=True)
+    # An address a member typed in and never verified proves nothing: it must not lock out its real owner.
+    qs = qs.exclude(verified=False, self_added=True)
     return qs.exists()
+
+
+def evict_unproven_email_claims(email: str) -> int:
+    """Delete self-added, still unverified rows for ``email``: a signup for it is about to take the address.
+
+    Only rows a member typed in themselves go (``self_added``); staff or imported rows are never touched."""
+    normalized = normalize_email(email)
+    if not normalized:
+        return 0
+    deleted, _ = (
+        ContactEmail.objects.filter(email_address__iexact=normalized, verified=False, self_added=True)
+        .delete()
+    )
+    return deleted
