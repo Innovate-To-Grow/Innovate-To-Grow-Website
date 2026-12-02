@@ -3,7 +3,9 @@
 The CLI sends every ``--filter key=value`` value as text. Django would iterate an ``in`` or ``range`` string character
 by character and refuses a string for ``isnull``, so those values are read here: ``in`` and ``range`` split on commas
 (``range`` takes exactly two), ``isnull`` reads true/false. A filter key may not start with ``-``, which only reverses
-an ordering.
+an ordering. The ordering always ends with the primary key, so rows that tie on the requested (or the model's
+default) ordering come back in one order on every ``LIMIT``/``OFFSET`` page and auto-pagination neither repeats nor
+skips them.
 """
 
 from apps.core.services.db_tools.safe_orm import ActionRequestError, validate_query_key
@@ -41,3 +43,8 @@ def filter_value(key: str, value: str):
             raise ActionRequestError(f"Filter '{key}' must be true or false.")
         return text in TRUE_VALUES
     return value
+
+
+def ordered(queryset, orderings: list[str]):
+    """``queryset`` in the requested order, else the model's default one, then by primary key."""
+    return queryset.order_by(*(orderings or queryset.model._meta.ordering), "pk")

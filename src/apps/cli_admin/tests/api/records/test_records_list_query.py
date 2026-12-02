@@ -1,4 +1,8 @@
-"""Record list filters and ordering as the CLI sends them: text values (s17-03) and malformed keys (s17-04)."""
+"""Record list filters and ordering as the CLI sends them: text values (s17-03), malformed keys (s17-04) and a total
+order for pagination (s17-05)."""
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.cli_admin.services.listing import filter_value
 from apps.cli_admin.tests.helpers import CliApiTestCase, issue_token, make_staff
@@ -58,3 +62,22 @@ class RecordListQueryTests(CliApiTestCase):
     def test_other_values_pass_through(self):
         self.assertEqual(filter_value("team_name", "a,b"), "a,b")
         self.assertEqual(filter_value("team_name__icontains", "a,b"), "a,b")
+
+    def test_ordering_always_ends_with_the_primary_key(self):
+        for params in ((), (("order", "-team_name"),)):
+            with CaptureQueriesContext(connection) as captured:
+                self.assertEqual(self.get(*params, ("limit", "2")).status_code, 200)
+            select = next(q["sql"] for q in captured.captured_queries if '"projects_project"' in q["sql"])
+            order_by = select.rsplit("ORDER BY", 1)[1]
+            self.assertIn('"projects_project"."id" ASC', order_by, select)
+
+    def test_pages_of_tied_rows_neither_repeat_nor_skip(self):
+        for number in range(40):
+            Project.objects.create(semester=self.semester, project_title=f"Tied {number}", class_code="CAP")
+        expected = set(Project.objects.values_list("id", flat=True))
+        seen = []
+        for offset in range(0, len(expected), 7):
+            response = self.get(("field", "id"), ("limit", "7"), ("offset", str(offset)), ("order", "class_code"))
+            seen.extend(row["id"] for row in response.data["results"])
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertEqual({str(pk) for pk in expected}, {str(pk) for pk in seen})

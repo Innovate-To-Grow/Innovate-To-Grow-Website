@@ -20,7 +20,7 @@ from apps.core.services.db_tools.safe_orm.constants import MAX_ROWS
 from ..auth.throttles import CliReadThrottle, CliWriteThrottle
 from ..services.audit import write_audit
 from ..services.crud import cli_create, cli_delete, cli_update
-from ..services.listing import TRUE_VALUES, parse_filters
+from ..services.listing import TRUE_VALUES, ordered, parse_filters
 from ..services.resolve import cli_get_object, resolve_cli_model
 from .base import AdminAPIView
 from .helpers import client_ip
@@ -101,8 +101,7 @@ class RecordCollectionView(AdminAPIView):
             if count_only:
                 # ?count=1 — return only the count, never fetch/serialize rows.
                 return Response({"model": model._meta.label, "count": qs.count()})
-            if orderings:
-                qs = qs.order_by(*orderings)
+            qs = ordered(qs, orderings)
             rows = [json_safe(row) for row in qs.values(*selected_fields)[offset : offset + limit]]
             if offset == 0 and len(rows) < limit:
                 # First page returned fewer rows than the limit -> the queryset is

@@ -145,6 +145,7 @@ i2g-admin logout
 - `--json` prints machine-readable JSON; otherwise results render as Rich tables (equivalent to `--output json`).
 - `records list` flags: `--filter key=value` (repeatable), `--order field` / `--order -field` (repeatable), `--field name` (repeatable, restricts columns), `--limit` (capped at 50), `--offset`.
 - A filter key is `field` or `field__lookup` (`exact`, `iexact`, `contains`, `icontains`, `gt`, `gte`, `lt`, `lte`, `startswith`, `istartswith`, `endswith`, `iendswith`, `date`, `year`, `month`, `day`, `in`, `range`, `isnull`). `in` takes comma-separated values (`--filter team_name__in=Alpha,Beta`), `range` exactly two (`--filter year__range=2020,2024`), `isnull` `true` or `false`. A lookup the field does not support, or a `-` before a filter key, is a `400`.
+- Rows are always ordered by the requested keys (else the model's default ordering) and then by primary key, so auto-pagination never repeats or skips rows that tie on the ordering.
 - `records delete` prompts for confirmation unless `--yes`; cascading deletes additionally require `--confirm-cascade`.
 
 ### Generate / pre-fill a payload
