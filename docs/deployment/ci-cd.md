@@ -44,7 +44,7 @@ not depend on the Ubuntu release. The repository has no self-hosted runners
 | Preflight | actionlint, YAML/TOML/JSON validity, tool-version pins (`scripts/ci/tool_versions/`), CI script unit tests (`scripts/ci/tests/`), legacy viewer infrastructure, Dependabot labels |
 | Python style (`lint.yml`) | Ruff lint and format of `src/`, `cli/`, `archive/page/` and `scripts/` (pinned in `src/requirements/local.txt`), code structure (`scripts/ci/python_quality/`), app import boundaries (`scripts/ci/python_dependencies/`), Bandit with `.bandit-baseline.json` |
 | Backend | Migration drift and apply checks on PostgreSQL 16; production settings import and `manage.py check --deploy`; Django tests per app on PostgreSQL with `config.settings.environments.unit` and the per-app line **and** branch floors in `scripts/ci/coverage/backend_coverage_floors.json` (each set about one point under the measured value, so a drop fails; raise them when coverage rises); `apps.cli_admin` plus `safe_orm` at 100% coverage; Docker build with hadolint, a runtime smoke test, and Trivy (fixable CRITICAL/HIGH) |
-| CLI | `cli/` pytest with 99% line and 98% branch coverage floors |
+| CLI | `cli/` pytest with 100% line and 99% branch coverage floors |
 | Frontend | ESLint and `check:structure`, TypeScript (app and Vite config via `npm run build`; the Playwright specs, their API mocks and `playwright.config.ts` via `tsconfig.e2e.json`), Vitest with the coverage thresholds in `pages/vitest.config.ts`, production build, bundle size, built CSS/HTML checks, the required Chromium smoke test, SBOM and license allowlist |
 | End-to-end | All 10 Playwright projects, see below |
 | Security | gitleaks on the commit range, Semgrep, `npm audit`, `pip-audit` |

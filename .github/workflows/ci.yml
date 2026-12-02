@@ -56,8 +56,8 @@ env:
   NODE_VERSION: "22.22.2"
   DJANGO_SETTINGS_MODULE: config.settings.environments.test
   COVERAGE_VERSION: "7.16.1"
-  CLI_COVERAGE_LINES: "99"
-  CLI_COVERAGE_BRANCHES: "98"
+  CLI_COVERAGE_LINES: "100"
+  CLI_COVERAGE_BRANCHES: "99"
   # Cache transport failures must fall back to dependency installation promptly.
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
   # npm only retries registry reads on network/5xx errors; keep the extra
