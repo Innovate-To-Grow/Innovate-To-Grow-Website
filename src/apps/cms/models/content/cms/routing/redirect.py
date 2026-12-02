@@ -114,13 +114,26 @@ class RouteRedirect(ProjectControlModel):
             # longer runtime-active, so allow notes/destination maintenance
             # (including page-rename retargeting) while still validating the
             # destination. Reactivation runs the complete conflict check.
-            conflicts = [conflict for conflict in conflicts if conflict.field != "source_path"]
+            # A page may be unpublished while only inactive redirects target it,
+            # so such a redirect may keep (or follow a rename of) a CMS page in
+            # any status; serving it still needs a published page.
+            conflicts = [
+                conflict
+                for conflict in conflicts
+                if conflict.field != "source_path"
+                and not (conflict.code == "missing_destination" and self._destination_is_cms_page())
+            ]
 
         errors: dict[str, list[str]] = {}
         for conflict in conflicts:
             errors.setdefault(conflict.field, []).append(conflict.message)
         if errors:
             raise ValidationError(errors)
+
+    def _destination_is_cms_page(self):
+        from apps.cms.models import CMSPage
+
+        return CMSPage.objects.filter(route=self.destination_path).exists()
 
     def save(self, *args, **kwargs):
         from apps.cms.services.routing.route_redirects import (

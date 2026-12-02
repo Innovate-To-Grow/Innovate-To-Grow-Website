@@ -95,6 +95,7 @@ Route redirects are managed in Django admin under **Content Management System â†
 - Sources are case-sensitive, immutable after creation, and can be disabled but not deleted.
 - Destinations must be a published CMS page or a registered public application route; external URLs, redirect chains, and cycles are rejected.
 - A CMS page referenced by an active redirect cannot be unpublished, archived, or deleted until the mapping is disabled or retargeted.
+- An existing inactive redirect may keep pointing at a CMS page that is unpublished, and follows that page when its route is renamed; activating it again requires the page to be published.
 - Active mappings are returned by the CMS page API so the SPA can recover immediately even when edge synchronization is unavailable.
 - When `AMPLIFY_APP_ID` and the background worker are configured, active mappings are also reconciled into Amplify as HTTP 301 rules. The admin shows pending or failed synchronization without disabling the SPA fallback.
 
