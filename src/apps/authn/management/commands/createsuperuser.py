@@ -8,6 +8,7 @@ The command keeps Django's ``createsuperuser`` name.
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from apps.authn.models import ContactEmail
 
@@ -31,13 +32,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         Member = get_user_model()
         interactive = options.get("interactive", True)
-        email = options.get("email")
+        email = (options.get("email") or "").strip().lower()
         password = options.get("password")
         first_name = options.get("first_name") or ""
         last_name = options.get("last_name") or ""
 
         if interactive:
             email = email or self._prompt_email()
+            if ContactEmail.objects.filter(email_address__iexact=email).exists():
+                raise CommandError(f"A contact email with address '{email}' already exists.")
             password = password or self._prompt_password()
             first_name = self._prompt_name("First name", first_name)
             last_name = self._prompt_name("Last name", last_name)
@@ -49,25 +52,27 @@ class Command(BaseCommand):
             if ContactEmail.objects.filter(email_address__iexact=email).exists():
                 raise CommandError(f"A contact email with address '{email}' already exists.")
 
-        member = Member.objects.create_superuser(
-            password=password,
-            first_name=first_name.strip(),
-            last_name=last_name.strip(),
-        )
+        # One transaction: a failed address insert must not leave an Admin without an email behind.
+        with transaction.atomic():
+            member = Member.objects.create_superuser(
+                password=password,
+                first_name=first_name.strip(),
+                last_name=last_name.strip(),
+            )
 
-        ContactEmail.objects.create(
-            member=member,
-            email_address=email,
-            email_type="primary",
-            verified=True,
-            subscribe=True,
-        )
+            ContactEmail.objects.create(
+                member=member,
+                email_address=email,
+                email_type="primary",
+                verified=True,
+                subscribe=True,
+            )
 
         self.stdout.write(self.style.SUCCESS(f"Admin account created with email '{email}' (UUID: {member.id})."))
 
     def _prompt_email(self) -> str:
         while True:
-            email = input("Email address: ").strip()
+            email = input("Email address: ").strip().lower()
             if not email:
                 self.stderr.write("Error: Email address cannot be blank.")
             elif ContactEmail.objects.filter(email_address__iexact=email).exists():

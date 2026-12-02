@@ -21,6 +21,9 @@ class Action:
     kind: str
     target: str | None = None
     keep_name: bool = False
+    # Keep the member's name when the row names someone else (a "use this member" choice made without a name check).
+    # Not part of ``as_dict``: it is a property of the choice, not of what a batch stores.
+    guard_name: bool = field(default=False, compare=False)
     make_primary: bool = False
     # The unlinked ContactEmail the action takes: the new member's primary (create_claim), or the address attached
     # to the target (update).
@@ -89,7 +92,7 @@ def resolve_action(choice: str, analysis: dict) -> Action:
         return Action(**stored) if stored else SKIP_ACTION
     name, _, ref = choice.partition(":")
     if name == "use_member":
-        return Action(UPDATE, target=ref)
+        return Action(UPDATE, target=ref, guard_name=True)
     if name == CREATE_CLAIM:
         return Action(CREATE_CLAIM, claim=ref)
     if name == "attach_to":

@@ -191,6 +191,8 @@ class Member(AbstractUser, ProjectControlModel):
         prefetched = self._primary_phone_from_prefetch()
         if prefetched is not None:
             return prefetched
+        if "contact_phones" in (getattr(self, "_prefetched_objects_cache", None) or {}):
+            return None  # prefetched and empty: nothing to query
         return self.contact_phones.order_by("-verified", "created_at").first()
 
     def get_primary_phone(self) -> str:

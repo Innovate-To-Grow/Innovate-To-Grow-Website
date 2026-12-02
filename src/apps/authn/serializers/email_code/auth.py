@@ -10,6 +10,7 @@ from apps.authn.constants import VERIFICATION_INVALID
 from apps.authn.services import (
     AuthChallengeInvalid,
     claim_unclaimed_contact_email,
+    evict_unproven_email_claims,
     get_pending_registration_member,
     is_deactivated_member_email,
     issue_email_challenge,
@@ -65,6 +66,7 @@ class UnifiedEmailAuthRequestSerializer(BaseEmailSerializer):
         )
         member.set_unusable_password()
         member.save()
+        evict_unproven_email_claims(email)
         if claim_unclaimed_contact_email(email, member=member) is None:
             pending_member = get_pending_registration_member(email)
             if pending_member is not None:

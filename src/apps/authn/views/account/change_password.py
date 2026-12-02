@@ -14,6 +14,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authn.security.throttles import ChangePasswordThrottle
 from apps.authn.serializers import ChangePasswordSerializer
+from apps.authn.services import revoke_member_sessions
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,8 @@ class ChangePasswordView(APIView):
             try:
                 old_token = RefreshToken(refresh_token)
                 old_token.blacklist()
+                # A new password ends every other session; the caller's own continues with the fresh pair below.
+                revoke_member_sessions(request.user)
                 # Issue a fresh token pair so the current session continues
                 fresh = RefreshToken.for_user(request.user)
                 new_access = str(fresh.access_token)
@@ -61,6 +64,9 @@ class ChangePasswordView(APIView):
                 logger.warning(
                     "Unable to invalidate the prior session after account update for member %s", request.user.pk
                 )
+                revoke_member_sessions(request.user)
+        else:
+            revoke_member_sessions(request.user)
 
         response_data = {"message": "Password changed successfully."}
         if new_access and new_refresh:

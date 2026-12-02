@@ -13,7 +13,6 @@ from apps.authn.models import PhoneVerificationChallenge
 from .errors import PhoneVerificationInvalid
 
 
-@transaction.atomic
 def consume_verified_phone_challenge(
     *,
     phone_number: str,
@@ -28,7 +27,33 @@ def consume_verified_phone_challenge(
     Event registration uses this two-step form so code verification and form
     submission can be separate HTTP requests without falling back to cache.
     ``challenge_id`` may be omitted for one compatibility release.
+
+    An expired grant is marked expired in its own committed step, so the refusal does not roll that back.
     """
+    with transaction.atomic():
+        challenge = _consume(
+            phone_number=phone_number,
+            purpose=purpose,
+            member=member,
+            context_identifier=context_identifier,
+            challenge_id=challenge_id,
+            compatibility_context_identifiers=compatibility_context_identifiers,
+        )
+    if challenge is None:
+        raise PhoneVerificationInvalid("Verification proof is invalid or has expired.")
+    return challenge
+
+
+def _consume(
+    *,
+    phone_number,
+    purpose,
+    member,
+    context_identifier,
+    challenge_id,
+    compatibility_context_identifiers,
+) -> PhoneVerificationChallenge | None:
+    """The locked lookup and update; ``None`` when there is nothing valid to consume (an expired grant is saved)."""
     allowed_contexts = (
         str(context_identifier),
         *(str(value) for value in compatibility_context_identifiers),
@@ -55,7 +80,7 @@ def consume_verified_phone_challenge(
         if challenge is not None:
             challenge.status = PhoneVerificationChallenge.Status.EXPIRED
             challenge.save(update_fields=["status", "updated_at"])
-        raise PhoneVerificationInvalid("Verification proof is invalid or has expired.")
+        return None
 
     updated = PhoneVerificationChallenge.objects.filter(
         pk=challenge.pk,
@@ -67,7 +92,7 @@ def consume_verified_phone_challenge(
         updated_at=now,
     )
     if not updated:
-        raise PhoneVerificationInvalid("Verification proof is invalid or has expired.")
+        return None
     challenge.status = PhoneVerificationChallenge.Status.CONSUMED
     challenge.consumed_at = now
     return challenge

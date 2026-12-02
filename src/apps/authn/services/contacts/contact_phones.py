@@ -108,6 +108,7 @@ def create_contact_phone(*, member, phone_number: str, region: str, subscribe: b
             region=region,
             verified=False,
             subscribe=subscribe,
+            self_added=True,
         )
     except IntegrityError:
         raise AuthChallengeInvalid("This phone number is already in use.")
