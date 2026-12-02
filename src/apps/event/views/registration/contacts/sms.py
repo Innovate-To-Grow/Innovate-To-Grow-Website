@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -10,6 +12,17 @@ from .sms_codes import (
     _verification_context,
     _verify_registration_code,
 )
+
+
+def _body(request) -> Mapping:
+    """The request body when it is an object; a JSON array or scalar body reads as empty."""
+    return request.data if isinstance(request.data, Mapping) else {}
+
+
+def _text(body: Mapping, name: str) -> str:
+    """A body field as stripped text; a value that is not text (a JSON number, list or object) reads as missing."""
+    value = body.get(name)
+    return value.strip() if isinstance(value, str) else ""
 
 
 class SendPhoneCodeView(APIView):
@@ -26,8 +39,9 @@ class SendPhoneCodeView(APIView):
     def post(self, request):
         import apps.event.views.registration as registration_api
 
-        phone = request.data.get("phone", "").strip()
-        verification_context = _verification_context(request.data.get("event_slug"))
+        body = _body(request)
+        phone = _text(body, "phone")
+        verification_context = _verification_context(body.get("event_slug"))
         # US-only: AWS SNS only delivers to US numbers; ignore any client-supplied region.
         region = "1-US"
         if verification_context is None:
@@ -72,10 +86,11 @@ class VerifyPhoneCodeView(APIView):
     def post(self, request):
         import apps.event.views.registration as registration_api
 
-        phone = request.data.get("phone", "").strip()
-        code = request.data.get("code", "").strip()
-        challenge_id = request.data.get("challenge_id")
-        verification_context = _verification_context(request.data.get("event_slug"))
+        body = _body(request)
+        phone = _text(body, "phone")
+        code = _text(body, "code")
+        challenge_id = body.get("challenge_id")
+        verification_context = _verification_context(body.get("event_slug"))
         # US-only: ignore any client-supplied region so the durable challenge's
         # E.164 number matches the send path.
         region = "1-US"

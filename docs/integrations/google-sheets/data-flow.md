@@ -29,6 +29,7 @@ synchronization work.
 - **Interval:** Pending changes are collected into a batch with the configured
   delay; later changes do not continuously postpone that batch.
 - **Manual:** Changes remain pending until an administrator chooses **Sync now**.
+  A queued **Sync now** stays queued when later changes arrive, and includes them.
 
 The existing background worker executes durable jobs. When
 `BACKGROUND_JOBS_ENABLED` is false, an in-process timer runs the sync after the
@@ -69,6 +70,13 @@ the worksheet or rewrite complete rows containing custom formulas or annotations
 New fields can add columns. Disabled or removed fields are left in place rather
 than erased. Writes use literal cell values so attendee input and question labels
 cannot become spreadsheet formulas.
+
+**When Started** and **Last Updated** are written in the site's time zone
+(`TIME_ZONE`, Pacific time) as `YYYY-MM-DD HH:MM`, without a zone suffix: that is
+the form the member import reads a **When Started** cell in. Sheets synced before
+this rule showed UTC, so the next sync rewrites both columns on every row once.
+Legacy adoption still recognizes rows whose **When Started** the earlier exporter
+wrote in UTC.
 
 An explicit display-label change in the management page updates the bound header
 once. Subsequent edits to that visible header in Google Sheets remain intact
