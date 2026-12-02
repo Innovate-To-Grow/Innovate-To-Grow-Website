@@ -102,6 +102,8 @@ def rebuild() -> int:
             ses_first_at=None,
             ses_last_at=None,
             ses_last={},
+            first_temporary_failure_at=None,
+            last_temporary_failure_at=None,
             first_bounce_at=F("left_org_first_at"),
             last_bounce_at=F("left_org_last_at"),
             suggestion="",

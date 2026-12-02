@@ -27,6 +27,7 @@ from .progress import (
     _refresh_campaign_progress,
 )
 from .recipient_logs import _configured_provider, _record_send_result, pause_recipients, skip_suppressed_log
+from .recipient_names import new_email_log
 from .recipients import _recipient_context, _unsubscribe_url_for, carries_login_link
 from .transport import SesSendResult, _get_ses_client, _send_via_ses
 
@@ -38,18 +39,7 @@ def send_campaign(campaign, sent_by):
     recipients = get_recipients(campaign)
     assert_retry_recipients(campaign, recipients, eligibility=eligibility)
     _mark_campaign_sending(campaign, sent_by, len(recipients))
-    logs = RecipientLog.objects.bulk_create(
-        [
-            RecipientLog(
-                campaign=campaign,
-                member_id=recipient["member_id"],
-                email_address=recipient["email"],
-                recipient_name=recipient["full_name"],
-                attempts=1,
-            )
-            for recipient in recipients
-        ]
-    )
+    logs = RecipientLog.objects.bulk_create([new_email_log(campaign, recipient) for recipient in recipients])
     if not recipients:
         return _finalize_campaign(campaign)
 
@@ -84,13 +74,8 @@ def _send_one_recipient(campaign, config, ses_client, configuration_set, recipie
     """Send to one recipient and record the outcome; False when the delivery limits held it back (left pending)."""
     try:
         if log is None:
-            log = RecipientLog.objects.create(
-                campaign=campaign,
-                member_id=recipient["member_id"],
-                email_address=recipient["email"],
-                recipient_name=recipient["full_name"],
-                attempts=1,
-            )
+            log = new_email_log(campaign, recipient)
+            log.save()
         if is_suppressed(recipient["email"]):
             # Suppressed after the audience was resolved (a long campaign, or a resumed one): never sent.
             if skip_suppressed_log(log):

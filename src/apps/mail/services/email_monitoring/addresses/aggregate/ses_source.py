@@ -6,8 +6,8 @@ from apps.core.services.email.telemetry import text
 from apps.mail.models import BouncedAddress, BouncedAddressCampaign
 from apps.mail.services.audience.suppression import normalize_address
 
-from ..policies.ses import review_counts
-from .sources import Match, Source, _reopen, locked_row
+from ..policies.ses import review_counts, ses_handling
+from .sources import Match, Source, _reopen, locked_row, widen_temporary
 
 SES_FIELDS = (
     "pk",
@@ -51,6 +51,14 @@ def _upsert_ses(row: BouncedAddress, log: dict) -> None:
         _reopen(row, "New spam complaint (Amazon SES).", log["complained_at"])
 
 
+def widen_ses_temporary(row: BouncedAddress, links) -> None:
+    """Stretch the temporary-failure span over the SES bounces the review counts as temporary."""
+    for link in links:
+        handling = ses_handling(link.ses_bounce_type, link.ses_bounce_subtype, link.ses_diagnostic)
+        if link.ses_bounced_at and handling == "temporary":
+            widen_temporary(row, link.ses_bounced_at)
+
+
 def recount_ses(row: BouncedAddress) -> None:
     """Set the address's SES counts and latest SES event from its SES campaign rows."""
     links = list(row.campaign_links.filter(source=Source.SES).order_by("last_at"))
@@ -59,6 +67,7 @@ def recount_ses(row: BouncedAddress) -> None:
     row.ses_transient_count = sum(1 for link in bounced if link.ses_bounce_type == "Transient")
     row.ses_undetermined_count = len(bounced) - row.ses_permanent_count - row.ses_transient_count
     row.complaint_count = sum(1 for link in links if link.ses_complained_at is not None)
+    widen_ses_temporary(row, bounced)
     row.ses_first_at = min((link.first_at for link in links), default=None)
     row.ses_last_at = links[-1].last_at if links else None
     if not links:

@@ -1,6 +1,7 @@
 """Address-level guidance prioritizes complaints and holds, staff-reviewed contacts, message and sending faults,
 then repeated receiving failures. Unexplained Graph or SES failures need evidence review. A suggestion never grants
-campaign retry eligibility. The repeated-failure count and minimum report span come from EMAIL_MONITORING.
+campaign retry eligibility. The repeated-failure count and the minimum span of those temporary failures come from
+EMAIL_MONITORING.
 """
 
 from datetime import timedelta
@@ -19,7 +20,10 @@ def _repeated(row: BouncedAddress) -> bool:
     config = settings.EMAIL_MONITORING
     repeats = max(1, int(config["address_soft_bounce_repeats"]))
     span = timedelta(days=max(0, int(config["address_soft_bounce_days"])))
-    first, last = row.first_bounce_at, row.last_bounce_at
+    first, last = row.first_temporary_failure_at, row.last_temporary_failure_at
+    if first is None and last is None:
+        # Counted before the span was stored: the span across every report until **Rebuild counts** fills it in.
+        first, last = row.first_bounce_at, row.last_bounce_at
     return row.temporary_total >= repeats and first is not None and last is not None and last - first >= span
 
 

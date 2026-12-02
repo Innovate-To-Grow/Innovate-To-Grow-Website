@@ -11,7 +11,7 @@ from apps.core.services.email.telemetry import text
 from apps.mail.models import BouncedAddress, BouncedAddressCampaign, RecipientLog
 from apps.mail.services.audience.suppression import normalize_address
 
-from .sources import COUNT_FIELDS, Category, Match, Source, _reopen, locked_row
+from .sources import COUNT_FIELDS, Category, Match, Source, _reopen, locked_row, widen_temporary
 
 GRAPH_FIELDS = (
     "pk",
@@ -31,6 +31,8 @@ GRAPH_FIELDS = (
 
 # The categories that reopen a dismissed address (strong evidence against it), when matched to the site's mail.
 GRAPH_REOPEN = frozenset({Category.HARD, Category.MAILBOX_DISABLED})
+# The categories the review counts as temporary receiving failures (``BouncedAddress.temporary_total``).
+GRAPH_TEMPORARY = frozenset({Category.TRANSIENT, Category.MAILBOX_FULL})
 
 
 def _likely_campaigns(bounces) -> dict:
@@ -76,6 +78,8 @@ def _add_graph_bounce(row: BouncedAddress, bounce: dict) -> None:
     counts[category] = int(counts.get(category) or 0) + 1
     row.category_counts = counts
     at = bounce["received_at"]
+    if category in GRAPH_TEMPORARY:
+        widen_temporary(row, at)
     if row.graph_first_at is None or at < row.graph_first_at:
         row.graph_first_at = at
     if row.graph_last_at is None or at >= row.graph_last_at:

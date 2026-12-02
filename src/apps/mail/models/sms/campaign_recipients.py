@@ -23,6 +23,9 @@ class SmsRecipientLog(ProjectControlModel):
     )
     phone_number = models.CharField(max_length=20)
     recipient_name = models.CharField(max_length=300, blank=True, default="")
+    # The audience's names when the log was created (an event's attendee name); blank on logs created before.
+    first_name = models.CharField(max_length=150, blank=True, default="", db_default="")
+    last_name = models.CharField(max_length=150, blank=True, default="", db_default="")
     status = models.CharField(max_length=16, choices=SMS_LOG_STATUS_CHOICES, default="pending")
     provider = models.CharField(max_length=16, blank=True, default="")
     error_message = models.TextField(blank=True, default="")

@@ -72,6 +72,8 @@ COUNTED_FIELDS = [
     "left_org_ticket",
     "first_bounce_at",
     "last_bounce_at",
+    "first_temporary_failure_at",
+    "last_temporary_failure_at",
     "status",
     "resolution",
     "suggestion",

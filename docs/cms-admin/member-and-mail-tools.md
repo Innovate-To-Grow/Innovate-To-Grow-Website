@@ -356,7 +356,7 @@ replacement, `{{name}}` or `{{ name }}`):
 
 | Variable | Replaced with |
 |----------|--------------|
-| `{{ first_name }}`, `{{ last_name }}`, `{{ full_name }}` | Recipient's name (for event-based audiences, the registration's attendee name when set) |
+| `{{ first_name }}`, `{{ last_name }}`, `{{ full_name }}` | Recipient's name (for event-based audiences, the registration's attendee name when set). Each recipient log stores the names when the campaign is sent or queued, so the background worker and a resumed send use the same names; a log from before this was stored uses the member's account name |
 | `{{ login_link }}` | The recipient's login link (see [Login link tokens](#login-link-tokens)); for a manual address that belongs to no active member, a link to the site's sign-in page (`FRONTEND_URL/login`) |
 
 There is no unsubscribe placeholder. With **Include one-click unsubscribe** on, every email to a member (any

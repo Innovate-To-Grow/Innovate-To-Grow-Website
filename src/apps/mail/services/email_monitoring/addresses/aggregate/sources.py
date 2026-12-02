@@ -47,6 +47,16 @@ def locked_row(address: str) -> BouncedAddress:
     return BouncedAddress.objects.select_for_update().get(pk=row.pk)
 
 
+def widen_temporary(row: BouncedAddress, at) -> None:
+    """Stretch the address's span of review-counted temporary failures to include one at ``at``."""
+    if at is None:
+        return
+    if row.first_temporary_failure_at is None or at < row.first_temporary_failure_at:
+        row.first_temporary_failure_at = at
+    if row.last_temporary_failure_at is None or at > row.last_temporary_failure_at:
+        row.last_temporary_failure_at = at
+
+
 def _reopen(row: BouncedAddress, why: str, at) -> None:
     """Reopen a dismissed address for a report that arrived after it was dismissed. A rebuild recounting older
     reports reopens nothing, and neither does a report when the dismissal's time is unknown."""

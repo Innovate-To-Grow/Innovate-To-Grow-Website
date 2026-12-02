@@ -157,6 +157,9 @@ class BouncedAddress(BouncedAddressSummaryMixin, ProjectControlModel):
     # Across every source, for sorting and filtering.
     first_bounce_at = models.DateTimeField(null=True, blank=True, db_index=True)
     last_bounce_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # The review-counted temporary failures only (Graph transient / mailbox full, SES temporary): their span.
+    first_temporary_failure_at = models.DateTimeField(null=True, blank=True)
+    last_temporary_failure_at = models.DateTimeField(null=True, blank=True)
 
     # Review state: only queue state, never member data.
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True)
