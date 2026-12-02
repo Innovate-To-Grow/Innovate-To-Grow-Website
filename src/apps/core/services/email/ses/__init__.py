@@ -6,7 +6,7 @@ from botocore.config import Config
 from apps.core.models.base.delivery_rates import DeliveryChannel
 from apps.core.services.aws.credentials import AwsCredentialsError, resolve_aws_credentials
 from apps.core.services.aws.provider_outcomes import classify_aws_send_failure, with_timeout
-from apps.core.services.delivery_rates import ses_identity
+from apps.core.services.delivery_rates import pause, ses_identity
 from apps.core.services.delivery_rates.adapters.ses import ses_signal
 from apps.core.services.delivery_rates.rules.defaults import channel_settings
 
@@ -83,6 +83,10 @@ class SESProvider:
             if self.configuration_set:
                 kwargs["ConfigurationSetName"] = self.configuration_set
         except AwsCredentialsError as exc:
+            if exc.transient:
+                # Secrets Manager is busy or unreachable: nothing was sent; hold the next messages back for a while.
+                error = TransientEmailDeliveryError("AWS SES credentials could not be read right now.")
+                raise with_signal(error, pause("credential_store")) from exc
             raise PermanentEmailDeliveryError("AWS SES credentials are not configured.") from exc
         except Exception as exc:
             outcome, detail = classify_aws_send_failure(exc, provider="AWS SES")
