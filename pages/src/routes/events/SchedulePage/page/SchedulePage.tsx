@@ -3,6 +3,7 @@ import '../styles/SchedulePage.css';
 import {useEffect, useMemo, type ReactNode} from 'react';
 import {useSearchParams} from 'react-router';
 import {LoadingIndicator} from '@/components/LoadingIndicator';
+import {formatEventDateRange} from '@/lib/format/eventDates';
 import {
   ProjectGridTable,
   PROJECT_GRID_COLUMNS,
@@ -37,11 +38,10 @@ const ScheduleMessage = ({children, isError = false}: {children: ReactNode; isEr
 
 type ScheduleEvent = NonNullable<ReturnType<typeof useCurrentEventSchedule>['data']>['event'];
 
-/** The event's date and location under the title. */
+/** The event's date (an ISO `YYYY-MM-DD`, shown like the other event pages) and location under the title. */
 const ScheduleMeta = ({event}: {event: ScheduleEvent}) => {
-  const parts = [event.date, event.location]
-    .map((s) => (typeof s === 'string' ? s.trim() : ''))
-    .filter((p) => p.length > 0);
+  const [date, location] = [event.date, event.location].map((s) => (typeof s === 'string' ? s.trim() : ''));
+  const parts = [date ? formatEventDateRange(date) : '', location].filter((p) => p.length > 0);
   return parts.length > 0 ? <p className="itg-page-meta schedule-page-meta">{parts.join(' · ')}</p> : null;
 };
 

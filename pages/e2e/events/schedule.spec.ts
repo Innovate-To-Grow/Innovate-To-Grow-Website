@@ -9,7 +9,7 @@ test('renders event name, date, location, and description', {tag: '@core'}, asyn
   // Once data loads the page title is the event name — the static
   // "Event Schedule" h1 only exists in the loading/error states.
   await expect(page.getByRole('heading', {name: 'E2E Showcase'})).toBeVisible();
-  await expect(page.locator('.schedule-page')).toContainText('E2E Hall');
+  await expect(page.locator('.schedule-page-meta')).toHaveText('Friday, May 1, 2026 · E2E Hall');
   await expect(page.locator('.schedule-page')).toContainText('End-to-end showcase schedule.');
 });
 
