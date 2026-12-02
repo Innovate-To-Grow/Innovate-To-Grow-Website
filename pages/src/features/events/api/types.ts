@@ -172,8 +172,11 @@ export interface ScheduleProjectRow {
 }
 
 export interface EventSchedulePayload {
-  /** Only id and name are sent: the schedule has no event date, location or description. */
-  event: {id: string; name: string};
+  /**
+   * The API sends id and name: the schedule config stores no event date, location or description. The page shows
+   * those only when present, so they stay optional until the backend has them.
+   */
+  event: {id: string; name: string; date?: string; location?: string; description?: string};
   show_winners: boolean;
   grand_winners: {section: string; winner: string}[];
   expo: ScheduleAgendaSection;
