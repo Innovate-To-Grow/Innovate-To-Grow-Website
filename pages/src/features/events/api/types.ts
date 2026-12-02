@@ -173,8 +173,8 @@ export interface ScheduleProjectRow {
 
 export interface EventSchedulePayload {
   /**
-   * The API sends id and name: the schedule config stores no event date, location or description. The page shows
-   * those only when present, so they stay optional until the backend has them.
+   * The schedule row's own event details: `date` is an ISO date (YYYY-MM-DD); `date`, `location` and `description`
+   * are empty strings when the admin left them blank, and the page shows only the non-empty ones.
    */
   event: {id: string; name: string; date?: string; location?: string; description?: string};
   show_winners: boolean;
