@@ -423,10 +423,12 @@ jobs:
                       f"| Lines | {totals['covered_lines']} | {totals['num_statements']} | "
                       f"{100 * totals['covered_lines'] / max(totals['num_statements'], 1):.2f}% |\n"
                   )
-                  fh.write(
-                      f"| Branches | {totals['covered_branches']} | {totals['num_branches']} | "
-                      f"{100 * totals['covered_branches'] / max(totals['num_branches'], 1):.2f}% |\n"
-                  )
+                  # Only a --branch run reports branch totals.
+                  if "num_branches" in totals:
+                      fh.write(
+                          f"| Branches | {totals['covered_branches']} | {totals['num_branches']} | "
+                          f"{100 * totals['covered_branches'] / max(totals['num_branches'], 1):.2f}% |\n"
+                      )
           PY
           .venv/bin/coverage report -m
         env:
@@ -482,10 +484,12 @@ jobs:
                       f"| Lines | {totals['covered_lines']} | {totals['num_statements']} | "
                       f"{100 * totals['covered_lines'] / max(totals['num_statements'], 1):.2f}% |\n"
                   )
-                  fh.write(
-                      f"| Branches | {totals['covered_branches']} | {totals['num_branches']} | "
-                      f"{100 * totals['covered_branches'] / max(totals['num_branches'], 1):.2f}% |\n"
-                  )
+                  # Only a --branch run reports branch totals.
+                  if "num_branches" in totals:
+                      fh.write(
+                          f"| Branches | {totals['covered_branches']} | {totals['num_branches']} | "
+                          f"{100 * totals['covered_branches'] / max(totals['num_branches'], 1):.2f}% |\n"
+                      )
           PY
           .venv/bin/coverage report -m --fail-under=100
 
