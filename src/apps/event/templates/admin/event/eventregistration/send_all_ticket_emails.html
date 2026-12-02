@@ -15,6 +15,17 @@
 
 {% block content %}
     <div style="max-width: 640px">
+        {% if not event_name %}
+        <p class="mb-4 text-sm">Choose the event whose registrants should receive ticket emails.</p>
+        <ul class="mb-4 text-sm">
+            {% for event in events %}<li><a class="underline" href="{{ event.url }}">{{ event.name }}</a></li>{% empty %}<li>No event has registrations.</li>{% endfor %}
+        </ul>
+        <a href="{{ changelist_url }}"
+           class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium hover:bg-base-50 dark:hover:bg-base-900 inline-flex items-center gap-2">
+            <span class="material-symbols-outlined !text-[18px]">arrow_back</span>
+            Back to Registrations
+        </a>
+        {% else %}
         <div class="mb-6 rounded-default border border-yellow-300 bg-yellow-50 p-4 dark:border-yellow-700 dark:bg-yellow-900/20">
             <div class="flex items-start gap-3">
                 <span class="material-symbols-outlined text-yellow-600 dark:text-yellow-400 !text-[22px] mt-0.5">warning</span>
@@ -45,6 +56,7 @@
         {% if registration_count > 0 %}
             <form method="post" id="confirm-send-form">
                 {% csrf_token %}
+                <input type="hidden" name="event" value="{{ event_id }}">
                 <div class="mb-4">
                     <label for="confirm-input" class="block text-sm font-medium text-base-700 dark:text-base-300 mb-2">
                         Type <strong>"{{ event_name }}"</strong> to confirm:
@@ -72,6 +84,9 @@
                 const input = document.getElementById('confirm-input');
                 const btn = document.getElementById('confirm-send-btn');
                 const expected = JSON.parse(document.getElementById('event-name-data').textContent);
+                document.getElementById('confirm-send-form').addEventListener('submit', function() {
+                    btn.disabled = true;
+                });
                 input.addEventListener('input', function() {
                     btn.disabled = input.value.trim() !== expected;
                 });
@@ -84,6 +99,7 @@
                 <span class="material-symbols-outlined !text-[18px]">arrow_back</span>
                 Back to Registrations
             </a>
+        {% endif %}
         {% endif %}
     </div>
 {% endblock %}
