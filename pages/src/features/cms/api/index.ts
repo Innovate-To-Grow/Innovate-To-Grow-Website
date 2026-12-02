@@ -109,8 +109,8 @@ export {fetchCMSEmbedHosts, type CMSEmbedHostsResponse} from '@/lib/api/embedHos
 export async function fetchCMSEmbed(
   embedSlug: string,
 ): Promise<CMSEmbedResponse> {
-  const response = await api.get<CMSEmbedResponse>(`/cms/embed/${embedSlug}/`);
-  return response.data;
+  // One retry for 408/429/5xx/network blips: the widget lives in third-party iframes with no retry control.
+  return getWithOneRetry<CMSEmbedResponse>(`/cms/embed/${embedSlug}/`);
 }
 
 // Re-exported so '@/features/cms/api' keeps its public surface.
