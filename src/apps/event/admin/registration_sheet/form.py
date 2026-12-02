@@ -99,7 +99,9 @@ class RegistrationSheetSyncForm(forms.Form):
             )
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "sheet-sync-input")
-            field.widget.attrs.setdefault("aria-label", field.label)
+            if not isinstance(field.widget, forms.RadioSelect):
+                # Radio options inherit widget attrs; an aria-label here would hide each option's own label.
+                field.widget.attrs.setdefault("aria-label", field.label)
 
     @property
     def field_rows(self):
