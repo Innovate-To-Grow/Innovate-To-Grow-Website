@@ -37,12 +37,13 @@ class MenuAdmin(BaseModelAdmin):
         """Count total items including children."""
 
         def count_items(items):
-            if not items:
+            # Rows saved before Menu.clean() checked the shape may hold non-object items or non-list children.
+            if not isinstance(items, list):
                 return 0
-            count = len(items)
+            count = 0
             for item in items:
-                if item.get("children"):
-                    count += count_items(item["children"])
+                if isinstance(item, dict):
+                    count += 1 + count_items(item.get("children"))
             return count
 
         return count_items(obj.items or [])
