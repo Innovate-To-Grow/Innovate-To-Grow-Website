@@ -1,6 +1,6 @@
 import '../../styles/base/auth.css';
 import {Icon} from '@/components/Icon/Icon';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useAuth } from '../../AuthContext';
 
@@ -9,6 +9,11 @@ export const ForgotPasswordPage = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  // An error from the step the visitor came from is not about this page.
+  useEffect(() => {
+    clearError();
+  }, [clearError]);
 
   if (isAuthenticated) {
     return <Navigate to={requiresProfileCompletion ? '/complete-profile' : '/account'} replace />;
