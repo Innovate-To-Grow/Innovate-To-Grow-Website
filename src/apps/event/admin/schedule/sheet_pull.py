@@ -7,6 +7,8 @@ from django.shortcuts import redirect
 from django.urls import path, reverse
 from unfold.decorators import action
 
+from apps.core.admin.mixins.post_only import post_only_action
+
 from ...models import CurrentProjectSchedule
 from ...services import ScheduleSyncError, sync_schedule
 
@@ -22,6 +24,11 @@ class ScheduleSheetPullMixin:
         icon="sync",
         permissions=["change"],
     )
+    @post_only_action(
+        title="Sync from Google Sheets",
+        message="Pull this schedule from its Google Sheet now? Its tracks and projects are replaced by the sheet's.",
+        button="Sync",
+    )
     def sync_from_google_sheets(self, request, object_id):
         """Changelist row action: sync this row and return to the list."""
         changelist_url = reverse("admin:event_currentprojectschedule_changelist")
@@ -33,6 +40,11 @@ class ScheduleSheetPullMixin:
         url_path="sync-from-google-sheets-detail",
         icon="sync",
         permissions=["change"],
+    )
+    @post_only_action(
+        title="Sync from Google Sheets",
+        message="Pull this schedule from its Google Sheet now? Its tracks and projects are replaced by the sheet's.",
+        button="Sync",
     )
     def sync_from_google_sheets_detail(self, request, object_id):
         """Change-form action: sync this row and stay on its change form."""
