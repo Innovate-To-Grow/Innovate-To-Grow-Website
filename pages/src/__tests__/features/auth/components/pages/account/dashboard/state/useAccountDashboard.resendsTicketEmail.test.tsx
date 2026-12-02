@@ -94,12 +94,15 @@ describe('useAccountDashboard', () => {
     const {result} = renderHook(() => useAccountDashboard(), {wrapper});
     await waitFor(() => expect(result.current.ticketsLoading).toBe(false));
 
-    mocks.eventsApi.resendTicketEmail.mockRejectedValue(new Error('fail'));
+    mocks.eventsApi.resendTicketEmail.mockRejectedValue({
+      response: {status: 503, data: {detail: 'Failed to send email. Please try again later.'}},
+    });
     await act(async () => {
-      await expect(result.current.handleResendTicketEmail('reg-1')).rejects.toThrow('fail');
+      await result.current.handleResendTicketEmail('reg-1');
     });
 
     expect(result.current.resendingId).toBeNull();
+    expect(result.current.resendError).toEqual({id: 'reg-1', message: 'Failed to send email. Please try again later.'});
   });
 
   it('retries a failed profile load', async () => {
