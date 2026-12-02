@@ -98,6 +98,7 @@ Route redirects are managed in Django admin under **Content Management System â†
 - Sources are case-sensitive, immutable after creation, and can be disabled but not deleted.
 - Destinations must be a published CMS page or a registered public application route; external URLs, redirect chains, and cycles are rejected.
 - A CMS page referenced by an active redirect cannot be unpublished, archived, or deleted until the mapping is disabled or retargeted.
+- An existing inactive redirect may keep pointing at a CMS page that is unpublished, and follows that page when its route is renamed; activating it again requires the page to be published.
 - Active mappings are returned by the CMS page API so the SPA can recover immediately even when edge synchronization is unavailable.
 - When `AMPLIFY_APP_ID` and the background worker are configured, active mappings are also reconciled into Amplify as HTTP 301 rules. The admin shows pending or failed synchronization without disabling the SPA fallback.
 
@@ -156,6 +157,8 @@ Customizable HTML content for the site footer. Loaded as part of the layout API 
 ## Media assets
 
 `CMSAsset` stores uploaded files (images, PDFs) for use in CMS blocks. In production, files are stored on S3; locally, they use the filesystem.
+
+SVG uploads are parsed and rejected (never cleaned) when they hold anything that could run script once the file is opened on the media origin: `<script>`, `<foreignObject>` and similar elements in any namespace spelling, XHTML or other non-SVG elements (Inkscape, Illustrator, RDF/CC/DC editor metadata is allowed), `on*` event handlers, `javascript:`/`vbscript:` URLs, `data:` URLs other than embedded PNG/JPEG/GIF/WebP images, animated `href`s, `xml-stylesheet` instructions and DTD entity or attribute declarations. Re-export such a file as plain SVG, or upload a PNG.
 
 CKEditor 5 handles inline rich text uploads within block content, with uploads restricted to staff users.
 

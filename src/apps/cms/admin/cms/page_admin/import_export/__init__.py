@@ -80,7 +80,11 @@ def _import_page(page_data, existing, blocks_data, default_status) -> None:
 def process_page_data(pages_data, *, action, default_status, validate_required):
     block_type_keys = {choice[0] for choice in BLOCK_TYPE_CHOICES}
     results = []
-    for page_data in pages_data:
+    for position, page_data in enumerate(pages_data, start=1):
+        if not isinstance(page_data, dict):
+            error = f"Page #{position}: expected a JSON object."
+            results.append({"slug": "", "title": "", "errors": [error], "action": "", "block_count": 0})
+            continue
         result, blocks_data, existing = validate_page_data(
             page_data,
             block_type_keys,
@@ -100,8 +104,11 @@ def process_page_data(pages_data, *, action, default_status, validate_required):
 def _block_errors(blocks, block_type_keys) -> list[str]:
     errors = []
     for index, block_data in enumerate(blocks):
+        if not isinstance(block_data, dict):
+            errors.append(f"Block #{index + 1}: expected a JSON object.")
+            continue
         block_type = block_data.get("block_type", "")
-        if block_type not in block_type_keys:
+        if not isinstance(block_type, str) or block_type not in block_type_keys:
             errors.append(f"Block #{index + 1}: unknown type '{block_type}'.")
             continue
         try:
@@ -125,16 +132,40 @@ def _model_errors(candidate) -> list[str]:
     return []
 
 
+_PAGE_TEXT_FIELDS = ("slug", "title", "route", "meta_description", "page_css_class", "status")
+
+
+def _page_blocks(page_data):
+    """The page's block list ("blocks": null counts as none) and the error for any other non-list value."""
+    blocks = page_data.get("blocks")
+    if blocks is None:
+        return [], None
+    if not isinstance(blocks, list):
+        return [], "'blocks' must be a list of block objects."
+    return blocks, None
+
+
 def validate_page_data(page_data, block_type_keys, validate_required, default_status="draft"):
     slug = page_data.get("slug", "")
     title = page_data.get("title", "")
     route = page_data.get("route", "")
-    result = {"slug": slug, "title": title, "errors": [], "action": "", "block_count": len(page_data.get("blocks", []))}
+    blocks, blocks_error = _page_blocks(page_data)
+    result = {"slug": slug, "title": title, "errors": [], "action": "", "block_count": len(blocks)}
+    type_errors = [
+        f"'{name}' must be text."
+        for name in _PAGE_TEXT_FIELDS
+        if page_data.get(name) is not None and not isinstance(page_data[name], str)
+    ]
+    result["errors"].extend(type_errors)
     if validate_required:
         result["errors"].extend(
             f"Missing '{name}'." for name, value in (("slug", slug), ("route", route), ("title", title)) if not value
         )
-    result["errors"].extend(_block_errors(page_data.get("blocks", []), block_type_keys))
+    if blocks_error:
+        result["errors"].append(blocks_error)
+    result["errors"].extend(_block_errors(blocks, block_type_keys))
+    if type_errors:
+        return result, blocks, None
     existing = CMSPage.objects.filter(slug=slug).first() if slug else None
     result["action"] = "update" if existing else "create"
     if slug and route and title:
@@ -142,4 +173,4 @@ def validate_page_data(page_data, block_type_keys, validate_required, default_st
         for field, value in _page_payload(page_data, default_status).items():
             setattr(candidate, field, value)
         result["errors"].extend(_model_errors(candidate))
-    return result, page_data.get("blocks", []), existing
+    return result, blocks, existing
