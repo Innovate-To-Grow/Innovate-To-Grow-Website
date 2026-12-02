@@ -120,7 +120,7 @@ def list_all_inbox_messages(
     merged.sort(key=lambda message: message.get("timestamp") or 0.0, reverse=True)
     page = {id(message) for message in merged[:limit]}
     shown = {}
-    for account, start, rows in read.values():
+    for account, _start, rows in read.values():
         shown[account.key] = paging.prefix(account, rows, [row for row in rows if id(row) in page])
     kept = {id(row) for rows in shown.values() for row in rows}
     listing.messages = [message for message in merged[:limit] if id(message) in kept]
