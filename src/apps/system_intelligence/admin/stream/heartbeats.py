@@ -1,6 +1,7 @@
 """Keeping a chat stream alive: heartbeat events while the model is slow to answer."""
 
 import asyncio
+import contextvars
 
 STREAM_HEARTBEAT_SECONDS = 15
 _STREAM_END = object()
@@ -13,12 +14,18 @@ async def _finished_within(task, timeout) -> bool:
 
 
 async def _with_heartbeats(event_stream, *, heartbeat_seconds=STREAM_HEARTBEAT_SECONDS):
-    """Yield async provider events while keeping idle SSE connections alive."""
+    """Yield async provider events while keeping idle SSE connections alive.
+
+    Each step of *event_stream* runs in its own task, so a heartbeat can go out while it waits. All the steps and the
+    final ``aclose`` share one context, as when a single task iterates the stream: a context variable the stream sets
+    in one step is still set in the next and can be reset there (the agent stream sets the chat's action context
+    when it starts and resets it when it ends; with a fresh context per step that reset failed every turn)."""
     iterator = aiter(event_stream)
+    context = contextvars.copy_context()
     pending_item = None
     try:
         while True:
-            pending_item = asyncio.create_task(anext(iterator, _STREAM_END))
+            pending_item = asyncio.create_task(anext(iterator, _STREAM_END), context=context)
             while not await _finished_within(pending_item, heartbeat_seconds):
                 yield _STREAM_HEARTBEAT
             # Calling result() preserves provider exceptions (including
@@ -35,7 +42,7 @@ async def _with_heartbeats(event_stream, *, heartbeat_seconds=STREAM_HEARTBEAT_S
             await asyncio.gather(pending_item, return_exceptions=True)
         close = getattr(iterator, "aclose", None)
         if close is not None:
-            await close()
+            await asyncio.create_task(close(), context=context)
 
 
 async def _awaitable_stream(awaitable):
