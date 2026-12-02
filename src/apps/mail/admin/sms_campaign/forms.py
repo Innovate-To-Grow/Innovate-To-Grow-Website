@@ -21,7 +21,7 @@ class SmsCampaignForm(forms.ModelForm):
         queryset=Ticket.objects.select_related("event").order_by("event__name", "order", "name"),
         required=False,
         label="Exclude ticket type",
-        widget=TicketSelectWidget,
+        widget=TicketSelectWidget(event_field="exclude_event"),
     )
     # The link fields matter only for a message with a link placeholder: left out, they keep the model defaults.
     login_redirect_path = forms.ChoiceField(
