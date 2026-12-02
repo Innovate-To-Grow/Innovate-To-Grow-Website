@@ -8,6 +8,7 @@ final string is hard-truncated to ``char_cap``.
 import logging
 
 from django.core.cache import cache
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,8 @@ def _news_section() -> str:
         return ""
     lines = ["RECENT NEWS:"]
     for article in articles:
-        date = article.published_at.date().isoformat() if article.published_at else ""
+        # The site's calendar date, as the news page shows it (the stored value is UTC).
+        date = timezone.localdate(article.published_at).isoformat() if article.published_at else ""
         suffix = f" ({date})" if date else ""
         lines.append(f"- {article.title}{suffix}")
     return "\n".join(lines)
