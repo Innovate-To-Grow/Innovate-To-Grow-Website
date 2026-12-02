@@ -29,6 +29,7 @@ synchronization work.
 - **Interval:** Pending changes are collected into a batch with the configured
   delay; later changes do not continuously postpone that batch.
 - **Manual:** Changes remain pending until an administrator chooses **Sync now**.
+  A queued **Sync now** stays queued when later changes arrive, and includes them.
 
 The existing background worker executes durable jobs. When
 `BACKGROUND_JOBS_ENABLED` is false, an in-process timer runs the sync after the
