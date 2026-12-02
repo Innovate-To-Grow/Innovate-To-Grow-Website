@@ -101,6 +101,17 @@ def in_flight() -> int:
     return INFLIGHT.count
 
 
+def server_error(status: int) -> bool:
+    """Whether an answer says the site is failing: a 5xx other than 503.
+
+    The app answers 503 on purpose (an endpoint that is not configured, a code the delivery rate holds back, a
+    provider that is down) and uvicorn's own overload 503 never reaches Django, so a 503 says nothing about this
+    site's load. Counting it let any caller who can reach one (the SES webhook answers 503 to everyone while no topic
+    is configured) make Smart limit shed every other tier.
+    """
+    return status >= 500 and status != 503
+
+
 def record(scope: str, status: int, latency_ms: float, now: float, *, served: bool = True) -> None:
     """Count one finished request. One this limiter refused (``served=False``) counts only as limited: its instant
     answer would dilute the latency and request counts the controller reads."""
@@ -113,7 +124,7 @@ def record(scope: str, status: int, latency_ms: float, now: float, *, served: bo
             stats.limited += 1
             return
         stats.requests += 1
-        stats.errors += 1 if status >= 500 else 0
+        stats.errors += 1 if server_error(status) else 0
         stats.limited += 1 if status == 429 else 0
         stats.sample(latency_ms, keep)
 
