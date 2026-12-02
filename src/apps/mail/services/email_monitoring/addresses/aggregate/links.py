@@ -24,6 +24,7 @@ from .state import (
     _batch_size,
     _config,
     _locked_state,
+    forget_stored_permanent_evidence,
 )
 from .suggestions import suggest
 
@@ -89,6 +90,7 @@ def rebuild() -> int:
         states = {source: _locked_state(source, wait=True) for source in (GRAPH, SES)}
         reclassified = reclassify_stored()
         BouncedAddressCampaign.objects.all().delete()
+        forget_stored_permanent_evidence()
         BouncedAddress.objects.update(
             **zero,
             **blank,

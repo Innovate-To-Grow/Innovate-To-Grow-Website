@@ -1,3 +1,6 @@
+from .manual_lines import is_single_address, split_manual_entries
+
+
 def registrations_to_recipients(registrations):
     seen = set()
     recipients = []
@@ -49,15 +52,15 @@ def members_to_recipients(members, *, send_all=False, subscribed_only=False):
 
 
 def manual_emails_from_body(body: str):
-    """One recipient per typed address, as typed; repeats differing only in case are dropped (first spelling kept).
+    """One recipient per typed address (several per line are split), as typed; invalid entries are skipped; repeats differing only in case are dropped (first spelling kept).
 
     No member is attached here: ``resolvers._manual`` matches the addresses to member accounts.
     """
     recipients = []
     seen = set()
-    for line in (body or "").strip().splitlines():
-        email = line.strip()
-        if not email or email.lower() in seen:
+    for email in split_manual_entries(body):
+        # Anything that is not exactly one address is never queued: it could not be matched against suppression.
+        if not is_single_address(email) or email.lower() in seen:
             continue
         seen.add(email.lower())
         recipients.append(

@@ -96,9 +96,24 @@ def _next(current: str, account, start: Position, read: list[dict], shown: list[
     if account.is_graph:
         return f"s{start.skip + len(shown)}"
     if shown:
+        # ``prefix`` leaves only messages above everything it read and left off, so the next page starts below them.
         return f"u{min(_uids(shown))}" if _uids(shown) else current
     # Nothing of it was kept (newer mail of other accounts filled the page): it starts at its newest read again.
     return current or (f"u{max(_uids(read)) + 1}" if _uids(read) else "")
+
+
+def prefix(account, read: list[dict], shown: list[dict]) -> list[dict]:
+    """The part of ``shown`` that may stay on a merged page. A Gmail IMAP account is paged by UID, but the merge keeps
+    messages by date: a message shown below one that was left off would be passed over by the next page, so it
+    waits for that page too. Graph accounts page by count, in the order they are merged, and keep all of ``shown``."""
+    if account.is_graph:
+        return shown
+    kept = {id(row) for row in shown}
+    left_off = _uids([row for row in read if id(row) not in kept])
+    if not left_off:
+        return shown
+    ceiling = max(left_off)
+    return [row for row in shown if not str(row.get("uid", "")).isdigit() or int(row["uid"]) > ceiling]
 
 
 def _uids(messages: list[dict]) -> list[int]:

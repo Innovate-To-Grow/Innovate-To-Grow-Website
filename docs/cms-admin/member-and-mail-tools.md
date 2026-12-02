@@ -293,7 +293,7 @@ campaigns, inbox replies, and the **Send Test Email** action (which tests the me
 | `subscribers` | **All subscribers (subscribed email addresses only)**: active members, at their subscribed addresses only (below) |
 | `event_registrants` | Members registered for a specific event |
 | `selected_members` | Manually selected members (ManyToMany) |
-| `manual` | Comma-separated email addresses |
+| `manual` | Email addresses, one per line (commas or semicolons also separate them) |
 | `ticket_type` | Registrants with a specific ticket type |
 | `checked_in` | Registrants who checked in to an event |
 | `not_checked_in` | Registrants who did not check in |
