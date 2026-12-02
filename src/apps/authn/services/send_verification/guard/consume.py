@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.authn.models import SendVerificationChallenge, SendVerificationRequest
 
-from ..proofs.challenges import check_challenge_usable
+from ..proofs.challenges import _validate_issue_input, check_challenge_usable
 from ..proofs.fields import extract_verification_fields
 from ..proofs.principal import principal_from_request, principals_match
 from ..proofs.verification import check_signed_challenge, verify_payload
@@ -68,6 +68,8 @@ def consume_and_reserve(
     if raw is None:
         raw = getattr(request, "POST", {}) or {}
     challenge_id, payload, request_id = extract_verification_fields(raw)
+    # The observe path below stores the destination before any proof exists, so bound it as issuance does.
+    _validate_issue_input(operation, destination_kind, destination_normalized)
     principal_type, principal_key = principal_from_request(request, operation=operation)
     config = load_settings()
     # The SMS daily budget is reserved where the SMS is dispatched (``reserve_sms_dispatch``), not here. A request
