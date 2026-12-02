@@ -19,18 +19,18 @@ from apps.core.services.email import (
 from apps.event.models import EventRegistration
 
 from .message import (
+    TicketEmailNoRecipient,
     _build_ticket_message,
     _prepare_ticket_login_link,
+    split_ticket_recipients,
     # Re-exported: mail.services.sms.ticket imports it from here (lazily, inside a function).
     ticket_login_redirect_path,  # noqa: F401
+    ticket_page_url,
     ticket_recipients,
 )
+from .unverified_copy import send_unverified_copy
 
 logger = logging.getLogger(__name__)
-
-
-class TicketEmailNoRecipient(Exception):
-    """The registration has no email address (a phone-only registrant): there is no ticket email to send."""
 
 
 def _load_config():
@@ -102,15 +102,19 @@ def _deliver_ticket(delivery: _TicketDelivery, *, before_token_mutation) -> None
     if not config.delivery_configured:
         raise RuntimeError("Ticket email delivery provider failed or is not configured.")
 
+    # Only addresses that may sign in get the one-tap link; an unverified secondary gets a copy without it.
+    linked, plain = split_ticket_recipients(registration)
+    login_url = ticket_page_url(registration)
     # The callback locks and verifies a durable-job claim. Keeping it in the
     # same transaction as token creation prevents recovery from replacing
     # the claim between the fence and this side effect.
     with transaction.atomic():
         if before_token_mutation is not None:
             before_token_mutation()
-        login_url, delivery.issued_login_link = _prepare_ticket_login_link(registration)
+        if linked:
+            login_url, delivery.issued_login_link = _prepare_ticket_login_link(registration)
 
-    mime_message = _build_ticket_message(registration, config=config, login_url=login_url)
+    mime_message = _build_ticket_message(registration, config=config, login_url=login_url, recipients=linked or plain)
     send_kwargs = {
         "config": config,
         "mime_message": mime_message,
@@ -134,6 +138,8 @@ def _deliver_ticket(delivery: _TicketDelivery, *, before_token_mutation) -> None
         registration.ticket_email_sent_at = timezone.now()
         registration.ticket_email_error = ""
         registration.save(update_fields=["ticket_email_sent_at", "ticket_email_error"])
+    if linked and plain:
+        send_unverified_copy(registration, config=config, recipients=plain, send=_send_via_ses)
 
 
 def _record_ticket_failure(delivery: _TicketDelivery, exc: Exception, reported_exc: Exception) -> None:

@@ -3,6 +3,7 @@ link it carries."""
 
 from urllib.parse import quote
 
+from django.conf import settings
 from django.db import transaction
 from django.template.loader import render_to_string
 
@@ -84,13 +85,34 @@ def _prepare_ticket_login_link(registration: EventRegistration):
     )
 
 
+class TicketEmailNoRecipient(Exception):
+    """The registration has no email address (a phone-only registrant): there is no ticket email to send."""
+
+
+def ticket_page_url(registration: EventRegistration) -> str:
+    """The ticket's page without a sign-in token: whoever opens it signs in first."""
+    frontend_url = (getattr(settings, "FRONTEND_URL", "") or "").strip().rstrip("/")
+    return f"{frontend_url}{ticket_login_redirect_path(registration)}"
+
+
+def split_ticket_recipients(registration: EventRegistration) -> tuple[list[str], list[str]]:
+    """``(linked, plain)``: the addresses that may get the one-tap sign-in link, and those that get the ticket without.
+
+    The link signs its holder in as the member, so it goes only to the registration's own address and to a verified
+    secondary address. A secondary address nobody verified (a typo hands the link to a stranger) gets a plain link
+    to the ticket's page instead. A phone-only registrant may have no address, or only a secondary one.
+    """
+    linked = [registration.attendee_email] if (registration.attendee_email or "").strip() else []
+    plain = []
+    if (registration.attendee_secondary_email or "").strip():
+        (linked if registration.secondary_email_verified else plain).append(registration.attendee_secondary_email)
+    return linked, plain
+
+
 def ticket_recipients(registration: EventRegistration) -> list[str]:
-    """The registration's email addresses; a phone-only registrant may have none, or only a secondary one."""
-    return [
-        address
-        for address in (registration.attendee_email, registration.attendee_secondary_email)
-        if (address or "").strip()
-    ]
+    """Every email address of the registration (none for a phone-only registrant without a secondary one)."""
+    linked, plain = split_ticket_recipients(registration)
+    return linked + plain
 
 
 def _build_ticket_message(registration: EventRegistration, *, config, login_url: str, recipients=None):

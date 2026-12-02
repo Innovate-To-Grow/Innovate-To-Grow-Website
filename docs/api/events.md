@@ -136,6 +136,8 @@ Returns the authenticated user's event registrations with ticket details.
 
 Ticket confirmation emails no longer use a dedicated `/event/ticket-login/` endpoint. They embed a unified login link (`/login-link#token=...`, validated by `POST /mail/login-link/`; the legacy `?token=...` query form is still accepted) whose validity and reuse policy come from the event (`ticket_login_validity_days`, `ticket_login_reusable`) and which redirects to `/event-registration?event=<event-slug>` after login. See [auth-and-mail.md](auth-and-mail.md).
 
+The link signs its holder in, so it goes only to the registration's own address (`attendee_email`) and to a secondary address with `secondary_email_verified` true. A secondary address nobody verified gets the same ticket in a separate email, sent once after the main one is accepted, whose button opens `/event-registration?event=<event-slug>` without a token (the visitor signs in as usual); that copy is best effort and never marks the ticket email failed. A registration with no email address at all (a phone-only registrant) gets no ticket email: nothing is sent, no link is issued and no error is recorded.
+
 ### Schedule
 
 #### `GET /event/schedule/`
