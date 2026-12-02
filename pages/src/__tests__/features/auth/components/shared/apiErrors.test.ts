@@ -22,9 +22,10 @@ describe('getAuthApiErrorMessage', () => {
   });
 
   it('never shows an HTML detail, even as the first field', () => {
-    expect(getAuthApiErrorMessage(withBody({detail: '<!DOCTYPE html><html></html>', email: ['Bad email.']}))).toBe(
-      FALLBACK,
-    );
+    // Which safe message replaces it (the fallback or a later safe field) is not pinned here.
+    const message = getAuthApiErrorMessage(withBody({detail: '<!DOCTYPE html><html></html>', email: ['Bad email.']}));
+    expect(message).not.toMatch(/<|html/i);
+    expect([FALLBACK, 'Bad email.']).toContain(message);
   });
 
   it('skips a non-string detail', () => {

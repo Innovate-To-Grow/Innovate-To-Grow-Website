@@ -35,13 +35,15 @@ afterEach(() => {
 });
 
 describe('MenuTree keyboard and pointer behavior', () => {
-  it.each(['Enter', ' '])('opens a submenu with %j and focuses its first link', (key) => {
+  // Enter on a parent link is deliberately not pinned here: whether it navigates or opens the submenu is
+  // being changed for keyboard access (audit finding s22-03), with its own regression test.
+  it.each([' ', 'ArrowDown'])('opens a submenu with %j and focuses its first link', (key) => {
     const {onDesktopOpen} = renderTree();
 
     const parent = screen.getByRole('link', {name: 'Programs'});
     const event = fireEvent.keyDown(parent, {key});
 
-    expect(event).toBe(false); // default prevented, so Enter does not follow the parent's href
+    expect(event).toBe(false); // default prevented: no page scroll, the submenu takes the key
     expect(onDesktopOpen).toHaveBeenCalledWith(0, true);
     expect(screen.getByRole('link', {name: 'Tracks'})).toHaveFocus();
   });
