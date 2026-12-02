@@ -4,7 +4,8 @@ from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from apps.cms.models import Menu
+from apps.cms.models import FooterContent, Menu
+from apps.cms.models.content.layout.footer_content import FOOTER_CACHE_KEY
 
 
 def _item(title, url, **extra):
@@ -56,3 +57,36 @@ class MalformedMenuItemsTests(TestCase):
         items = self._served_items(stored)
         self.assertEqual(items[0], _item("Home", "/", type="home", icon="fa-home"))
         self.assertEqual(items[1], stored[1])
+
+
+class FooterCacheInvalidationTests(TestCase):
+    """The active footer has its own cache entry under /layout/; writers that skip save()/delete() must clear it."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def _served_footer(self):
+        footer = self.client.get("/layout/").json()["footer"]
+        return footer and footer["content"]
+
+    def test_bulk_delete_of_the_active_footer_stops_serving_it(self):
+        FooterContent.objects.create(name="Old", slug="old", is_active=True, content={"copyright": "Old footer"})
+        self.assertEqual(self._served_footer(), {"copyright": "Old footer"})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            FooterContent.objects.filter(slug="old").delete()  # what the admin "Delete selected" action runs
+
+        self.assertIsNone(self._served_footer())
+
+    def test_commit_clears_a_footer_re_cached_while_the_save_was_open(self):
+        footer = FooterContent.objects.create(name="Main", slug="main", is_active=True, content={"copyright": "A"})
+        self.assertEqual(self._served_footer(), {"copyright": "A"})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            footer.content = {"copyright": "B"}
+            footer.save()
+            # A request racing the open transaction re-caches the old footer row.
+            cache.set(FOOTER_CACHE_KEY, FooterContent(name="Main", content={"copyright": "A"}), 300)
+
+        self.assertEqual(self._served_footer(), {"copyright": "B"})
