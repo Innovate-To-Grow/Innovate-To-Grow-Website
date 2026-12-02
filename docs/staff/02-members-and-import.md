@@ -146,11 +146,14 @@ ask for a confirmation word the same way.
 | Mark an address verified | **Emails & Phones → Emails** → **Mark selected emails as verified**. Do this only when you are sure the address belongs to this person: a verified address can sign in to their account. |
 | Unverify an address | Untick **Verified (sign-in)** and save, or **Mark selected emails as unverified (stops sign-in with them, not mail)** on the Emails list. It stops sign-in with that address and nothing else. The admin warns you when it was the member's last verified address or phone number (2.1). |
 | Stop someone from signing in | **Members**, tick the member, action **Deactivate selected members** (or untick **Account active** on the member page). Undo with **Activate selected members**. |
-| Remove a member | Deactivate instead. Deleting a member is permanent and also deletes their event registrations and check-ins. |
+| Remove a member | Prefer **Deactivate**. To delete for good: **Delete** on the member page, or tick members and **Delete selected members**. The page lists everything that goes with them (their email addresses and phone numbers, the primary included, event registrations and check-ins) and asks you to confirm. Deleting is permanent and cannot be undone. The lockout rules below still apply. |
 
 Any Admin can change everything on any member, another Admin's account included: **Admin**, **Account active**,
 the password, the contact addresses and phone numbers, and the primary email. An address that belongs to no member
 (an **unlinked contact**) can be linked to a member, changed or deleted by any Admin too.
+
+A member's **primary** address is never deleted on its own (**Emails & Phones → Emails** refuses it): switch the
+primary to another address first, or delete the whole member, which removes all of their addresses with them.
 
 **Lockout rules.** Two changes are always refused, whoever makes them:
 

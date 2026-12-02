@@ -96,6 +96,12 @@ Members can have multiple contact emails and phones:
   [Audience types](#audience-types)); `verified` plays no part in it
 - **ContactPhone**: Region support, verified flag, subscribe flag
 
+The Contact Emails admin refuses to delete a member's primary address on its own (and freezes its member, address
+and type). Deleting the whole member is allowed: `MemberAdmin.get_deleted_objects` (`admin/members/member/deletion.py`)
+asks only the model-level delete permission for the deleted members' own contact emails and phones, which cascade
+with them, so the delete page and **Delete selected members** no longer report them as lacking permission. Every
+other cascaded row is checked as Django does, and the lockout rules above still apply.
+
 Contact verification uses the email challenge system or AWS SNS SMS.
 
 ### Account active, Verified and Subscribed
