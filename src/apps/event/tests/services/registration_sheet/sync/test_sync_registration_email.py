@@ -42,9 +42,17 @@ class SyncSecondaryEmailToAccountTest(TestCase):
         self.assertEqual(ContactEmail.objects.filter(member=self.member).count(), 1)
 
     def test_handles_concurrent_integrity_error(self):
-        with patch.object(ContactEmail.objects, "create", side_effect=IntegrityError):
+        logger_name = "apps.event.services.registration.sync_email"
+        with (
+            patch.object(ContactEmail.objects, "create", side_effect=IntegrityError) as create,
+            self.assertLogs(logger_name, level="WARNING") as logs,
+        ):
             sync_secondary_email_to_account(self.member, "race@example.com")
-        # Should not raise — swallowed silently
+        create.assert_called_once()
+        self.assertIn("claimed concurrently", logs.output[0])
+        # Nothing was written and the outer transaction is still usable after the swallowed error.
+        self.assertFalse(ContactEmail.objects.filter(email_address="race@example.com").exists())
+        self.assertEqual(ContactEmail.objects.filter(member=self.member).count(), 1)
 
     def test_case_insensitive_lookup(self):
         ContactEmail.objects.create(member=self.member, email_address="Mixed@Example.com", email_type="secondary")
