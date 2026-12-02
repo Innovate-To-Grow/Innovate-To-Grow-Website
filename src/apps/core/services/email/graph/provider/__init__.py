@@ -126,7 +126,8 @@ class GraphProvider:
             if response.status in _TOKEN_REJECTED_STATUSES:
                 # A fresh token also picks up consent or role changes made after this one was issued.
                 auth.forget_access_token(self.credential)
-            raise send_mail_error(response, fresh_token=fresh_token)
+            send_as_other = self.from_email.casefold() != self.mailbox.casefold()
+            raise send_mail_error(response, fresh_token=fresh_token, send_as_other=send_as_other)
         except EmailDeliveryError:
             raise
         except Exception as exc:

@@ -778,6 +778,12 @@ alongside the Gmail access accounts, and **All accounts** merges them. Each Grap
 `Microsoft Graph` as the source. An expired or removed certificate makes the configuration count as not
 configured, so its mailboxes leave the inbox and only the Gmail access accounts, if any, are read. A reply may be
 sent From any scoped mailbox with send permission once the configuration has passed `takeover_problem`.
+Such a reply is still posted through the **Sender Mailbox** (`/users/<sender mailbox>/sendMail`) with the other
+mailbox as From, so Exchange requires a **Send As** grant for the Sender Mailbox on each mailbox replies come from
+(`Add-RecipientPermission <other mailbox> -AccessRights SendAs -Trustee <sender mailbox>`, by Cloud Systems); the
+scope rows do not grant it. Without it Exchange answers `403` (`ErrorSendAsDenied`) and only that reply fails, for
+good, with "Exchange refused to send as the From address (ErrorSendAsDenied): grant the Sender Mailbox Send As on
+that mailbox." It does not stop Graph sending: the Sender Mailbox's own mail keeps going out.
 
 - It lists the newest messages of **Inbox** or **Sent Items**
   (`GET /v1.0/users/{mailbox}/mailFolders/{inbox|sentitems}/messages`) and opens a message as its original
@@ -1049,7 +1055,8 @@ correlation ID; quote the AADSTS number and the time instead.
 | `202` | Success | none | Accepted for sending; not a delivery confirmation. |
 | `401` | Transient | `Microsoft Graph rejected the access token; it will be refreshed.` | The cached token is dropped and the retry fetches a new one. If it repeats, check **Tenant ID**, **Client ID**, and the installed certificate. |
 | `401` for a token issued for this send | Transient | `Microsoft Graph rejected the access token; it will be refreshed.` | The grant itself is refused, so Graph sending also stops ("refused the credentials" on Mail → Delivery Rates) until the Graph configuration is saved or the timed probe succeeds: queued mail waits instead of failing one message at a time. Check **Tenant ID**, **Client ID**, the installed certificate and the app's Mail.Send permission. |
-| `403` | Permanent | `Microsoft Graph rejected the request (ErrorAccessDenied).` or `(ErrorSendAsDenied)` | The app may not send as this mailbox or address: the mailbox is outside the Exchange restriction (the access policy's group or the management scope), the permission was removed, a change has not applied yet (more than an hour), or **From Email** is not the mailbox or an address it may send as. The cached token is dropped, so the next send picks up Entra permission changes; Exchange restriction changes apply on Exchange's schedule. Never widen the Entra grant to fix it. |
+| `403` | Permanent | `Microsoft Graph rejected the request (ErrorAccessDenied).` or `(ErrorSendAsDenied)` | The app may not send as this mailbox or address: the mailbox is outside the Exchange restriction (the access policy's group or the management scope), the permission was removed, a change has not applied yet (more than an hour), or **From Email** is not the mailbox or an address it may send as. The cached token is dropped, so the next send picks up Entra permission changes; Exchange restriction changes apply on Exchange's schedule. Never widen the Entra grant to fix it. Except for the Send As case in the next row, Graph sending also stops ("permission" on Mail → Delivery Rates) until the configuration is saved or the timed probe succeeds. |
+| `403` `ErrorSendAsDenied` for a From address other than the Sender Mailbox | Permanent | `Exchange refused to send as the From address (ErrorSendAsDenied): grant the Sender Mailbox Send As on that mailbox.` | A reply From another scoped mailbox: the Sender Mailbox has no Exchange **Send As** grant on it. Only this message fails; Graph sending is not stopped. Grant Send As (see [the admin inbox](#admin-inbox)) or reply from the Sender Mailbox. |
 | `404` | Permanent | `Microsoft Graph rejected the request (MailboxNotEnabledForRESTAPI).` or `(ResourceNotFound)` | **Sender Mailbox** (or **From Email**, when blank) is not an Exchange Online mailbox, or is misspelled. Use the mailbox's primary address. |
 | `400` | Permanent | `Microsoft Graph rejected the request (<code>).` | Graph refused the request or the MIME content, for example an invalid recipient. The code names the problem. |
 | `413` | Permanent | `Microsoft Graph rejected the request (<code>).` | The message is too large, usually attachments. The request-size limit for MIME `sendMail` is not documented in the pages under [Sources](#sources). |
