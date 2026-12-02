@@ -106,6 +106,8 @@
                         if (gate) gate.refused(backoff.retryAfterMs(r, body));
                     });
                 }
+                // The campaign was deleted: stop polling instead of asking every second forever.
+                if (r.status === 404) { clearInterval(polling); return; }
                 if (gate) gate.succeeded();
                 return r.json().then(update);
             })

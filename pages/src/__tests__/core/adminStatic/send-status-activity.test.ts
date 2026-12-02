@@ -99,3 +99,22 @@ describe('SMS campaign send status: counters', () => {
     expect(activity().join(' ')).not.toContain('FAIL');
   });
 });
+
+describe('send status polling after the campaign is deleted', () => {
+  it('stops polling on a 404 (email and SMS pages)', async () => {
+    for (const template of [
+      'src/apps/mail/templates/admin/mail/emailcampaign_send/send_status.html',
+      'src/apps/mail/templates/admin/mail/sms/campaign/send_status.html',
+    ]) {
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValue(jsonResponse(404, {}));
+      open(template, '3');
+      await flush();
+      const calls = fetchMock.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fetchMock.mock.calls.length).toBe(calls);
+      vi.clearAllTimers();
+      document.body.replaceChildren();
+    }
+  });
+});

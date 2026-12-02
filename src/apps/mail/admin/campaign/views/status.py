@@ -14,6 +14,8 @@ from unfold.decorators import action
 from apps.core.services.delivery_rates import Family, active_target, channel_status
 from apps.mail.models import EmailCampaign, RecipientLog
 
+from .lookup import get_campaign_or_404
+
 logger = logging.getLogger(__name__)
 
 # Recipients still to be sent: not started, being sent, or waiting for the slot the delivery limits give them.
@@ -35,7 +37,7 @@ class CampaignStatusMixin:
         # A plain Admin check, in case the URL is ever mounted without ``admin_view``.
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to view this campaign's status.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         context = {
             **self.admin_site.each_context(request),
             "title": f"Sending - {obj.name}",
@@ -54,7 +56,7 @@ class CampaignStatusMixin:
         if cached is not None:
             return JsonResponse(cached)
 
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         recent_logs = [
             {
                 "email": log.email_address,

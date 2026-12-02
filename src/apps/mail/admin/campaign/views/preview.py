@@ -17,6 +17,7 @@ from apps.mail.services.campaign.content.preview import (
 )
 
 from . import services as campaign_api
+from .lookup import get_campaign_or_404
 
 _PREVIEW_CSP = (
     "sandbox; default-src 'none'; img-src 'self' data: https:; "
@@ -37,7 +38,7 @@ class CampaignPreviewMixin:
         # A plain Admin check, in case the URL is ever mounted without ``admin_view``.
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to view this campaign's recipients.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         recipients = campaign_api.get_recipients(obj)
         skipped = getattr(recipients, "skipped", [])
         context = {
@@ -55,7 +56,7 @@ class CampaignPreviewMixin:
         """Show email preview and step 1 of send flow for drafts."""
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to preview this campaign.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         change_url = reverse("admin:mail_emailcampaign_change", args=[object_id])
 
         recipients = campaign_api.get_recipients(obj)
