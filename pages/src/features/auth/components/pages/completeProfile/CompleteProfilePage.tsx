@@ -1,22 +1,27 @@
 import '../../styles/base/auth.css';
 import {Icon} from '@/components/Icon/Icon';
 import { Navigate, useSearchParams } from 'react-router';
-import { getSafeInternalRedirectPath } from '@/features/auth/api/navigation/redirects';
+import { buildLoginPath, getSafeInternalRedirectPath } from '@/features/auth/api/navigation/redirects';
 import { CompleteProfileForm } from './CompleteProfileForm';
 import { useCompleteProfile } from './useCompleteProfile';
 
 export const CompleteProfilePage = () => {
   const [searchParams] = useSearchParams();
   const returnTo = getSafeInternalRedirectPath(searchParams.get('returnTo'));
-  const { isAuthenticated, requiresProfileCompletion, form, isBootstrapping, isSaving, error, setError, handleSubmit } =
+  const { isAuthenticated, isInitializing, requiresProfileCompletion, form, isBootstrapping, isSaving, error, setError, handleSubmit } =
     useCompleteProfile(returnTo);
 
+  // Wait for the session check: until it answers, a fresh sign-in or a reload reads as signed out.
+  if (isInitializing) return null;
+
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={buildLoginPath(returnTo)} replace />;
   }
 
+  // Saving clears the requirement before the router moves to returnTo; honour it here too so this
+  // guard does not redirect to /account over the destination.
   if (!requiresProfileCompletion) {
-    return <Navigate to="/account" replace />;
+    return <Navigate to={returnTo ?? '/account'} replace />;
   }
 
   return (
