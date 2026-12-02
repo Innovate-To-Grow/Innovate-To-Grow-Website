@@ -23,7 +23,9 @@ def visitor_key():
 
 
 def compute_dashboard_stats():
-    now = timezone.now()
+    # Day boundaries in the current time zone (settings.TIME_ZONE), the zone TruncDate/TruncHour bucket in:
+    # timezone.now() is UTC, and its midnight is late afternoon of the previous day on the Pacific coast.
+    now = timezone.localtime()
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     seven_days_ago = today_start - timedelta(days=6)
 
