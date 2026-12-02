@@ -26,11 +26,12 @@ const documentXml = async (note: string) => {
 const noteParagraphText = (xml: string) => {
   const noteHeading = xml.indexOf('>Note</w:t>');
   const paragraphStart = xml.indexOf('<w:p>', noteHeading);
-  const paragraph = xml.slice(paragraphStart, xml.indexOf('</w:p>', paragraphStart));
-  return paragraph
-    .replace(/<w:br\/>/g, '\n')
-    .replace(/<w:t[^>]*>([^<]*)<\/w:t>/g, '$1')
-    .replace(/<[^>]+>/g, '');
+  const paragraph = xml.slice(paragraphStart, xml.indexOf('</w:p>', paragraphStart) + '</w:p>'.length);
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const doc = new DOMParser().parseFromString(`<root xmlns:w="${W}">${paragraph}</root>`, 'application/xml');
+  return Array.from(doc.getElementsByTagNameNS(W, '*'))
+    .map((node) => (node.localName === 'br' ? '\n' : node.localName === 't' ? node.textContent ?? '' : ''))
+    .join('');
 };
 
 describe('Word export note', () => {
