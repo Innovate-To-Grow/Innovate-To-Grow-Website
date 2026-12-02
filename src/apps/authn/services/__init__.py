@@ -11,6 +11,7 @@ from .account import (
     mask_email,
     mask_phone,
     request_sms_password_code,
+    revoke_member_sessions,
     select_recovery_channel,
     verify_sms_password_code_and_mint,
 )
@@ -88,6 +89,7 @@ __all__ = [
     "generate_template_excel",
     "ImportResult",
     "delete_member_account",
+    "revoke_member_sessions",
     # Account recovery (password channel selection + SMS bridge)
     "RecoveryChannel",
     "select_recovery_channel",
