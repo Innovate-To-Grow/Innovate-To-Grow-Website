@@ -99,3 +99,66 @@ describe('page route editor (field-editors/cms-route-editor.js)', () => {
     expect(document.querySelector('.cms-route-status')?.textContent).not.toBe('Taken');
   });
 });
+
+describe('redirect conflict check (field-editors/route-redirect-admin.js)', () => {
+  const answers: Array<(body: object) => void> = [];
+  const ok = (source_path: string, message = 'Available') => ({is_valid: true, has_conflict: false, source_path, message});
+
+  function mountRedirectForm() {
+    document.body.innerHTML =
+      '<input id="id_source_path" data-role="route-redirect-source"><div id="route-redirect-conflict-status"></div>' +
+      '<select id="id_destination_path"><option value="/about" selected>About</option></select>';
+    Object.assign(window, {ROUTE_REDIRECT_ADMIN: {checkUrl: '/admin/cms/routeredirect/conflict-check/'}});
+    answers.length = 0;
+    fetchMock.mockImplementation(
+      () => new Promise<Response>((resolve) => answers.push((body) => resolve(jsonResponse(200, body)))),
+    );
+    window.eval(readRepoFile('src/apps/cms/static/cms/js/field-editors/route-redirect-admin.js'));
+    const source = document.getElementById('id_source_path') as HTMLInputElement;
+    source.focus();
+    return {source, status: document.getElementById('route-redirect-conflict-status') as HTMLElement};
+  }
+
+  it('does not rewrite the source path under the admin who is typing it', async () => {
+    const {source} = mountRedirectForm();
+
+    type(source, '/news/');
+    await vi.advanceTimersByTimeAsync(250);
+    answers[0](ok('/news'));
+    await flush();
+    type(source, `${source.value}2024`);
+
+    expect(source.value).toBe('/news/2024');
+  });
+
+  it('shows the normalised path once the admin has left the field', async () => {
+    const {source} = mountRedirectForm();
+
+    type(source, '/blog/');
+    source.blur();
+    source.dispatchEvent(new Event('change', {bubbles: true}));
+    await vi.advanceTimersByTimeAsync(250);
+    answers[0](ok('/blog'));
+    await flush();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(source.value).toBe('/blog');
+  });
+
+  it('ignores an answer that arrives after a newer check', async () => {
+    const {source, status} = mountRedirectForm();
+    type(source, '/a');
+    await vi.advanceTimersByTimeAsync(250);
+    type(source, '/ab');
+    await vi.advanceTimersByTimeAsync(250);
+    source.blur();
+
+    answers[1]({is_valid: true, has_conflict: true, source_path: '/ab', message: 'Taken'});
+    await flush();
+    answers[0](ok('/a'));
+    await flush();
+
+    expect(status.textContent).toBe('Taken');
+    expect(source.value).toBe('/ab');
+  });
+});

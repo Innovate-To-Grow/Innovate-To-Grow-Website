@@ -18,8 +18,11 @@
         var status = document.getElementById('route-redirect-conflict-status');
         if (!destinationInput || !status || !config.checkUrl) return;
 
+        // Only the newest check may write the status (or the source field): answers can arrive out of order.
+        var latestCheck = 0;
         var check = debounce(function () {
             var sourcePath = sourceInput ? sourceInput.value : config.sourcePath;
+            var checkId = ++latestCheck;
             if (!sourcePath || !destinationInput.value) {
                 status.textContent = 'Choose both a source and destination to check conflicts.';
                 return;
@@ -33,19 +36,27 @@
             fetch(url.toString(), {credentials: 'same-origin'})
                 .then(function (response) { return response.json(); })
                 .then(function (result) {
-                    if (sourceInput && result.is_valid && result.source_path) {
+                    if (checkId !== latestCheck) return;
+                    // Show the normalised source only for the text that was checked, and only once the admin has
+                    // left the field: stripping a trailing slash mid-typing glued the next segment onto the last.
+                    var unchanged = sourceInput && sourceInput.value === sourcePath;
+                    if (unchanged && document.activeElement !== sourceInput && result.is_valid && result.source_path) {
                         sourceInput.value = result.source_path;
                     }
                     status.textContent = result.message || '';
                     status.dataset.state = result.has_conflict ? 'conflict' : 'available';
                 })
                 .catch(function () {
+                    if (checkId !== latestCheck) return;
                     status.textContent = 'Could not verify route conflicts right now.';
                     status.dataset.state = 'error';
                 });
         }, 250);
 
-        if (sourceInput) sourceInput.addEventListener('input', check);
+        if (sourceInput) {
+            sourceInput.addEventListener('input', check);
+            sourceInput.addEventListener('change', check);  // leaving the field re-checks and shows the normalised path
+        }
         destinationInput.addEventListener('change', check);
         check();
     }
