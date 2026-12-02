@@ -162,3 +162,32 @@ describe('redirect conflict check (field-editors/route-redirect-admin.js)', () =
     expect(source.value).toBe('/ab');
   });
 });
+
+describe('asset picker upload (block-editor/assets.js)', () => {
+  it('sends one upload while the first one is in flight', async () => {
+    let finishUpload: (value: Response) => void = () => {};
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? new Promise<Response>((done) => (finishUpload = done)) : jsonResponse(200, {assets: []}),
+    );
+    Object.assign(window, {CMS_ASSET_MANAGER: {listUrl: '/assets/', uploadUrl: '/assets/upload/', allowedExtensions: ['pdf']}});
+    window.eval(readRepoFile('src/apps/cms/static/cms/js/block-editor/asset-helpers.js'));
+    window.eval(readRepoFile('src/apps/cms/static/cms/js/block-editor/assets.js'));
+    (window as unknown as {openCmsAssetPicker: (target: object) => void}).openCmsAssetPicker({kind: 'url', filter: 'any'});
+    const fileInput = document.getElementById('cms-asset-upload-file') as HTMLInputElement;
+    Object.defineProperty(fileInput, 'files', {value: [new File(['%PDF'], 'report.pdf')]});
+    const button = document.getElementById('cms-asset-upload-submit') as HTMLButtonElement;
+    const uploads = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+
+    button.click();
+    button.click();
+
+    expect(uploads()).toHaveLength(1);
+    expect([button.disabled, button.textContent]).toEqual([true, 'Uploading...']);
+    finishUpload(jsonResponse(400, {detail: 'Upload failed on the server.'}));
+    await flush(30);
+    expect([button.disabled, button.textContent]).toEqual([false, 'Upload and insert']);
+    expect(document.getElementById('cms-asset-error')?.textContent).toBe('Upload failed on the server.');
+    button.click();
+    expect(uploads()).toHaveLength(2);
+  });
+});
