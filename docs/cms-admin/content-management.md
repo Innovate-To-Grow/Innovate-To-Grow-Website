@@ -53,7 +53,10 @@ reused on many pages while each block shows a different year. Resolution order a
 3. the **Active** `CurrentProjectSchedule`.
 
 The block value is validated on save: it must reference an existing schedule and the widget must embed
-`/schedule` (the editor clears it automatically when you switch the block to another widget). Schedule ids are
+`/schedule` (the editor clears it automatically when you switch the block to another widget). A block that fails
+validation refuses the whole save, its error listed at the top of the form, and the editor keeps the blocks you
+submitted. That includes a stored block that has become invalid since it was saved (its widget or schedule deleted,
+its embed host retired from the allowlist): fix or remove the block, or restore what it points to. Schedule ids are
 environment-specific: importing a page bundle exported from another environment rejects the **whole page** whose
 block references an unknown schedule — remove `schedule_id` from that block in the JSON, import, then re-select the
 year in the editor. Each schedule pulls from **its own** Google Sheet — see

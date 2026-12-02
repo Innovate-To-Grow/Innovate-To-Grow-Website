@@ -28,6 +28,11 @@ def save_blocks_from_json(request, page, messages):
         pending = _build_pending_block(page, index, block_data, messages, request)
         if pending is not None:
             pending_blocks.append(pending)
+    if len(pending_blocks) != len(blocks_data):
+        # Replacing the stored blocks with the valid ones only would delete every block that failed, stored blocks
+        # posted back unchanged included. The page form refuses such a save; this guards any other caller.
+        messages.error(request, "The page's blocks were not saved: correct the invalid blocks and save again.")
+        return
 
     with transaction.atomic():
         # Share the parent-page mutex with AI approvals/imports, then lock the
