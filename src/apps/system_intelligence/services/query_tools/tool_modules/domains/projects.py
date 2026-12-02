@@ -45,7 +45,21 @@ def search_semesters(params):
     if params.get("year"):
         qs = qs.filter(year=params["year"])
     if params.get("season"):
-        qs = qs.filter(season__icontains=params["season"])
+        season = _season_number(params["season"])
+        if season is None:
+            return "Season must be Spring or Fall."
+        qs = qs.filter(season=season)
     if params.get("is_published") is not None:
         qs = qs.filter(is_published=params["is_published"])
     return _serialize_rows(qs.order_by("-year", "season"), ["id", "year", "season", "label", "is_published"])
+
+
+def _season_number(value):
+    """The stored ``Semester.season`` for a season name or number (Spring/1, Fall/2, any case); ``None`` otherwise."""
+    from apps.projects.models import Semester
+
+    text = str(value).strip().lower()
+    for season in Semester.Season:
+        if text in {str(season.value), season.label.lower()}:
+            return season.value
+    return None
