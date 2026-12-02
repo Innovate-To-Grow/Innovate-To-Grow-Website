@@ -2,6 +2,26 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from datetime import UTC
+
+from django.utils import timezone
+
+# Site time (settings.TIME_ZONE) without a zone: the form the member import reads a "When Started" cell in.
+SHEET_TIME_FORMAT = "%Y-%m-%d %H:%M"
+# Not a column: When Started as the exporter before managed sync wrote it (UTC), to recognize its rows.
+LEGACY_CREATED_AT = "legacy_created_at"
+
+
+def sheet_time(value) -> str:
+    return timezone.localtime(value, timezone.get_default_timezone()).strftime(SHEET_TIME_FORMAT)
+
+
+def identity_texts(values, key) -> set[str]:
+    """What a row without a Registration ID may show for ``key`` and still be this registration (legacy adoption)."""
+    texts = {values[key].strip()}
+    if key == "created_at":
+        texts.add(values.get(LEGACY_CREATED_AT, "").strip())
+    return texts
 
 
 @dataclass(frozen=True)
@@ -74,8 +94,9 @@ def registration_values(registration, event, order, fields):
         "first_name": registration.attendee_first_name,
         "last_name": registration.attendee_last_name,
         "phone": registration.attendee_phone,
-        "created_at": registration.created_at.strftime("%Y-%m-%d %H:%M"),
-        "updated_at": registration.updated_at.strftime("%Y-%m-%d %H:%M"),
+        "created_at": sheet_time(registration.created_at),
+        "updated_at": sheet_time(registration.updated_at),
+        LEGACY_CREATED_AT: registration.created_at.astimezone(UTC).strftime(SHEET_TIME_FORMAT),
         "primary_email": registration.attendee_email,
         "secondary_email": registration.attendee_secondary_email,
         "ticket_type": registration.ticket.name,

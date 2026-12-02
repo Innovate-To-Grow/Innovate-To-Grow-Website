@@ -71,6 +71,13 @@ New fields can add columns. Disabled or removed fields are left in place rather
 than erased. Writes use literal cell values so attendee input and question labels
 cannot become spreadsheet formulas.
 
+**When Started** and **Last Updated** are written in the site's time zone
+(`TIME_ZONE`, Pacific time) as `YYYY-MM-DD HH:MM`, without a zone suffix: that is
+the form the member import reads a **When Started** cell in. Sheets synced before
+this rule showed UTC, so the next sync rewrites both columns on every row once.
+Legacy adoption still recognizes rows whose **When Started** the earlier exporter
+wrote in UTC.
+
 An explicit display-label change in the management page updates the bound header
 once. Subsequent edits to that visible header in Google Sheets remain intact
 until the configured label changes again. New fields in an already managed sheet
