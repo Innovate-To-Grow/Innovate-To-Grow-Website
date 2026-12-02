@@ -10,6 +10,7 @@ from .account import (
     delete_member_account,
     mask_email,
     mask_phone,
+    member_verified_email,
     request_sms_password_code,
     revoke_member_sessions,
     select_recovery_channel,
@@ -91,6 +92,7 @@ __all__ = [
     "ImportResult",
     "delete_member_account",
     "revoke_member_sessions",
+    "member_verified_email",
     # Account recovery (password channel selection + SMS bridge)
     "RecoveryChannel",
     "select_recovery_channel",
