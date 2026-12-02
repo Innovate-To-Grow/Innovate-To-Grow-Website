@@ -125,7 +125,7 @@ def cms_block_comparisons(before_blocks: list[dict[str, Any]], after_blocks: lis
     for key in sorted(set(before_map) | set(after_map)):
         before = before_map.get(key) or {}
         after = after_map.get(key) or {}
-        if before == after:
+        if block_content(before) == block_content(after):
             continue
         comparisons.append(
             {
@@ -138,6 +138,11 @@ def cms_block_comparisons(before_blocks: list[dict[str, Any]], after_blocks: lis
             }
         )
     return comparisons[:COMPARISON_MAX_BLOCKS], len(comparisons) > COMPARISON_MAX_BLOCKS
+
+
+def block_content(block: dict[str, Any]) -> dict[str, Any]:
+    """The block without its id: a proposal that leaves an id out does not change the block's content."""
+    return {key: value for key, value in block.items() if key != "id"}
 
 
 def block_key(block: dict[str, Any], fallback_index: int) -> tuple[int, str, int]:

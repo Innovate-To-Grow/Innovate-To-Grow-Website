@@ -10,6 +10,7 @@ from django.shortcuts import render
 from apps.cms.admin.cms.page_admin.import_export.export import export_pages_response as export_pages_response
 from apps.cms.admin.cms.page_admin.import_export.persistence import _page_payload, replace_page_blocks, upsert_page
 from apps.cms.models import BLOCK_TYPE_CHOICES, CMSBlock, CMSPage, validate_block_data
+from apps.cms.services.embed.block_refs import plan_block_ids
 
 
 def render_json_import(
@@ -39,6 +40,9 @@ def render_json_import(
             transaction.on_commit(lambda: cache.delete("layout:data"))
         if error_count:
             messages.warning(request, f"{error_count} page(s) had errors.")
+        for result in results:
+            for warning in result.get("warnings", []):
+                messages.warning(request, f"{result.get('slug')}: {warning}")
 
     context.update(
         {
@@ -67,14 +71,20 @@ def load_uploaded_pages(request, context, template_name):
     return bundle["pages"]
 
 
-def _import_page(page_data, existing, blocks_data, default_status) -> None:
-    """Write one page and replace its blocks atomically, locking an existing page and its blocks first."""
+def _import_page(page_data, existing, blocks_data, default_status) -> list[str]:
+    """Write one page and replace its blocks atomically, locking an existing page and its blocks first.
+
+    A block whose ``id`` is one of the page's blocks keeps it (embed widgets keep showing it); the result is the
+    warnings for widget-referenced blocks the import removes."""
     with transaction.atomic():
+        block_ids, warnings = None, []
         if existing is not None:
             existing = CMSPage.objects.select_for_update().get(pk=existing.pk)
             list(CMSBlock.objects.select_for_update().filter(page=existing))
+            block_ids, warnings = plan_block_ids(existing, blocks_data)
         page = upsert_page(page_data, existing, default_status)
-        replace_page_blocks(page, blocks_data)
+        replace_page_blocks(page, blocks_data, block_ids)
+    return warnings
 
 
 def process_page_data(pages_data, *, action, default_status, validate_required):
@@ -93,7 +103,7 @@ def process_page_data(pages_data, *, action, default_status, validate_required):
         )
         if not result["errors"] and action == "execute":
             try:
-                _import_page(page_data, existing, blocks_data, default_status)
+                result["warnings"] = _import_page(page_data, existing, blocks_data, default_status)
                 result["success"] = True
             except Exception as exc:  # noqa: BLE001
                 result["errors"].append(str(exc))

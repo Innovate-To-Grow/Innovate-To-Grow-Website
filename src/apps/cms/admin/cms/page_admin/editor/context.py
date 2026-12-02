@@ -84,6 +84,8 @@ def build_editor_context(obj=None, request=None):
     context["initial_blocks_json"] = _safe_json(
         [
             {
+                # The block's identity: a save re-creates it with this id, so embed widgets keep pointing at it.
+                "id": str(block.id),
                 "block_type": block.block_type,
                 "sort_order": block.sort_order,
                 "admin_label": block.admin_label,
