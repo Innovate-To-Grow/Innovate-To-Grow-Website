@@ -43,11 +43,15 @@ class PasswordTimingTests(TestCase):
         dummy.assert_called_once()
 
     def test_unlinked_verified_email_does_not_crash_the_backend(self):
-        ContactEmail.objects.create(member=None, email_address="orphan@example.org", email_type="primary", verified=True)
+        ContactEmail.objects.create(
+            member=None, email_address="orphan@example.org", email_type="primary", verified=True
+        )
         self.assertIsNone(authenticate(None, username="orphan@example.org", password="x"))
 
     def test_admin_password_form_rejects_unlinked_verified_email(self):
-        ContactEmail.objects.create(member=None, email_address="orphan@example.org", email_type="primary", verified=True)
+        ContactEmail.objects.create(
+            member=None, email_address="orphan@example.org", email_type="primary", verified=True
+        )
         response = self.client.post(
             "/admin/login/",
             {"step": "password", "email": "orphan@example.org", "password": "x"},

@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-
 from rest_framework.test import APIClient
 
 from apps.authn.models import ContactEmail, ContactPhone
@@ -48,9 +47,10 @@ class UnprovenEmailClaimTests(TestCase):
     def test_readding_own_unverified_address_resends_without_security_notice(self):
         with patch(ISSUE):
             row = create_contact_email(member=self.squatter, email_address="second@example.com")
-        with patch(ISSUE) as issue, patch(
-            "apps.authn.services.contacts.contact_emails._notify_email_owner_in_background"
-        ) as notify:
+        with (
+            patch(ISSUE) as issue,
+            patch("apps.authn.services.contacts.contact_emails._notify_email_owner_in_background") as notify,
+        ):
             again = create_contact_email(member=self.squatter, email_address="Second@Example.com")
         self.assertEqual(again.pk, row.pk)
         issue.assert_called_once()

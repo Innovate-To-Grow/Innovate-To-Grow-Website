@@ -3,11 +3,11 @@
 from .auth_email import (
     ResolvedAuthEmail,
     claim_unclaimed_contact_email,
+    evict_unproven_email_claims,
     get_member_auth_emails,
     get_pending_registration_member,
     is_deactivated_member_email,
     normalize_email,
-    evict_unproven_email_claims,
     registration_email_conflicts,
     resolve_auth_email,
 )

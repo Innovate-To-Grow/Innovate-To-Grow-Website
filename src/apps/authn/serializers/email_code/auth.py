@@ -10,10 +10,10 @@ from apps.authn.constants import VERIFICATION_INVALID
 from apps.authn.services import (
     AuthChallengeInvalid,
     claim_unclaimed_contact_email,
+    evict_unproven_email_claims,
     get_pending_registration_member,
     is_deactivated_member_email,
     issue_email_challenge,
-    evict_unproven_email_claims,
     registration_email_conflicts,
     resolve_auth_email,
     verify_email_code_for_purposes,

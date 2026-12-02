@@ -182,8 +182,5 @@ def evict_unproven_email_claims(email: str) -> int:
     normalized = normalize_email(email)
     if not normalized:
         return 0
-    deleted, _ = (
-        ContactEmail.objects.filter(email_address__iexact=normalized, verified=False, self_added=True)
-        .delete()
-    )
+    deleted, _ = ContactEmail.objects.filter(email_address__iexact=normalized, verified=False, self_added=True).delete()
     return deleted

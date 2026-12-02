@@ -80,10 +80,13 @@ class PasswordRevokesSessionsTests(APITestCase):
 
     def test_legacy_change_password_revokes_other_sessions(self, _code, _send):
         self.client.force_authenticate(user=self.member)
-        with patch("apps.authn.serializers.ChangePasswordSerializer.is_valid", return_value=True), patch(
-            "apps.authn.serializers.ChangePasswordSerializer.validated_data",
-            {"_decrypted_new_password": NEW_PASSWORD},
-            create=True,
+        with (
+            patch("apps.authn.serializers.ChangePasswordSerializer.is_valid", return_value=True),
+            patch(
+                "apps.authn.serializers.ChangePasswordSerializer.validated_data",
+                {"_decrypted_new_password": NEW_PASSWORD},
+                create=True,
+            ),
         ):
             resp = self.client.post("/authn/change-password/", {"refresh": self.current}, format="json")
         self.assertEqual(resp.status_code, 200)

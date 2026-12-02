@@ -22,7 +22,10 @@ class DiscardAppliedBatchTests(TestCase):
         sheet = build_sheet(["Primary Email", "First Name", "Last Name"], [["new@example.com", "New", "Person"]])
         self.client.post(
             reverse("admin:authn_member_import_excel"),
-            {"excel_file": SimpleUploadedFile("members.xlsx", sheet.getvalue(), content_type=XLSX), "mode": "update_existing"},
+            {
+                "excel_file": SimpleUploadedFile("members.xlsx", sheet.getvalue(), content_type=XLSX),
+                "mode": "update_existing",
+            },
         )
         self.batch = MemberImportBatch.objects.get()
 
