@@ -104,6 +104,17 @@ def _latest(*fields):
     return Greatest(*values)
 
 
+def forget_stored_permanent_evidence(now=None) -> int:
+    """Clear the campaign-hold date of every address whose permanent report is still stored: a recount puts it back
+    only if the stored reports (under the current rules) still say so. Older dates stay: their reports are purged."""
+    from django.utils import timezone
+
+    cutoff = (now or timezone.now()) - timedelta(days=max(1, int(_config()["bounce_retention_days"])))
+    return BouncedAddress.objects.filter(trusted_graph_last_permanent_at__gt=cutoff).update(
+        trusted_graph_last_permanent_at=None
+    )
+
+
 def finish(row: BouncedAddress) -> None:
     """Derive the cross-source dates and the suggestion from the counts."""
     firsts = [at for at in (row.graph_first_at, row.ses_first_at, row.left_org_first_at) if at is not None]

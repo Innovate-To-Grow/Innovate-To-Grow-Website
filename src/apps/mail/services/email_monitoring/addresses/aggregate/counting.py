@@ -33,6 +33,7 @@ from .state import (
     _locked_state,
     _settled,
     finish,
+    forget_stored_permanent_evidence,
 )
 
 
@@ -58,6 +59,7 @@ SOURCES = {
 def _reset_graph_counts() -> None:
     """Zero every address's Graph counts and drop its Graph campaign rows (its SES counts stay)."""
     BouncedAddressCampaign.objects.filter(source=BouncedAddressCampaign.Source.GRAPH).delete()
+    forget_stored_permanent_evidence()
     BouncedAddress.objects.filter(graph_last_at__isnull=False).update(
         **dict.fromkeys((*GRAPH_COUNT_FIELDS, *TRUSTED_GRAPH_FIELDS), 0),
         matched_count=0,
