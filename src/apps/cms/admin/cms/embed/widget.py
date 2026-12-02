@@ -14,7 +14,8 @@ from apps.cms.services.embed import (
     hidden_section_presets_payload,
     normalize_hidden_sections,
 )
-from apps.cms.services.embed.block_refs import ids_for_sort_orders, widget_sort_orders
+from apps.cms.services.embed.block_refs import ids_for_sort_orders
+from apps.cms.services.embed.widget_refs import widget_sort_orders
 from apps.core.admin import BaseModelAdmin
 
 

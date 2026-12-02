@@ -60,7 +60,9 @@ class CmsBlockIdApplyTests(SystemIntelligenceActionBase):
         result = actions.serialize_action_request(actions.approve_action_request(action.pk, self.admin_user))
 
         self.assertEqual(result["status"], SystemIntelligenceActionRequest.STATUS_APPLIED)
-        self.assertEqual(len(result["warnings"]), 1)
+        # The unchanged blocks keep their ids, so the title change leaves the widget's block in place.
+        self.assertEqual(result["warnings"], [])
+        self.assertTrue(CMSBlock.objects.filter(pk=self.sponsors_id).exists())
 
     def test_a_pending_proposal_that_drops_the_referenced_block_predicts_the_warning(self):
         intro, _sponsors, contact = self._detail_blocks()

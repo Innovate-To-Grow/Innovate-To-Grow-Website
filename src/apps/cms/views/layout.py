@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.cms.app_routes import widget_supports_schedule
-from apps.cms.services.embed.block_refs import widget_blocks
+from apps.cms.services.embed.widget_refs import widget_blocks
 from apps.core.utils.http_cache import public_json_response
 
 from ..models import CMSEmbedWidget, FooterContent, Menu

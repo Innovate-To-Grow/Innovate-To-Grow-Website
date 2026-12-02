@@ -11,6 +11,7 @@ from apps.cms.admin.cms.page_admin.import_export.export import export_pages_resp
 from apps.cms.admin.cms.page_admin.import_export.persistence import _page_payload, replace_page_blocks, upsert_page
 from apps.cms.models import BLOCK_TYPE_CHOICES, CMSBlock, CMSPage, validate_block_data
 from apps.cms.services.embed.block_refs import plan_block_ids
+from apps.cms.services.embed.widget_refs import pin_widget_refs, sync_widget_sort_orders
 
 
 def render_json_import(
@@ -81,9 +82,11 @@ def _import_page(page_data, existing, blocks_data, default_status) -> list[str]:
         if existing is not None:
             existing = CMSPage.objects.select_for_update().get(pk=existing.pk)
             list(CMSBlock.objects.select_for_update().filter(page=existing))
+            pin_widget_refs(existing.pk)
             block_ids, warnings = plan_block_ids(existing, blocks_data)
         page = upsert_page(page_data, existing, default_status)
         replace_page_blocks(page, blocks_data, block_ids)
+        sync_widget_sort_orders(page.pk)
     return warnings
 
 

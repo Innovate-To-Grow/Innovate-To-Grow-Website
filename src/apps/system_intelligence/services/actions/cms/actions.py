@@ -4,6 +4,7 @@ from django.db import transaction
 
 from apps.cms.models import CMSBlock, CMSPage
 from apps.cms.services.embed.block_refs import plan_block_ids
+from apps.cms.services.embed.widget_refs import pin_widget_refs, sync_widget_sort_orders
 from apps.system_intelligence.models import SystemIntelligenceActionRequest
 from apps.system_intelligence.services.query_tools.tool_modules.domains.helpers import _truncate
 
@@ -87,12 +88,15 @@ def apply_cms_page_update(action: SystemIntelligenceActionRequest) -> None:
     page = page or CMSPage()
     blocks = proposed.get("blocks", [])
     # A proposed block that carries an existing block's id keeps it, so the page's embed widgets keep showing it.
+    if page.pk:
+        pin_widget_refs(page.pk)
     block_ids, warnings = plan_block_ids(page, blocks)
     assign_cms_page_fields(page, proposed)
     page.full_clean()
     page.save()
     CMSBlock.objects.filter(page=page).delete()
     create_cms_blocks(page, blocks, block_ids)
+    sync_widget_sort_orders(page.pk)
     action.payload = {**action.payload, "apply_warnings": warnings}
     action.target_pk = str(page.pk)
     action.target_repr = page.title

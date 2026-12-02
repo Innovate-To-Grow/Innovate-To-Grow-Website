@@ -153,6 +153,6 @@ class CMSEmbedWidget(ProjectControlModel):
         if not self.page_id:
             raise ValidationError({"page": "A source page is required for blocks widgets."})
 
-        from .....services.embed.block_refs import clean_widget_block_refs
+        from .....services.embed.widget_refs import clean_widget_block_refs
 
         clean_widget_block_refs(self)
