@@ -100,4 +100,4 @@ class BuildContextTests(TestCase):
             published_at=timezone.now() - timedelta(days=3),
         )
         result = context.build_public_context()
-        self.assertIn(article.published_at.date().isoformat(), result)
+        self.assertIn(timezone.localdate(article.published_at).isoformat(), result)

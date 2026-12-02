@@ -9,8 +9,9 @@ import {EVENT_CONFIGS} from './eventConfigs';
 
 export const EventArchivePage = () => {
     const {eventSlug} = useParams<{ eventSlug: string }>();
-    const config = eventSlug ? EVENT_CONFIGS[eventSlug] : undefined;
-    usePageTitle(config?.title ?? 'Event Not Found');
+    // Own-property lookup: URL segments like "constructor" must not resolve to Object.prototype members.
+    const config = eventSlug && Object.hasOwn(EVENT_CONFIGS, eventSlug) ? EVENT_CONFIGS[eventSlug] : undefined;
+    usePageTitle(config?.title ?? 'Event Not Found', config ? undefined : {noindex: true});
 
     const archiveQuery = useMemo(() => {
         const match = eventSlug?.match(/^(\d{4})-(spring|fall)$/i);

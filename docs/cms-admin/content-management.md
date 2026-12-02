@@ -53,7 +53,10 @@ reused on many pages while each block shows a different year. Resolution order a
 3. the **Active** `CurrentProjectSchedule`.
 
 The block value is validated on save: it must reference an existing schedule and the widget must embed
-`/schedule` (the editor clears it automatically when you switch the block to another widget). Schedule ids are
+`/schedule` (the editor clears it automatically when you switch the block to another widget). A block that fails
+validation refuses the whole save, its error listed at the top of the form, and the editor keeps the blocks you
+submitted. That includes a stored block that has become invalid since it was saved (its widget or schedule deleted,
+its embed host retired from the allowlist): fix or remove the block, or restore what it points to. Schedule ids are
 environment-specific: importing a page bundle exported from another environment rejects the **whole page** whose
 block references an unknown schedule — remove `schedule_id` from that block in the JSON, import, then re-select the
 year in the editor. Each schedule pulls from **its own** Google Sheet — see
@@ -95,6 +98,7 @@ Route redirects are managed in Django admin under **Content Management System �
 - Sources are case-sensitive, immutable after creation, and can be disabled but not deleted.
 - Destinations must be a published CMS page or a registered public application route; external URLs, redirect chains, and cycles are rejected.
 - A CMS page referenced by an active redirect cannot be unpublished, archived, or deleted until the mapping is disabled or retargeted.
+- An existing inactive redirect may keep pointing at a CMS page that is unpublished, and follows that page when its route is renamed; activating it again requires the page to be published.
 - Active mappings are returned by the CMS page API so the SPA can recover immediately even when edge synchronization is unavailable.
 - When `AMPLIFY_APP_ID` and the background worker are configured, active mappings are also reconciled into Amplify as HTTP 301 rules. The admin shows pending or failed synchronization without disabling the SPA fallback.
 
@@ -153,6 +157,8 @@ Customizable HTML content for the site footer. Loaded as part of the layout API 
 ## Media assets
 
 `CMSAsset` stores uploaded files (images, PDFs) for use in CMS blocks. In production, files are stored on S3; locally, they use the filesystem.
+
+SVG uploads are parsed and rejected (never cleaned) when they hold anything that could run script once the file is opened on the media origin: `<script>`, `<foreignObject>` and similar elements in any namespace spelling, XHTML or other non-SVG elements (Inkscape, Illustrator, RDF/CC/DC editor metadata is allowed), `on*` event handlers, `javascript:`/`vbscript:` URLs, `data:` URLs other than embedded PNG/JPEG/GIF/WebP images, animated `href`s, `xml-stylesheet` instructions and DTD entity or attribute declarations. Re-export such a file as plain SVG, or upload a PNG.
 
 CKEditor 5 handles inline rich text uploads within block content, with uploads restricted to staff users.
 

@@ -102,8 +102,10 @@ describe('ForgotPasswordPage states', () => {
     renderAt();
 
     expect(screen.getByRole('alert')).toHaveTextContent('Too many requests. Please wait.');
-    fireEvent.change(screen.getByLabelText('Email or Phone'), {target: {value: 'a'}});
+    // Once on mount (an error left by the step the visitor came from is not about this page, s21-04), again on typing.
     expect(value.clearError).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText('Email or Phone'), {target: {value: 'a'}});
+    expect(value.clearError).toHaveBeenCalledTimes(2);
   });
 
   it('shows the sending state and blocks a second submit', () => {

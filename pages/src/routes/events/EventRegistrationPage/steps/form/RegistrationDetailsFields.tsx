@@ -4,10 +4,16 @@ import type {FormSectionProps} from './types';
 export const RegistrationDetailsFields = ({form, errors, showError, errorClass}: FormSectionProps) => (
   <>
     <div className={`event-reg-form-group${errorClass(errors.missingTicket)}`}>
-      <label className="itg-label event-reg-label">
+      <span id="ticket-label" className="itg-label event-reg-label">
         Select a Ticket <span className="required-mark">*</span>
-      </label>
-      <div className="event-reg-tickets">
+      </span>
+      <div
+        className="event-reg-tickets"
+        role="radiogroup"
+        aria-labelledby="ticket-label"
+        aria-invalid={showError && errors.missingTicket ? true : undefined}
+        aria-describedby={showError && errors.missingTicket ? 'ticket-error' : undefined}
+      >
         {form.options.tickets.map((ticket) => (
             <label
               key={ticket.id}
@@ -25,7 +31,7 @@ export const RegistrationDetailsFields = ({form, errors, showError, errorClass}:
           ))}
       </div>
       {showError && errors.missingTicket ? (
-        <p className="event-reg-field-error">Please select a ticket.</p>
+        <p id="ticket-error" role="alert" className="event-reg-field-error">Please select a ticket.</p>
       ) : null}
     </div>
 
@@ -41,12 +47,14 @@ export const RegistrationDetailsFields = ({form, errors, showError, errorClass}:
           </label>
           <textarea
             id={`q-${question.id}`}
+            aria-invalid={showError && qMissing ? true : undefined}
+            aria-describedby={showError && qMissing ? `q-${question.id}-error` : undefined}
             className="itg-input event-reg-input event-reg-textarea"
             value={form.answers[question.id] || ''}
             onChange={(event) => form.onAnswerChange(question.id, event.target.value)}
           />
           {showError && qMissing ? (
-            <p className="event-reg-field-error">This field is required.</p>
+            <p id={`q-${question.id}-error`} role="alert" className="event-reg-field-error">This field is required.</p>
           ) : null}
         </div>
         );

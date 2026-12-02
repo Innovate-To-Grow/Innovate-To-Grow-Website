@@ -30,7 +30,7 @@ class CurrentProjectScheduleAdminTest(_CurrentProjectScheduleAdminCase):
         archived = CurrentProjectSchedule.objects.create(name="Innovate to Grow 2025", is_active=False)
         mock_sync.return_value = ScheduleSyncStats(sections_created=1)
 
-        response = self.client.get(
+        response = self.client.post(
             reverse("admin:event_currentprojectschedule_sync_from_google_sheets_detail", args=[archived.pk])
         )
 
@@ -41,7 +41,7 @@ class CurrentProjectScheduleAdminTest(_CurrentProjectScheduleAdminCase):
 
     @patch("apps.event.admin.schedule.sheet_pull.sync_schedule")
     def test_detail_action_unknown_schedule_returns_to_changelist(self, mock_sync):
-        response = self.client.get(
+        response = self.client.post(
             reverse("admin:event_currentprojectschedule_sync_from_google_sheets_detail", args=["not-a-uuid"])
         )
 

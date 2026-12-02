@@ -13,12 +13,15 @@ const canVerify = (options: EventRegistrationOptions | null): options is EventRe
 export function useSecondaryEmailVerification(onError: (message: string | null) => void) {
   const [email, setEmail] = useState('');
   const [verificationToken, setVerificationToken] = useState('');
+  // The profile's address when it was loaded already verified (restoring it needs no new code).
+  const [verifiedProfileEmail, setVerifiedProfileEmail] = useState('');
   const challenge = useContactChallenge(setVerificationToken);
   const {abandonChallenge, setVerified} = challenge;
 
   const reset = useCallback(() => {
     abandonChallenge();
     setEmail('');
+    setVerifiedProfileEmail('');
   }, [abandonChallenge]);
 
   /** Prefill from the options response; only the current response format can mark it verified. */
@@ -26,8 +29,10 @@ export function useSecondaryEmailVerification(onError: (message: string | null) 
     (options: EventRegistrationOptions) => {
       const secondaryEmail = options.member_secondary_email;
       // An older options response can prefill an address, but cannot establish verification.
-      setEmail(secondaryEmail === undefined ? options.member_emails?.[1] || '' : secondaryEmail?.email_address || '');
+      const address = secondaryEmail === undefined ? options.member_emails?.[1] || '' : secondaryEmail?.email_address || '';
+      setEmail(address);
       setVerified(Boolean(secondaryEmail?.verified));
+      setVerifiedProfileEmail(secondaryEmail?.verified ? normalizeRegistrationEmail(address) : '');
     },
     [setVerified],
   );
@@ -35,6 +40,9 @@ export function useSecondaryEmailVerification(onError: (message: string | null) 
   const changeEmail = (value: string) => {
     if (normalizeRegistrationEmail(value) !== normalizeRegistrationEmail(email)) {
       abandonChallenge();
+      if (verifiedProfileEmail && normalizeRegistrationEmail(value) === verifiedProfileEmail) {
+        setVerified(true);
+      }
     }
     setEmail(value);
   };

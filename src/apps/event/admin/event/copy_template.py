@@ -24,10 +24,10 @@ class EventCopyTemplateMixin:
         google_config = GoogleCredentialConfig.load()
         aws_config = AWSCredentialConfig.load()
         return {
-            "email_config": email_config if email_config.pk else None,
-            "google_config": google_config if google_config.pk else None,
+            "email_config": None if email_config._state.adding else email_config,
+            "google_config": None if google_config._state.adding else google_config,
             "google_configured": google_config.is_configured,
-            "aws_config": aws_config if aws_config.pk else None,
+            "aws_config": None if aws_config._state.adding else aws_config,
         }
 
     def change_view(self, request, object_id, form_url="", extra_context=None):

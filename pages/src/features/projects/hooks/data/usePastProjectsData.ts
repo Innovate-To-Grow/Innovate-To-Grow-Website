@@ -29,10 +29,11 @@ interface UsePastProjectsDataResult {
 }
 
 export function usePastProjectsData(query: Pick<PastProjectArchiveQuery, 'year' | 'season'> = {}): UsePastProjectsDataResult {
-    const [rows, setRows] = useState<SheetRow[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
     const {year, season} = query;
+    const requestKey = `${year ?? ''}:${season ?? ''}`;
+    // The outcome is keyed by the query that produced it, so a year/season change reports loading (and no
+    // stale rows or error) until the new request settles.
+    const [settled, setSettled] = useState<{key: string; rows: SheetRow[]; error: string | null} | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -40,21 +41,22 @@ export function usePastProjectsData(query: Pick<PastProjectArchiveQuery, 'year' 
         fetchAllPastProjectArchive({year, season}, controller.signal)
             .then((projects) => {
                 if (controller.signal.aborted) return;
-                setRows(projects.map(projectToSheetRow));
-                setError(null);
+                setSettled({key: requestKey, rows: projects.map(projectToSheetRow), error: null});
             })
             .catch((err) => {
                 if (controller.signal.aborted) return;
-                setError(err instanceof Error ? err.message : 'Failed to load past projects');
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) setLoading(false);
+                setSettled({
+                    key: requestKey,
+                    rows: [],
+                    error: err instanceof Error ? err.message : 'Failed to load past projects',
+                });
             });
 
         return () => {
             controller.abort();
         };
-    }, [season, year]);
+    }, [season, year, requestKey]);
 
-    return {rows, loading, error};
+    const current = settled?.key === requestKey ? settled : null;
+    return {rows: current?.rows ?? [], loading: !current, error: current?.error ?? null};
 }

@@ -84,7 +84,17 @@ export function RichTextDetailEditor({
   return (
     <div className={editorClassName} data-project-count={projectCount}>
       <div className="project-grid-rich-detail-header">
-        <label id={labelId} className="project-grid-share-note-label" htmlFor={id}>
+        {/* A contentEditable div is not labelable, so htmlFor would do nothing: focus it on click instead
+            (aria-labelledby on the textbox keeps the accessible name). */}
+        <label
+          id={labelId}
+          className="project-grid-share-note-label"
+          onClick={() => {
+            if (!readOnly) {
+              editorRef.current?.focus();
+            }
+          }}
+        >
           {label}
           {labelHint ? <span className="project-grid-label-hint"> {labelHint}</span> : null}
         </label>

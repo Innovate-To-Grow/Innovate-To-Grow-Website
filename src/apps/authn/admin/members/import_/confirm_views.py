@@ -92,6 +92,13 @@ def discard_view(admin_obj, request, batch_id):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
     batch = get_object_or_404(MemberImportBatch, pk=batch_id)
-    discard_batch(batch, request.user)
-    messages.info(request, f"The import of {batch.file_name} was discarded. Nothing was written.")
+    if discard_batch(batch, request.user):
+        messages.info(request, f"The import of {batch.file_name} was discarded. Nothing was written.")
+    else:
+        batch.refresh_from_db(fields=["status"])
+        messages.warning(
+            request,
+            f"The import of {batch.file_name} was not discarded: it is already {batch.get_status_display().lower()}. "
+            "Check the members it may have changed.",
+        )
     return HttpResponseRedirect(_url("excel"))

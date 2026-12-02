@@ -20,7 +20,7 @@ const missingRequiredField = (form: ProfileForm): string | null => {
  * save it and clear the completion requirement before continuing.
  */
 export const useCompleteProfile = (returnTo: string | null) => {
-  const { user, isAuthenticated, requiresProfileCompletion, clearProfileCompletionRequirement } = useAuth();
+  const { user, isAuthenticated, isInitializing, requiresProfileCompletion, clearProfileCompletionRequirement } = useAuth();
   const navigate = useNavigate();
   const form = useProfileForm();
   const { fillForm } = form;
@@ -98,5 +98,5 @@ export const useCompleteProfile = (returnTo: string | null) => {
     }
   };
 
-  return { isAuthenticated, requiresProfileCompletion, form, isBootstrapping, isSaving, error, setError, handleSubmit };
+  return { isAuthenticated, isInitializing, requiresProfileCompletion, form, isBootstrapping, isSaving, error, setError, handleSubmit };
 };

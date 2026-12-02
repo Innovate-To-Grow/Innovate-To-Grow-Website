@@ -54,10 +54,8 @@
         removeBtn.disabled = state.inputs.length <= 1;
         removeBtn.addEventListener('click', function () {
             state.inputs.splice(index, 1);
-            if (state.inputs.length === 0) {
-                state.inputs.push('');
-            }
-            renderEditor(state, true);
+            // Like every other edit, a removal goes through syncRoute: it updates the submitted route field.
+            syncRoute(state, true);
         });
 
         input.addEventListener('input', function () {
@@ -106,6 +104,8 @@
                 return response.json();
             })
             .then(function (result) {
+                // A slower answer for a route that has been edited since must not overwrite the newer route.
+                if (state.sourceInput.value !== route) return;
                 state.sourceInput.value = result.normalized_route || route;
                 state.previewEl.textContent = state.sourceInput.value;
 
@@ -122,13 +122,18 @@
                 setStatus(state, 'Route is available.', 'is-valid');
             })
             .catch(function () {
+                if (state.sourceInput.value !== route) return;
                 setStatus(state, 'Could not verify route availability right now.', 'is-invalid');
             });
     }, 250);
 
     function syncRoute(state, rerenderInputs) {
         var segments = normalizeSegments(state.inputs);
-        state.inputs = segments.length ? segments.slice() : [''];
+        if (rerenderInputs) {
+            // Compact only when the rows are rebuilt from state.inputs: while typing, each row writes to the index
+            // it was rendered with, and dropping an emptied segment would shift the later ones under those rows.
+            state.inputs = segments.length ? segments.slice() : [''];
+        }
         state.sourceInput.value = buildRoute(segments);
         renderEditor(state, rerenderInputs);
         runConflictCheck(state, state.sourceInput.value);

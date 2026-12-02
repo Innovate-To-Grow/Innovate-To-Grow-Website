@@ -50,7 +50,7 @@ class EmailCampaignForm(forms.ModelForm):
         queryset=Ticket.objects.select_related("event").order_by("event__name", "order", "name"),
         required=False,
         label="Exclude ticket type",
-        widget=TicketSelectWidget,
+        widget=TicketSelectWidget(event_field="exclude_event"),
     )
     # Not a model field: the chosen format is stored as the HTML_MARKER prefix of ``body`` (see __init__/save).
     # Required, so a submission that somehow carries no choice cannot silently turn an HTML body into plain text.
@@ -119,7 +119,8 @@ class EmailCampaignForm(forms.ModelForm):
         exclude_type = (cleaned.get("exclude_audience_type") or "").strip()
         if exclude_type == "ticket_type":
             self._clean_exclude_ticket_type(cleaned)
-        else:
+        elif "exclude_audience_type" in self.fields:
+            # Only reset when the exclusion is part of this form; a locked campaign keeps its stored ticket.
             cleaned["exclude_ticket_id"] = ""
         return cleaned
 
@@ -131,7 +132,9 @@ class EmailCampaignForm(forms.ModelForm):
                 instance.manual_emails = str(ticket.pk)
 
         exclude_type = (instance.exclude_audience_type or "").strip()
-        if not exclude_type:
+        if "exclude_audience_type" not in self.fields:
+            pass  # read-only on this form (sent campaign): the stored exclusion is not ours to rewrite
+        elif not exclude_type:
             instance.exclude_event_id = None
             instance.exclude_ticket_id = ""
         else:

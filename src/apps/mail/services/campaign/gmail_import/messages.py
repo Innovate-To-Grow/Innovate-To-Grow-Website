@@ -20,6 +20,9 @@ GMAIL_MSG_CACHE_TTL = 1800
 LOGIN_LINK_PLACEHOLDER = "{{ login_link }}"
 # Matches both the current /login-link path and the legacy /magic-login alias.
 LOGIN_LINK_URL_RE = re.compile(r"(?P<url>[^\s\"'<>]*/(?:login-link|magic-login)/?[?#][^\s\"'<>]+)")
+# A copy of a sent campaign carries its recipient's personal, long-lived /mail/unsubscribe/<token>/ (or resubscribe) link.
+MEMBER_LINK_URL_RE = re.compile(r"[^\s\"'<>]*/mail/(?:unsubscribe|resubscribe)/[^\s\"'<>/?#]+/?[^\s\"'<>]*")
+MEMBER_LINK_PLACEHOLDER = "#"
 
 
 def list_recent_sent_messages(
@@ -126,7 +129,8 @@ def normalize_html_fragment(html: str) -> str:
 
 
 def redact_login_link_urls(html: str) -> str:
-    """Replace imported, token-bearing login-link URLs with the safe placeholder."""
+    """Replace imported, token-bearing login-link URLs with the safe placeholder, and a recipient's personal
+    unsubscribe / resubscribe URLs with ``#`` (the sent campaign gets its own at send time)."""
     normalized = str(html or "")
     if not normalized:
         return ""
@@ -154,7 +158,7 @@ def _replace_login_link_urls(value: str) -> str:
         url = match.group("url")
         return LOGIN_LINK_PLACEHOLDER if _is_token_bearing_login_link_url(url) else url
 
-    return LOGIN_LINK_URL_RE.sub(replacement, value)
+    return MEMBER_LINK_URL_RE.sub(MEMBER_LINK_PLACEHOLDER, LOGIN_LINK_URL_RE.sub(replacement, value))
 
 
 def _is_token_bearing_login_link_url(url: str) -> bool:

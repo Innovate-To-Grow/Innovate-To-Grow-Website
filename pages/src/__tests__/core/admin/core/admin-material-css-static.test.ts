@@ -14,7 +14,7 @@ import {describe, expect, it} from 'vitest';
  */
 
 const testDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(testDir, '../../../../..');
+const repoRoot = resolve(testDir, '../../../../../..');
 const cssPath = resolve(repoRoot, 'src/apps/core/static/admin/css/material/google-material-admin.css');
 // The stylesheet is an ordered @import list of its parts: read it with each part inlined.
 const css = readFileSync(cssPath, 'utf8').replace(/@import '\.\/([^'?]+)(?:\?[^']*)?';/g, (_match, part: string) =>

@@ -12,6 +12,10 @@ const lastChanged = (share: PastProjectShareSummary) => share.updated_at || shar
 
 const lastChangedTime = (share: PastProjectShareSummary) => Date.parse(lastChanged(share)) || 0;
 
+// updated_at is set on creation too, so "updated" only applies once it moves past the save itself.
+const wasEdited = (share: PastProjectShareSummary) =>
+  Date.parse(share.updated_at ?? '') - Date.parse(share.created_at) > 1000;
+
 const formatCurationDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -80,7 +84,7 @@ export const MyCurationsPanel = () => {
                 </Link>
                 <span className="past-projects-my-curation-sub">
                   {pluralize(share.row_count, 'project')}
-                  {date ? ` · ${share.updated_at ? 'updated' : 'saved'} ${date}` : ''}
+                  {date ? ` · ${wasEdited(share) ? 'updated' : 'saved'} ${date}` : ''}
                 </span>
               </div>
               <button

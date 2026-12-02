@@ -33,6 +33,14 @@ def _disconnect_destination(event: Event) -> None:
         config.save()
 
 
+def _sync_now_queued(config) -> bool:
+    """Whether the queued job is an explicit Sync now, which a later change must not cancel."""
+    if not config.pending_job_id:
+        return False
+    queued = BackgroundJob.objects.filter(pk=config.pending_job_id, status__in=QUEUED_STATES).first()
+    return bool(queued is not None and queued.payload.get("immediate"))
+
+
 def _requeue_pending(config, due_at, now, *, immediate: bool):
     """Move the already-queued job to ``due_at``; None when there is none (or a worker just claimed it)."""
     if not config.pending_job_id:
@@ -82,9 +90,11 @@ def schedule_registration_sync(event: Event, *, trigger_id=None, immediate=False
     if config.first_dirty_at is None:
         config.first_dirty_at = now
     if not immediate and config.sync_mode == config.SyncMode.MANUAL:
-        _cancel_pending(config, "Automatic sync disabled; changes remain pending for manual sync.")
-        if config.state != config.State.RUNNING:
-            config.state = config.State.IDLE
+        # A queued Sync now stays queued (it will include this change); other queued work is cancelled.
+        if not _sync_now_queued(config):
+            _cancel_pending(config, "Automatic sync disabled; changes remain pending for manual sync.")
+            if config.state != config.State.RUNNING:
+                config.state = config.State.IDLE
         config.save()
         return None
     if not immediate and config.state == config.State.BLOCKED:

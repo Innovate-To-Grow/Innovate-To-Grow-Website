@@ -25,6 +25,7 @@ from .models import (
     RouteRedirect,
     SiteSettings,
 )
+from .models.content.layout.footer_content import FOOTER_CACHE_KEY
 from .services.sanitization.embed_hosts import invalidate_cache as invalidate_embed_host_cache
 from .views.layout import LAYOUT_CACHE_KEY
 from .views.theme import THEME_CACHE_KEY
@@ -35,7 +36,9 @@ logger = logging.getLogger(__name__)
 
 
 def _clear_layout_caches():
-    cache.delete(LAYOUT_CACHE_KEY)
+    # /layout/ is rebuilt from the active-footer entry, so that inner entry goes first: clearing only the
+    # outer key (a bulk delete never runs FooterContent.delete()) would re-cache the stale footer.
+    cache.delete_many([FOOTER_CACHE_KEY, LAYOUT_CACHE_KEY])
 
 
 @receiver([post_save, post_delete], sender=CMSEmbedAllowedHost)

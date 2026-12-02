@@ -21,7 +21,7 @@ export function usePhoneVerification(onError: (message: string | null) => void) 
   const [normalizedPhone, setNormalizedPhone] = useState('');
   // Snapshot of the phone as loaded from the member profile. Held in state (not a ref)
   // because `phoneChanged` is derived during render and must react when the snapshot is set.
-  const [initialPhone, setInitialPhone] = useState<{digits: string; region: string} | null>(null);
+  const [initialPhone, setInitialPhone] = useState<{digits: string; region: string; verified: boolean} | null>(null);
   const challenge = useContactChallenge(setNormalizedPhone);
   const {abandonChallenge, setVerified, setCodeSent} = challenge;
 
@@ -39,7 +39,7 @@ export function usePhoneVerification(onError: (message: string | null) => void) 
       setRegion('1-US');
       setVerified(Boolean(memberPhone.verified));
       setCodeSent(Boolean(memberPhone.verified));
-      setInitialPhone({digits, region: '1-US'});
+      setInitialPhone({digits, region: '1-US', verified: Boolean(memberPhone.verified)});
     },
     [setCodeSent, setVerified],
   );
@@ -48,6 +48,11 @@ export function usePhoneVerification(onError: (message: string | null) => void) 
     const capped = value.slice(0, maxPhoneDigits());
     if (capped !== phone) {
       abandonChallenge();
+      // Typing the profile's already-verified number back needs no new code.
+      if (initialPhone?.verified && capped === initialPhone.digits && region === initialPhone.region) {
+        setVerified(true);
+        setCodeSent(true);
+      }
     }
     setPhone(capped);
   };

@@ -15,6 +15,7 @@ from datetime import timedelta
 from botocore.exceptions import BotoCoreError, ClientError
 from django.utils import timezone
 
+from apps.system_intelligence.models import AssistantMessageLog, ChatMessage
 from apps.system_intelligence.services.bedrock.clients import get_cloudwatch_client
 from apps.system_intelligence.services.bedrock.clients.exceptions import BedrockError
 
@@ -54,17 +55,37 @@ def fetch_bedrock_metrics(*, days=30):
         return _empty("error")
 
     try:
-        model_ids = _discover_model_ids(client)
         now = timezone.now()
         start = now - timedelta(days=days)
-        results = _get_metric_data(client, model_ids, start, now)
+        listed = _discover_model_ids(client)
+        unlisted = [model_id for model_id in _locally_used_model_ids(start) if model_id not in listed]
+        results = _get_metric_data(client, listed + unlisted, start, now)
     except (ClientError, BotoCoreError):
         # AccessDenied, throttling, network -- never surface to the view.
         return _empty("permission")
     except Exception:  # noqa: BLE001 -- defensive: a dashboard must never 500 on metrics.
         return _empty("error")
 
-    return _build_payload(results, now)
+    return _build_payload(results, now, unlisted=set(unlisted))
+
+
+def _locally_used_model_ids(since) -> list[str]:
+    """The model ids this app recorded calls with since *since* (staff chat replies and public-assistant turns).
+
+    ListMetrics only lists metrics that reported data in the past two weeks, so a model used only earlier in a
+    30-day window would be left out; GetMetricData still returns its older datapoints when asked for it by id.
+    """
+    model_ids = set(
+        ChatMessage.objects.filter(role="assistant", created_at__gte=since)
+        .exclude(model_id="")
+        .values_list("model_id", flat=True)
+    )
+    model_ids.update(
+        AssistantMessageLog.objects.filter(created_at__gte=since)
+        .exclude(model_id="")
+        .values_list("model_id", flat=True)
+    )
+    return sorted(model_ids)
 
 
 def _zero_counters() -> dict:
@@ -86,8 +107,12 @@ def _fold_model_series(series, model_index, *, totals, today, daily_map, today_c
     return model_totals
 
 
-def _build_payload(results, now):
-    """Fold the raw per-query series into by_model / daily / totals / today."""
+def _build_payload(results, now, unlisted=frozenset()):
+    """Fold the raw per-query series into by_model / daily / totals / today.
+
+    A model in *unlisted* (asked for because the app used it, not because ListMetrics listed it) gets a by_model row
+    only if CloudWatch has data for it: a model served by an API-key provider has none.
+    """
     daily_map = {}  # ISO date string -> counters
     totals = _zero_counters()
     today = _zero_counters()
@@ -106,6 +131,7 @@ def _build_payload(results, now):
         }
         for model_index, model_id in enumerate(results["model_ids"])
     ]
+    by_model = [row for row in by_model if row["model_id"] not in unlisted or any(row[key] for _m, key in _METRICS)]
     daily = [{"date": date, **counters} for date, counters in sorted(daily_map.items())]
     by_model.sort(key=lambda row: row["input_tokens"] + row["output_tokens"], reverse=True)
 

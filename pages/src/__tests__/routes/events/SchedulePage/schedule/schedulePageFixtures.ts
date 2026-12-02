@@ -15,6 +15,7 @@ export function slot(order: number, teamNumber: string): ScheduleSlot {
     student_names: '',
     tooltip: '',
     project_id: null,
+    is_presenting: null,
   };
 }
 
@@ -33,6 +34,7 @@ function breakSlot(order: number, trackId: string): ScheduleSlot {
     student_names: '',
     tooltip: '',
     project_id: null,
+    is_presenting: null,
   };
 }
 
@@ -41,7 +43,6 @@ export function schedulePayload(): EventSchedulePayload {
     event: {
       id: 'schedule-1',
       name: 'Demo Day',
-      slug: 'demo-day',
       date: 'May 7, 2026',
       location: 'Conference Center',
       description: 'Presentation schedule',

@@ -66,6 +66,7 @@ i2g-admin configure                                       # back-compat: persist
 
 - For safety, the base URL **must be `https`** — `http` is only allowed for loopback hosts (`127.0.0.1` / `localhost` / `::1`), so a bearer token is never sent in cleartext to a remote host.
 - Credentials are cached at `${XDG_CONFIG_HOME:-~/.config}/i2g-admin/credentials.json` with `0600` permissions (directory `0700`), holding `{base_url, access_token, expires_at}`.
+- A cached token is used only while its `base_url` matches the URL the profile resolves to. After `configure set base_url <other>`, the next command opens the browser login for the new host instead of sending the old host's token anywhere.
 
 ### Profiles
 
@@ -100,7 +101,7 @@ i2g-admin --profile staging --output json records list projects Semester
 | `--max-attempts <n>` | `1` | Max HTTP attempts; transient `429/5xx` are retried with exponential backoff + jitter, honoring `Retry-After`. Separately, a read or the token exchange refused with `429` always waits out `Retry-After` (at most 60 s; 20 s for the exchange) and is resent up to 3 times; writes never are. |
 | `--connect-timeout <s>` | `5` | Per-request connect timeout (seconds). |
 | `--read-timeout <s>` | `30` | Per-request read timeout (seconds). |
-| `--debug` | off | Emit extra detail (the error `repr`) on failures. |
+| `--debug` | off | Emit extra detail on failures: the error `repr`, or for a network failure the connection error's text. |
 | `--version` | — | Print the version and exit. |
 
 The per-command `--json` flag is a back-compat alias for `--output json`.
@@ -144,6 +145,8 @@ i2g-admin logout
 - `--data` accepts inline JSON, `@file.json`, or `@-` to read JSON from stdin.
 - `--json` prints machine-readable JSON; otherwise results render as Rich tables (equivalent to `--output json`).
 - `records list` flags: `--filter key=value` (repeatable), `--order field` / `--order -field` (repeatable), `--field name` (repeatable, restricts columns), `--limit` (capped at 50), `--offset`.
+- A filter key is `field` or `field__lookup` (`exact`, `iexact`, `contains`, `icontains`, `gt`, `gte`, `lt`, `lte`, `startswith`, `istartswith`, `endswith`, `iendswith`, `date`, `year`, `month`, `day`, `in`, `range`, `isnull`). `in` takes comma-separated values (`--filter team_name__in=Alpha,Beta`), `range` exactly two (`--filter year__range=2020,2024`), `isnull` `true` or `false`. A lookup the field does not support, or a `-` before a filter key, is a `400`.
+- Rows are always ordered by the requested keys (else the model's default ordering) and then by primary key, so auto-pagination never repeats or skips rows that tie on the ordering.
 - `records delete` prompts for confirmation unless `--yes`; cascading deletes additionally require `--confirm-cascade`.
 
 ### Generate / pre-fill a payload
@@ -169,8 +172,8 @@ Reachability is decided by a shared denylist (used by both this CLI and the AI a
 ## Writes, cascades, and concurrency
 
 - **Create / update** run `full_clean()` before saving; invalid data returns `400`.
-- **Optimistic concurrency** — supply the `X-Expected-Snapshot` header (the JSON you previously read) on an update/delete; if the row changed since, the request fails with `409` instead of clobbering.
-- **Cascade safety** — a delete that would remove related rows is refused with `400` unless `--confirm-cascade` is given; the cascade impact is reported and recorded.
+- **Optimistic concurrency** — supply the `X-Expected-Snapshot` header (the JSON you previously read: a record from `records get`, a row from `records list`, or any subset of its fields) on an update/delete; if one of those fields changed since (including `updated_at`), the request fails with `409` instead of clobbering. A field the record does not show, or a header that is not a JSON object, is a `400`.
+- **Cascade safety** — a delete that would remove related rows is refused with `400` unless `--confirm-cascade` is given; the cascade impact is reported and recorded. Every row the delete removes counts, including children Django deletes with a single query and many-to-many links (the same rows the Django admin delete page lists).
 - Every write attempt — success or failure — is recorded in the audit log.
 
 ## The `/admin-api/` surface (reference)
@@ -227,6 +230,7 @@ Deletes expired authorization codes and expired/revoked access tokens. Run it on
 |---|---|
 | `token expired or invalid. Run 'i2g-admin login'` | The 8h token expired or was revoked — log in again |
 | `base_url must be https, or http on a loopback host` | Set an `https` URL (or loopback `http` for local dev) |
+| `Could not connect to <host> (ConnectionError)` or `The request to <host> timed out (ReadTimeout)` | The backend gave no answer (down, wrong `base_url`, VPN or network off, a query slower than `--read-timeout`). Check `configure get base_url` and retry; `--debug` adds the connection error's text. The CLI never prints a traceback with variables, so the token cannot leak into a pasted error |
 | `OAuth state mismatch; aborting` | The browser callback's `state` didn't match — re-run `login`; do not reuse a stale browser tab |
 | `Write/Read access is not allowed for authn.Member` (or similar) | Identity/auth models are intentionally off-limits to the CLI — use the Django admin UI |
 | Delete returns `400` mentioning cascade | The delete would remove related rows — re-run with `--confirm-cascade` |

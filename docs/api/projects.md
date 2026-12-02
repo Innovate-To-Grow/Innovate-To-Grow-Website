@@ -211,6 +211,10 @@ CSV columns map to Project model fields. Parsing is side-effect-free; semesters
 and projects are written only inside the non-dry-run transaction. Import is
 triggered from the Semester admin page.
 
+The file must be UTF-8 (Excel: "CSV UTF-8"); any other encoding imports nothing and
+the page says so. A `Year-Semester` other than `YYYY-1 Spring` or `YYYY-2 Fall`
+(for example `2025-3 Summer`) is reported as a row error and imports nothing for that row.
+
 ## Relationship to events
 
 Projects displayed in the event schedule are linked via `CurrentProjectSchedule` → `Semester` → `Project`. The schedule sync service (`src/apps/event/services/schedule_sync/`) can also create/update Project records from Google Sheets.

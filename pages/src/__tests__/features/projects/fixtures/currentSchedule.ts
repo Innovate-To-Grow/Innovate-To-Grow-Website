@@ -40,6 +40,7 @@ const slot = (overrides: Partial<ScheduleSlot>): ScheduleSlot => ({
   student_names: '',
   tooltip: '',
   project_id: null,
+  is_presenting: null,
   ...overrides,
 });
 

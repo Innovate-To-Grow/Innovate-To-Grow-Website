@@ -1,4 +1,4 @@
-from .helpers import _serialize_rows
+from .helpers import _serialize_rows, datetime_range_filters
 
 
 def search_cms_pages(params):
@@ -33,10 +33,7 @@ def search_news(params):
         qs = qs.filter(title__icontains=params["title"])
     if params.get("source"):
         qs = qs.filter(source__icontains=params["source"])
-    if params.get("date_from"):
-        qs = qs.filter(published_at__gte=params["date_from"])
-    if params.get("date_to"):
-        qs = qs.filter(published_at__lte=params["date_to"])
+    qs = qs.filter(**datetime_range_filters("published_at", params.get("date_from"), params.get("date_to")))
     return _serialize_rows(
         qs.order_by("-published_at"),
         [

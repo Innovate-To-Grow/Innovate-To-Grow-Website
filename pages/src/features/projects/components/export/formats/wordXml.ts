@@ -44,7 +44,7 @@ export const wordParagraph = (
 ) =>
   `<w:p><w:pPr><w:spacing w:after="${options.spacingAfter ?? 120}"/>${
     options.alignment ? `<w:jc w:val="${options.alignment}"/>` : ''
-  }${options.shading ? `<w:shd w:fill="${options.shading}"/>` : ''}</w:pPr>${wordRun(text, options)}</w:p>`;
+  }${options.shading ? `<w:shd w:fill="${options.shading}"/>` : ''}</w:pPr>${wordRun(text.trim(), options)}</w:p>`;
 
 export const wordSectionHeading = (text: string) =>
   wordParagraph(text, {bold: true, color: 'FFFFFF', shading: BRAND_BLUE, size: 22, spacingAfter: 80});

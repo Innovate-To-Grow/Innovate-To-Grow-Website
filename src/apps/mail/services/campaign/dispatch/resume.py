@@ -83,9 +83,17 @@ def _start_paused_run(channel: DeliveryChannel, campaign, runner) -> int:
     try:
         start_in_process_task(runner, campaign.pk, name=f"{prefix}-campaign-resume-{campaign.pk}", daemon=False)
     except Exception:
-        aggregate_campaign(channel, campaign.pk)
+        _repause(channel, campaign.pk)
         raise
     return resumed
+
+
+def _repause(channel: DeliveryChannel, campaign_id) -> None:
+    """Hand recipients no runner owns back to paused, so the campaign is not stuck busy and can be resumed again."""
+    channel.log_model.objects.filter(campaign_id=campaign_id, status="pending").update(
+        status=PAUSED_STATUS, updated_at=timezone.now()
+    )
+    aggregate_campaign(channel, campaign_id)
 
 
 def _reset(logs, now, *, available_at=None) -> int:
@@ -129,6 +137,7 @@ def _run_paused_email(campaign_id) -> None:
         send_to_recipients(EmailCampaign.objects.get(pk=campaign_id), _pending_logs(EMAIL, campaign_id))
     except Exception:
         logger.exception("Resuming the paused recipients of email campaign %s failed", campaign_id)
+        _repause(EMAIL, campaign_id)
         raise
     finally:
         aggregate_campaign(EMAIL, campaign_id)
@@ -142,6 +151,7 @@ def _run_paused_sms(campaign_id) -> None:
         send_sms_to_recipients(SmsCampaign.objects.get(pk=campaign_id), _pending_logs(SMS, campaign_id))
     except Exception:
         logger.exception("Resuming the paused recipients of SMS campaign %s failed", campaign_id)
+        _repause(SMS, campaign_id)
         raise
     finally:
         aggregate_campaign(SMS, campaign_id)

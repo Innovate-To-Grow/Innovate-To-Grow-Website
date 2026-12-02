@@ -1,7 +1,9 @@
 from django.db import models, transaction
 
+from .single_active import SingleActiveConfigMixin
 
-class SendVerificationConfig(models.Model):
+
+class SendVerificationConfig(SingleActiveConfigMixin, models.Model):
     """Site-settings singleton for self-hosted email/SMS send verification.
 
     HMAC secrets and operational mode live here so they can be rotated and

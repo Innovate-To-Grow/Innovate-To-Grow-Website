@@ -99,6 +99,7 @@ Creates an event registration for an event whose `registration_open=true`.
 - A member's own matching verified account contact can be reused without another code. Otherwise secondary-email verification requires both its challenge ID and verification token; phone verification uses `phone_verification_challenge_id`.
 - Verification proofs are bound to the member, event, purpose, and normalized contact. Proof consumption, registration, account synchronization, and durable delivery jobs commit atomically; failure rolls them back together.
 - Contact synchronization preserves trusted verification and never transfers a contact owned by someone else. Sending or checking a registration code does not create or update account contacts.
+- A secondary email new to the account becomes the member's one secondary address; an earlier secondary address becomes `other` (as the member import does), so the next registration form prefills the address just used.
 - Registration responses include `phone_verified` and `secondary_email_verified`; they never return submitted verification tokens.
 - Missing, expired, or invalid required proofs return `400` with a descriptive `detail` and `code` of `phone_verification_required` or `secondary_email_verification_required`. Clients clear that contact's stale verification state and allow a new code request without clearing its value.
 
@@ -135,6 +136,8 @@ Returns the authenticated user's event registrations with ticket details.
 **Permission:** Authenticated
 
 Ticket confirmation emails no longer use a dedicated `/event/ticket-login/` endpoint. They embed a unified login link (`/login-link#token=...`, validated by `POST /mail/login-link/`; the legacy `?token=...` query form is still accepted) whose validity and reuse policy come from the event (`ticket_login_validity_days`, `ticket_login_reusable`) and which redirects to `/event-registration?event=<event-slug>` after login. See [auth-and-mail.md](auth-and-mail.md).
+
+The link signs its holder in, so it goes only to the registration's own address (`attendee_email`) and to a secondary address with `secondary_email_verified` true. A secondary address nobody verified gets the same ticket in a separate email, sent once after the main one is accepted, whose button opens `/event-registration?event=<event-slug>` without a token (the visitor signs in as usual); that copy is best effort and never marks the ticket email failed. A registration with no email address at all (a phone-only registrant) gets no ticket email: nothing is sent, no link is issued and no error is recorded.
 
 ### Schedule
 

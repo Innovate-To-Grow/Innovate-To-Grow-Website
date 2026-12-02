@@ -29,6 +29,7 @@ class TicketDeliveryRateTests(TestCase):
             make_ticket(event),
             attendee_email="guest@example.com",
             attendee_secondary_email="guest.other@example.com",
+            secondary_email_verified=True,  # One message for both (an unverified one gets a separate copy).
         )
 
     def test_a_ticket_is_admitted_for_both_addresses_on_the_transactional_lane(self):

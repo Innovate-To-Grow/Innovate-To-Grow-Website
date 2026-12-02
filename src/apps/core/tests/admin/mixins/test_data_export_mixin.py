@@ -60,7 +60,7 @@ class DataExportMixinTest(_DataExportMixinCase):
         dt = timezone.now()
         article = _make_article(source_guid="val-dt", published_at=dt)
         result = self.admin.get_export_value(article, "published_at")
-        self.assertEqual(result, dt.strftime("%Y-%m-%d %H:%M:%S"))
+        self.assertEqual(result, timezone.localtime(dt).strftime("%Y-%m-%d %H:%M:%S"))
 
     def test_value_uuid_returned_as_string(self):
         article = _make_article(source_guid="val-uuid")

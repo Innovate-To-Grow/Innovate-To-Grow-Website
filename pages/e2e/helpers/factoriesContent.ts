@@ -44,7 +44,6 @@ export function schedulePayload(overrides: Partial<EventSchedulePayload> = {}): 
     event: {
       id: 'event-e2e',
       name: 'E2E Showcase',
-      slug: 'e2e-showcase',
       date: '2026-05-01T18:00:00Z',
       location: 'E2E Hall',
       description: 'End-to-end showcase schedule.',

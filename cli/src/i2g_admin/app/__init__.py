@@ -12,7 +12,12 @@ from ..core.runtime import (  # noqa: F401
     _load_data,
 )
 
-app = typer.Typer(help="Remote record management for the Innovate-To-Grow backend.", no_args_is_help=True)
+# A traceback's locals would print the request headers, bearer token included: never show them.
+app = typer.Typer(
+    help="Remote record management for the Innovate-To-Grow backend.",
+    no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
+)
 
 
 def _version_callback(value: bool) -> None:

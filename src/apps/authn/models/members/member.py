@@ -185,12 +185,13 @@ class Member(AbstractUser, ProjectControlModel):
         ContactPhone has no ``phone_type`` (unlike ContactEmail), so pick
         deterministically: verified phones sort first (``-verified``), then the
         earliest within that group — i.e. the earliest verified phone, else the
-        earliest phone overall. When ``contact_phones`` is prefetched the result
-        is computed in-process with zero extra queries.
+        earliest phone overall; a prefetched ``contact_phones`` costs no query.
         """
         prefetched = self._primary_phone_from_prefetch()
         if prefetched is not None:
             return prefetched
+        if "contact_phones" in (getattr(self, "_prefetched_objects_cache", None) or {}):
+            return None  # prefetched and empty: nothing to query
         return self.contact_phones.order_by("-verified", "created_at").first()
 
     def get_primary_phone(self) -> str:

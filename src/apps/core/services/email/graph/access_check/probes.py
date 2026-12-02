@@ -22,7 +22,7 @@ from apps.core.services.delivery_rates.adapters.graph import graph_signal
 
 from ...sending.contracts import EmailMessage
 from ...sending.exceptions import PermanentEmailDeliveryError
-from ...sending.mime import build_mime_message
+from ...sending.mime import build_mime_message, transport_bytes
 from ...telemetry.probes import tracked_probe
 from .. import transport
 from ..provider import json_message
@@ -103,7 +103,8 @@ class Prober:
         """A MIME sendMail from *mailbox* to itself, as the site sends most mail (Exchange keeps a Sent Items copy)."""
         message = EmailMessage(subject=PROBE_SUBJECT, to=(mailbox,), text_body=PROBE_BODY)
         try:
-            body = base64.b64encode(build_mime_message(message, from_email=mailbox).as_bytes())
+            # CRLF, as the site sends: Exchange mis-decodes a bare-LF quoted-printable soft line break.
+            body = base64.b64encode(transport_bytes(build_mime_message(message, from_email=mailbox)))
         except PermanentEmailDeliveryError as exc:
             return ProbeResult(SEND, mailbox, ALLOWED, FAIL, note=str(exc))
         result = self._post(SEND, mailbox, user_path(mailbox), body, "text/plain", expect_allowed=True)

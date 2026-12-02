@@ -126,6 +126,8 @@ export interface ScheduleSlot {
   student_names: string;
   tooltip: string;
   project_id: string | null;
+  /** null when the slot has no linked project (e.g. a break). */
+  is_presenting: boolean | null;
 }
 
 export interface ScheduleTrack {
@@ -170,7 +172,11 @@ export interface ScheduleProjectRow {
 }
 
 export interface EventSchedulePayload {
-  event: RegistrationEvent;
+  /**
+   * The API sends id and name: the schedule config stores no event date, location or description. The page shows
+   * those only when present, so they stay optional until the backend has them.
+   */
+  event: {id: string; name: string; date?: string; location?: string; description?: string};
   show_winners: boolean;
   grand_winners: {section: string; winner: string}[];
   expo: ScheduleAgendaSection;

@@ -66,7 +66,9 @@ export function useSharedListEditor({rows, allRows, title, note, onUpdateShare, 
   const {draft: noteDraft, setDraft: setNoteDraft, isEditing: isEditingNote, setIsEditing: setIsEditingNote} =
     useSyncedDraft(savedNote);
   const {isSaving, save} = useShareSave(onUpdateShare, onStatus);
-  const [rowsUndo, setRowsUndo] = useState<ProjectGridRow[] | null>(null);
+  // Only the removed row and where it sat: Undo re-inserts it into the CURRENT rows, so projects added (or
+  // another editor's changes) since the removal are never rolled back.
+  const [rowsUndo, setRowsUndo] = useState<{row: ProjectGridRow; index: number} | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -130,7 +132,7 @@ export function useSharedListEditor({rows, allRows, title, note, onUpdateShare, 
       return;
     }
     if (await save(nextRows, title, savedNote, 'Project removed.')) {
-      setRowsUndo(allRows);
+      setRowsUndo({row: allRows[rowIndex], index: rowIndex});
     }
   };
 
@@ -138,7 +140,11 @@ export function useSharedListEditor({rows, allRows, title, note, onUpdateShare, 
     if (!rowsUndo) {
       return;
     }
-    if (await save(rowsUndo, title, savedNote, 'Change undone.')) {
+    const {row, index} = rowsUndo;
+    const restored = allRows.some((candidate) => candidate.id === row.id)
+      ? allRows
+      : [...allRows.slice(0, index), row, ...allRows.slice(index)];
+    if (await save(restored, title, savedNote, 'Change undone.')) {
       setRowsUndo(null);
     }
   };

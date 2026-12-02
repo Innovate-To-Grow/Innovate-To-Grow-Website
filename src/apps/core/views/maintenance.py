@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.models import SiteMaintenanceControl
-from apps.core.services.request_limits.view_limits import failure_lockout, record_failure
+from apps.core.services.request_limits.view_limits import reserve_attempt
 
 # Wrong passwords from everyone together, per period (the live "view-maintenance-bypass" request-limit policy):
 # there is one shared password, so there is one shared lockout, never a per-IP one (the campus shares an address).
@@ -78,12 +78,13 @@ class MaintenanceBypassView(APIView):
                 {"success": False, "error": "Bypass is not configured."}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        locked = failure_lockout(BYPASS_FAILURES)
-        if locked is not None:
-            return _locked_response(locked)
+        # Counted before the (slow) password hash runs, so concurrent guesses cannot all pass the limit at once.
+        attempt = reserve_attempt(BYPASS_FAILURES)
+        if attempt.retry_after is not None:
+            return _locked_response(attempt.retry_after)
 
         if config.check_bypass_password(password):
+            attempt.succeeded()
             return Response({"success": True})
 
-        record_failure(BYPASS_FAILURES)
         return Response({"success": False, "error": "Incorrect password."}, status=status.HTTP_403_FORBIDDEN)

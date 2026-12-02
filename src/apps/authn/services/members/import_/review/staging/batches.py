@@ -139,12 +139,15 @@ def mark_expired(batch: MemberImportBatch) -> None:
         batch.refresh_from_db(fields=["status", "default_password_hash", "updated_at"])
 
 
-def discard_batch(batch: MemberImportBatch, user) -> None:
+def discard_batch(batch: MemberImportBatch, user) -> bool:
+    """Discard a batch that is still in review; ``False`` when it was no longer there to discard (applied, expired
+    or discarded by someone else), so the caller does not claim nothing was written."""
     with transaction.atomic():
         locked = MemberImportBatch.objects.select_for_update().get(pk=batch.pk)
         if locked.status != Status.REVIEW:
-            return
+            return False
         locked.status = Status.DISCARDED
         forget_password(locked)
         locked.activity = [*locked.activity, activity_event(user, "discard")]
         locked.save(update_fields=["status", "default_password_hash", "activity", "updated_at"])
+    return True

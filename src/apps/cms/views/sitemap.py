@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from apps.cms.app_routes import SITEMAP_APP_ROUTES
-from apps.cms.models import CMSPage
+from apps.cms.models import CMSPage, SiteSettings
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,12 @@ def _sitemap_entries():
     )
     entries = [(page.route, _sitemap_lastmod(page)) for page in pages]
     cms_routes = {route for route, _lastmod in entries}
+    if "/" not in cms_routes:
+        # The SPA renders the selected homepage at "/" (CMSHomepageView), so the root is a page of its own.
+        homepage_id = SiteSettings.load().homepage_page_id
+        homepage = next((page for page in pages if page.pk == homepage_id), None) if homepage_id else None
+        if homepage is not None:
+            entries.insert(0, ("/", _sitemap_lastmod(homepage)))
     entries.extend((route, "") for route in SITEMAP_APP_ROUTES if route not in cms_routes)
     entries.extend(_provided_entries())
     return entries

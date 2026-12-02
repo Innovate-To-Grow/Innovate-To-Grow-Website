@@ -11,7 +11,8 @@ function useProfileImageUpload(onUploaded: (updated: ProfileResponse) => void) {
   const [imageError, setImageError] = useState<string | null>(null);
 
   const handleImageChange = async (event: ChangeEvent<HTMLInputElement>, beforeUpload: () => void) => {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return false;
     const invalid = !file.type.startsWith('image/')
       ? 'Please select an image file.'
@@ -19,6 +20,7 @@ function useProfileImageUpload(onUploaded: (updated: ProfileResponse) => void) {
         ? 'Image size should be less than 5MB.'
         : null;
     if (invalid) {
+      input.value = '';
       setImageError(invalid);
       return false;
     }
@@ -28,12 +30,13 @@ function useProfileImageUpload(onUploaded: (updated: ProfileResponse) => void) {
     beforeUpload();
     try {
       onUploaded(await uploadProfileImage(file));
-      event.target.value = '';
       return true;
     } catch (err: unknown) {
       setImageError(getAuthApiErrorMessage(err));
       return false;
     } finally {
+      // Clear the choice either way, or re-selecting the same file after a failure fires no change.
+      input.value = '';
       setImageUploading(false);
     }
   };

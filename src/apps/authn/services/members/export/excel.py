@@ -4,6 +4,7 @@ Export members to Excel (.xlsx) using openpyxl in write-only mode for performanc
 
 from io import BytesIO
 
+from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -99,7 +100,7 @@ def _member_row(member) -> list:
     contact_emails = member.contact_emails.all()
     primary = next((ce for ce in contact_emails if ce.email_type == "primary"), None)
     secondary = next((ce for ce in contact_emails if ce.email_type == "secondary"), None)
-    phone = next(iter(member.contact_phones.all()), None)
+    phone = member.get_primary_contact_phone()
 
     # Member-controlled text (name/title/org/email/phone) is neutralized so
     # a value like ``=HYPERLINK(...)`` is not written as a live formula that
@@ -113,7 +114,7 @@ def _member_row(member) -> list:
         safe_sheet_value(member.organization or ""),
         _yes_no(member.is_active),
         _yes_no(member.is_staff),
-        member.date_joined.strftime("%Y-%m-%d %H:%M") if member.date_joined else "",
+        timezone.localtime(member.date_joined).strftime("%Y-%m-%d %H:%M") if member.date_joined else "",
         safe_sheet_value(primary.email_address) if primary else "",
         _yes_no(primary and primary.verified),
         _yes_no(primary and primary.subscribe),

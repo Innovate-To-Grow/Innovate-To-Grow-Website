@@ -35,7 +35,7 @@ from .chat.actors import (
     visitor_actor,
 )
 from .chat.context import build_public_context
-from .chat.estimates import estimate_prompt_input_tokens, estimate_public_input_tokens
+from .chat.estimates import estimate_prompt_input_tokens, estimate_public_input_tokens, fit_public_input
 from .chat.invoke import answer_public_question
 
 __all__ = [
@@ -51,6 +51,7 @@ __all__ = [
     "estimate_public_input_tokens",
     "FEATURE_AI_SEARCH",
     "FEATURE_ASSISTANT",
+    "fit_public_input",
     "global_budget_key",
     "GLOBAL_BUDGET_KEYS",
     "global_budget_usage",

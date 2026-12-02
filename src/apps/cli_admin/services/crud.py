@@ -23,9 +23,23 @@ class CascadeNotConfirmedError(ActionRequestError):
     """Raised when a delete would cascade but confirm_cascade was not supplied (→400)."""
 
 
-def _check_snapshot(model, before, expected_snapshot):
-    if expected_snapshot is not None and json_safe(expected_snapshot) != json_safe(before):
-        raise StaleSnapshotError(f"{model._meta.label} changed since the snapshot was taken; refetch and retry.")
+def _check_snapshot(obj, expected_snapshot):
+    """Refuse the write when a field of ``X-Expected-Snapshot`` no longer has that value.
+
+    The snapshot is the JSON a read returned (a record, or a list row), or any part of it: only the fields it names
+    are compared, against the record as a read shows it now.
+    """
+    if expected_snapshot is None:
+        return
+    label = obj._meta.label
+    if not isinstance(expected_snapshot, dict):
+        raise ActionRequestError("X-Expected-Snapshot must be a JSON object.")
+    current = serialize_model_instance(obj, write=False)
+    unknown = sorted(set(expected_snapshot) - set(current))
+    if unknown:
+        raise ActionRequestError(f"X-Expected-Snapshot names fields {label} does not show: {', '.join(unknown)}.")
+    if any(json_safe(value) != current[name] for name, value in expected_snapshot.items()):
+        raise StaleSnapshotError(f"{label} changed since the snapshot was taken; refetch and retry.")
 
 
 def cli_create(*, actor, request_ip, app_label, model_name, fields):
@@ -59,7 +73,7 @@ def cli_update(*, actor, request_ip, app_label, model_name, pk, changes, expecte
     with transaction.atomic():
         obj = cli_get_object(model, pk, for_update=True)
         before = serialize_model_instance(obj, write=True)
-        _check_snapshot(model, before, expected_snapshot)
+        _check_snapshot(obj, expected_snapshot)
         clean = validate_write_payload(model, changes)
         assign_model_fields(obj, clean)
         obj.full_clean()
@@ -84,7 +98,7 @@ def cli_delete(*, actor, request_ip, app_label, model_name, pk, confirm_cascade=
     with transaction.atomic():
         obj = cli_get_object(model, pk, for_update=True)
         before = serialize_model_instance(obj, write=True)
-        _check_snapshot(model, before, expected_snapshot)
+        _check_snapshot(obj, expected_snapshot)
         cascade = collect_cascade_impact(obj)
         if cascade.get("total", 0) > 0 and not confirm_cascade:
             raise CascadeNotConfirmedError(cascade_summary("Refusing to delete without confirm_cascade.", cascade))

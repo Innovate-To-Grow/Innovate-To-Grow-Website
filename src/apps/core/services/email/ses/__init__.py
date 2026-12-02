@@ -6,7 +6,7 @@ from botocore.config import Config
 from apps.core.models.base.delivery_rates import DeliveryChannel
 from apps.core.services.aws.credentials import AwsCredentialsError, resolve_aws_credentials
 from apps.core.services.aws.provider_outcomes import classify_aws_send_failure, with_timeout
-from apps.core.services.delivery_rates import ses_identity
+from apps.core.services.delivery_rates import pause, ses_identity
 from apps.core.services.delivery_rates.adapters.ses import ses_signal
 from apps.core.services.delivery_rates.rules.defaults import channel_settings
 
@@ -58,7 +58,12 @@ class SESProvider:
         return {"pace_cost": recipients, "budget_cost": recipients, "message_cost": 1}
 
     def send(self, message: EmailMessage, *, before_provider_call=None) -> DeliveryResult:
-        mime = build_mime_message(message, from_email=self.from_email, from_name=self.from_name)
+        try:
+            raw_message = transport_bytes(
+                build_mime_message(message, from_email=self.from_email, from_name=self.from_name)
+            )
+        except (ValueError, UnicodeError) as exc:
+            raise PermanentEmailDeliveryError("The email could not be composed for AWS SES.") from exc
         try:
             credentials = resolve_aws_credentials("ses")
             client_options = {
@@ -73,11 +78,15 @@ class SESProvider:
             kwargs = {
                 "Source": self.from_email,
                 "Destinations": list(message.envelope_recipients),
-                "RawMessage": {"Data": transport_bytes(mime)},
+                "RawMessage": {"Data": raw_message},
             }
             if self.configuration_set:
                 kwargs["ConfigurationSetName"] = self.configuration_set
         except AwsCredentialsError as exc:
+            if exc.transient:
+                # Secrets Manager is busy or unreachable: nothing was sent; hold the next messages back for a while.
+                error = TransientEmailDeliveryError("AWS SES credentials could not be read right now.")
+                raise with_signal(error, pause("credential_store")) from exc
             raise PermanentEmailDeliveryError("AWS SES credentials are not configured.") from exc
         except Exception as exc:
             outcome, detail = classify_aws_send_failure(exc, provider="AWS SES")

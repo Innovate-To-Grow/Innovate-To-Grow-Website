@@ -52,6 +52,7 @@ const AccountPrimaryColumn = ({account}: {account: AccountDashboard}) => (
             ticketsLoading={account.ticketsLoading}
             registrationEventsLoading={account.registrationEventsLoading}
             resendingId={account.resendingId}
+            resendError={account.resendError}
             onResendTicketEmail={(registrationId) => void account.handleResendTicketEmail(registrationId)}
         />
     </div>
