@@ -49,6 +49,7 @@ async function copyText(text: string): Promise<boolean> {
 /**
  * Copies a link to the clipboard and reports the outcome for a role=status message that clears itself:
  * `status` is the message and `tone` whether the copy worked, both cleared together after four seconds.
+ * `copy` resolves to whether the copy worked, for a caller that also announces it elsewhere.
  */
 export function useCopyLink({copied, failed}: CopyLinkMessages) {
   const [outcome, setOutcome] = useState<{status: string; tone: CopyLinkTone}>({status: '', tone: ''});
@@ -62,6 +63,7 @@ export function useCopyLink({copied, failed}: CopyLinkMessages) {
       setOutcome(ok ? {status: copied, tone: 'success'} : {status: failed, tone: 'error'});
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setOutcome({status: '', tone: ''}), STATUS_MS);
+      return ok;
     },
     [copied, failed],
   );
