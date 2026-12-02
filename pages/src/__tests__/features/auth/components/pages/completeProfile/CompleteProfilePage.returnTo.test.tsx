@@ -27,7 +27,7 @@ describe('CompleteProfilePage with the real AuthProvider', () => {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('i2g_auth_session', JSON.stringify({
-      version: 1, generation: 'generation-1', access: 'header.eyJleHAiOjQxMDI0NDQ4MDB9.sig',
+      version: 1, generation: 'generation-1', access: `header.${btoa(JSON.stringify({exp: 4102444800}))}.sig`,
       refresh: 'refresh-token', user, requires_profile_completion: true,
     }));
     vi.spyOn(authApi, 'get').mockImplementation((url: string) => {
