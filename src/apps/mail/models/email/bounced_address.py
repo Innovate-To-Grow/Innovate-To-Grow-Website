@@ -157,7 +157,8 @@ class BouncedAddress(BouncedAddressSummaryMixin, ProjectControlModel):
     # Across every source, for sorting and filtering.
     first_bounce_at = models.DateTimeField(null=True, blank=True, db_index=True)
     last_bounce_at = models.DateTimeField(null=True, blank=True, db_index=True)
-    # The review-counted temporary failures only (Graph transient / mailbox full, SES temporary): their span.
+    # The span of the Graph temporary / full-mailbox reports (the SES part lives in ``ses_last``, recomputed from the
+    # SES rows on each recount; the review combines both).
     first_temporary_failure_at = models.DateTimeField(null=True, blank=True)
     last_temporary_failure_at = models.DateTimeField(null=True, blank=True)
 

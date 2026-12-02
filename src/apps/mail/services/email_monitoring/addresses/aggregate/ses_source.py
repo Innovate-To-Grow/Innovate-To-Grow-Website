@@ -7,7 +7,7 @@ from apps.mail.models import BouncedAddress, BouncedAddressCampaign
 from apps.mail.services.audience.suppression import normalize_address
 
 from ..policies.ses import review_counts, ses_handling
-from .sources import Match, Source, _reopen, locked_row, widen_temporary
+from .sources import Match, Source, _reopen, locked_row
 
 SES_FIELDS = (
     "pk",
@@ -51,12 +51,17 @@ def _upsert_ses(row: BouncedAddress, log: dict) -> None:
         _reopen(row, "New spam complaint (Amazon SES).", log["complained_at"])
 
 
-def widen_ses_temporary(row: BouncedAddress, links) -> None:
-    """Stretch the temporary-failure span over the SES bounces the review counts as temporary."""
-    for link in links:
-        handling = ses_handling(link.ses_bounce_type, link.ses_bounce_subtype, link.ses_diagnostic)
-        if link.ses_bounced_at and handling == "temporary":
-            widen_temporary(row, link.ses_bounced_at)
+def _temporary_span(bounced) -> dict:
+    """The span of the SES bounces the review counts as temporary, recomputed from each log's latest event."""
+    times = [
+        link.ses_bounced_at
+        for link in bounced
+        if ses_handling(link.ses_bounce_type, link.ses_bounce_subtype, link.ses_diagnostic) == "temporary"
+    ]
+    return {
+        "temporary_first_at": min(times).isoformat() if times else None,
+        "temporary_last_at": max(times).isoformat() if times else None,
+    }
 
 
 def recount_ses(row: BouncedAddress) -> None:
@@ -67,7 +72,6 @@ def recount_ses(row: BouncedAddress) -> None:
     row.ses_transient_count = sum(1 for link in bounced if link.ses_bounce_type == "Transient")
     row.ses_undetermined_count = len(bounced) - row.ses_permanent_count - row.ses_transient_count
     row.complaint_count = sum(1 for link in links if link.ses_complained_at is not None)
-    widen_ses_temporary(row, bounced)
     row.ses_first_at = min((link.first_at for link in links), default=None)
     row.ses_last_at = links[-1].last_at if links else None
     if not links:
@@ -84,6 +88,7 @@ def recount_ses(row: BouncedAddress) -> None:
         "subtype": last.ses_bounce_subtype,
         "diagnostic": last.ses_diagnostic,
         "campaign_id": str(last.campaign_id),
+        **_temporary_span(bounced),
     }
 
 

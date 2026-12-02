@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.core.models import EmailBounce
 from apps.mail.models import BouncedAddress
 from apps.mail.services.email_monitoring.addresses import aggregate
+from apps.mail.services.email_monitoring.addresses.aggregate.suggestions import temporary_span
 from apps.mail.tests.services.bounced_addresses.helpers import (
     count_now,
     make_bounce,
@@ -94,8 +95,7 @@ class TemporarySpanTests(TestCase):
         count_now()
 
         row = self._row()
-        self.assertEqual(row.first_temporary_failure_at, self.now - timedelta(days=9))
-        self.assertEqual(row.last_temporary_failure_at, self.now)
+        self.assertEqual(temporary_span(row), (self.now - timedelta(days=9), self.now))
         self.assertEqual(row.suggestion, Suggestion.CONSIDER)
 
     def test_a_graph_restart_keeps_the_ses_temporary_dates(self):
@@ -107,19 +107,18 @@ class TemporarySpanTests(TestCase):
         count_now()
 
         row = self._row()
-        self.assertEqual(
-            (row.first_temporary_failure_at, row.last_temporary_failure_at), (self.now - timedelta(days=9), self.now)
-        )
+        self.assertEqual((row.first_temporary_failure_at, row.last_temporary_failure_at), (self.now, self.now))
+        self.assertEqual(temporary_span(row), (self.now - timedelta(days=9), self.now))
 
 
 class OldRowTests(TestCase):
-    """Rows counted before the span was stored: the old span until **Rebuild counts** backfills it."""
+    """Rows counted before the span was stored: the old Graph span until a new temporary report seeds it."""
 
     def setUp(self):
         cache.clear()
         self.now = timezone.now()
 
-    def test_an_old_row_keeps_the_cross_source_span_until_rebuilt(self):
+    def test_an_old_row_keeps_its_old_graph_span(self):
         old = self.now - timedelta(days=19)
         row = make_row(
             ADDRESS,

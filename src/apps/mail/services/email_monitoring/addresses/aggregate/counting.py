@@ -60,9 +60,7 @@ def _reset_graph_counts() -> None:
     """Zero every address's Graph counts and drop its Graph campaign rows (its SES counts stay)."""
     BouncedAddressCampaign.objects.filter(source=BouncedAddressCampaign.Source.GRAPH).delete()
     forget_stored_permanent_evidence()
-    restarted = BouncedAddress.objects.filter(graph_last_at__isnull=False)
-    with_ses = list(restarted.filter(ses_last_at__isnull=False).values_list("pk", flat=True))
-    restarted.update(
+    BouncedAddress.objects.filter(graph_last_at__isnull=False).update(
         **dict.fromkeys((*GRAPH_COUNT_FIELDS, *TRUSTED_GRAPH_FIELDS), 0),
         matched_count=0,
         category_counts={},
@@ -77,10 +75,6 @@ def _reset_graph_counts() -> None:
         last_temporary_failure_at=None,
         suggestion="",
     )
-    # The SES part of the temporary-failure span stays: SES events are not counted again.
-    for row in BouncedAddress.objects.filter(pk__in=with_ses):
-        ses_source.widen_ses_temporary(row, row.campaign_links.filter(source=BouncedAddressCampaign.Source.SES))
-        row.save(update_fields=["first_temporary_failure_at", "last_temporary_failure_at"])
 
 
 def _reconcile_old_writers(state, until):
