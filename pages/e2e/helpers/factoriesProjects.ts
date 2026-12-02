@@ -145,6 +145,7 @@ export function scheduleSlot(overrides: Partial<ScheduleSlot> = {}): ScheduleSlo
     student_names: '',
     tooltip: '',
     project_id: null,
+    is_presenting: null,
     ...overrides,
   };
 }

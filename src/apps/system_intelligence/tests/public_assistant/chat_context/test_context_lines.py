@@ -49,7 +49,8 @@ class ContextLineTests(TestCase):
             source_guid="g",
             title="Demo Day",
             source_url="https://example.com/n",
-            published_at=datetime(2026, 3, 4, tzinfo=UTC),
+            # Noon on the site's day (the context dates news by the site's local day, s11-02).
+            published_at=datetime(2026, 3, 4, 20, tzinfo=UTC),
         )
         CMSPage.objects.create(slug="about", route="/about", title="About", status="published")
         self.assertEqual(context._news_section(), "RECENT NEWS:\n- Demo Day (2026-03-04)")
