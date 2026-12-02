@@ -19,7 +19,7 @@ export const renderPage = (entry: string) =>
   );
 
 export const enterCodeAndSubmit = (buttonName: string) => {
-  fireEvent.change(screen.getByRole('textbox', {name: 'Verification Code'}), {
+  fireEvent.change(screen.getByRole('textbox', {name: '6-digit verification code'}), {
     target: {value: '123456'},
   });
   fireEvent.click(screen.getByRole('button', {name: buttonName}));

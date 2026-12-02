@@ -45,7 +45,7 @@ describe('PasswordSection', () => {
   it('sanitizes and forwards the verification code entry', () => {
     const props = renderSection({passwordCodeRequested: true});
 
-    fireEvent.change(screen.getByLabelText('Verification Code'), {target: {value: '12a3456'}});
+    fireEvent.change(screen.getByLabelText('6-digit verification code'), {target: {value: '12a3456'}});
     expect(props.onPasswordCodeChange).toHaveBeenCalledWith('123456');
   });
 

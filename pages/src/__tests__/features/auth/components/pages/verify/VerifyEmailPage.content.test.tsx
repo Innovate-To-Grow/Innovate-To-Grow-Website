@@ -60,7 +60,7 @@ describe('VerifyEmailPageContent', () => {
       </MemoryRouter>,
     );
 
-  const codeField = () => screen.getByRole('textbox', {name: 'Verification Code'});
+  const codeField = () => screen.getByRole('textbox', {name: '6-digit verification code'});
 
   beforeEach(() => {
     mockUseAuth.mockReset();

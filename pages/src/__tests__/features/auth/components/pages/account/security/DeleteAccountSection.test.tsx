@@ -70,7 +70,7 @@ describe('DeleteAccountSection', () => {
     const props = renderSection({deleteCodeRequested: true, deleteCode: ''});
 
     fireEvent.click(toggle());
-    fireEvent.change(screen.getByLabelText('Deletion Code'), {target: {value: '123456'}});
+    fireEvent.change(screen.getByLabelText('6-digit verification code'), {target: {value: '123456'}});
     expect(props.onDeleteCodeChange).toHaveBeenCalledWith('123456');
   });
 

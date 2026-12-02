@@ -19,7 +19,7 @@ describe('visible labels name their controls', () => {
         onConfirmPasswordChange={noop}
       />,
     );
-    expect(screen.getByLabelText('Verification Code').id).toBe('account-password-code');
+    expect(screen.getByRole('textbox', {name: '6-digit verification code'}).id).toBe('account-password-code');
   });
 
   it('verify email code', () => {
@@ -29,7 +29,7 @@ describe('visible labels name their controls', () => {
         onVerifySubmit={noop} onResend={noop} onBack={noop}
       />,
     );
-    expect(screen.getByLabelText('Verification Code').id).toBe('verify-email-code');
+    expect(screen.getByRole('textbox', {name: '6-digit verification code'}).id).toBe('verify-email-code');
   });
 
   it('complete-profile organization', () => {
@@ -42,5 +42,12 @@ describe('visible labels name their controls', () => {
     );
     const label = screen.getAllByText('Organization').find((el) => el.tagName === 'LABEL')!;
     expect(label.getAttribute('for')).toBe('complete-profile-organization');
+  });
+});
+
+describe('code field names', () => {
+  it('keeps the descriptive accessible name next to the label association', () => {
+    render(<VerifyCodeForm flow="auth" code="" isLoading={false} localMessage={null} buttonLabel="Go" onCodeChange={noop} onVerifySubmit={noop} onResend={noop} onBack={noop} />);
+    expect(screen.getByRole('textbox', {name: '6-digit verification code'}).id).toBe('verify-email-code');
   });
 });

@@ -1,5 +1,5 @@
 import type {FormEvent} from 'react';
-import {CodeInput} from '../../../forms/CodeInput';
+import {CodeInput, VERIFICATION_CODE_ARIA_LABEL} from '../../../forms/CodeInput';
 import {StatusAlert} from '../../../shared/StatusAlert';
 
 interface PasswordSectionProps {
@@ -61,7 +61,7 @@ export const PasswordSection = ({
         <form className="account-password-form" onSubmit={onPasswordVerifyCode}>
           <div className="auth-form-group">
             <label className="itg-label auth-form-label" htmlFor="account-password-code">Verification Code</label>
-            <CodeInput id="account-password-code" value={passwordCode} onChange={onPasswordCodeChange} disabled={passwordLoading} />
+            <CodeInput id="account-password-code" ariaLabel={VERIFICATION_CODE_ARIA_LABEL} value={passwordCode} onChange={onPasswordCodeChange} disabled={passwordLoading} />
           </div>
           <div className="account-action-row">
             <button
