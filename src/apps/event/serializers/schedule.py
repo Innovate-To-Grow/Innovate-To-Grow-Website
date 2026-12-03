@@ -152,6 +152,9 @@ def build_schedule_payload(config: CurrentProjectSchedule) -> dict:
         "event": {
             "id": str(config.pk),
             "name": config.name,
+            "date": config.date.isoformat() if config.date else "",
+            "location": (config.location or "").strip(),
+            "description": (config.description or "").strip(),
         },
         "show_winners": config.show_winners,
         "grand_winners": config.grand_winners or [],

@@ -43,7 +43,7 @@ export function schedulePayload(): EventSchedulePayload {
     event: {
       id: 'schedule-1',
       name: 'Demo Day',
-      date: 'May 7, 2026',
+      date: '2026-05-07',
       location: 'Conference Center',
       description: 'Presentation schedule',
     },

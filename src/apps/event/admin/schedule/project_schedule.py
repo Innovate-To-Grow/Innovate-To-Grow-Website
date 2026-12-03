@@ -49,7 +49,7 @@ class CurrentProjectScheduleAdmin(ScheduleSheetPullMixin, BaseModelAdmin):
         (
             "Event",
             {
-                "fields": ("name", "is_active", "show_winners"),
+                "fields": ("name", "date", "location", "description", "is_active", "show_winners"),
             },
         ),
         (

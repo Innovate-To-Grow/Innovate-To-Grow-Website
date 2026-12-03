@@ -152,7 +152,13 @@ Returns the selected `CurrentProjectSchedule` (or the active/default schedule wh
 **Response structure:**
 ```json
 {
-  "event": { ... },
+  "event": {
+    "id": "<uuid>",
+    "name": "Innovate to Grow Spring 2026",
+    "date": "2026-05-01",
+    "location": "Conference Center",
+    "description": "A day of capstone presentations."
+  },
   "sections": [
     {
       "title": "Morning Session",
@@ -180,6 +186,8 @@ Returns the selected `CurrentProjectSchedule` (or the active/default schedule wh
   "awards": { "title": "AWARDS & RECEPTION", "location": "Gym", "items": [...] }
 }
 ```
+
+`event` carries the schedule row's own name, date, location and description, which editors set in the "Event" fieldset of the schedule's admin change form. `date` is an ISO date (`YYYY-MM-DD`); `date`, `location` and `description` are empty strings when left blank (location and description are trimmed). The SPA shows the date (formatted like the other event pages, e.g. "Friday, May 1, 2026") and location under the title and the description as the lead paragraph, skipping empty values.
 
 `expo` and `awards` come from the schedule's `EventAgendaItem` rows, which editors maintain in the schedule's admin change form (a sync only seeds them on a schedule's first run). Each table's `location` is the location of its first item, and a table with no items is not rendered by the SPA.
 
