@@ -20,6 +20,7 @@ from .models import (
     CMSEmbedAllowedHost,
     CMSPage,
     FooterContent,
+    HeaderLink,
     Menu,
     NewsArticle,
     RouteRedirect,
@@ -51,10 +52,11 @@ def invalidate_embed_host_policy(sender, instance, **kwargs):
 
 @receiver([post_save, post_delete], sender=Menu)
 @receiver([post_save, post_delete], sender=FooterContent)
+@receiver([post_save, post_delete], sender=HeaderLink)
 @receiver([post_save, post_delete], sender=SiteSettings)
 # noinspection PyUnusedLocal
 def invalidate_layout_cache(sender, instance, **kwargs):
-    """Clear layout caches when Menu, FooterContent, or SiteSettings change."""
+    """Clear layout caches when Menu, HeaderLink, FooterContent, or SiteSettings change."""
 
     def _clear():
         _clear_layout_caches()

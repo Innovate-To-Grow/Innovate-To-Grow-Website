@@ -48,6 +48,18 @@ export interface FooterContentResponse {
   updated_at: string;
 }
 
+// ======================== Header links ========================
+
+/** A university link in the header's blue bar and the phone menu (Admin → Content Management → Header Links). */
+export interface HeaderLink {
+  id: string;
+  label: string;
+  url: string;
+  open_in_new_tab: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 // ======================== Menu Types ========================
 
 export interface MenuItem {
@@ -71,6 +83,8 @@ export interface Menu {
 
 export interface LayoutData {
   menus: Menu[];
+  /** Absent from a backend older than the Header Links admin; the header then shows its built-in defaults. */
+  header_links?: HeaderLink[];
   footer: FooterContentResponse | null;
 }
 
@@ -119,7 +133,7 @@ export function writeLayoutCache(data: LayoutData): void {
     if (!storage) return;
     const payload: StoredLayoutPayload = {
       v: LAYOUT_CACHE_VERSION,
-      data: {menus: data.menus, footer: data.footer},
+      data: {menus: data.menus, header_links: data.header_links, footer: data.footer},
     };
     storage.setItem(LAYOUT_CACHE_STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -134,7 +148,11 @@ export const fetchLayoutData = async (): Promise<LayoutData> => {
   if (!layoutFetchInFlight) {
     layoutFetchInFlight = api
       .get<LayoutData>('/layout/')
-      .then((response) => ({menus: response.data.menus, footer: response.data.footer}))
+      .then((response) => ({
+        menus: response.data.menus,
+        header_links: response.data.header_links,
+        footer: response.data.footer,
+      }))
       .finally(() => {
         layoutFetchInFlight = null;
       });

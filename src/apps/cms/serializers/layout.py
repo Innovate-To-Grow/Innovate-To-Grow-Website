@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from ..models import (
     FooterContent,
+    HeaderLink,
     Menu,
 )
 
@@ -72,3 +73,12 @@ class FooterContentSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "slug", "created_at", "updated_at"]
+
+
+class HeaderLinkSerializer(serializers.ModelSerializer):
+    """One university link in the header's blue bar and the phone menu."""
+
+    class Meta:
+        model = HeaderLink
+        fields = ["id", "label", "url", "open_in_new_tab", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]

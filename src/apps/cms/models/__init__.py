@@ -14,6 +14,7 @@ from .content import (
     CMSPage,
     CustomCssRevision,
     FooterContent,
+    HeaderLink,
     Menu,
     NewsArticle,
     NewsFeedSource,
@@ -29,6 +30,7 @@ __all__ = [
     # Layout
     "Menu",
     "FooterContent",
+    "HeaderLink",
     "SiteSettings",
     "CustomCssRevision",
     # CMS

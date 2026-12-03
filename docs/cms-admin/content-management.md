@@ -157,11 +157,15 @@ cd src && python manage.py sync_news --settings=config.settings.environments.loc
 
 The frontend's `HomepageResolver` reads `homepage_route` from the layout API to determine which page to load at `/`.
 
-## Menus and footer
+## Menus, header links and footer
 
 ### Menu
 
 The `Menu` model defines navigation structure. Menus are organized by type (header, footer) with ordered links.
+
+### HeaderLink
+
+The university links at the right of the header's blue bar, repeated at the bottom of the phone menu (Directory, Apply and Give when first seeded by migration `cms/0034`). Edit them in **Admin → Content Management (Page Content) → Header Links** — the tab between *Menus* and *Footer* (`/admin/cms/headerlink/`). Each link has a label, a URL (`https://`, `http://`, `mailto:` or a site path starting with `/`), an order (lowest first; editable from the list), *Open in new tab* and *Active*. Only active links are served; deleting every link leaves the area empty. Until the layout loads, or if it cannot load, the site shows the three seeded links.
 
 ### FooterContent
 
@@ -169,7 +173,7 @@ Customizable HTML content for the site footer. Loaded as part of the layout API 
 
 ### Layout API
 
-`GET /layout/` returns menus, footer, and homepage route in a single response. The frontend's `LayoutProvider` caches this in `sessionStorage` and revalidates periodically.
+`GET /layout/` returns menus, header links, and footer in a single response. The frontend's `LayoutProvider` caches this in `sessionStorage` and revalidates periodically.
 
 ## Media assets
 

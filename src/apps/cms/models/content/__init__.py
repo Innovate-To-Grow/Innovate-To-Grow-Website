@@ -10,12 +10,13 @@ from .cms import (
     RouteRedirect,
     validate_block_data,
 )
-from .layout import CustomCssRevision, FooterContent, Menu, SiteSettings
+from .layout import CustomCssRevision, FooterContent, HeaderLink, Menu, SiteSettings
 from .news import NewsArticle, NewsFeedSource, NewsSyncLog
 
 __all__ = [
     # Layout
     "FooterContent",
+    "HeaderLink",
     "Menu",
     "SiteSettings",
     "CustomCssRevision",
