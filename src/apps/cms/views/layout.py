@@ -6,9 +6,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.cms.app_routes import widget_supports_schedule
+from apps.cms.services.embed.widget_refs import widget_blocks
 from apps.core.utils.http_cache import public_json_response
 
-from ..models import CMSBlock, CMSEmbedWidget, FooterContent, Menu
+from ..models import CMSEmbedWidget, FooterContent, Menu
 from ..serializers import (
     CMSBlockSerializer,
     FooterContentSerializer,
@@ -95,10 +96,7 @@ class EmbedBlockView(APIView):
             }
         else:
             hidden_sections = widget.get_effective_hidden_sections()
-            sort_orders = [o for o in (widget.block_sort_orders or []) if isinstance(o, int)]
-            blocks_qs = CMSBlock.objects.filter(page_id=widget.page_id, sort_order__in=sort_orders)
-            blocks_by_order = {b.sort_order: b for b in blocks_qs}
-            ordered_blocks = [blocks_by_order[o] for o in sort_orders if o in blocks_by_order]
+            ordered_blocks = widget_blocks(widget)
             data = {
                 "widget_type": "blocks",
                 "app_route": "",

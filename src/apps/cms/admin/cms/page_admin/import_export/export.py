@@ -34,6 +34,7 @@ def serialize_page(page):
         "sort_order": page.sort_order,
         "blocks": [
             {
+                "id": str(block.id),
                 "block_type": block.block_type,
                 "sort_order": block.sort_order,
                 "admin_label": block.admin_label,

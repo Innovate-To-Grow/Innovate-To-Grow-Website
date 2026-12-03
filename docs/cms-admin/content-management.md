@@ -62,6 +62,23 @@ block references an unknown schedule — remove `schedule_id` from that block in
 year in the editor. Each schedule pulls from **its own** Google Sheet — see
 [Google Sheets operations](../integrations/google-sheets/operations.md#5-configure-the-current-project-schedule-sheets).
 
+### Blocks widgets keep their blocks across page edits
+
+A **CMS Page Blocks** widget (CMS → CMS Embed Widgets) stores the ids of the blocks it shows
+(`CMSEmbedWidget.block_ids`); the widget admin still lets you tick blocks by position. Every block writer keeps a
+block's id when you save the page: the page editor, the JSON import (an exported bundle carries each block's `id`)
+and System Intelligence page changes (`get_cms_page_detail` returns the ids). Inserting, moving or editing blocks
+therefore never changes what a widget shows. A posted id that belongs to another page, or that appears twice in one
+save, gets a fresh id. When a save removes a block a widget shows, the admin message, the import result and the
+System Intelligence action card (already on the pending proposal) name the widget; edit the widget to choose its
+blocks again. A save whose blocks carry no ids at all (an older export, an editor tab or AI proposal opened before
+ids existed) keeps the id of each block whose type and content are unchanged.
+
+`block_sort_orders` mirrors the current positions of the widget's blocks; every page save updates it. A CLI or AI
+database write that changes only `block_sort_orders` (or the page) re-selects the blocks at those positions. A widget
+none of whose ids exist any more (its page saved by pre-id code during a rolling deploy) is served by
+`block_sort_orders`, and the next page save pins it to the blocks at those positions.
+
 ### Publishing workflow
 
 1. Create a page in Django admin with status `draft`

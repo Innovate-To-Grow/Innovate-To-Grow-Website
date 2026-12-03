@@ -56,6 +56,7 @@ class FormErrorKeepsPostedBlocksTests(PageSaveTestCase):
 
     def test_get_and_unreadable_posts_start_from_the_stored_blocks(self):
         stored = [{"block_type": "rich_text", "sort_order": 0, "admin_label": "", "data": {"body_html": "<p>old</p>"}}]
+        stored[0]["id"] = str(self.page.blocks.get().pk)  # the editor keeps each block's id (s12-05)
         factory = RequestFactory()
         for request in (
             factory.get("/"),

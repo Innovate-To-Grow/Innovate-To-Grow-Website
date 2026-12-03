@@ -44,6 +44,7 @@ def approve_action_request(action_id: str | uuid.UUID, user) -> SystemIntelligen
                     "reviewed_at",
                     "applied_at",
                     "error_message",
+                    "payload",
                     "target_pk",
                     "target_repr",
                     "updated_at",

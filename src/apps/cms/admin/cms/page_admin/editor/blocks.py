@@ -8,6 +8,8 @@ from django.db import transaction
 
 from apps.cms.models import CMSBlock, CMSPage, validate_block_data
 from apps.cms.models.content.cms.block_types import normalize_block_data_for_storage
+from apps.cms.services.embed.block_refs import plan_block_ids
+from apps.cms.services.embed.widget_refs import pin_widget_refs, sync_widget_sort_orders
 
 
 def save_blocks_from_json(request, page, messages):
@@ -39,11 +41,18 @@ def save_blocks_from_json(request, page, messages):
         # exact child set before destructive replacement.
         locked_page = CMSPage.objects.select_for_update().get(pk=page.pk)
         list(CMSBlock.objects.select_for_update().filter(page=locked_page))
+        # A posted block keeps its id, so the embed widgets that name it keep showing it after the renumbering.
+        pin_widget_refs(locked_page.pk)
+        block_ids, warnings = plan_block_ids(locked_page, blocks_data)
         CMSBlock.objects.filter(page=locked_page).delete()
         if pending_blocks:
-            for block in pending_blocks:
+            for block, block_id in zip(pending_blocks, block_ids, strict=True):
                 block.page = locked_page
+                block.id = block_id
             CMSBlock.objects.bulk_create(pending_blocks)
+        sync_widget_sort_orders(locked_page.pk)
+    for warning in warnings:
+        messages.warning(request, warning)
     transaction.on_commit(lambda: cache.delete(f"cms:page:{page.route}"))
 
 
