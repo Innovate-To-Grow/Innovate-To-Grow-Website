@@ -103,7 +103,6 @@ TABS = [
             "cms.menu",
             "cms.headerlink",
             "cms.footercontent",
-            "cms.stylesheet",
         ],
         "items": [
             {"title": "Home Page", "link": "/admin/cms/sitesettings/"},
@@ -113,7 +112,6 @@ TABS = [
             {"title": "Menus", "link": "/admin/cms/menu/"},
             {"title": "Header Links", "link": "/admin/cms/headerlink/"},
             {"title": "Footer", "link": "/admin/cms/footercontent/"},
-            {"title": "Style Sheets", "link": "/admin/cms/stylesheet/"},
         ],
     },
     {
