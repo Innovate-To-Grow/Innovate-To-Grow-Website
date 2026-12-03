@@ -547,7 +547,7 @@ starts with the address the message was received at when it is one of them:
 | From choice | When it is offered | Sent through |
 |---|---|---|
 | Notification Delivery's From address | email delivery is active and configured | the active provider, as before |
-| A Graph mailbox | in the scope with send permission, and the Graph configuration passed what switching email to Graph requires | Microsoft Graph |
+| A Graph mailbox | in the scope with send permission, and the Graph configuration passed what switching email to Graph requires | Microsoft Graph, posted through the Sender Mailbox: a mailbox other than the Sender Mailbox needs an Exchange **Send As** grant for it, or that reply fails with `ErrorSendAsDenied` (other Graph mail keeps going out) |
 | A Gmail API account | on the allow-list and verified by the access check for the installed key | Gmail API |
 | A Gmail Access Account | **Allow Replies From This Account** on, with its SMTP host/port (default `smtp.gmail.com:587`, STARTTLS) | SMTP with the account's own login (app password) |
 

@@ -87,6 +87,8 @@ def _graph_factory(config: object, **provider_options) -> GraphProvider:
         # A stored row always has the limit; a stand-in configuration (tests, a probe) may not, and then Exchange's
         # own limit applies.
         max_recipients=getattr(graph, "max_recipients_per_message", None),
+        # Only an admin-inbox reply stand-in sets it; every other send keeps the PERMISSION breaker on Send As.
+        isolate_send_as=bool(getattr(config, "isolate_send_as", False)),
     )
 
 

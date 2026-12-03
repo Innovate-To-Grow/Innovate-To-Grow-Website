@@ -11,6 +11,7 @@ from django.conf import settings
 
 from apps.core.services.delivery_rates.adapters.graph import graph_signal, pushback, token_signal
 from apps.core.services.delivery_rates.rules.defaults import signal_patterns
+from apps.core.services.delivery_rates.rules.signals import none
 
 from ...sending.exceptions import (
     PermanentEmailDeliveryError,
@@ -23,6 +24,8 @@ from . import HttpResponse
 _RETRY_AFTER_RE = re.compile(r"[0-9]{1,9}")
 _CODE_RE = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{1,63}")
 _REQUEST_ID_RE = re.compile(r"[0-9A-Za-z-]{8,64}")
+# Exchange refusing the Sender Mailbox "Send As" on the From address (outer or inner code).
+_SEND_AS_DENIED_CODES = frozenset({"ErrorSendAsDenied"})
 # 408 is the generic HTTP "server gave up waiting for the request".
 _REQUEST_TIMEOUT = 408
 
@@ -135,13 +138,23 @@ def token_endpoint_error(response: HttpResponse) -> Exception:
     return with_signal(PermanentEmailDeliveryError(f"Microsoft rejected the Graph credentials{detail}."), signal)
 
 
-def send_mail_error(response: HttpResponse, *, fresh_token: bool = False) -> Exception:
+def send_mail_error(response: HttpResponse, *, fresh_token: bool = False, send_as_other: bool = False) -> Exception:
     """The error for a sendMail response other than ``202 Accepted``, with the rate signal of the answer.
 
     ``fresh_token``: the access token was issued for this send, so a 401 means the grant is refused (an auth stop
     in the signal), not an expired token. The error is PR #643's either way (transient, the token dropped): a queued
     message waits for the stop to clear.
+
+    ``send_as_other``: an admin-inbox reply whose From address is another mailbox than the URL (Sender) mailbox.
+    Exchange refusing Send As for it fails that reply for good without a breaker: the Sender Mailbox may still send
+    its own mail. Other sends never set it, so a missing grant for their From address pauses Graph mail instead.
     """
+    if send_as_other and response.status == 403 and _SEND_AS_DENIED_CODES & set(_error_codes(response.body)):
+        error = PermanentEmailDeliveryError(
+            "Exchange refused to send as the From address (ErrorSendAsDenied): grant the Sender Mailbox "
+            "Send As on that mailbox."
+        )
+        return with_signal(error, none("send_as_denied"))
     code = innermost_error_code(response.body)
     signal = graph_signal(response.status, response.headers, code, fresh_token=fresh_token)
     return with_signal(_send_mail_error(response), signal)
