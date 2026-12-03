@@ -134,7 +134,8 @@ describe('ProjectGridTable states', () => {
 
     fireEvent.click(screen.getByRole('button', {name: 'Copy Project Link for Project 1'}));
 
-    const status = await screen.findByRole('status');
+    // Read out through the grid's live region; the visible line beside the button is not a status of its own.
+    const status = await screen.findByText(new RegExp(`^${message}`), {selector: '.project-grid-copy-status'});
     expect(status).toHaveTextContent(message);
     expect(status).toHaveClass('project-grid-copy-status', toneClass);
   });
