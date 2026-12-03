@@ -34,9 +34,9 @@ class LayoutMenuFilteringTests(TestCase):
         resp = self.client.get("/layout/")
         self.assertEqual(resp.json()["menus"], [])
 
-    def test_response_contains_only_menus_and_footer(self):
+    def test_response_contains_only_menus_header_links_and_footer(self):
         resp = self.client.get("/layout/")
-        self.assertEqual(set(resp.json()), {"menus", "footer"})
+        self.assertEqual(set(resp.data), {"menus", "header_links", "footer"})
 
     def test_etag_supports_weak_and_comma_separated_if_none_match(self):
         first = self.client.get("/layout/")

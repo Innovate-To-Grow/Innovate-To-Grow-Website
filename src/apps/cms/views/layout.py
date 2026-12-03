@@ -9,10 +9,11 @@ from apps.cms.app_routes import widget_supports_schedule
 from apps.cms.services.embed.widget_refs import widget_blocks
 from apps.core.utils.http_cache import public_json_response
 
-from ..models import CMSEmbedWidget, FooterContent, Menu
+from ..models import CMSEmbedWidget, FooterContent, HeaderLink, Menu
 from ..serializers import (
     CMSBlockSerializer,
     FooterContentSerializer,
+    HeaderLinkSerializer,
     MenuSerializer,
 )
 
@@ -21,7 +22,7 @@ LAYOUT_CACHE_TIMEOUT = 600
 
 
 class LayoutAPIView(APIView):
-    """Unified endpoint for menu and footer data with caching."""
+    """Unified endpoint for menu, header-link and footer data with caching."""
 
     rate_limit_scope = "public-read"
 
@@ -43,8 +44,11 @@ class LayoutAPIView(APIView):
             footer_serializer = FooterContentSerializer(footer)
             footer_data = footer_serializer.data
 
+        header_links = HeaderLink.objects.filter(is_active=True).order_by("sort_order", "created_at")
+
         data = {
             "menus": menu_serializer.data,
+            "header_links": HeaderLinkSerializer(header_links, many=True).data,
             "footer": footer_data,
         }
 
