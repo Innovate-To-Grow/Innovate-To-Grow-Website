@@ -90,9 +90,8 @@ class HeaderLinksLayoutTests(TestCase):
 
 class HeaderLinkAdminTests(TestCase):
     def setUp(self):
-        self.admin = Member.objects.create_superuser(
-            email="admin@example.com", password="pw-123456789", first_name="Ada", last_name="Admin"
-        )
+        # force_login needs no password.
+        self.admin = Member.objects.create_superuser(password=None, first_name="Ada", last_name="Admin")
         self.client.force_login(self.admin)
 
     def test_list_and_change_pages_render(self):
