@@ -18,6 +18,7 @@ from apps.core.services.delivery_rates import Lane, WaitMode, wait_mode
 from apps.core.services.delivery_rates.rules.defaults import section
 from apps.mail.models import SmsConfig, SmsRecipientLog
 from apps.mail.services.campaign.delivery.errors import UNEXPECTED_DELIVERY_ERROR
+from apps.mail.services.campaign.send.recipient_names import log_names
 from apps.mail.services.sms.audience import get_sms_recipients
 
 from ..content.compose import CampaignLinks, render_campaign_text
@@ -54,6 +55,7 @@ def send_sms_campaign(campaign, sent_by):
                 member_id=recipient["member_id"],
                 phone_number=recipient["phone"],
                 recipient_name=recipient["full_name"],
+                **log_names(recipient),
                 status="pending",
                 provider="aws_sns",
             )

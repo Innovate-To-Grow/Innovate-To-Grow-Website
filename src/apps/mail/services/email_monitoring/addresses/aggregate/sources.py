@@ -19,6 +19,7 @@ from django.db.models import Q
 
 from apps.core.models import EmailBounce
 from apps.mail.models import BouncedAddress, BouncedAddressAction, BouncedAddressCampaign
+from apps.mail.models.email.bounced_address_summary import TEMPORARY_CATEGORIES
 
 Classification = EmailBounce.Classification
 Category = EmailBounce.Category
@@ -45,6 +46,21 @@ def after_cursor(rows, state, field: str):
 def locked_row(address: str) -> BouncedAddress:
     row, _created = BouncedAddress.objects.get_or_create(address=address)
     return BouncedAddress.objects.select_for_update().get(pk=row.pk)
+
+
+def widen_graph_temporary(row: BouncedAddress, category: str, at) -> None:
+    """Stretch the Graph part of the temporary-failure span (``first/last_temporary_failure_at``) to include a
+    temporary report at ``at``; call it before the report is added to the row's counts. A row whose temporary reports
+    were counted before the span was stored starts from its old Graph span, so the span never shrinks below them."""
+    if at is None or category not in TEMPORARY_CATEGORIES:
+        return
+    unset = row.first_temporary_failure_at is None and row.last_temporary_failure_at is None
+    if unset and any(row.category_count(name) for name in TEMPORARY_CATEGORIES):
+        row.first_temporary_failure_at, row.last_temporary_failure_at = row.graph_first_at, row.graph_last_at
+    if row.first_temporary_failure_at is None or at < row.first_temporary_failure_at:
+        row.first_temporary_failure_at = at
+    if row.last_temporary_failure_at is None or at > row.last_temporary_failure_at:
+        row.last_temporary_failure_at = at
 
 
 def _reopen(row: BouncedAddress, why: str, at) -> None:

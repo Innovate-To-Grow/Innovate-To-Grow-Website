@@ -15,6 +15,7 @@ from django.utils import timezone
 from apps.core.services.background_jobs import enqueue_job, jobs_enabled
 from apps.core.services.helpers.in_process import start_in_process_task
 
+from ..send.recipient_names import names_from_log
 from .channels import EMAIL, PAUSED_STATUS, SMS, DeliveryChannel, aggregate_campaign
 
 logger = logging.getLogger("apps.mail.services.campaign.dispatch")
@@ -111,12 +112,10 @@ def _reset(logs, now, *, available_at=None) -> int:
 
 def _recipient(log, address_key: str, address: str) -> dict:
     """The audience row the campaign's send would have built for this log's recipient."""
-    member = log.member
     return {
         "member_id": log.member_id,
         address_key: address,
-        "first_name": getattr(member, "first_name", "") if member else "",
-        "last_name": getattr(member, "last_name", "") if member else "",
+        **names_from_log(log),
         "full_name": log.recipient_name,
     }
 

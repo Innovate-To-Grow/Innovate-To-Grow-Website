@@ -71,6 +71,8 @@ def _reset_graph_counts() -> None:
         last_remote_mta="",
         first_bounce_at=_earliest("ses_first_at", "left_org_first_at"),
         last_bounce_at=_latest("ses_last_at", "left_org_last_at"),
+        first_temporary_failure_at=None,
+        last_temporary_failure_at=None,
         suggestion="",
     )
 

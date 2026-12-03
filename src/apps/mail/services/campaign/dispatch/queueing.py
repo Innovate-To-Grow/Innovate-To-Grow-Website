@@ -7,6 +7,7 @@ from apps.core.services.background_jobs import enqueue_job
 from apps.mail.models import EmailCampaign, SmsCampaign
 from apps.mail.services.campaign.content.retry import assert_retry_campaign_eligible, assert_retry_recipients
 
+from ..send.recipient_names import log_names
 from .channels import EMAIL, SMS, DeliveryChannel
 
 
@@ -61,6 +62,7 @@ def _queue_recipient(channel: DeliveryChannel, campaign, recipient, *, available
         defaults={
             "member_id": recipient["member_id"],
             "recipient_name": recipient["full_name"],
+            **log_names(recipient),
             "status": "pending",
             "provider": channel.queued_provider,
             "error_message": "",
