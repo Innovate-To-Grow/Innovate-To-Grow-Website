@@ -56,7 +56,7 @@ export const MenuTree = ({
       return;
     }
 
-    if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+    if (event.key === 'ArrowDown' || event.key === ' ') {
       event.preventDefault();
       onDesktopOpen(index, true);
       const firstChildLink = event.currentTarget.parentElement?.querySelector('.menu-dropdown a') as HTMLAnchorElement | null;

@@ -126,6 +126,8 @@ export interface ScheduleSlot {
   student_names: string;
   tooltip: string;
   project_id: string | null;
+  /** null when the slot has no linked project (e.g. a break). */
+  is_presenting: boolean | null;
 }
 
 export interface ScheduleTrack {
@@ -170,7 +172,11 @@ export interface ScheduleProjectRow {
 }
 
 export interface EventSchedulePayload {
-  event: RegistrationEvent;
+  /**
+   * The schedule row's own event details: `date` is an ISO date (YYYY-MM-DD); `date`, `location` and `description`
+   * are empty strings when the admin left them blank, and the page shows only the non-empty ones.
+   */
+  event: {id: string; name: string; date?: string; location?: string; description?: string};
   show_winners: boolean;
   grand_winners: {section: string; winner: string}[];
   expo: ScheduleAgendaSection;

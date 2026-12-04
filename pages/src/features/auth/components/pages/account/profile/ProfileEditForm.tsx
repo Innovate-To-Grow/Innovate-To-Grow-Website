@@ -84,7 +84,7 @@ const OrganizationFields = ({
 >) => (
   <>
     <div className="auth-form-group">
-      <label className="itg-label auth-form-label">Organization</label>
+      <label className="itg-label auth-form-label" htmlFor="account-organization">Organization</label>
       <div className="auth-org-toggle">
         <button
           type="button"

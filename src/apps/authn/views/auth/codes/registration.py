@@ -25,9 +25,10 @@ class RegisterVerifyCodeView(APIView):
 
     # noinspection PyMethodMayBeStatic
     def post(self, request):
+        token = request.data.get("registration_token") if hasattr(request.data, "get") else None
         serializer = RegisterVerifyCodeSerializer(
             data=request.data,
-            context={"approved_callback": _complete_registration},
+            context={"approved_callback": lambda challenge: _complete_registration(challenge, token)},
         )
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

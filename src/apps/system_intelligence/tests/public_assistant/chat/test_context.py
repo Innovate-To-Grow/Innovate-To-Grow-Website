@@ -92,7 +92,7 @@ class BuildContextTests(TestCase):
         self.assertNotIn("/contact", context.build_public_context())
         self.assertIn("/contact", context.build_public_context(use_cache=False))
 
-    def test_news_without_published_date_label(self):
+    def test_news_lines_carry_the_published_date(self):
         article = NewsArticle.objects.create(
             source_guid="guid-2",
             title="Dated Article",
@@ -100,4 +100,4 @@ class BuildContextTests(TestCase):
             published_at=timezone.now() - timedelta(days=3),
         )
         result = context.build_public_context()
-        self.assertIn(article.published_at.date().isoformat(), result)
+        self.assertIn(timezone.localdate(article.published_at).isoformat(), result)

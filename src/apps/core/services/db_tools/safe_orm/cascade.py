@@ -1,8 +1,23 @@
-from collections import Counter
+from collections import defaultdict
 from typing import Any
 
 from django.db import models, router
 from django.db.models.deletion import Collector
+
+
+def _removed_rows(collector: Collector) -> dict[str, set]:
+    """The primary keys of every row the delete removes, by model label.
+
+    Django loads only the rows it must handle one at a time (``data``); the rest it removes with one query per
+    relation (``fast_deletes``: CASCADE children without delete signals or relations of their own, and many-to-many
+    links). Both count, and a row reached by two paths counts once.
+    """
+    removed = defaultdict(set)
+    for model, instances in collector.data.items():
+        removed[model._meta.label].update(instance.pk for instance in instances)
+    for queryset in collector.fast_deletes:
+        removed[queryset.model._meta.label].update(queryset.values_list("pk", flat=True))
+    return removed
 
 
 def collect_cascade_impact(obj: models.Model) -> dict[str, Any]:
@@ -15,17 +30,11 @@ def collect_cascade_impact(obj: models.Model) -> dict[str, Any]:
     collector = Collector(using=using)
     try:
         collector.collect([obj])
+        removed = _removed_rows(collector)
     except Exception:
         return {"total": 0, "related": [], "error": "Could not enumerate cascade impact."}
-    counts: Counter = Counter()
-    for related_model, instances in collector.data.items():
-        if related_model is obj.__class__:
-            ids = {getattr(inst, "pk", None) for inst in instances}
-            ids.discard(obj.pk)
-            if ids:
-                counts[related_model._meta.label] += len(ids)
-            continue
-        counts[related_model._meta.label] += len(instances)
+    removed[obj.__class__._meta.label].discard(obj.pk)
+    counts = {label: len(pks) for label, pks in removed.items() if pks}
     related = [
         {"model": label, "count": count}
         for label, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))

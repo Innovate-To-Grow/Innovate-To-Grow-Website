@@ -3,6 +3,7 @@
 import { encryptPasswordWithCurrentKey } from '@/lib/security';
 import { withVerifiedSend } from '@/features/auth/verification';
 import { authApi } from '../session/client';
+import { getRefreshToken } from '../session/storage';
 import type {
   MessageResponse,
   PasswordChangeRequestResponse,
@@ -136,6 +137,8 @@ export const confirmPasswordChange = async (
     new_password: encryptedPassword,
     new_password_confirm: encryptedConfirm,
     key_id: keyId,
+    // Names this browser's own session so the server keeps it while ending every other one.
+    ...(getRefreshToken() ? {refresh: getRefreshToken()} : {}),
   });
   return response.data;
 };

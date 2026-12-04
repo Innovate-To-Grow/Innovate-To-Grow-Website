@@ -20,6 +20,8 @@ vi.mock('@/lib/security', () => ({
 vi.mock('@/features/auth/api/session/storage', () => ({
   persistAuthSession: mocks.persist,
   clearProfileCompletionRequired: mocks.clearProfileCompletion,
+  // No stored session: confirmPasswordChange then sends no `refresh` (covered in passwordChangeRefresh.test.ts).
+  getRefreshToken: () => null,
 }));
 
 vi.mock('axios', () => ({

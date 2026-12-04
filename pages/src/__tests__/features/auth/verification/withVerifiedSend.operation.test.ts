@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {webcrypto} from 'node:crypto';
 
 vi.unmock('@/features/auth/verification');
@@ -29,6 +29,10 @@ const options = (execute = vi.fn().mockResolvedValue({message: 'sent'})) => ({
 });
 
 describe('withVerifiedSend', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     vi.stubGlobal('crypto', webcrypto);
     const storage = () => {

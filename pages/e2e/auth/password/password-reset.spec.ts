@@ -49,13 +49,12 @@ test('resend code is available on the verify screen', async ({page}) => {
   await page.getByRole('button', {name: 'Send Reset Code'}).click();
 
   await expect(page).toHaveURL(/\/verify-email\?flow=reset/);
-  // Resend link should be visible on the verify screen.
+  await expect.poll(() => requestPayloads.length).toBe(1);
+  // Resend is offered on the verify screen and asks for a new code for the same address.
   const resendBtn = page.getByRole('button', {name: /resend/i});
-  if (await resendBtn.isVisible()) {
-    await resendBtn.click();
-    // The request should be called again.
-    await expect.poll(() => requestPayloads.length).toBeGreaterThanOrEqual(2);
-  }
+  await resendBtn.click();
+  await expect.poll(() => requestPayloads.length).toBe(2);
+  expect(requestPayloads[1]).toMatchObject({email});
 });
 
 test('phone reset forwards the request challenge to verification', async ({page}) => {

@@ -1,5 +1,6 @@
 import {LoadingIndicator} from '@/components/LoadingIndicator';
 import {useCopyLink} from '@/hooks/useCopyLink';
+import {useGridAnnouncer} from '../contracts/gridAnnouncer';
 import {useProjectGridDetails} from '../../../hooks/list/useProjectGridDetails';
 import {getProjectGridRowHref, type ProjectGridLinkScope, type ProjectGridRow} from '../contracts/projectGrid';
 import {ProjectPageLink} from './ProjectTitleWithChips';
@@ -15,23 +16,38 @@ interface ProjectGridRowDetailsProps {
   announce?: boolean;
 }
 
-/** Copies the project's page URL; past-project rows offer it so a single project can be passed on. */
+const COPY_MESSAGES = {
+  copied: 'Project link copied.',
+  failed: 'Could not copy the link. Use Open the Project Page and copy its address.',
+};
+
+/**
+ * Copies the project's page URL; past-project rows offer it so a single project can be passed on. The outcome is
+ * shown beside the button and, inside a grid, read out through the grid's persistent live region; only a row
+ * rendered on its own (no grid) makes its message a status itself.
+ */
 const CopyProjectLinkButton = ({href, title}: {href: string; title: string}) => {
-  const {status, tone, copy} = useCopyLink({
-    copied: 'Project link copied.',
-    failed: 'Could not copy the link. Use Open the Project Page and copy its address.',
-  });
+  const {status, tone, copy} = useCopyLink(COPY_MESSAGES);
+  const announce = useGridAnnouncer();
+  const copyAndAnnounce = async () => {
+    const copied = await copy(href);
+    announce?.(copied ? COPY_MESSAGES.copied : COPY_MESSAGES.failed);
+  };
 
   return (
     <>
-      <button type="button" className="itg-btn itg-btn-text project-grid-copy-link" onClick={() => void copy(href)}>
+      <button
+        type="button"
+        className="itg-btn itg-btn-text project-grid-copy-link"
+        onClick={() => void copyAndAnnounce()}
+      >
         Copy Project Link{' '}
         <span className="sr-only">{`for ${title}`}</span>
       </button>
       {status ? (
         <span
           className={`project-grid-copy-status ${tone === 'error' ? 'itg-error' : 'itg-success'}`}
-          role="status"
+          role={announce ? undefined : 'status'}
         >
           {status}
         </span>

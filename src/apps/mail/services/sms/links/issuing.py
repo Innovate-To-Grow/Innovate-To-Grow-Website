@@ -140,6 +140,7 @@ def shared_link(*, campaign, purpose, redirect_path, validity_days) -> str:
     """The campaign's one link for ``purpose`` that signs nobody in (made on first use); its URL."""
     existing = SmsLinkToken.objects.filter(campaign=campaign, purpose=purpose, member__isnull=True).first()
     if existing is not None:
+        _keep_valid(existing, validity_days)
         return link_url(existing.public_token)
     token = _new_token()
     try:
@@ -155,8 +156,19 @@ def shared_link(*, campaign, purpose, redirect_path, validity_days) -> str:
     except IntegrityError:
         # Another sender made it first (two workers): use theirs.
         existing = SmsLinkToken.objects.get(campaign=campaign, purpose=purpose, member__isnull=True)
+        _keep_valid(existing, validity_days)
         return link_url(existing.public_token)
     return link_url(token)
+
+
+def _keep_valid(link, validity_days) -> None:
+    """A text sent now must carry a link that stays valid for the campaign's validity from now, not from the campaign's
+    first text. A link staff revoked stays revoked."""
+    expires_at = _expiry(validity_days)
+    if link.revoked_at is None and link.expires_at < expires_at - timedelta(hours=1):
+        SmsLinkToken.objects.filter(
+            pk=link.pk, revoked_at__isnull=True, expires_at__lt=expires_at - timedelta(hours=1)
+        ).update(expires_at=expires_at, updated_at=timezone.now())
 
 
 def revoke_links(queryset) -> int:

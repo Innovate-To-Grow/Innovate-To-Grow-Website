@@ -2,6 +2,8 @@
 
 from apps.mail.models import RecipientLog
 
+from .recipient_names import log_names
+
 
 def _mark_campaign_sending(campaign, sent_by, recipient_count):
     campaign.status = "sending"
@@ -51,6 +53,7 @@ def _fail_campaign_for_missing_delivery_config(campaign, recipients):
             defaults={
                 "member_id": recipient["member_id"],
                 "recipient_name": recipient["full_name"],
+                **log_names(recipient),
                 "status": "failed",
                 "provider": "",
                 "error_message": error_message,

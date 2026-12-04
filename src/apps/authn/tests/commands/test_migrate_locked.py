@@ -93,3 +93,55 @@ class MigrateLockedCommandTests(SimpleTestCase):
             self.assertRaisesMessage(CommandError, "requires PostgreSQL"),
         ):
             command.handle(database="default", lock_timeout_seconds=0)
+
+    def test_negative_timeout_is_refused_before_touching_the_database(self):
+        connection = _Connection()
+
+        with (
+            patch.object(migrate_locked, "connections", {"default": connection}),
+            self.assertRaisesMessage(CommandError, "--lock-timeout-seconds must be non-negative."),
+        ):
+            migrate_locked.Command().handle(database="default", lock_timeout_seconds=-1)
+
+        self.assertEqual(connection.calls, [])
+
+    def test_waits_for_the_lock_without_real_sleeping(self):
+        connection = _Connection(acquire_results=(False, False, True))
+        # A stand-in clock module: the real time module (and the test runner's clock) is never patched.
+
+        with (
+            patch.object(migrate_locked, "connections", {"default": connection}),
+            patch.object(migrate_locked, "time") as clock,
+            patch.object(MigrateCommand, "handle", return_value=None) as migrate,
+        ):
+            clock.monotonic.return_value = 100.0
+            migrate_locked.Command().handle(database="default", lock_timeout_seconds=30)
+
+        self.assertEqual([call.args[0] for call in clock.sleep.call_args_list], [2, 2])
+        migrate.assert_called_once()
+
+    def test_reports_a_lock_that_was_already_released(self):
+        from io import StringIO
+
+        connection = _Connection(release_result=False)
+        command = migrate_locked.Command(stdout=StringIO(), stderr=StringIO())
+
+        with (
+            patch.object(migrate_locked, "connections", {"default": connection}),
+            patch.object(MigrateCommand, "handle", return_value=None),
+        ):
+            command.handle(database="default", lock_timeout_seconds=0)
+
+        self.assertIn("no longer held at release time", command.stderr._out.getvalue())
+
+    def test_lost_connection_skips_the_explicit_release(self):
+        connection = _Connection()
+        connection.connection = None
+
+        with (
+            patch.object(migrate_locked, "connections", {"default": connection}),
+            patch.object(MigrateCommand, "handle", return_value=None),
+        ):
+            migrate_locked.Command().handle(database="default", lock_timeout_seconds=0)
+
+        self.assertFalse(any("pg_advisory_unlock" in sql for sql, _params in connection.calls))

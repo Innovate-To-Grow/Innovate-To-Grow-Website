@@ -58,11 +58,13 @@ def _start_ticket_email_in_process(registration_id) -> None:
 def _send_ticket_email_in_process(registration_id) -> None:
     import apps.event.views.registration as registration_api
     from apps.event.models import EventRegistration
-    from apps.event.services.ticket.mail import send_ticket_email
+    from apps.event.services.ticket.mail import TicketEmailNoRecipient, send_ticket_email
 
     try:
         registration = EventRegistration.objects.select_related("event", "ticket", "member").get(pk=registration_id)
         send_ticket_email(registration)
+    except TicketEmailNoRecipient:
+        return  # A phone-only registrant: nothing to email.
     except Exception:
         registration_api.logger.warning(
             "Failed to send initial ticket email",

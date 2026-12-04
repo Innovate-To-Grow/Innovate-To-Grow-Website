@@ -19,6 +19,7 @@ MODEL_MAP = {
     "Menu": ("cms", "Menu"),
 }
 
+# Every name must be a real field of its model: with no ``fields`` argument run_custom_query returns all of them.
 ALLOWED_QUERY_FIELDS = {
     "Member": {
         "id",
@@ -31,7 +32,7 @@ ALLOWED_QUERY_FIELDS = {
         "updated_at",
     },
     "ContactEmail": {"id", "email_address", "email_type", "verified", "subscribe", "created_at", "updated_at"},
-    "ContactPhone": {"id", "phone_number", "phone_type", "verified", "created_at", "updated_at"},
+    "ContactPhone": {"id", "phone_number", "verified", "created_at", "updated_at"},
     "Event": {
         "id",
         "name",
@@ -49,13 +50,12 @@ ALLOWED_QUERY_FIELDS = {
         "attendee_last_name",
         "attendee_email",
         "attendee_organization",
-        "attendee_title",
         "created_at",
         "updated_at",
     },
-    "Ticket": {"id", "name", "price", "capacity", "created_at", "updated_at"},
+    "Ticket": {"id", "name", "created_at", "updated_at"},
     "CheckIn": {"id", "name", "created_at", "updated_at"},
-    "CheckInRecord": {"id", "timestamp", "created_at", "updated_at"},
+    "CheckInRecord": {"id", "created_at", "updated_at"},
     "Project": {
         "id",
         "project_title",
@@ -107,7 +107,7 @@ ALLOWED_QUERY_FIELDS = {
         "updated_at",
     },
     "NewsFeedSource": {"id", "name", "feed_url", "is_active", "created_at", "updated_at"},
-    "PageView": {"id", "path", "timestamp", "created_at"},
+    "PageView": {"id", "path", "timestamp"},
     "Menu": {"id", "name", "display_name", "is_active", "created_at", "updated_at"},
 }
 

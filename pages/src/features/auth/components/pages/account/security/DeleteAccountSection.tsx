@@ -1,5 +1,5 @@
 import {useState, type FormEvent} from 'react';
-import {CodeInput} from '../../../forms/CodeInput';
+import {CodeInput, VERIFICATION_CODE_ARIA_LABEL} from '../../../forms/CodeInput';
 import {StatusAlert} from '../../../shared/StatusAlert';
 
 interface DeleteAccountSectionProps {
@@ -73,7 +73,7 @@ export const DeleteAccountSection = ({
             <form className="account-password-form" onSubmit={onDeleteVerifyCode}>
               <div className="auth-form-group">
                 <label className="itg-label auth-form-label" htmlFor="account-delete-code">Deletion Code</label>
-                <CodeInput value={deleteCode} onChange={onDeleteCodeChange} disabled={deleteLoading} />
+                <CodeInput id="account-delete-code" ariaLabel={VERIFICATION_CODE_ARIA_LABEL} value={deleteCode} onChange={onDeleteCodeChange} disabled={deleteLoading} />
               </div>
               <div className="account-action-row">
                 <button

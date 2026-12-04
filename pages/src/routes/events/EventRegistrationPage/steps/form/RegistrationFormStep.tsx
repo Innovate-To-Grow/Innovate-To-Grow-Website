@@ -21,6 +21,8 @@ export const RegistrationFormStep = (props: RegistrationFormStepProps) => {
         if (firstError && typeof firstError.scrollIntoView === 'function') {
           firstError.scrollIntoView({behavior: 'smooth', block: 'center'});
         }
+        // Move focus to the first control of the first invalid field so it is announced.
+        firstError?.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), button:not(:disabled)')?.focus();
       });
       return;
     }

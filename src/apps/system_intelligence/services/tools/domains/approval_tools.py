@@ -49,7 +49,11 @@ async def propose_cms_page_update(
     blocks: list[dict[str, Any]] | None = None,
     summary: str | None = None,
 ) -> dict[str, Any]:
-    """Propose a CMS page change with a cached preview; does not apply without human approval."""
+    """Propose a CMS page change with a cached preview; does not apply without human approval.
+
+    Keep each existing block's "id" from get_cms_page_detail on that block (embed widgets reference blocks by id);
+    leave "id" out for a new block.
+    """
     return await run_action_service_async(
         action_services.propose_cms_page_update, page_id, slug, route, page_fields, blocks, summary
     )

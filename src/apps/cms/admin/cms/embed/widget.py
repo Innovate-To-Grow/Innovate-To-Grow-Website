@@ -14,6 +14,8 @@ from apps.cms.services.embed import (
     hidden_section_presets_payload,
     normalize_hidden_sections,
 )
+from apps.cms.services.embed.block_refs import ids_for_sort_orders
+from apps.cms.services.embed.widget_refs import widget_sort_orders
 from apps.core.admin import BaseModelAdmin
 
 
@@ -58,6 +60,7 @@ class CMSEmbedWidgetAdminForm(forms.ModelForm):
             self.fields["app_route"].initial = self.instance.app_route
         if self.instance and self.instance.pk:
             self.fields["hidden_sections"].initial = self.instance.get_effective_hidden_sections()
+            self.initial["block_sort_orders"] = widget_sort_orders(self.instance)
 
     def clean(self):
         cleaned = super().clean()
@@ -67,6 +70,12 @@ class CMSEmbedWidgetAdminForm(forms.ModelForm):
 
         if widget_type is None:
             return cleaned
+        if widget_type == "blocks" and cleaned.get("page") is not None:
+            # The checkboxes pick blocks by their current position; the widget stores the ids of those blocks.
+            orders = cleaned.get("block_sort_orders")
+            self.instance.block_ids = ids_for_sort_orders(
+                cleaned["page"].pk, orders if isinstance(orders, list) else []
+            )
 
         try:
             cleaned["hidden_sections"] = normalize_hidden_sections(
@@ -108,7 +117,7 @@ class CMSEmbedWidgetAdmin(BaseModelAdmin):
     def block_count(self, obj):
         if obj.widget_type == "app_route":
             return "—"
-        return len(obj.block_sort_orders or [])
+        return len(obj.block_ids or obj.block_sort_orders or [])
 
     def get_urls(self):
         custom = [
@@ -171,7 +180,7 @@ class CMSEmbedWidgetAdmin(BaseModelAdmin):
             "page_info_url": reverse("admin:cms_cmsembedwidget_page_info"),
             "app_routes_url": reverse("admin:cms_cmsembedwidget_app_routes"),
             "hidden_section_presets_json": _safe_json(hidden_section_presets_payload()),
-            "initial_block_sort_orders_json": _safe_json(obj.block_sort_orders if obj else []),
+            "initial_block_sort_orders_json": _safe_json(widget_sort_orders(obj) if obj else []),
             "initial_slug": obj.slug if obj else "",
             "initial_page_id": str(obj.page_id) if obj and obj.page_id else "",
             "initial_widget_type": obj.widget_type if obj else "blocks",

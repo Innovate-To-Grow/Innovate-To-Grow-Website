@@ -3,6 +3,7 @@ link it carries."""
 
 from urllib.parse import quote
 
+from django.conf import settings
 from django.db import transaction
 from django.template.loader import render_to_string
 
@@ -84,8 +85,39 @@ def _prepare_ticket_login_link(registration: EventRegistration):
     )
 
 
-def _build_ticket_message(registration: EventRegistration, *, config, login_url: str):
-    """The ticket email: confirmation body, inline barcode and calendar invite, to both attendee addresses."""
+class TicketEmailNoRecipient(Exception):
+    """The registration has no email address (a phone-only registrant): there is no ticket email to send."""
+
+
+def ticket_page_url(registration: EventRegistration) -> str:
+    """The ticket's page without a sign-in token: whoever opens it signs in first."""
+    frontend_url = (getattr(settings, "FRONTEND_URL", "") or "").strip().rstrip("/")
+    return f"{frontend_url}{ticket_login_redirect_path(registration)}"
+
+
+def split_ticket_recipients(registration: EventRegistration) -> tuple[list[str], list[str]]:
+    """``(linked, plain)``: the addresses that may get the one-tap sign-in link, and those that get the ticket without.
+
+    The link signs its holder in as the member, so it goes only to the registration's own address and to a verified
+    secondary address. A secondary address nobody verified (a typo hands the link to a stranger) gets a plain link
+    to the ticket's page instead. A phone-only registrant may have no address, or only a secondary one.
+    """
+    linked = [registration.attendee_email] if (registration.attendee_email or "").strip() else []
+    plain = []
+    if (registration.attendee_secondary_email or "").strip():
+        (linked if registration.secondary_email_verified else plain).append(registration.attendee_secondary_email)
+    return linked, plain
+
+
+def ticket_recipients(registration: EventRegistration) -> list[str]:
+    """Every email address of the registration (none for a phone-only registrant without a secondary one)."""
+    linked, plain = split_ticket_recipients(registration)
+    return linked + plain
+
+
+def _build_ticket_message(registration: EventRegistration, *, config, login_url: str, recipients=None):
+    """The ticket email: confirmation body, inline barcode and calendar invite, to ``recipients`` (by default every
+    address of the registration)."""
     event = registration.event
     google_cal_url = build_google_calendar_url(
         event_name=event.name,
@@ -119,15 +151,11 @@ def _build_ticket_message(registration: EventRegistration, *, config, login_url:
         event_description=event.description,
     )
 
-    recipients = [registration.attendee_email]
-    if registration.attendee_secondary_email:
-        recipients.append(registration.attendee_secondary_email)
-
     subject = f"Your Ticket: {event.name} - Innovate to Grow"
     return _build_mime_message(
         subject=subject,
         from_address=config.source_address,
-        recipients=recipients,
+        recipients=ticket_recipients(registration) if recipients is None else recipients,
         html_body=html_body,
         barcode_bytes=barcode_bytes,
         ics_data=ics_data,

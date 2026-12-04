@@ -1,7 +1,7 @@
 import './news.css';
 import './NewsPage.css';
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { fetchNews, type NewsArticle, type PaginatedResponse } from '@/features/news';
 
 const PAGE_SIZE = 12;
@@ -70,7 +70,18 @@ const NewsCard = ({ article }: { article: NewsArticle }) => {
 
 export const NewsPage = () => {
   const [data, setData] = useState<PaginatedResponse<NewsArticle> | null>(null);
-  const [page, setPage] = useState(1);
+  // The page lives in the URL so Back from an article returns to the same page.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPage = Number.parseInt(searchParams.get('page') ?? '', 10);
+  const page = Number.isInteger(requestedPage) && requestedPage >= 1 ? requestedPage : 1;
+  const setPage = (next: number) => {
+    const params = new URLSearchParams(searchParams);
+    if (next <= 1) params.delete('page');
+    else params.set('page', String(next));
+    setSearchParams(params);
+  };
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const pageChanged = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,6 +96,9 @@ export const NewsPage = () => {
         setError('Unable to load news.');
       } finally {
         setLoading(false);
+        // The pager that had focus was replaced by "Loading..."; hand focus to the heading.
+        if (pageChanged.current) titleRef.current?.focus();
+        pageChanged.current = true;
       }
     };
     load();
@@ -112,7 +126,7 @@ export const NewsPage = () => {
               type="button"
               className="itg-pagination-link news-pagination-btn news-pagination-prev"
               disabled={!data.previous}
-              onClick={() => setPage((p) => p - 1)}
+              onClick={() => setPage(page - 1)}
             >
               <span aria-hidden="true">‹&nbsp;</span>Previous
             </button>
@@ -145,7 +159,7 @@ export const NewsPage = () => {
               type="button"
               className="itg-pagination-link news-pagination-btn news-pagination-next"
               disabled={!data.next}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => setPage(page + 1)}
             >
               Next<span aria-hidden="true">&nbsp;›</span>
             </button>
@@ -157,7 +171,7 @@ export const NewsPage = () => {
 
   return (
     <div className="news-page">
-      <h1 className="itg-page-title news-page-title">News</h1>
+      <h1 className="itg-page-title news-page-title" tabIndex={-1} ref={titleRef}>News</h1>
       {body}
     </div>
   );

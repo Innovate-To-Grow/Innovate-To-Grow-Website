@@ -48,9 +48,8 @@ describe('HealthCheckProvider', () => {
     });
   }
 
-  it('polls while unhealthy and clears the timeout on unmount', async () => {
+  it('polls while unhealthy and stops polling on unmount', async () => {
     api.checkHealth.mockResolvedValue(unhealthy);
-    const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout');
     const {unmount} = render(
       <HealthCheckProvider pollingInterval={5000}>
         <div>application content</div>
@@ -58,19 +57,22 @@ describe('HealthCheckProvider', () => {
     );
     await runInitialCheck();
 
-    const callsAfterInitialization = api.checkHealth.mock.calls.length;
+    expect(api.checkHealth).toHaveBeenCalledTimes(1);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(4999);
     });
-    expect(api.checkHealth.mock.calls.length).toBeGreaterThan(
-      callsAfterInitialization,
-    );
+    expect(api.checkHealth).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(api.checkHealth).toHaveBeenCalledTimes(2);
 
     unmount();
-    expect(clearTimeoutSpy).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(api.checkHealth).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['timeout', 'offline'])('keeps content visible for a %s failure', async () => {
+  it('keeps content visible for a degraded (non-maintenance) failure', async () => {
     api.checkHealth.mockResolvedValue({
       status: 'degraded',
       isHealthy: false,
@@ -114,8 +116,7 @@ describe('HealthCheckProvider', () => {
     expect(screen.getByText('application content')).toBeInTheDocument();
   });
 
-  it('cleans up a delayed initial check before it runs', () => {
-    const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout');
+  it('cancels a delayed initial check when unmounted before it runs', async () => {
     const {unmount} = render(
       <HealthCheckProvider initialDelay={5000}>
         <div>application content</div>
@@ -123,8 +124,23 @@ describe('HealthCheckProvider', () => {
     );
 
     unmount();
+    await vi.advanceTimersByTimeAsync(10000);
 
-    expect(clearTimeoutSpy).toHaveBeenCalled();
     expect(api.checkHealth).not.toHaveBeenCalled();
+  });
+
+  it('does not poll while healthy', async () => {
+    render(
+      <HealthCheckProvider pollingInterval={5000}>
+        <div>application content</div>
+      </HealthCheckProvider>,
+    );
+    await runInitialCheck();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+
+    expect(api.checkHealth).toHaveBeenCalledTimes(1);
   });
 });

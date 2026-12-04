@@ -15,6 +15,7 @@ from apps.core.services.background_jobs import DeferredJobError, JobClaimLost, P
 from apps.core.services.background_jobs.delivery import deferral_of, provider_call_guard
 from apps.core.services.delivery_rates import Lane
 from apps.mail.models import SmsConfig, SmsRecipientLog
+from apps.mail.services.campaign.send.recipient_names import names_from_log
 from apps.mail.services.sms.content.compose import CampaignLinks, render_campaign_text
 from apps.mail.services.sms.delivery.sender import skip_opted_out_log
 from apps.mail.services.sms.policy.errors import SmsSendRefused
@@ -82,12 +83,10 @@ def _defer_for_quiet_hours(log, config) -> None:
 
 
 def _recipient(log) -> dict:
-    member = log.member
     return {
         "member_id": log.member_id,
         "phone": log.phone_number,
-        "first_name": getattr(member, "first_name", "") if member else "",
-        "last_name": getattr(member, "last_name", "") if member else "",
+        **names_from_log(log),
         "full_name": log.recipient_name,
     }
 

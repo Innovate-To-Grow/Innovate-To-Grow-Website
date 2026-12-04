@@ -17,7 +17,7 @@ class CliAccessTokenAdmin(ReadOnlyModelAdmin):
     list_display = ("member", "validity", "created_at", "expires_at", "revoked_at", "last_used_at", "created_ip")
     list_filter = ("revoked_at",)
     list_select_related = ("member",)
-    search_fields = ("member__username", "created_ip")
+    search_fields = ("member__first_name", "member__last_name", "member__contact_emails__email_address", "created_ip")
     ordering = ("-created_at",)
     actions = ["revoke_selected"]
 

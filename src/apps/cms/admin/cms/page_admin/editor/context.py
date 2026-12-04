@@ -17,6 +17,7 @@ from apps.cms.services.embed import hidden_section_presets_payload
 from apps.event.models import CurrentProjectSchedule
 
 from .json_utils import _safe_json
+from .posted_blocks import posted_blocks
 
 
 def _format_widget_label(widget):
@@ -38,7 +39,7 @@ def _schedule_choices():
     ]
 
 
-def build_editor_context(obj=None):
+def build_editor_context(obj=None, request=None):
     allowed_hosts = list(
         CMSEmbedAllowedHost.objects.filter(is_active=True).order_by("hostname").values_list("hostname", flat=True)
     )
@@ -69,6 +70,12 @@ def build_editor_context(obj=None):
         "current_page_route": obj.route if obj else "",
         "frontend_url": (getattr(django_settings, "FRONTEND_URL", "") or "").rstrip("/"),
     }
+    submitted = posted_blocks(request)
+    if submitted is not None:
+        # A POST rendered again failed validation: the editor keeps the blocks the admin submitted instead of
+        # reloading the stored ones, so a form error never throws the block edits away.
+        context["initial_blocks_json"] = _safe_json(submitted, cls=DjangoJSONEncoder)
+        return context
     if not obj:
         context["initial_blocks_json"] = "[]"
         return context
@@ -77,6 +84,8 @@ def build_editor_context(obj=None):
     context["initial_blocks_json"] = _safe_json(
         [
             {
+                # The block's identity: a save re-creates it with this id, so embed widgets keep pointing at it.
+                "id": str(block.id),
                 "block_type": block.block_type,
                 "sort_order": block.sort_order,
                 "admin_label": block.admin_label,

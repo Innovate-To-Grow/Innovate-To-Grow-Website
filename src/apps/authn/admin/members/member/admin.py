@@ -18,6 +18,7 @@ from ..shared.filters import MEMBER_FILTERS, AccountTypeFilter
 from ..shared.search import RankedSearchMixin, member_search_rank
 from ..shared.sign_in_warning import lost_sign_in, member_page_row
 from .actions import MemberAdminActionsMixin
+from .deletion import MemberDeletionMixin
 from .forms import MemberChangeForm, MemberCreationForm
 from .helpers import normalize_inline_uuid_none_values
 from .lockout import OWN_ACCOUNT_NOTE, MemberAdminLockoutMixin
@@ -29,6 +30,7 @@ class MemberAdmin(
     MemberAdminActionsMixin,
     MemberAdminViewsMixin,
     MemberAdminLockoutMixin,
+    MemberDeletionMixin,
     PrimarySwitchAdminMixin,
     RankedSearchMixin,
     BaseModelAdmin,

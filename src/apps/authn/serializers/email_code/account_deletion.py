@@ -12,6 +12,7 @@ from apps.authn.services import (
     consume_verification_token,
     delete_member_account,
     issue_email_challenge,
+    member_verified_email,
     normalize_email,
     verify_email_code_and_mint_token,
 )
@@ -31,7 +32,7 @@ class DeleteAccountCodeRequestSerializer(serializers.Serializer):
     def validate(self, attrs):
         member = self.context["request"].user
         _refuse_admin_self_deletion(member)
-        email = member.get_primary_email()
+        email = member_verified_email(member)
         if not email:
             raise serializers.ValidationError(
                 {"detail": "No verified email is available for account deletion. Add and verify an email first."}
@@ -58,7 +59,7 @@ class DeleteAccountCodeVerifySerializer(serializers.Serializer):
     def validate(self, attrs: dict) -> dict:
         member = self.context["request"].user
         _refuse_admin_self_deletion(member)
-        email = member.get_primary_email()
+        email = member_verified_email(member)
         if not email:
             raise serializers.ValidationError(
                 {"detail": "No verified email is available for account deletion. Add and verify an email first."}

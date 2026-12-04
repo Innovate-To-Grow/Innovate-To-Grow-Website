@@ -62,6 +62,7 @@ class GraphProvider:
         from_name: str = "",
         timeout: float | None = None,
         max_recipients: int | None = None,
+        isolate_send_as: bool = False,
     ):
         # Tenant and mailbox become URL path segments, so rows created outside the validated admin are re-checked.
         valid = (
@@ -77,6 +78,9 @@ class GraphProvider:
         self.timeout = auth.request_timeout(timeout)
         # The mailbox's recipients-per-message limit (MicrosoftGraphProviderConfig); None leaves it to Exchange.
         self.max_recipients = max_recipients
+        # An admin-inbox reply From another mailbox: a Send As refusal fails only that reply (see send_mail_error).
+        # Notification Delivery, campaigns and bulk mail keep the breaker, so a missing grant pauses them instead.
+        self.isolate_send_as = isolate_send_as
 
     def rate_identity(self) -> str:
         """Exchange limits each sender mailbox (and Outlook each app and mailbox): the URL mailbox."""
@@ -126,7 +130,8 @@ class GraphProvider:
             if response.status in _TOKEN_REJECTED_STATUSES:
                 # A fresh token also picks up consent or role changes made after this one was issued.
                 auth.forget_access_token(self.credential)
-            raise send_mail_error(response, fresh_token=fresh_token)
+            send_as_other = self.isolate_send_as and self.from_email.casefold() != self.mailbox.casefold()
+            raise send_mail_error(response, fresh_token=fresh_token, send_as_other=send_as_other)
         except EmailDeliveryError:
             raise
         except Exception as exc:

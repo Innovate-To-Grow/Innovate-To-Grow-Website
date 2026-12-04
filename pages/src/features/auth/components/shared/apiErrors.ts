@@ -9,13 +9,15 @@ const NON_MESSAGE_KEYS = ['code', 'request_id', 'challenge_id', 'retry_after'];
 const responseData = (err: unknown): Record<string, unknown> | undefined =>
   typeof err === 'object' && err !== null ? (err as {response?: {data?: Record<string, unknown>}}).response?.data : undefined;
 
-/** The safe message of the first non-metadata field (a string, or the first string of a list). */
+/** The first safe message among the non-metadata fields (a string, or the first string of a list). */
 const firstFieldMessage = (data: Record<string, unknown>): string | null => {
-  const firstKey = Object.keys(data).find((key) => !NON_MESSAGE_KEYS.includes(key));
-  if (!firstKey) return null;
-  const value = data[firstKey];
-  const candidate = Array.isArray(value) ? value[0] : value;
-  return typeof candidate === 'string' && isSafeMessage(candidate) ? candidate : null;
+  for (const key of Object.keys(data)) {
+    if (NON_MESSAGE_KEYS.includes(key)) continue;
+    const value = data[key];
+    const candidate = Array.isArray(value) ? value[0] : value;
+    if (typeof candidate === 'string' && isSafeMessage(candidate)) return candidate;
+  }
+  return null;
 };
 
 export function getAuthApiErrorMessage(err: unknown): string {

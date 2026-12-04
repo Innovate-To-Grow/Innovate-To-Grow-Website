@@ -1,6 +1,8 @@
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
+from .single_active import SingleActiveConfigMixin
+
 
 def validate_google_credentials_json(value):
     """Validate that the value is a dict with required Google service-account fields."""
@@ -12,7 +14,7 @@ def validate_google_credentials_json(value):
         raise ValidationError(f"Missing required fields: {', '.join(sorted(missing))}")
 
 
-class GoogleCredentialConfig(models.Model):
+class GoogleCredentialConfig(SingleActiveConfigMixin, models.Model):
     """
     Google service-account credential configuration.
 

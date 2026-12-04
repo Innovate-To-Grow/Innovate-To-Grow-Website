@@ -25,6 +25,13 @@ class RetryAfterTests(SimpleTestCase):
 
         self.assertEqual(parse_retry_after(when, now=START), 90.0)
 
+    def test_an_http_date_without_a_zone_is_read_as_gmt(self):
+        # "-0000" makes parsedate_to_datetime return a naive datetime.
+        when = format_datetime((START + timedelta(seconds=45)).replace(tzinfo=None))
+
+        self.assertTrue(when.endswith("-0000"))
+        self.assertEqual(parse_retry_after(when, now=START), 45.0)
+
     def test_a_past_http_date_or_zero_still_waits_one_second(self):
         past = format_datetime(START - timedelta(minutes=5), usegmt=True)
 

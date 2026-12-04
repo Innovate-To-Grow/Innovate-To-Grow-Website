@@ -2,6 +2,7 @@
 Login serializer for user authentication.
 """
 
+from django.contrib.auth.hashers import make_password
 from rest_framework import serializers
 
 from apps.authn.services import resolve_login_identifier
@@ -63,12 +64,14 @@ class LoginSerializer(serializers.Serializer):
         # authenticate that member directly. Every failure mode returns the same
         # neutral error to avoid account enumeration, and counts the same against the lockout.
         resolved = resolve_login_identifier(identifier, require_active=False)
-        if resolved is None or not resolved.member.is_active:
+        if resolved is None:
+            # Pay the hashing cost a real account would, so the response time does not reveal which addresses exist.
+            make_password(password)
             login_guard.record_failure(identifier)
             raise serializers.ValidationError({"non_field_errors": [INVALID_CREDENTIALS]})
 
         member = resolved.member
-        if not member.check_password(password):
+        if not member.check_password(password) or not member.is_active:
             login_guard.record_failure(identifier)
             raise serializers.ValidationError({"non_field_errors": [INVALID_CREDENTIALS]})
 

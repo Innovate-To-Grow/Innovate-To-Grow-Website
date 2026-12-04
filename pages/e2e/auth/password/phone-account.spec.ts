@@ -56,19 +56,27 @@ test('account with a verified phone can remove its primary email', {tag: '@core'
 });
 
 test('profile image upload via file input', async ({page}) => {
-  await seedAuthenticatedSession(page, {
+  const {patchPayloads} = await seedAuthenticatedSession(page, {
     profile: {first_name: 'Ada', last_name: 'Lovelace'},
   });
 
   await page.goto('/account', {waitUntil: 'domcontentloaded'});
-  await page.getByRole('button', {name: 'Edit Profile'}).click();
+  // The input is visually hidden behind its "Change photo" label, so it is attached but never "visible".
+  const fileInput = page.locator('#profile-image-upload');
+  await expect(fileInput).toBeAttached();
 
-  // Find the file input for profile image and verify it exists.
-  const fileInput = page.locator('input[type="file"][accept*="image"]');
-  if (await fileInput.isVisible()) {
-    // Set a small fake image via setInputFiles with an empty file path approach
-    await fileInput.setInputFiles([]);
-    // File input cleared — Save Profile should still be available.
-    await expect(page.getByRole('button', {name: 'Save Profile'})).toBeVisible();
-  }
+  // A file that is not an image is refused before anything is sent.
+  await fileInput.setInputFiles({name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image')});
+  await expect(page.getByText('Please select an image file.')).toBeVisible();
+  expect(patchPayloads).toHaveLength(0);
+
+  // A 1x1 PNG is uploaded as the multipart profile_image field.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+  );
+  await fileInput.setInputFiles({name: 'avatar.png', mimeType: 'image/png', buffer: png});
+  await expect.poll(() => patchPayloads.length).toBe(1);
+  expect(String((patchPayloads[0] as {raw?: string}).raw)).toContain('name="profile_image"; filename="avatar.png"');
+  await expect(page.getByText('Please select an image file.')).toHaveCount(0);
 });

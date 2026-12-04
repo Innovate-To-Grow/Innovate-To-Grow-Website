@@ -16,7 +16,7 @@ from typing import Any
 from django.core.exceptions import FieldDoesNotExist
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
 from ..orm import record_repr
@@ -110,6 +110,10 @@ def _format_datetime(raw: Any) -> str:
         value = None
     if value is None:
         return _truncate(_stringify(raw))
+    if timezone.is_aware(value):
+        # Stored values come back in UTC; show the site's wall-clock time, as the admin does. A naive (proposed)
+        # value is already site time: Django saves it in the current time zone.
+        value = timezone.localtime(value)
     return formats.date_format(value, "SHORT_DATETIME_FORMAT")
 
 

@@ -3,11 +3,12 @@
 from django.core.validators import validate_email
 from django.db import models, transaction
 
+from ..shared.single_active import SingleActiveConfigMixin
 from .activation import EmailActivationMixin
 from .delivery_status import EmailDeliveryStatusMixin
 
 
-class EmailServiceConfig(EmailActivationMixin, EmailDeliveryStatusMixin, models.Model):
+class EmailServiceConfig(SingleActiveConfigMixin, EmailActivationMixin, EmailDeliveryStatusMixin, models.Model):
     """
     Email delivery configuration.
 

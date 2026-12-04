@@ -1,6 +1,6 @@
 import pytest
 from i2g_admin import config
-from i2g_admin.config import dotenv
+from i2g_admin.config import dotenv, profiles
 from i2g_admin.core.errors import CliError
 
 
@@ -60,3 +60,17 @@ def test_set_base_url_for_named_profile_isolated():
     config.set_base_url("https://prod", profile="prod")
     assert config.current_base_url("staging") == "https://stg"
     assert config.current_base_url("prod") == "https://prod"
+
+
+def test_set_base_url_replaces_url_and_keeps_other_keys_of_existing_profile():
+    # A second `set_base_url` on the same profile overwrites only base_url, not the rest of that profile's entry.
+    config.set_base_url("https://old.example.com", profile="staging")
+    cfg = profiles._load_config()
+    cfg["profiles"]["staging"]["note"] = "kept"
+    profiles._save_config(cfg)
+
+    config.set_base_url("https://new.example.com", profile="staging")
+
+    entry = profiles._load_config()["profiles"]["staging"]
+    assert entry == {"base_url": "https://new.example.com", "note": "kept"}
+    assert config.current_base_url("staging") == "https://new.example.com"

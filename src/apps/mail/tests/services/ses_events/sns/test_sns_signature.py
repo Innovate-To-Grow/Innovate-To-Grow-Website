@@ -16,6 +16,7 @@ from cryptography.x509.oid import NameOID
 from django.test import TestCase
 
 from apps.mail.services.sns import signature as sns_signature
+from apps.mail.services.sns.http import SnsHttpError
 from apps.mail.services.sns.signature import SnsVerificationError, verify_sns_message
 
 
@@ -141,11 +142,18 @@ class VerifySnsMessageTests(TestCase):
     def test_cert_fetch_happens_only_once_for_repeated_urls(self):
         envelope = _sign_envelope(_base_notification(), self.key)
         sns_signature._CERT_CACHE.clear()
-        sns_signature._CERT_CACHE["https://sns.us-west-2.amazonaws.com/cert.pem"] = self.pem
-        with patch("apps.mail.services.sns.signature.fetch_sns_https") as mock_fetch:
+        with patch("apps.mail.services.sns.signature.fetch_sns_https", return_value=self.pem) as mock_fetch:
             verify_sns_message(envelope)
             verify_sns_message(envelope)
-            mock_fetch.assert_not_called()
+        mock_fetch.assert_called_once_with("https://sns.us-west-2.amazonaws.com/cert.pem")
+
+    def test_cert_fetch_failure_is_a_verification_error_and_is_not_cached(self):
+        envelope = _sign_envelope(_base_notification(), self.key)
+        sns_signature._CERT_CACHE.clear()
+        with patch("apps.mail.services.sns.signature.fetch_sns_https", side_effect=SnsHttpError("HTTP 503")):
+            with self.assertRaisesMessage(SnsVerificationError, "HTTP 503"):
+                verify_sns_message(envelope)
+        self.assertEqual(sns_signature._CERT_CACHE, {})
 
     def test_invalid_signature_encoding_raises(self):
         # Cert is cached via setUp, so _fetch_cert succeeds and we reach b64decode.

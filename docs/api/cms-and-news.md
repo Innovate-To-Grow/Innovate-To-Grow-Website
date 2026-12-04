@@ -115,6 +115,7 @@ sections travel the same way (`hidden_sections` in the payload, `?hide-sections=
 | `CMSAsset` | Uploaded media files (images, PDFs) |
 | `SiteSettings` | Global settings including `homepage_route` |
 | `Menu` | Navigation menu structure (header, footer) |
+| `HeaderLink` | University links in the header's blue bar and the phone menu (active ones, by `sort_order`) |
 | `FooterContent` | Customizable footer HTML content |
 
 **Route validation:** Route segments must be alphanumeric with hyphens and underscores only. The `route` field is unique.
@@ -225,14 +226,16 @@ rows recorded without one.
 
 ### `GET /layout/`
 
-Returns combined menu and footer data. Consumed by all three React roots.
+Returns combined menu, header-link and footer data. Consumed by all three React roots.
 
 **Response:**
 ```json
 {
   "menus": [...],
-  "footer": { "content": "..." },
-  "homepage_route": "home"
+  "header_links": [
+    {"id": "…", "label": "Directory", "url": "https://directory.ucmerced.edu/", "open_in_new_tab": true, "created_at": "…", "updated_at": "…"}
+  ],
+  "footer": { "content": "..." }
 }
 ```
 

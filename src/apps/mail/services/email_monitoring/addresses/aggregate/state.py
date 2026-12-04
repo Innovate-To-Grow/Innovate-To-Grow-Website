@@ -72,6 +72,8 @@ COUNTED_FIELDS = [
     "left_org_ticket",
     "first_bounce_at",
     "last_bounce_at",
+    "first_temporary_failure_at",
+    "last_temporary_failure_at",
     "status",
     "resolution",
     "suggestion",
@@ -102,6 +104,17 @@ def _earliest(*fields):
 def _latest(*fields):
     values = [Coalesce(field, *(other for other in fields if other != field)) for field in fields]
     return Greatest(*values)
+
+
+def forget_stored_permanent_evidence(now=None) -> int:
+    """Clear the campaign-hold date of every address whose permanent report is still stored: a recount puts it back
+    only if the stored reports (under the current rules) still say so. Older dates stay: their reports are purged."""
+    from django.utils import timezone
+
+    cutoff = (now or timezone.now()) - timedelta(days=max(1, int(_config()["bounce_retention_days"])))
+    return BouncedAddress.objects.filter(trusted_graph_last_permanent_at__gt=cutoff).update(
+        trusted_graph_last_permanent_at=None
+    )
 
 
 def finish(row: BouncedAddress) -> None:

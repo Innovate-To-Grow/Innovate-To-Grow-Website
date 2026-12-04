@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied
 
 from apps.core.utils.access import user_can_access_app
 from apps.system_intelligence.models import SystemIntelligenceActionRequest
-from apps.system_intelligence.services.actions.comparison import block_key
+from apps.system_intelligence.services.actions.comparison import block_content, block_key
 from apps.system_intelligence.services.actions.engine.tool_access import has_chat_grants
 
 
@@ -46,6 +46,6 @@ def _changed_preview_blocks(action, page):
         if not isinstance(block, dict):
             continue
         key = block_key(block, index)
-        if before_map.get(key) != block:
+        if block_content(before_map.get(key) or {}) != block_content(block):
             changed_blocks.append(block)
     return changed_blocks

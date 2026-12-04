@@ -33,10 +33,13 @@ def upsert_page(page_data, existing, default_status):
     return page
 
 
-def replace_page_blocks(page, blocks_data):
-    for index, block_data in enumerate(blocks_data):
+def replace_page_blocks(page, blocks_data, block_ids=None):
+    """Create the page's blocks; ``block_ids`` (from plan_block_ids) keeps each posted block's id."""
+    block_ids = block_ids or [None] * len(blocks_data)
+    for index, (block_data, block_id) in enumerate(zip(blocks_data, block_ids, strict=True)):
         block_type = block_data.get("block_type")
         CMSBlock.objects.create(
+            **({"id": block_id} if block_id else {}),
             page=page,
             block_type=block_type,
             sort_order=block_data.get("sort_order", index),

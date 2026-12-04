@@ -15,6 +15,7 @@ from apps.authn.services import (
     AuthChallengeThrottled,
     PhoneVerificationBusy,
     PhoneVerificationDeliveryError,
+    PhoneVerificationInvalid,
     PhoneVerificationThrottled,
 )
 
@@ -102,6 +103,9 @@ def challenge_error_response(exc: Exception) -> Response:
         if getattr(exc, "retry_after", None) is not None:
             return busy_response(exc)
         return Response({"detail": "Failed to send verification email."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    if isinstance(exc, PhoneVerificationInvalid):
+        # AWS refused the number itself (nothing was sent): a plain validation error, not an unresolved send.
+        return Response({"detail": "Enter a valid phone number."}, status=status.HTTP_400_BAD_REQUEST)
     if isinstance(exc, PhoneVerificationThrottled):
         return Response({"detail": VERIFICATION_THROTTLED}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     if isinstance(exc, PhoneVerificationBusy):

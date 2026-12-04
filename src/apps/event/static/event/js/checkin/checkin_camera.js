@@ -133,6 +133,11 @@
                 },
                 function (decodedText) {
                     if (state.cameraCooling) return;
+                    // The ticket stays in view after a scan: do not replace its result with a new preview.
+                    var now = Date.now();
+                    if (decodedText === state.lastDecoded && now - state.lastDecodedAt < 15000) return;
+                    state.lastDecoded = decodedText;
+                    state.lastDecodedAt = now;
                     state.cameraCooling = true;
                     showScanPreview(decodedText, ctx);
                     setTimeout(function () {

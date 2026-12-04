@@ -24,7 +24,7 @@ VALID_GOOGLE_JSON = {
 
 
 def _request(user):
-    request = RequestFactory().get("/")
+    request = RequestFactory().post("/")
     request.user = user
     request.session = {}
     request._messages = FallbackStorage(request)

@@ -4,9 +4,9 @@ import {type User} from '@/features/auth/api/contracts/types';
 import {formatE164ForDisplay} from '@/lib/format/phoneInput';
 import {Icon} from '@/components/Icon/Icon';
 import {type SectionMatch} from '@/features/layout/components/MainMenu/parts/sections';
-import {type LayoutLoadState} from '../../LayoutProvider/context';
+import {type LayoutLoadState, useHeaderLinks} from '../../LayoutProvider/context';
 import {MobileMenuTree} from './MobileMenuTree';
-import {MENU_BAR_SKELETON_WIDTHS_PX, UNIVERSITY_LINKS, memberDisplayName} from './shared';
+import {MENU_BAR_SKELETON_WIDTHS_PX, headerLinkAttrs, memberDisplayName} from './shared';
 import {useMenuFocusLoop} from './useMenuFocusLoop';
 
 interface MobileMenuPanelProps {
@@ -100,6 +100,7 @@ export const MobileMenuPanel = ({
   const panelRef = useRef<HTMLDivElement>(null);
 
   useMenuFocusLoop(panelRef, isMobileOpen, onClose, triggerRef);
+  const headerLinks = useHeaderLinks();
 
   return (
     <div
@@ -128,9 +129,9 @@ export const MobileMenuPanel = ({
       />
 
       <ul className="header-mobile-actions" aria-label="UC Merced links">
-        {UNIVERSITY_LINKS.map((link) => (
-          <li key={link.label}>
-            <a href={link.href} target="_blank" rel="noopener noreferrer" className="header-mobile-university-link">
+        {headerLinks.map((link) => (
+          <li key={link.id}>
+            <a {...headerLinkAttrs(link)} className="header-mobile-university-link">
               {link.label}
             </a>
           </li>

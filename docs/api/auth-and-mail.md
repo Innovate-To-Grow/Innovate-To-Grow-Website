@@ -152,11 +152,14 @@ Creates a new member account. Passwords are RSA-encrypted by the frontend before
 ```json
 {
   "message": "Registration started. Check your email for a verification code.",
-  "next_step": "verify_code"
+  "next_step": "verify_code",
+  "registration_token": "<random token>"
 }
 ```
 
 Registration creates or updates an inactive member, sends a registration challenge, and activates the account only when `/authn/register/verify-code/` consumes the code. The verification response returns JWT tokens and user data.
+
+Anyone can call `/authn/register/` for any address, so the chosen password is never put on the pending member. Its hash waits on the registration challenge with the SHA-256 of `registration_token`, which only this response carries (a replayed request gets no token). `/authn/register/verify-code/` applies the password only when the same `registration_token` comes back with the code; the SPA keeps it in memory and in `localStorage` for 24 hours, so the emailed link opened in the same browser still applies it. Every other activation (a request without the token or with another registration's token, the passwordless `/authn/email-auth/` flow, a pending member created before this rule) activates the account with no usable password: the member is signed in and can set a password later. A resent code carries the newest registration's password and token digest over.
 
 **Validation:**
 - HTML tags rejected in `first_name` and `last_name` (XSS prevention)
@@ -459,7 +462,7 @@ use fragments.
 
 - `flow=auth` -> `POST /authn/email-auth/verify-code/`
 - `flow=login` -> `POST /authn/login/verify-code/`
-- `flow=register` -> `POST /authn/register/verify-code/`
+- `flow=register` -> `POST /authn/register/verify-code/` (with the stored `registration_token`, if this browser registered)
 
 On success it stores JWT credentials in the SPA and routes based on `source`.
 

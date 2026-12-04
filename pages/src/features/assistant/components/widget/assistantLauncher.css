@@ -125,7 +125,8 @@
   flex-direction: column;
   width: 380px;
   height: 560px;
-  max-height: calc(100vh - 2rem);
+  /* The panel sits above the launcher (bottom offset), so subtract that offset as well as the top margin. */
+  max-height: calc(100vh - 2rem - 56px - 0.75rem);
   background: var(--itg-color-white, #fff);
   border: 1px solid var(--itg-color-border, #ddd);
   border-radius: 0;

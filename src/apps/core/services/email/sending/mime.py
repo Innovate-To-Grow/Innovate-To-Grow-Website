@@ -3,7 +3,9 @@
 import email.policy
 import re
 from email.message import EmailMessage as MimeMessage
-from email.utils import formataddr, make_msgid
+from email.utils import format_datetime, formataddr, make_msgid
+
+from django.utils import timezone
 
 from .contracts import EmailMessage
 from .exceptions import PermanentEmailDeliveryError
@@ -14,10 +16,13 @@ from .exceptions import PermanentEmailDeliveryError
 MAIL_CLASS_HEADER = "X-I2G-Mail-Class"
 CREDENTIAL_MAIL_CLASS = "credential"
 # Headers the builders set themselves; a caller-supplied one is refused (JSON sendMail applies the same rule).
-PROTECTED_HEADERS = {"bcc", "cc", "from", "message-id", "reply-to", "subject", "to", MAIL_CLASS_HEADER.lower()}
+PROTECTED_HEADERS = {"bcc", "cc", "date", "from", "message-id", "reply-to", "subject", "to", MAIL_CLASS_HEADER.lower()}
 # RFC 5322 §2.2 field names: printable US-ASCII except the colon, so no space, tab or line break can slip a protected
 # name past the check below (" X-I2G-Mail-Class" would otherwise fold into the previous header).
 _FIELD_NAME_RE = re.compile(r"[!-9;-~]+")
+# RFC 5322 §2.2.3 folding: a line break followed by a space or tab. A value read back raw from a mailbox keeps it (the
+# References of a threaded Gmail IMAP message that a reply copies); removing the line break unfolds it.
+_FOLDING_RE = re.compile(r"\r?\n(?=[ \t])")
 
 
 def _set_headers(mime: MimeMessage, message: EmailMessage, *, from_email: str, from_name: str) -> None:
@@ -26,6 +31,8 @@ def _set_headers(mime: MimeMessage, message: EmailMessage, *, from_email: str, f
     for header, addresses in (("To", message.to), ("Cc", message.cc), ("Reply-To", message.reply_to)):
         if addresses:
             mime[header] = ", ".join(addresses)
+    # RFC 5322 §3.6 requires an origination date; an SMTP relay passes the message on as it is and adds none.
+    mime["Date"] = format_datetime(timezone.now())
     # Without a domain make_msgid() uses this host's FQDN, which would publish the server's internal name.
     mime["Message-ID"] = make_msgid(domain=from_email.rpartition("@")[2] or None)
     for name, value in message.headers.items():
@@ -33,7 +40,9 @@ def _set_headers(mime: MimeMessage, message: EmailMessage, *, from_email: str, f
             raise PermanentEmailDeliveryError("An email header is malformed.")
         if name.lower() in PROTECTED_HEADERS:
             raise PermanentEmailDeliveryError(f"Email header {name!r} is managed by the delivery service.")
-        mime[name] = value
+        # Any other line break (CR, LF, a Unicode line separator) still raises ValueError, which every provider
+        # reports as a Permanent "could not be composed".
+        mime[name] = _FOLDING_RE.sub("", value) if isinstance(value, str) else value
     if not message.keep_sent_copy:
         mime[MAIL_CLASS_HEADER] = CREDENTIAL_MAIL_CLASS
 

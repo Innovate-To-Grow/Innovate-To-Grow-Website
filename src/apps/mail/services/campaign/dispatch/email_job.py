@@ -18,6 +18,7 @@ from apps.mail.services.campaign.content.preview import render_email_html
 from apps.mail.services.campaign.content.retry import assert_retry_campaign_eligible
 from apps.mail.services.campaign.content.retry_delivery import delivery_config_for_campaign
 from apps.mail.services.campaign.send.recipient_logs import skip_suppressed_log
+from apps.mail.services.campaign.send.recipient_names import names_from_log
 from apps.mail.services.campaign.send.recipients import _recipient_context, _unsubscribe_url_for, carries_login_link
 from apps.mail.services.campaign.send.transport import _get_configuration_set_name, _get_ses_client, _send_via_ses
 
@@ -38,8 +39,7 @@ def _render_recipient_email(log):
     recipient = {
         "member_id": log.member_id,
         "email": log.email_address,
-        "first_name": getattr(log.member, "first_name", "") if log.member else "",
-        "last_name": getattr(log.member, "last_name", "") if log.member else "",
+        **names_from_log(log),
         "full_name": log.recipient_name,
     }
     context = _recipient_context(recipient, log.campaign)

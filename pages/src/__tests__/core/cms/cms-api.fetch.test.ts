@@ -132,6 +132,6 @@ describe('fetchCMSEmbed', () => {
   it('requests an embed by slug', async () => {
     await fetchCMSEmbed('schedule');
 
-    expect(getMock).toHaveBeenCalledWith('/cms/embed/schedule/');
+    expect(getMock).toHaveBeenCalledWith('/cms/embed/schedule/', undefined);
   });
 });

@@ -90,7 +90,19 @@
     summary.textContent = action.summary || action.failure_notice || "Review this proposed change.";
     const diff = document.createElement("pre");
     diff.textContent = JSON.stringify(action.comparison || action.diff || [], null, 2);
-    node.append(title, summary, diff, app.renderActionButtons(action));
+    node.append(title, summary);
+    (action.warnings || []).forEach((text) => {
+      const warning = document.createElement("p");
+      warning.className = "si-action-warning";
+      warning.setAttribute("role", "note");
+      const label = document.createElement("strong");
+      label.textContent = "Warning: ";
+      const message = document.createElement("span");
+      message.textContent = text;
+      warning.append(label, message);
+      node.append(warning);
+    });
+    node.append(diff, app.renderActionButtons(action));
     return node;
   };
 
