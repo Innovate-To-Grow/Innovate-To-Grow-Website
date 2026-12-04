@@ -5,8 +5,10 @@ from django.db import models, transaction
 
 from apps.core.services.aws.secret_store import APPLICATION_ARN_PATTERN, validate_secret_arn
 
+from .single_active import SingleActiveConfigMixin
 
-class AWSCredentialConfig(models.Model):
+
+class AWSCredentialConfig(SingleActiveConfigMixin, models.Model):
     """
     Unified AWS configuration.
 

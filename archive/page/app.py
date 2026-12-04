@@ -31,6 +31,9 @@ ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=str(ROOT / "static"), static_url_path="/static")
 app.config.update(CACHE_TYPE="SimpleCache", CACHE_DEFAULT_TIMEOUT=3600)
 cache = Cache(app)
+# A passing readiness check is reused this long: /readyz is public, and each live check spends the server's Sheets key
+# quota, like an uncached proxy request would.
+READINESS_CACHE_SECONDS = 60
 
 
 EVENT_TEMPLATES = {
@@ -76,6 +79,15 @@ def _fetch_values(
     return body, 200
 
 
+def _cache_successful(response) -> bool:
+    """Cache successful answers only; transient/configuration failures must be retried."""
+    # Flask-Caching evaluates the view's raw return value before Flask converts
+    # ``(response, status)`` into a final Response object.
+    if isinstance(response, tuple):
+        return len(response) < 2 or response[1] == 200
+    return getattr(response, "status_code", 200) == 200
+
+
 @app.route("/healthz")
 def healthz():
     """Liveness probe for the load balancer — no upstream calls, no key needed."""
@@ -83,8 +95,9 @@ def healthz():
 
 
 @app.route("/readyz")
+@cache.cached(timeout=READINESS_CACHE_SECONDS, response_filter=_cache_successful)
 def readyz():
-    """Readiness validates config and one bounded allowlisted Sheets request."""
+    """Readiness validates config and one bounded allowlisted Sheets request (a pass is cached; a failure is not)."""
     if not os.getenv("SHEETS_API_KEY", "").strip():
         return jsonify({"status": "not_ready", "sheets_api_key": "missing"}), 503
     _body, upstream_status = _fetch_values(
@@ -112,15 +125,6 @@ def readyz():
         ),
         200,
     )
-
-
-def _cache_successful(response) -> bool:
-    """Cache Sheets data only; transient/configuration failures must be retried."""
-    # Flask-Caching evaluates the view's raw return value before Flask converts
-    # ``(response, status)`` into a final Response object.
-    if isinstance(response, tuple):
-        return len(response) < 2 or response[1] == 200
-    return getattr(response, "status_code", 200) == 200
 
 
 @app.route("/api/sheets/<sheet_id>/values/<path:cell_range>")

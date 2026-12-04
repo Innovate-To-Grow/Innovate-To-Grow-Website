@@ -107,6 +107,10 @@
     }
 
     function uploadAsset() {
+        // Every upload request stores a new asset: while one is in flight the button stays disabled, so a second
+        // click cannot store the same file twice.
+        const button = modal.querySelector('#cms-asset-upload-submit');
+        if (button.disabled) return;
         const fileInput = modal.querySelector('#cms-asset-upload-file');
         const nameInput = modal.querySelector('#cms-asset-upload-name');
         const file = fileInput.files && fileInput.files[0];
@@ -129,6 +133,8 @@
         const uploadUrl = new URL(config.uploadUrl, window.location.origin);
         const assetType = targetAssetType();
         if (assetType) uploadUrl.searchParams.set('type', assetType);
+        button.disabled = true;
+        button.textContent = 'Uploading...';
         fetch(uploadUrl.toString(), {
             method: 'POST',
             body: formData,
@@ -139,7 +145,8 @@
                 if (!response.ok) throw new Error(data.detail || 'Upload failed.');
                 if (data.asset) selectAsset(data.asset);
             })
-            .catch(error => showError(error.message || 'Upload failed.'));
+            .catch(error => showError(error.message || 'Upload failed.'))
+            .finally(() => { button.disabled = false; button.textContent = 'Upload and insert'; });
     }
 
     function handleModalClick(event) {

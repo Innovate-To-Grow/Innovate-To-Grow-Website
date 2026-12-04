@@ -33,6 +33,7 @@ function slot(trackNumber: number, order: number, overrides: Partial<ScheduleSlo
     student_names: '',
     tooltip: '',
     project_id: null,
+    is_presenting: null,
     ...overrides,
   };
 }

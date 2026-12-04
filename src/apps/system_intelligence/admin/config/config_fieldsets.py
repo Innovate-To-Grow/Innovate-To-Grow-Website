@@ -44,6 +44,9 @@ CONFIG_FIELDSETS = (
             "fields": (
                 "public_assistant_max_message_chars",
                 "public_assistant_max_history_messages",
+                "public_assistant_max_history_chars",
+                "public_assistant_max_context_chars",
+                "public_assistant_max_estimated_input_tokens",
                 "public_assistant_ip_token_limit",
                 "public_assistant_ip_token_window_seconds",
                 "public_assistant_global_token_limit",

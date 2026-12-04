@@ -1,7 +1,7 @@
 // /schedule: full interactive event schedule with winners, expo, presentation
 // tracks (desktop table + mobile cards), and embedded project grid search.
 import {test, expect} from '../helpers/fixtures';
-import {mockSchedule, schedulePayload} from '../helpers';
+import {agendaItem, mockSchedule, schedulePayload, scheduleSection, scheduleTrack} from '../helpers';
 
 test('empty schedule without sections or projects', async ({page}) => {
   const empty = schedulePayload({
@@ -21,44 +21,44 @@ test('empty schedule without sections or projects', async ({page}) => {
 test('schedule with multiple presentation tracks and sections', async ({page}) => {
   const payload = schedulePayload({
     sections: [
-      {
-        title: 'CSE',
-        location: 'Room 101',
+      scheduleSection({
+        id: 'section-cse',
         code: 'CSE',
+        label: 'CSE',
         tracks: [
-          {
+          scheduleTrack({
             id: 'track-1',
             track_number: 1,
             topic: 'AI/ML',
             room: 'Room 101',
             winner: '',
             slots: [],
-          },
-          {
+          }),
+          scheduleTrack({
             id: 'track-2',
             track_number: 2,
             topic: 'Systems',
             room: 'Room 101',
             winner: '',
             slots: [],
-          },
+          }),
         ],
-      },
-      {
-        title: 'CAP',
-        location: 'Room 102',
+      }),
+      scheduleSection({
+        id: 'section-cap',
         code: 'CAP',
+        label: 'CAP',
         tracks: [
-          {
+          scheduleTrack({
             id: 'track-3',
             track_number: 1,
             topic: 'Design',
             room: 'Room 102',
             winner: '',
             slots: [],
-          },
+          }),
         ],
-      },
+      }),
     ],
   });
   await mockSchedule(page, payload);
@@ -74,8 +74,8 @@ test('schedule with awards section', async ({page}) => {
       title: 'Awards Ceremony',
       location: 'Main Stage',
       items: [
-        {time: '8:00 PM', title: 'Grand Prize Announcement'},
-        {time: '8:15 PM', title: 'Closing Remarks'},
+        agendaItem({id: 'agenda-grand-prize-announcement', time: '8:00 PM', title: 'Grand Prize Announcement'}),
+        agendaItem({id: 'agenda-closing-remarks', time: '8:15 PM', title: 'Closing Remarks'}),
       ],
     },
   });

@@ -51,7 +51,10 @@ class SMTPProvider:
         return {"budget_cost": max(1, len(message.envelope_recipients)), "message_cost": 1}
 
     def send(self, message: EmailMessage, *, before_provider_call=None) -> DeliveryResult:
-        mime = build_mime_message(message, from_email=self.from_email, from_name=self.from_name)
+        try:
+            mime = build_mime_message(message, from_email=self.from_email, from_name=self.from_name)
+        except (ValueError, UnicodeError) as exc:
+            raise PermanentEmailDeliveryError("The email could not be composed for SMTP.") from exc
         with _smtp_errors(submitted=False):
             smtp_class = smtplib.SMTP_SSL if self.use_ssl else smtplib.SMTP
             options = {"timeout": self.timeout}

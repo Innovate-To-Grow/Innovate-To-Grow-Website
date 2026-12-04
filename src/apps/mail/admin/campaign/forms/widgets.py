@@ -37,6 +37,15 @@ class TicketSelectWidget(UnfoldAdminSelectWidget):
 
     template_name = "admin/mail/widgets/ticket_select.html"
 
+    def __init__(self, attrs=None, choices=(), event_field="event"):
+        super().__init__(attrs, choices)
+        self.event_field = event_field  # name of the form field whose event this select is filtered by
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["event_field"] = self.event_field
+        return context
+
     def _get_event_map(self):
         try:
             return {str(pk): str(eid) for pk, eid in self.choices.queryset.values_list("pk", "event_id")}

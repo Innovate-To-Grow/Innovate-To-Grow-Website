@@ -123,6 +123,17 @@ describe('layout api', () => {
       expect(mocks.get).toHaveBeenCalledWith('/layout/');
     });
 
+    it('keeps the header links and caches them with the rest of the layout', async () => {
+      const header_links = [{id: 'h1', label: 'Directory', url: 'https://directory.example.edu/', open_in_new_tab: true}];
+      mocks.get.mockResolvedValue({data: {menus: [], header_links, footer: null}});
+
+      const data = await fetchLayoutData();
+      expect(data.header_links).toEqual(header_links);
+
+      writeLayoutCache(data);
+      expect(readLayoutCache()?.header_links).toEqual(header_links);
+    });
+
     it('deduplicates concurrent requests', async () => {
       let resolve!: (value: {data: {menus: unknown[]; footer: unknown}}) => void;
       mocks.get.mockReturnValue(new Promise((next) => {

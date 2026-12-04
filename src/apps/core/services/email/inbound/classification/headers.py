@@ -90,7 +90,9 @@ def message_ids(value, limit: int = MAX_MESSAGE_IDS) -> list[str]:
 def date(value) -> datetime | None:
     try:
         parsed = parsedate_to_datetime(str(value)[:LIMIT]) if value else None
-    except (TypeError, ValueError, IndexError):
+        if parsed is not None and parsed.tzinfo is not None:
+            parsed.astimezone(UTC)  # a date UTC cannot hold (9999-12-31 with a negative offset) is as good as none
+    except (TypeError, ValueError, IndexError, OverflowError):
         return None
     if parsed is None:
         return None

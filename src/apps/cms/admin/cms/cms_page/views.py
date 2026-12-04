@@ -44,12 +44,12 @@ class CMSPageEditorViewsMixin:
     def change_view(self, request, object_id, form_url="", extra_context=None):
         extra = {
             **(extra_context or {}),
-            **build_editor_context(self.get_object(request, object_id) if object_id else None),
+            **build_editor_context(self.get_object(request, object_id) if object_id else None, request),
         }
         return super().change_view(request, object_id, form_url, extra)
 
     def add_view(self, request, form_url="", extra_context=None):
-        return super().add_view(request, form_url, {**(extra_context or {}), **build_editor_context()})
+        return super().add_view(request, form_url, {**(extra_context or {}), **build_editor_context(request=request)})
 
     def preview_store_view(self, request):
         # Custom URLs re-check the ModelAdmin's permission hooks; storing a preview

@@ -6,11 +6,31 @@ import {
   type ReactNode,
 } from 'react';
 import { bypassMaintenance, checkHealth } from '@/lib/api';
-import { MaintenanceMode } from './MaintenanceMode';
+import { MaintenanceMode, type BypassOutcome } from './MaintenanceMode';
 import { HealthCheckContext, type HealthCheckContextType } from './context';
 
 const BYPASS_KEY = 'maintenance-bypass';
 const IS_LIVE_PREVIEW = new URLSearchParams(window.location.search).has('cms_live_preview');
+/** Admin-framed isolated preview routes; they must never be replaced by the maintenance screen. */
+const ADMIN_PREVIEW_PATHS = ['/_block-preview', '/_footer-preview'];
+const IS_ADMIN_PREVIEW = IS_LIVE_PREVIEW || ADMIN_PREVIEW_PATHS.includes(window.location.pathname);
+
+/** sessionStorage can throw (blocked site data); the bypass flag then lives only in memory. */
+const readBypassFlag = (): boolean => {
+  try {
+    return window.sessionStorage.getItem(BYPASS_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+const writeBypassFlag = (on: boolean) => {
+  try {
+    if (on) window.sessionStorage.setItem(BYPASS_KEY, 'true');
+    else window.sessionStorage.removeItem(BYPASS_KEY);
+  } catch {
+    /* storage blocked: in-memory state still applies */
+  }
+};
 
 interface HealthCheckProviderProps {
   children: ReactNode;
@@ -34,9 +54,7 @@ export const HealthCheckProvider = ({
   const [hasInitialized, setHasInitialized] = useState(false);
   const [maintenance, setMaintenance] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState('');
-  const [isBypassed, setIsBypassed] = useState(
-    () => sessionStorage.getItem(BYPASS_KEY) === 'true'
-  );
+  const [isBypassed, setIsBypassed] = useState(readBypassFlag);
   const mountedRef = useRef(true);
 
   // Set on every mount: StrictMode's dev-only unmount/remount would otherwise
@@ -55,7 +73,7 @@ export const HealthCheckProvider = ({
     // If maintenance mode was turned off while bypassed, clear bypass
     if (result.isHealthy && isBypassed) {
       setIsBypassed(false);
-      sessionStorage.removeItem(BYPASS_KEY);
+      writeBypassFlag(false);
     }
 
     setStatus(
@@ -79,17 +97,28 @@ export const HealthCheckProvider = ({
   }, [performHealthCheck, initialDelay]);
 
   // Recursively schedule checks after each request completes so slow requests
-  // can never overlap.
+  // can never overlap. Re-armed from the callback: identical results change no
+  // state, so effect dependencies alone would stop after one poll.
   useEffect(() => {
     if (!hasInitialized) return;
     if (status === 'healthy') return;
     if (isBypassed) return;
 
-    const timeoutId = setTimeout(async () => {
-      await performHealthCheck();
-    }, pollingInterval);
+    let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      try {
+        await performHealthCheck();
+      } finally {
+        if (!cancelled) timeoutId = setTimeout(tick, pollingInterval);
+      }
+    };
+    timeoutId = setTimeout(tick, pollingInterval);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+    };
   }, [status, hasInitialized, isBypassed, pollingInterval, performHealthCheck]);
 
   const checkNow = useCallback(async () => {
@@ -97,14 +126,15 @@ export const HealthCheckProvider = ({
     await performHealthCheck();
   }, [performHealthCheck]);
 
-  const handleBypass = useCallback(async (password: string): Promise<boolean> => {
+  const handleBypass = useCallback(async (password: string): Promise<BypassOutcome> => {
     const result = await bypassMaintenance(password);
     if (result.success) {
       setIsBypassed(true);
-      sessionStorage.setItem(BYPASS_KEY, 'true');
+      writeBypassFlag(true);
       return true;
     }
-    return false;
+    // A wrong password is the 403 'Incorrect password.'; anything else (lockout, config, network) is shown as is.
+    return result.error && result.error !== 'Incorrect password.' ? result.error : false;
   }, []);
 
   const contextValue: HealthCheckContextType = {
@@ -119,7 +149,7 @@ export const HealthCheckProvider = ({
   // Render optimistically: show children while checking, only block on confirmed failure.
   // Before initialization completes or when healthy, render children normally.
   // Only show maintenance screen when the health check has completed and returned unhealthy.
-  if (hasInitialized && status === 'maintenance' && !isBypassed && !IS_LIVE_PREVIEW) {
+  if (hasInitialized && status === 'maintenance' && !isBypassed && !IS_ADMIN_PREVIEW) {
     return (
       <HealthCheckContext.Provider value={contextValue}>
         <MaintenanceMode

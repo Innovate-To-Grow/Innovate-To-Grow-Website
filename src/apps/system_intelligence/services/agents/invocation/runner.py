@@ -76,13 +76,22 @@ def build_run_config():
 
 
 def normalize_input_messages(messages: Iterable[dict[str, str]]) -> list[dict[str, str]]:
-    normalized = []
+    """The agent input: user and assistant turns with text, starting with a user turn and alternating.
+
+    Bedrock's Converse API refuses a conversation that starts with an assistant turn. Consecutive turns of one role
+    (the context notes before the first user turn, a turn that failed before its reply was saved) are joined into
+    one, and an assistant turn left before the first user turn (history trimmed to fit the context) is dropped.
+    """
+    normalized: list[dict[str, str]] = []
     for message in messages:
         role = message.get("role")
         content = (message.get("content") or "").strip()
-        if role not in {"user", "assistant"} or not content:
+        if role not in {"user", "assistant"} or not content or (not normalized and role != "user"):
             continue
-        normalized.append({"role": role, "content": content})
+        if normalized and normalized[-1]["role"] == role:
+            normalized[-1] = {"role": role, "content": normalized[-1]["content"] + "\n\n" + content}
+        else:
+            normalized.append({"role": role, "content": content})
     return normalized
 
 

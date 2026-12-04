@@ -1,7 +1,9 @@
 from django.db import models, transaction
 
+from ..shared.single_active import SingleActiveConfigMixin
 
-class GmailAccessAccount(models.Model):
+
+class GmailAccessAccount(SingleActiveConfigMixin, models.Model):
     """
     Gmail IMAP access account for importing HTML templates from sent mail and for the admin Inbox.
 

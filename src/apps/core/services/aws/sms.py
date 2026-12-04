@@ -16,7 +16,11 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 from django.core.cache import cache
 
+from apps.core.models.base.delivery_rates import DeliveryChannel
+from apps.core.services.delivery_rates.rules.defaults import channel_settings
+
 from .credentials import AwsCredentials, AwsCredentialsError, resolve_aws_credentials
+from .provider_outcomes import NO_PROVIDER_RETRIES, with_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -30,12 +34,17 @@ def _cache_key(region: str) -> str:
 
 
 def _list_active_origination_number(creds: AwsCredentials) -> str | None:
-    """Return the first ACTIVE, SMS-capable origination number on the account."""
+    """Return the first ACTIVE, SMS-capable origination number on the account.
+
+    It runs inline in an SMS code request on a cold cache, so each call is bounded like an SMS send (one attempt,
+    the SMS ``request_timeout_seconds``), never botocore's 60 s timeouts and retries.
+    """
     client = boto3.client(
         "pinpoint-sms-voice-v2",
         region_name=creds.region,
         aws_access_key_id=creds.access_key_id,
         aws_secret_access_key=creds.secret_access_key,
+        config=with_timeout(NO_PROVIDER_RETRIES, channel_settings(DeliveryChannel.SMS_SEND)["request_timeout_seconds"]),
     )
     next_token = None
     while True:

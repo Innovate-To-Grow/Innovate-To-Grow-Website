@@ -17,6 +17,7 @@ from apps.authn.services import (
     issue_email_challenge,
     normalize_email,
     request_sms_password_code,
+    revoke_member_sessions,
     select_recovery_channel,
     verify_email_code_and_mint_token,
     verify_sms_password_code_and_mint,
@@ -138,6 +139,7 @@ class ChangePasswordCodeConfirmSerializer(serializers.Serializer):
     new_password = serializers.CharField(write_only=True, required=True)
     new_password_confirm = serializers.CharField(write_only=True, required=True)
     key_id = serializers.CharField(required=False, allow_blank=True)
+    refresh = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     def validate(self, attrs: dict) -> dict:
         attrs["decrypted_new_password"] = decrypt_password_pair(attrs, user=self.context["request"].user)
@@ -154,4 +156,6 @@ class ChangePasswordCodeConfirmSerializer(serializers.Serializer):
         )
         member.set_password(new_password)
         member.save(update_fields=["password"])
+        # Sessions that could renew themselves end; the caller names its own refresh token to keep it.
+        revoke_member_sessions(member, keep_refresh=self.validated_data.get("refresh"))
         return {"message": "Password changed successfully."}

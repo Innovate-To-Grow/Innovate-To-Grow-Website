@@ -7,6 +7,7 @@ from django.test import TestCase
 
 from apps.cms.models import CMSBlock, CMSPage, FooterContent, Menu, SiteSettings
 from apps.cms.signals import (
+    HOMEPAGE_CACHE_KEY,
     invalidate_cms_block_cache,
     invalidate_cms_page_cache,
     stash_old_cms_route,
@@ -111,10 +112,15 @@ class SignalHandlerUnitTests(TestCase):
     def test_block_cache_handler_tolerates_missing_page(self):
         block = CMSBlock(block_type="rich_text", sort_order=0, data={})
         block.page_id = uuid.uuid4()  # references a page that does not exist
+        cache.set(HOMEPAGE_CACHE_KEY, {"v": 1})
+        cache.set("cms:page:/unrelated", {"v": 1})
         # The on_commit callback runs, hits CMSPage.DoesNotExist, and is swallowed.
-        with self.captureOnCommitCallbacks(execute=True):
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
             invalidate_cms_block_cache(CMSBlock, block)
-        # No exception means the DoesNotExist branch executed cleanly.
+        self.assertEqual(len(callbacks), 1)
+        # The homepage key is still cleared before the page lookup; other page keys are untouched.
+        self.assertIsNone(cache.get(HOMEPAGE_CACHE_KEY))
+        self.assertEqual(cache.get("cms:page:/unrelated"), {"v": 1})
 
     def test_page_cache_handler_clears_new_route_only_when_unchanged(self):
         page = CMSPage.objects.create(slug="stable", route="/stable", title="Stable", status="published")

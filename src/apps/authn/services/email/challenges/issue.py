@@ -25,6 +25,8 @@ def create_challenge_record(
     purpose: str,
     target_email: str,
     context_identifier: str = "",
+    pending_password: str = "",
+    registration_token_hash: str = "",
 ) -> tuple[EmailAuthChallenge, str]:
     import apps.authn.services.email.challenges as api
 
@@ -62,6 +64,8 @@ def create_challenge_record(
         expires_at=now + api.CHALLENGE_TTL,
         max_attempts=max_attempts,
         last_sent_at=now,
+        pending_password=pending_password,
+        registration_token_hash=registration_token_hash,
     )
     return challenge, code
 
@@ -96,7 +100,14 @@ def issue_email_challenge(
     link_source: str | None = None,
     link_event: str | None = None,
     context_identifier: str = "",
+    pending_password: str = "",
+    registration_token_hash: str = "",
 ) -> EmailAuthChallenge:
+    """Create a challenge for ``member`` and email its code.
+
+    ``pending_password``/``registration_token_hash`` bind a password chosen at /register/ to this challenge: it is
+    applied only when the same registration's token accompanies the code (see ``_complete_registration``).
+    """
     import apps.authn.services.email.challenges as api
     from apps.authn.services.email.send_email import send_verification_email
     from apps.authn.services.send_verification.guard.outcomes import record_otp_challenge
@@ -107,6 +118,8 @@ def issue_email_challenge(
         purpose=purpose,
         target_email=target_email,
         context_identifier=context_identifier,
+        pending_password=pending_password,
+        registration_token_hash=registration_token_hash,
     )
 
     try:

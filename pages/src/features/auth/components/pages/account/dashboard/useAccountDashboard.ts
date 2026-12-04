@@ -28,11 +28,11 @@ export const useAccountDashboard = () => {
   const profileEditor = useProfileEditor(enabled);
   const {profile} = profileEditor;
 
-  // Pass the primary email when one exists so the backend can disambiguate; a
-  // phone-only account has none, and the backend then sends the code via SMS.
+  // Pass the primary email only when it is verified: the backend rejects any other address with a
+  // 400. Without it (phone-only account, unverified primary) the backend picks the channel itself.
   const getPasswordEmail = useCallback(
-    () => firstEmailAddress(profile?.email, user?.email) || undefined,
-    [profile?.email, user?.email],
+    () => (profile?.email_verified ? firstEmailAddress(profile?.email) || undefined : undefined),
+    [profile],
   );
   const password = usePasswordChange(getPasswordEmail);
   const deletion = useAccountDeletion(logout);

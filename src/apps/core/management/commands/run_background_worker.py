@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import connections
 
 from apps.core.management.operations.worker_maintenance import MAINTENANCE_TASKS
 from apps.core.services.background_jobs import (
@@ -24,6 +25,19 @@ DEFAULT_MAINTENANCE_SECONDS = 3600
 MIN_MAINTENANCE_SECONDS = 300
 
 
+def release_broken_connections() -> None:
+    """Close each database connection that is broken or past ``CONN_MAX_AGE``; the next query reconnects.
+
+    Django does this around every web request (``close_old_connections``). The worker has no requests, so without it
+    a connection PostgreSQL dropped (a failover, a reboot, a maintenance upgrade) failed every later cycle until the
+    task was restarted, and ``CONN_HEALTH_CHECKS`` never ran. A connection in an atomic block is left alone: its
+    transaction belongs to the caller.
+    """
+    for connection in connections.all(initialized_only=True):
+        if not connection.in_atomic_block:
+            connection.close_if_unusable_or_obsolete()
+
+
 def run_maintenance(tasks=None, *, should_stop=None) -> None:
     """Run each maintenance task once, in order; log (never raise) a failure and move on to the next task.
 
@@ -38,6 +52,7 @@ def run_maintenance(tasks=None, *, should_stop=None) -> None:
             task(should_stop)
         except Exception:  # noqa: BLE001 - maintenance must not stop delivery or the remaining tasks.
             logger.exception("%s failed", name)
+            release_broken_connections()
 
 
 def schedule_startup_reconciliation() -> bool:
@@ -108,6 +123,7 @@ class Command(BaseCommand):
         schedule_startup_reconciliation()
 
         while not self._stopping:
+            release_broken_connections()
             now_monotonic = time.monotonic()
             if now_monotonic >= next_maintenance_at:
                 try:
@@ -132,6 +148,7 @@ class Command(BaseCommand):
             recover_stale_jobs(stale_after=stale_after)
         except Exception:  # noqa: BLE001 - one maintenance failure must not terminate the worker.
             logger.exception("Background worker maintenance/claim cycle failed")
+            release_broken_connections()
             return 0
         # Claim immediately before execution instead of reserving a whole
         # batch. If a shutdown signal arrives while one job is running,
@@ -145,6 +162,7 @@ class Command(BaseCommand):
                 jobs = claim_jobs(batch_size=1)
             except Exception:  # noqa: BLE001 - retry the claim on the next cycle.
                 logger.exception("Background worker maintenance/claim cycle failed")
+                release_broken_connections()
                 break
             if not jobs:
                 break
@@ -153,6 +171,7 @@ class Command(BaseCommand):
                 outcome = run_claimed_job(job)
             except Exception:  # noqa: BLE001 - final per-job containment boundary.
                 logger.exception("Unhandled background job boundary failure for %s", job.pk)
+                release_broken_connections()
                 outcome = JobOutcome.FAILED
             if outcome != JobOutcome.DEFERRED:
                 processed_jobs += 1
@@ -165,3 +184,4 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps(metrics, sort_keys=True))
         except Exception:  # noqa: BLE001 - observability must not terminate delivery.
             logger.exception("Background worker metrics cycle failed")
+            release_broken_connections()

@@ -21,7 +21,7 @@
 
 .schedule-page-agenda-table {
   width: 100%;
-  border: var(--schedule-table-border);
+  border: var(--schedule-table-border, 1px solid #f0f0f0);
   border-collapse: collapse;
   color: var(--itg-color-primary);
   font-size: var(--itg-font-size-body);
@@ -35,8 +35,8 @@
 }
 
 .schedule-page-agenda-table thead th {
-  border-bottom: var(--schedule-head-rule);
-  background: var(--schedule-head-bg);
+  border-bottom: var(--schedule-head-rule, 3px solid var(--itg-color-border-table));
+  background: var(--schedule-head-bg, #efefef);
   font-weight: 700;
   text-align: center;
   vertical-align: bottom;
@@ -52,12 +52,12 @@
 
 .schedule-page-agenda-table tbody th,
 .schedule-page-agenda-table tbody td {
-  border-top: var(--schedule-row-rule);
+  border-top: var(--schedule-row-rule, 1px solid var(--itg-color-border));
   font-weight: 700;
 }
 
 .schedule-page-agenda-table tbody th {
-  background: var(--schedule-head-bg);
+  background: var(--schedule-head-bg, #efefef);
 }
 
 .schedule-page-agenda-table tbody td {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..lookup.names import names_agree
 from ..lookup.records import Snapshot
 from .actions import UPDATE, Action, Op, RowPlan
 from .contact_flags import ContactState, claimed_subscribe, plan_flags
@@ -14,7 +15,8 @@ def _plan_update(values: dict, action: Action, snapshot: Snapshot, ticks: set[st
     member = snapshot.member(action.target)
     plan = RowPlan(UPDATE, target=member.id)
     state = ContactState(member)
-    _plan_profile(plan, values, member, keep_name=action.keep_name)
+    keep_name = action.keep_name or (action.guard_name and not names_agree(*_row_names(values), *_member_names(member)))
+    _plan_profile(plan, values, member, keep_name=keep_name)
     owned = [c for c in snapshot.email_records(values.get("primary_email")) if c.member == member.id]
     record = owned[0] if owned else None
     if action.claim:
@@ -36,6 +38,14 @@ def _plan_update(values: dict, action: Action, snapshot: Snapshot, ticks: set[st
         # Spelled out on the confirm page: an Admin account is a sign-in to the admin. (The key predates the name.)
         plan.listed["privileged_changes"].append(f"{member.label}: {'; '.join(plan.changes)}")
     return plan
+
+
+def _row_names(values: dict) -> tuple:
+    return values.get("first_name"), values.get("last_name")
+
+
+def _member_names(member) -> tuple:
+    return member.first_name, member.last_name
 
 
 def _plan_profile(plan: RowPlan, values: dict, member, *, keep_name: bool) -> None:

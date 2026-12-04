@@ -46,7 +46,15 @@ function currentSchedule(): EventSchedulePayload {
             winner: '',
             display_order: 0,
             slots: [
-              {...HVAC, id: HVAC_SLOT_ID, order: 1, is_break: false, display_text: '101', project_id: HVAC_PROJECT_ID},
+              {
+                ...HVAC,
+                id: HVAC_SLOT_ID,
+                order: 1,
+                is_break: false,
+                display_text: '101',
+                project_id: HVAC_PROJECT_ID,
+                is_presenting: true,
+              },
             ],
           },
         ],

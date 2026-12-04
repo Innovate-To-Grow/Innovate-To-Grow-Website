@@ -71,6 +71,18 @@ export async function openPage(page: Page, width: number, {items = MAIN_MENU, si
 
 export const scrollTo = (page: Page, y: number) => page.evaluate((top) => window.scrollTo(0, top), y);
 
+/** Lets `count` animation frames pass, so scroll-driven (requestAnimationFrame) updates have been applied. */
+export const settleFrames = (page: Page, count = 5) =>
+  page.evaluate(
+    (frames) =>
+      new Promise<void>((done) => {
+        let left = frames;
+        const tick = () => (--left > 0 ? requestAnimationFrame(tick) : done());
+        requestAnimationFrame(tick);
+      }),
+    count,
+  );
+
 export const rowState = (page: Page) =>
   page.evaluate(() => {
     const rect = (element: Element | null) => (element ? element.getBoundingClientRect() : null);

@@ -77,6 +77,9 @@ class GraphTakeoverTests(TestCase):
 
         self.active.save()
 
+        self.assertEqual(MicrosoftGraphProviderConfig.objects.get(pk=self.active.pk).name, "Renamed")
+        self.assertEqual(MicrosoftGraphProviderConfig.load(), self.active)
+
     def test_with_email_on_another_provider_configs_switch_freely(self):
         EmailServiceConfig.objects.filter(pk=self.email.pk).update(provider="ses")
         MicrosoftGraphCertificate.objects.filter(config=self.standby).update(entra_check="not_trusted")

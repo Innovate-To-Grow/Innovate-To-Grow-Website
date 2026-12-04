@@ -25,10 +25,15 @@ class PublicKeyViewTests(APITestCase):
         response = self.client.get("/authn/public-key/")
         self.assertTrue(response.data["public_key"].startswith("-----BEGIN PUBLIC KEY-----"))
 
-    def test_key_id_is_valid_uuid(self):
+    def test_key_id_identifies_the_active_stored_keypair(self):
         response = self.client.get("/authn/public-key/")
-        # Should not raise
-        uuid.UUID(response.data["key_id"])
+
+        key_id = uuid.UUID(response.data["key_id"])
+        keypair = RSAKeypair.objects.get(is_active=True)
+        self.assertEqual(keypair.key_id, key_id)
+        self.assertEqual(response.data["public_key"], keypair.public_key_pem)
+        self.assertNotIn("PRIVATE", response.data["public_key"])
+        self.assertEqual(set(response.data), {"public_key", "key_id"})
 
     def test_endpoint_is_public(self):
         # No auth header, should still work

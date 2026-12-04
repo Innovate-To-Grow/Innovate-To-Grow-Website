@@ -1,4 +1,4 @@
-import {CodeInput} from '../../forms/CodeInput';
+import {CodeInput, VERIFICATION_CODE_ARIA_LABEL} from '../../forms/CodeInput';
 import {describeCodeField, HINT_ID, type VerifyEmailViewProps} from './verifyEmailViewProps';
 
 type NewPasswordFormProps = Pick<
@@ -80,6 +80,8 @@ export const VerifyCodeForm = ({
         Verification Code
       </label>
       <CodeInput
+        id="verify-email-code"
+        ariaLabel={VERIFICATION_CODE_ARIA_LABEL}
         value={code}
         onChange={onCodeChange}
         disabled={isLoading}

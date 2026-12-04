@@ -41,7 +41,7 @@ class AccessTests(CertificatePagesMixin, TestCase):
             self.assertContains(page, self.url(name))
 
     def test_members_who_are_not_admins_cannot_reach_any_certificate_page(self):
-        before = list(MicrosoftGraphCertificate.objects.values_list("pk", "state"))
+        before = dict(MicrosoftGraphCertificate.objects.values_list("pk", "state"))
         versions = stored_versions()
         self.script()
         self.client.force_login(make_member(email="member@example.com"))
@@ -50,22 +50,22 @@ class AccessTests(CertificatePagesMixin, TestCase):
                 for response in (self.client.get(self.url(name)), self.client.post(self.url(name), self.pem_data())):
                     self.assertEqual(response.status_code, 302)
                     self.assertIn("/admin/login/", response["Location"])
-        self.assertEqual(list(MicrosoftGraphCertificate.objects.values_list("pk", "state")), before)
+        self.assertEqual(dict(MicrosoftGraphCertificate.objects.values_list("pk", "state")), before)
         self.assertEqual(stored_versions(), versions)
         self.assertEqual(self.fake.requests, [])
 
     def test_rollback_and_remove_respect_the_change_permission(self):
-        before = list(MicrosoftGraphCertificate.objects.values_list("pk", "state"))
+        before = dict(MicrosoftGraphCertificate.objects.values_list("pk", "state"))
         with patch.object(MicrosoftGraphProviderConfigAdmin, "has_change_permission", return_value=False):
             for name in ("rollback_certificate", "remove_certificates"):
                 with self.subTest(name):
                     response = self.client.post(self.url(name), {})
                     self.assertEqual(response.status_code, 403)
-        self.assertEqual(list(MicrosoftGraphCertificate.objects.values_list("pk", "state")), before)
+        self.assertEqual(dict(MicrosoftGraphCertificate.objects.values_list("pk", "state")), before)
 
     def test_install_respects_change_permission_for_the_selected_config(self):
         self.client.force_login(make_admin(email="other-admin@example.com"))
-        before = list(MicrosoftGraphCertificate.objects.values_list("pk", "state"))
+        before = dict(MicrosoftGraphCertificate.objects.values_list("pk", "state"))
         versions = stored_versions()
         self.script()
 
@@ -78,7 +78,7 @@ class AccessTests(CertificatePagesMixin, TestCase):
         self.assertEqual(allowed.call_count, 2)
         for call in allowed.call_args_list:
             self.assertEqual(call.args[-1], self.config)
-        self.assertEqual(list(MicrosoftGraphCertificate.objects.values_list("pk", "state")), before)
+        self.assertEqual(dict(MicrosoftGraphCertificate.objects.values_list("pk", "state")), before)
         self.assertEqual(stored_versions(), versions)
         self.assertEqual(self.fake.requests, [])
 

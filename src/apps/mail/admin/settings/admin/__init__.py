@@ -130,11 +130,23 @@ def _delivery_forms(request, email_config, aws_config, smtp_config) -> dict:
     }
 
 
+def _editable_config(model):
+    """The row this page edits: the active one, else the latest existing row, else a new unsaved one.
+
+    ``load()`` returns a fresh unsaved instance when nothing is active, which made every save of an inactive
+    config INSERT another row.
+    """
+    config = model.load()
+    if config.pk:
+        return config
+    return model.objects.order_by("-updated_at").first() or config
+
+
 def mail_settings_edit_view(request):
     _require_mail_access(request)
-    email_config = EmailServiceConfig.load()
-    aws_config = AWSCredentialConfig.load()
-    smtp_config = SMTPProviderConfig.load()
+    email_config = _editable_config(EmailServiceConfig)
+    aws_config = _editable_config(AWSCredentialConfig)
+    smtp_config = _editable_config(SMTPProviderConfig)
     graph_config = MicrosoftGraphProviderConfig.load()
     forms_by_name = _delivery_forms(request, email_config, aws_config, smtp_config)
     provider_form = forms_by_name["smtp_form"] if forms_by_name["smtp_enabled"] else None

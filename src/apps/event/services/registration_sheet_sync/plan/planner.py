@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from ..worksheet.columns import _bind_columns
 from ..worksheet.metadata_cleanup import redundant_metadata
 from ..worksheet.snapshot import _cell, normalized_label
+from .schema import identity_texts
 
 
 @dataclass
@@ -42,7 +43,7 @@ def _legacy_match(row_values, current_values):
     return [
         key
         for key, values in current_values.items()
-        if all(row_values[key].strip() == values[key].strip() for key in identity)
+        if all(row_values[name].strip() in identity_texts(values, name) for name in identity)
     ]
 
 

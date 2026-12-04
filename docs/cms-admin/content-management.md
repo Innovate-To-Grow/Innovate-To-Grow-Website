@@ -53,11 +53,31 @@ reused on many pages while each block shows a different year. Resolution order a
 3. the **Active** `CurrentProjectSchedule`.
 
 The block value is validated on save: it must reference an existing schedule and the widget must embed
-`/schedule` (the editor clears it automatically when you switch the block to another widget). Schedule ids are
+`/schedule` (the editor clears it automatically when you switch the block to another widget). A block that fails
+validation refuses the whole save, its error listed at the top of the form, and the editor keeps the blocks you
+submitted. That includes a stored block that has become invalid since it was saved (its widget or schedule deleted,
+its embed host retired from the allowlist): fix or remove the block, or restore what it points to. Schedule ids are
 environment-specific: importing a page bundle exported from another environment rejects the **whole page** whose
 block references an unknown schedule — remove `schedule_id` from that block in the JSON, import, then re-select the
 year in the editor. Each schedule pulls from **its own** Google Sheet — see
 [Google Sheets operations](../integrations/google-sheets/operations.md#5-configure-the-current-project-schedule-sheets).
+
+### Blocks widgets keep their blocks across page edits
+
+A **CMS Page Blocks** widget (CMS → CMS Embed Widgets) stores the ids of the blocks it shows
+(`CMSEmbedWidget.block_ids`); the widget admin still lets you tick blocks by position. Every block writer keeps a
+block's id when you save the page: the page editor, the JSON import (an exported bundle carries each block's `id`)
+and System Intelligence page changes (`get_cms_page_detail` returns the ids). Inserting, moving or editing blocks
+therefore never changes what a widget shows. A posted id that belongs to another page, or that appears twice in one
+save, gets a fresh id. When a save removes a block a widget shows, the admin message, the import result and the
+System Intelligence action card (already on the pending proposal) name the widget; edit the widget to choose its
+blocks again. A save whose blocks carry no ids at all (an older export, an editor tab or AI proposal opened before
+ids existed) keeps the id of each block whose type and content are unchanged.
+
+`block_sort_orders` mirrors the current positions of the widget's blocks; every page save updates it. A CLI or AI
+database write that changes only `block_sort_orders` (or the page) re-selects the blocks at those positions. A widget
+none of whose ids exist any more (its page saved by pre-id code during a rolling deploy) is served by
+`block_sort_orders`, and the next page save pins it to the blocks at those positions.
 
 ### Publishing workflow
 
@@ -95,6 +115,7 @@ Route redirects are managed in Django admin under **Content Management System �
 - Sources are case-sensitive, immutable after creation, and can be disabled but not deleted.
 - Destinations must be a published CMS page or a registered public application route; external URLs, redirect chains, and cycles are rejected.
 - A CMS page referenced by an active redirect cannot be unpublished, archived, or deleted until the mapping is disabled or retargeted.
+- An existing inactive redirect may keep pointing at a CMS page that is unpublished, and follows that page when its route is renamed; activating it again requires the page to be published.
 - Active mappings are returned by the CMS page API so the SPA can recover immediately even when edge synchronization is unavailable.
 - When `AMPLIFY_APP_ID` and the background worker are configured, active mappings are also reconciled into Amplify as HTTP 301 rules. The admin shows pending or failed synchronization without disabling the SPA fallback.
 
@@ -136,11 +157,15 @@ cd src && python manage.py sync_news --settings=config.settings.environments.loc
 
 The frontend's `HomepageResolver` reads `homepage_route` from the layout API to determine which page to load at `/`.
 
-## Menus and footer
+## Menus, header links and footer
 
 ### Menu
 
 The `Menu` model defines navigation structure. Menus are organized by type (header, footer) with ordered links.
+
+### HeaderLink
+
+The university links at the right of the header's blue bar, repeated at the bottom of the phone menu (Directory, Apply and Give when first seeded by migration `cms/0034`). Edit them in **Admin → Content Management (Page Content) → Header Links** — the tab between *Menus* and *Footer* (`/admin/cms/headerlink/`). Each link has a label, a URL (`https://`, `http://`, `mailto:` or a site path starting with `/`), an order (lowest first; editable from the list), *Open in new tab* and *Active*. Only active links are served; deleting every link leaves the area empty. Until the layout loads, or if it cannot load, the site shows the three seeded links.
 
 ### FooterContent
 
@@ -148,11 +173,13 @@ Customizable HTML content for the site footer. Loaded as part of the layout API 
 
 ### Layout API
 
-`GET /layout/` returns menus, footer, and homepage route in a single response. The frontend's `LayoutProvider` caches this in `sessionStorage` and revalidates periodically.
+`GET /layout/` returns menus, header links, and footer in a single response. The frontend's `LayoutProvider` caches this in `sessionStorage` and revalidates periodically.
 
 ## Media assets
 
 `CMSAsset` stores uploaded files (images, PDFs) for use in CMS blocks. In production, files are stored on S3; locally, they use the filesystem.
+
+SVG uploads are parsed and rejected (never cleaned) when they hold anything that could run script once the file is opened on the media origin: `<script>`, `<foreignObject>` and similar elements in any namespace spelling, XHTML or other non-SVG elements (Inkscape, Illustrator, RDF/CC/DC editor metadata is allowed), `on*` event handlers, `javascript:`/`vbscript:` URLs, `data:` URLs other than embedded PNG/JPEG/GIF/WebP images, animated `href`s, `xml-stylesheet` instructions and DTD entity or attribute declarations. Re-export such a file as plain SVG, or upload a PNG.
 
 CKEditor 5 handles inline rich text uploads within block content, with uploads restricted to staff users.
 

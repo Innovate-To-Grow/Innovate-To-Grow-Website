@@ -6,7 +6,7 @@ from apps.core.services.email.telemetry import text
 from apps.mail.models import BouncedAddress, BouncedAddressCampaign
 from apps.mail.services.audience.suppression import normalize_address
 
-from ..policies.ses import review_counts
+from ..policies.ses import review_counts, ses_handling
 from .sources import Match, Source, _reopen, locked_row
 
 SES_FIELDS = (
@@ -51,6 +51,19 @@ def _upsert_ses(row: BouncedAddress, log: dict) -> None:
         _reopen(row, "New spam complaint (Amazon SES).", log["complained_at"])
 
 
+def _temporary_span(bounced) -> dict:
+    """The span of the SES bounces the review counts as temporary, recomputed from each log's latest event."""
+    times = [
+        link.ses_bounced_at
+        for link in bounced
+        if ses_handling(link.ses_bounce_type, link.ses_bounce_subtype, link.ses_diagnostic) == "temporary"
+    ]
+    return {
+        "temporary_first_at": min(times).isoformat() if times else None,
+        "temporary_last_at": max(times).isoformat() if times else None,
+    }
+
+
 def recount_ses(row: BouncedAddress) -> None:
     """Set the address's SES counts and latest SES event from its SES campaign rows."""
     links = list(row.campaign_links.filter(source=Source.SES).order_by("last_at"))
@@ -75,6 +88,7 @@ def recount_ses(row: BouncedAddress) -> None:
         "subtype": last.ses_bounce_subtype,
         "diagnostic": last.ses_diagnostic,
         "campaign_id": str(last.campaign_id),
+        **_temporary_span(bounced),
     }
 
 

@@ -170,6 +170,15 @@ class ResolveOriginationNumberTest(TestCase):
         self.assertEqual(client.describe_phone_numbers.call_count, 2)
 
     def test_clear_cache_without_credentials_is_noop(self):
+        cache.set(sms_service._cache_key("us-west-2"), "+1999")
         AWSCredentialConfig.objects.all().delete()
-        # Should not raise even though no region can be resolved.
+        # Should not raise even though no region can be resolved, and must not touch other entries.
         sms_service.clear_origination_number_cache()
+        self.assertEqual(cache.get(sms_service._cache_key("us-west-2")), "+1999")
+
+    def test_clear_cache_for_an_explicit_region_drops_only_that_region(self):
+        cache.set(sms_service._cache_key("us-west-2"), "+1999")
+        cache.set(sms_service._cache_key("us-east-1"), "+1888")
+        sms_service.clear_origination_number_cache("us-east-1")
+        self.assertIsNone(cache.get(sms_service._cache_key("us-east-1")))
+        self.assertEqual(cache.get(sms_service._cache_key("us-west-2")), "+1999")

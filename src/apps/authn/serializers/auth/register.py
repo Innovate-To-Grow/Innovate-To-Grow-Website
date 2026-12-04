@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
@@ -19,6 +20,7 @@ from apps.authn.services import (
     normalize_email,
     registration_email_conflicts,
 )
+from apps.authn.services.email.challenges.registration_password import new_registration_token
 
 from ..shared.encrypted_passwords import decrypt_password_pair
 from .pending_member import PendingMemberMixin
@@ -142,12 +144,15 @@ class RegisterSerializer(PendingMemberMixin, serializers.Serializer):
 
         member = getattr(self, "_pending_member", None)
         if member is None:
-            member = self._create_pending_member(email, password, first_name, last_name)
+            member = self._create_pending_member(email, first_name, last_name)
 
         member.first_name = first_name
         member.last_name = last_name
         member.is_active = False
-        member.set_password(password)
+        # Whoever calls /register/ need not own the address, so the chosen password waits on this request's
+        # challenge (applied only when this caller's token comes back with the code) and the pending member keeps
+        # an unusable one. See services/email/challenges/registration_password.py.
+        member.set_unusable_password()
 
         member.organization = organization or ""
         member.title = title or ""
@@ -166,12 +171,17 @@ class RegisterSerializer(PendingMemberMixin, serializers.Serializer):
         if updated != 1:
             raise serializers.ValidationError({"email": "Unable to register with this email address."})
 
+        token, token_hash = new_registration_token()
         issue_email_challenge(
             member=member,
             purpose=EmailAuthChallenge.Purpose.REGISTER,
             target_email=email,
             link_flow="register",
             link_source="register",
+            pending_password=make_password(password),
+            registration_token_hash=token_hash,
         )
+        # Returned to this caller only (RegisterView); /register/verify-code/ needs it to apply the password.
+        self.registration_token = token
 
         return member

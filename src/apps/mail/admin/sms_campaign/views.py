@@ -10,6 +10,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 
 from apps.core.services.background_jobs import jobs_enabled
+from apps.mail.admin.campaign.views.lookup import confirmation_matches, get_campaign_or_404
 from apps.mail.admin.campaign.views.status import _short_error
 from apps.mail.models import SmsCampaign, SmsConfig, SmsRecipientLog
 from apps.mail.services.sms.audience import get_sms_recipients
@@ -40,7 +41,7 @@ class SmsCampaignSendViewsMixin:
         # A plain Admin check, in case the URL is ever mounted without ``admin_view``.
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to view SMS campaign recipients.")
-        obj = SmsCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(SmsCampaign, object_id)
         recipients = get_sms_recipients(obj)
         context = {
             **self.admin_site.each_context(request),
@@ -55,7 +56,7 @@ class SmsCampaignSendViewsMixin:
     def send_sms_preview_view(self, request, object_id):
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to preview this SMS campaign.")
-        obj = SmsCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(SmsCampaign, object_id)
         change_url = reverse("admin:mail_smscampaign_change", args=[object_id])
         recipients = get_sms_recipients(obj)
         context = {
@@ -75,7 +76,7 @@ class SmsCampaignSendViewsMixin:
         # State-changing flow (triggers the background SMS send) — require change access.
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to send this SMS campaign.")
-        obj = SmsCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(SmsCampaign, object_id)
         change_url = reverse("admin:mail_smscampaign_change", args=[object_id])
         if obj.status != "draft":
             messages.warning(request, "This SMS campaign has already been sent.")
@@ -86,7 +87,7 @@ class SmsCampaignSendViewsMixin:
 
             if getattr(django_settings, "ADMIN_REQUIRE_CONFIRMATION", True):
                 confirmation_text = request.POST.get("confirmation_text", "").strip()
-                if confirmation_text != obj.name:
+                if not confirmation_matches(confirmation_text, obj.name):
                     messages.error(request, "Confirmation text does not match campaign name. Please try again.")
                     return HttpResponseRedirect(reverse("admin:mail_smscampaign_send_confirm", args=[object_id]))
 
@@ -120,7 +121,7 @@ class SmsCampaignSendViewsMixin:
     def send_sms_status_view(self, request, object_id):
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to view this SMS campaign's status.")
-        obj = SmsCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(SmsCampaign, object_id)
         context = {
             **self.admin_site.each_context(request),
             "title": f"Sending SMS - {obj.name}",
@@ -133,7 +134,7 @@ class SmsCampaignSendViewsMixin:
     def send_sms_status_json(self, request, object_id):
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to view this SMS campaign's status.")
-        obj = SmsCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(SmsCampaign, object_id)
         recent_logs = [
             {
                 "phone": log.phone_number,

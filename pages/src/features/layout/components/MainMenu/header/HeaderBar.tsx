@@ -1,6 +1,7 @@
 import type {RefObject} from 'react';
 import {ResponsiveBrandImage} from '@/components/ResponsiveBrandImage/ResponsiveBrandImage';
-import {PHONE_MAX_WIDTH, UNIVERSITY_LINKS} from '../parts/shared';
+import {useHeaderLinks} from '../../LayoutProvider/context';
+import {PHONE_MAX_WIDTH, headerLinkAttrs} from '../parts/shared';
 
 interface HeaderBarProps {
   isMobileOpen: boolean;
@@ -12,7 +13,9 @@ interface HeaderBarProps {
  * The top bar: UC Merced wordmark, the I2G logo, university links and the phone menu toggle.
  * On phones (phone-header.css) it is just the round logo and the menu toggle.
  */
-export const HeaderBar = ({isMobileOpen, mobileMenuTriggerRef, onToggleMobileMenu}: HeaderBarProps) => (
+export const HeaderBar = ({isMobileOpen, mobileMenuTriggerRef, onToggleMobileMenu}: HeaderBarProps) => {
+  const headerLinks = useHeaderLinks();
+  return (
   <div className="site-header-bar">
     <div className="site-header-container site-header-bar-inner">
       <a
@@ -36,8 +39,8 @@ export const HeaderBar = ({isMobileOpen, mobileMenuTriggerRef, onToggleMobileMen
       </a>
 
       <nav className="site-header-links" aria-label="UC Merced">
-        {UNIVERSITY_LINKS.map((link) => (
-          <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">
+        {headerLinks.map((link) => (
+          <a key={link.id} {...headerLinkAttrs(link)}>
             {link.label}
           </a>
         ))}
@@ -59,3 +62,4 @@ export const HeaderBar = ({isMobileOpen, mobileMenuTriggerRef, onToggleMobileMen
     </div>
   </div>
 );
+};

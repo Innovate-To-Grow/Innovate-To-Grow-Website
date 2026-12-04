@@ -11,7 +11,7 @@ from apps.core.services.email.telemetry import text
 from apps.mail.models import BouncedAddress, BouncedAddressCampaign, RecipientLog
 from apps.mail.services.audience.suppression import normalize_address
 
-from .sources import COUNT_FIELDS, Category, Match, Source, _reopen, locked_row
+from .sources import COUNT_FIELDS, Category, Match, Source, _reopen, locked_row, widen_graph_temporary
 
 GRAPH_FIELDS = (
     "pk",
@@ -72,10 +72,11 @@ def _add_graph_bounce(row: BouncedAddress, bounce: dict) -> None:
     field = COUNT_FIELDS.get(bounce["classification"], "unknown_count")
     setattr(row, field, getattr(row, field) + 1)
     category = bounce["category"] if bounce["category"] in Category.values else Category.UNKNOWN
+    at = bounce["received_at"]
+    widen_graph_temporary(row, category, at)
     counts = dict(row.category_counts or {})
     counts[category] = int(counts.get(category) or 0) + 1
     row.category_counts = counts
-    at = bounce["received_at"]
     if row.graph_first_at is None or at < row.graph_first_at:
         row.graph_first_at = at
     if row.graph_last_at is None or at >= row.graph_last_at:

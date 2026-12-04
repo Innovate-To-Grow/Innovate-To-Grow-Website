@@ -49,6 +49,11 @@ WOULD_STOP_EMAIL = (
     "all email: the active configuration must keep that address on its allow-list. Switch Notification Delivery to "
     "another provider first if you need to make this change."
 )
+WOULD_STOP_EMAIL_DEACTIVATE = (
+    "Mail → Notification Delivery sends email through this Gmail API configuration From {from_email}, so "
+    "deactivating it would stop all email. Activate another configuration (with that address on its allow-list) or "
+    "switch Notification Delivery to another provider first."
+)
 
 
 class SubjectInlineForm(forms.ModelForm):
@@ -69,7 +74,11 @@ class SubjectFormSet(BaseInlineFormSet):
         email = EmailServiceConfig.load()
         if email.provider != EmailServiceConfig.Provider.GMAIL or not email.delivery_configured:
             return
-        if not GmailApiProviderConfig.objects.filter(pk=self.instance.pk, is_active=True).exists():
+        was_sending = GmailApiProviderConfig.objects.filter(pk=self.instance.pk, is_active=True).exists()
+        # The parent form has already applied the posted Active flag to the instance: judge the config as it will be saved.
+        if was_sending and not self.instance.is_active:
+            raise forms.ValidationError(WOULD_STOP_EMAIL_DEACTIVATE.format(from_email=email.from_email))
+        if not self.instance.is_active:
             return  # a standby: email does not depend on it
         kept = {
             form.cleaned_data.get("subject")

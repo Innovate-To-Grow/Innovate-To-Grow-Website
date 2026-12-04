@@ -7,8 +7,26 @@ from apps.mail.services.email_monitoring.ses_events import process_sns_envelope
 
 class UnsubscribeConfirmationTests(TestCase):
     def test_unsubscribe_confirmation_is_logged_and_noop(self):
-        # Should not raise and not attempt any network call.
-        process_sns_envelope({"Type": "UnsubscribeConfirmation", "TopicArn": "arn:x"})
+        envelope = {
+            "Type": "UnsubscribeConfirmation",
+            "TopicArn": "arn:x",
+            "SubscribeURL": "https://sns.us-west-2.amazonaws.com/?Action=ConfirmSubscription&Token=abc",
+        }
+        pkg = "apps.mail.services.email_monitoring.ses_events"
+        with (
+            patch(f"{pkg}.subscription.fetch_sns_https") as mock_fetch,
+            patch(f"{pkg}.handle_subscription_confirmation") as mock_confirm,
+            patch(f"{pkg}.handle_notification") as mock_notification,
+            self.assertLogs(pkg, level="INFO") as logs,
+            self.assertNumQueries(0),
+        ):
+            process_sns_envelope(envelope)
+
+        # Logged, but never re-subscribes (no SubscribeURL fetch) and never dispatches as a notification.
+        self.assertEqual(logs.output, [f"INFO:{pkg}:SNS topic unsubscribed"])
+        mock_fetch.assert_not_called()
+        mock_confirm.assert_not_called()
+        mock_notification.assert_not_called()
 
 
 class SubscriptionUrlopenFailureTests(TestCase):
@@ -22,9 +40,11 @@ class SubscriptionUrlopenFailureTests(TestCase):
             "apps.mail.services.email_monitoring.ses_events.subscription.fetch_sns_https",
             side_effect=RuntimeError("network down"),
         ) as mock_fetch:
-            # Should not raise even though the confirmation request failed.
-            process_sns_envelope(envelope)
-            mock_fetch.assert_called_once()
+            with self.assertLogs("apps.mail.services.email_monitoring.ses_events.subscription", "WARNING") as logs:
+                # Should not raise even though the confirmation request failed.
+                process_sns_envelope(envelope)
+        mock_fetch.assert_called_once_with(envelope["SubscribeURL"])
+        self.assertIn("Failed to auto-confirm SNS subscription", logs.output[0])
 
 
 class ParseTimestampTests(TestCase):

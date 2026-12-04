@@ -52,7 +52,10 @@ export function profileResponse(overrides: Partial<ProfileResponse> = {}): Profi
   };
 }
 
-export function loginResponse(overrides: Partial<LoginResponse> = {}): LoginResponse {
+// `user` is merged over userResponse()'s defaults, so it takes a partial User.
+export function loginResponse(
+  overrides: Omit<Partial<LoginResponse>, 'user'> & {user?: Partial<User>} = {},
+): LoginResponse {
   const {user, ...rest} = overrides;
   return {
     message: 'Login successful.',

@@ -113,12 +113,27 @@ def _format_iso(value) -> str:
     return format_date(timezone.localtime(parsed) if parsed and timezone.is_aware(parsed) else parsed)
 
 
+def _headers(message, name: str) -> list[str]:
+    """Every value of header ``name`` as text. The strict header parser raises on some malformed values (an empty
+    ``Message-ID: <>``, ``From: a@``), so those fall back to the raw text instead of failing the whole message."""
+    try:
+        return [str(value) for value in message.get_all(name, [])]
+    except Exception:
+        wanted = name.lower()
+        return [str(raw) for key, raw in message.raw_items() if key.lower() == wanted]
+
+
+def _header(message, name: str) -> str:
+    values = _headers(message, name)
+    return values[0] if values else ""
+
+
 def _detail(uid: str, message) -> dict[str, Any]:
-    from_name, from_email = parseaddr(str(message.get("From", "")))
+    from_name, from_email = parseaddr(_header(message, "From"))
     html, text = _body(message, "html"), _body(message, "plain")
     return {
         "uid": uid,
-        "subject": str(message.get("Subject", "") or "").strip() or "(No subject)",
+        "subject": _header(message, "Subject").strip() or "(No subject)",
         "from_name": from_name,
         "from_email": from_email,
         "to": [{"name": address.display_name, "email": address.addr_spec} for address in _addresses(message, "To")],
@@ -126,11 +141,11 @@ def _detail(uid: str, message) -> dict[str, Any]:
         "timestamp": timestamp_of(_message_date(message)),
         "html": html,
         "text": text or (BeautifulSoup(html, "html.parser").get_text("\n").strip() if html else ""),
-        "message_id": str(message.get("Message-ID", "") or "").strip(),
-        "references": str(message.get("References", "") or "").strip(),
-        "reply_to": parseaddr(str(message.get("Reply-To", "")))[1].strip().lower(),
-        "return_path": parseaddr(str(message.get("Return-Path", "")))[1].strip().lower(),
-        "authentication_results": " ".join(str(value) for value in message.get_all("Authentication-Results", [])),
+        "message_id": _header(message, "Message-ID").strip(),
+        "references": _header(message, "References").strip(),
+        "reply_to": parseaddr(_header(message, "Reply-To"))[1].strip().lower(),
+        "return_path": parseaddr(_header(message, "Return-Path"))[1].strip().lower(),
+        "authentication_results": " ".join(_headers(message, "Authentication-Results")),
     }
 
 
@@ -147,7 +162,7 @@ def _addresses(message, header: str) -> list:
     try:
         value = message.get(header)
         return list(value.addresses) if value is not None else []
-    except (AttributeError, ValueError, IndexError):
+    except Exception:
         return []
 
 
@@ -155,6 +170,6 @@ def _message_date(message) -> datetime | None:
     try:
         value = message.get("Date")
         parsed = value.datetime if value is not None else None
-    except (AttributeError, ValueError, TypeError):
+    except Exception:
         return None
     return timezone.localtime(parsed) if parsed and timezone.is_aware(parsed) else parsed
