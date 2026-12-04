@@ -70,7 +70,14 @@ class CMSEmbedWidget(ProjectControlModel):
         default=list,
         blank=True,
         encoder=DjangoJSONEncoder,
-        help_text="List of CMSBlock.sort_order values to include, in declared order.",
+        help_text="Pre-id reference: CMSBlock.sort_order values, used only while block_ids is empty.",
+    )
+    block_ids = models.JSONField(
+        default=list,
+        db_default=[],
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text="CMSBlock ids to include, in declared order. They survive page saves that reorder blocks.",
     )
 
     class Meta:
@@ -107,6 +114,7 @@ class CMSEmbedWidget(ProjectControlModel):
             self._clean_schedule()
             self._clean_hidden_sections()
             self.block_sort_orders = []
+            self.block_ids = []
             return
 
         self._clean_blocks()
@@ -145,19 +153,6 @@ class CMSEmbedWidget(ProjectControlModel):
         if not self.page_id:
             raise ValidationError({"page": "A source page is required for blocks widgets."})
 
-        refs = self.block_sort_orders or []
-        if not isinstance(refs, list):
-            raise ValidationError({"block_sort_orders": "Must be a list of integers."})
+        from .....services.embed.widget_refs import clean_widget_block_refs
 
-        valid = set(self.page.blocks.values_list("sort_order", flat=True))
-        cleaned: list[int] = []
-        for ref in refs:
-            try:
-                i = int(ref)
-            except (TypeError, ValueError):
-                continue
-            if i in valid and i not in cleaned:
-                cleaned.append(i)
-        if not cleaned:
-            raise ValidationError({"block_sort_orders": "Must reference at least one existing block on the page."})
-        self.block_sort_orders = sorted(cleaned)
+        clean_widget_block_refs(self)

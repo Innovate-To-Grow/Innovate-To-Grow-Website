@@ -381,7 +381,7 @@ consults confirmed Graph failures, signed SES permanent bounces and complaints a
   | Review the rejected message size, content or attachment | An SES transient event with a content, attachment or message-size rejection. |
   | Our sending side: relay denied … | A relay refusal and none of the above. |
   | Our sending side: spam or reputation rejection … | A spam or reputation rejection and none of the above. |
-  | Repeated temporary failures: check the receiving service, then retry this address | At least `address_soft_bounce_repeats` review-counted failures (Graph temporary or full-mailbox reports, plus SES events classified as temporary receiving failures) over at least `address_soft_bounce_days` days. This row-level review suggestion does not itself confer retry eligibility: the chosen campaign must separately have allowlisted exact evidence. |
+  | Repeated temporary failures: check the receiving service, then retry this address | At least `address_soft_bounce_repeats` review-counted failures (Graph temporary or full-mailbox reports, plus SES events classified as temporary receiving failures) over at least `address_soft_bounce_days` days, measured from the first to the last of those failures only (reports of other kinds do not stretch it). The Graph part of that span is stored on the row (`first_temporary_failure_at` / `last_temporary_failure_at`, widened as reports are counted); the SES part is recomputed from each campaign's latest SES event on every SES recount, so an SES event that a later bounce re-classifies as non-temporary leaves the span. Rows counted before `mail.0035` use their old Graph span (`graph_first_at`–`graph_last_at`) and SES span (`ses_first_at`–`ses_last_at`) for the sources that counted temporary failures; the next temporary Graph report starts the stored span from that old Graph span, so it never shrinks below the earlier failures. This row-level review suggestion does not itself confer retry eligibility: the chosen campaign must separately have allowlisted exact evidence. |
   | Their server's policy refused the message, not the address: no action | A policy rejection and none of the above. |
 
   A temporary failure (a connection timeout, a DNS failure, an expired delivery, a full mailbox) never suggests
@@ -633,6 +633,16 @@ form saves every column and would overwrite a running scan's lease.
    An image from before `mail.0030` can still copy a contact hint without filling the newer source/expiry columns.
    Do not treat that image as enforcing the 90-day hint policy. Returning to the current image clears those untracked
    hints on the next address-counting maintenance run; reversing `mail.0030` clears them before removing its columns.
+12. `mail.0035_temporary_span_and_log_names` adds the nullable Graph temporary-failure span on `BouncedAddress`
+   and the audience's names on email and SMS recipient logs (`db_default` empty). Safe during the rollout: the
+   previous release neither reads nor writes the new columns. No backfill and no **Rebuild counts** step: a row
+   counted before it falls back to its old per-source spans (see the "Repeated temporary failures" row above), and
+   the first new temporary Graph report seeds the stored span from the old Graph span. **Rebuild counts…** would
+   recompute the dates exactly but also drops the counts of purged reports, so it is not recommended for this.
+   An image rollback (or the previous release counting during the rollout) counts Graph reports without widening
+   the stored span, and its **Rebuild counts…** leaves stale dates; the SES part is unaffected (recomputed on the
+   next SES recount). If staff rely on the suggestion for such rows, press **Rebuild counts…** once on the new
+   release, accepting that it cannot rebuild the counts of purged reports.
 
 Access: every page, the Amazon SES tab and its JSON included, requires an Admin; the controls are POST with CSRF.
 The telemetry tables and the four

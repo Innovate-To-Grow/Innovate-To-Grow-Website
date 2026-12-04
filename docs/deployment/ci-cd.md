@@ -12,7 +12,7 @@ not depend on the Ubuntu release. The repository has no self-hosted runners
 |------|---------|---------|
 | `.github/workflows/ci.yml` | Full lint, test, build, and security pipeline; reports the required `CI Result` check | Every pull request, merge-queue groups, and pushes to `main` that touch a CI path |
 | `.github/workflows/lint.yml` | Python style, Bandit, and code-structure checks | Reusable workflow, called by `ci.yml` |
-| `.github/workflows/codeql.yml` | CodeQL for Python and JavaScript/TypeScript | Push to `main`, weekly |
+| `.github/workflows/codeql.yml` | CodeQL for Python and JavaScript/TypeScript | Pull requests to `main`, push to `main`, weekly |
 | `.github/workflows/dependency-audit.yml` | `npm audit` and `pip-audit` against the live advisory databases | Weekly, manual |
 | `.github/workflows/deploy-production.yml` | Unified production approval and deployment orchestration | CI success on `main`, or manual on `main`; see [Pausing and resuming deployments](#pausing-and-resuming-deployments) |
 | `.github/workflows/deploy-backend.yml` | Backend deployment to ECS | Reusable workflow call |
@@ -42,10 +42,10 @@ not depend on the Ubuntu release. The repository has no self-hosted runners
 | Area | Checks |
 |------|--------|
 | Preflight | actionlint, YAML/TOML/JSON validity, tool-version pins (`scripts/ci/tool_versions/`), CI script unit tests (`scripts/ci/tests/`), legacy viewer infrastructure, Dependabot labels |
-| Python style (`lint.yml`) | Ruff lint and format (pinned in `src/requirements/local.txt`), code structure (`scripts/ci/python_quality/`), app import boundaries (`scripts/ci/python_dependencies/`), Bandit with `.bandit-baseline.json` |
-| Backend | Migration drift and apply checks on PostgreSQL 16; production settings import and `manage.py check --deploy`; Django tests per app on PostgreSQL with `config.settings.environments.unit` and the per-app floors in `scripts/ci/coverage/backend_coverage_floors.json`; `apps.cli_admin` plus `safe_orm` at 100% coverage; Docker build with hadolint, a runtime smoke test, and Trivy (fixable CRITICAL/HIGH) |
-| CLI | `cli/` pytest with 99% line and 98% branch coverage floors |
-| Frontend | ESLint and `check:structure`, TypeScript, Vitest with the coverage thresholds in `pages/vitest.config.ts`, production build, bundle size, built CSS/HTML checks, the required Chromium smoke test, SBOM and license allowlist |
+| Python style (`lint.yml`) | Ruff lint and format of `src/`, `cli/`, `archive/page/` and `scripts/` (pinned in `src/requirements/local.txt`), code structure (`scripts/ci/python_quality/`), app import boundaries (`scripts/ci/python_dependencies/`), Bandit with `.bandit-baseline.json` |
+| Backend | Migration drift and apply checks on PostgreSQL 16; production settings import and `manage.py check --deploy`; Django tests per app on PostgreSQL with `config.settings.environments.unit` and the per-app line **and** branch floors in `scripts/ci/coverage/backend_coverage_floors.json` (each set about one point under the measured value, so a drop fails; raise them when coverage rises); `apps.cli_admin` plus `safe_orm` at 100% coverage; Docker build with hadolint, a runtime smoke test, and Trivy (fixable CRITICAL/HIGH) |
+| CLI | `cli/` pytest with 100% line and 99% branch coverage floors |
+| Frontend | ESLint and `check:structure`, TypeScript (app and Vite config via `npm run build`; the Playwright specs, their API mocks and `playwright.config.ts` via `tsconfig.e2e.json`), Vitest with the coverage thresholds in `pages/vitest.config.ts`, production build, bundle size, built CSS/HTML checks, the required Chromium smoke test, SBOM and license allowlist |
 | End-to-end | All 10 Playwright projects, see below |
 | Security | gitleaks on the commit range, Semgrep, `npm audit`, `pip-audit` |
 | Archive | `archive/page` pytest; Docker build with hadolint, a runtime smoke test (`/healthz` and an event page), and Trivy with the archive deploy's settings (fixable CRITICAL/HIGH) |
@@ -77,7 +77,14 @@ finding starts.
 - Retries a failed test up to twice within its leg (`retries` in
   `pages/playwright.config.ts`, CI only). A pass on retry is reported as flaky
   in the merged report and does not fail the leg; a test that fails all three
-  attempts does. The required Chromium smoke runs with `--retries=0` on purpose.
+  attempts does. `E2E Report` lists every test that passed only on retry as a
+  warning annotation and in a "Flaky" summary column, so retries cannot hide a
+  flaky test. The required Chromium smoke runs with `--retries=0` on purpose.
+- `forbidOnly` is on in CI: a committed `test.only` fails the leg instead of
+  silently running one spec (Vitest already refuses `.only` when `CI` is set)
+- Specs build their API mocks from typed factories in `pages/e2e/helpers/`
+  (for example `scheduleSection`/`scheduleTrack`/`scheduleSlot`), and the spec
+  type-check fails when a mock drifts from the API types in `pages/src`
 - `E2E Report` (the merged HTML/JUnit report) stays `continue-on-error`: a flaky
   artifact download must not be able to block a merge
 - The backend runs the test settings with `REQUEST_RATE_LIMITS_ENABLED: "false"`
@@ -104,7 +111,7 @@ its `merge_group` run.
 **A pull request runs the same job set as the push to main that follows it.**
 `scripts/ci/workflow/plan_changed_areas.py` returns the full suite for any pull request
 or merge group touching a path listed in `on.push.paths`, and the Django and
-E2E matrices are static: all eight app suites and all 10 Playwright projects on
+E2E matrices are static: all nine app suites and all 10 Playwright projects on
 every event. `MatrixParityTests` in `scripts/ci/tests/workflow/test_ci_workflow_invariants.py`
 keeps those lists equal to `src/apps/*`, `scripts/ci/coverage/backend_coverage_floors.json`,
 and `pages/playwright.config.ts`. A green pull request check therefore implies a

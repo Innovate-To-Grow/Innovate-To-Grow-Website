@@ -12,6 +12,7 @@ from apps.authn.services import (
     PhoneVerificationThrottled,
     consume_verification_token,
     resolve_login_identifier,
+    revoke_member_sessions,
     verify_email_code_and_mint_token,
     verify_sms_password_code_and_mint,
 )
@@ -113,4 +114,5 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         member = challenge.member
         member.set_password(new_password)
         member.save(update_fields=["password"])
+        revoke_member_sessions(member)
         return {"message": "Password reset successfully."}

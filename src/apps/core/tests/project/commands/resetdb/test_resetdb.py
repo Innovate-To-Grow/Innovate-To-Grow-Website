@@ -54,7 +54,7 @@ class ResetDBCommandTest(TestCase):
             patch("apps.core.management.commands.resetdb.reset_sqlite"),
             patch("apps.core.management.commands.resetdb.create_default_admin"),
             patch("apps.core.management.commands.resetdb.seed_archive_data"),
-            patch("apps.core.management.commands.resetdb.call_command"),
+            patch("apps.core.management.commands.resetdb.call_command") as inner_call,
         ):
             out = StringIO()
             # This must not raise CommandError("Command restricted to DEBUG=True").
@@ -65,6 +65,8 @@ class ResetDBCommandTest(TestCase):
                 "--allow-production",
                 stdout=out,
             )
+        self.assertIn("RUNNING RESETDB IN PRODUCTION ENVIRONMENT", out.getvalue())
+        self.assertIn("migrate", [c.args[0] for c in inner_call.call_args_list])
 
     @override_settings(DEBUG=True)
     def test_postgresql_vendor_branch(self):

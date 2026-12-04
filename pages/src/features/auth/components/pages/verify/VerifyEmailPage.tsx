@@ -24,7 +24,7 @@ const verifyRedirect = (
 };
 
 export const VerifyEmailPage = () => {
-  const { isAuthenticated, requiresProfileCompletion } = useAuth();
+  const { isAuthenticated, isInitializing, requiresProfileCompletion } = useAuth();
   const [searchParams] = useSearchParams();
 
   const flowParam = searchParams.get('flow');
@@ -36,6 +36,8 @@ export const VerifyEmailPage = () => {
   if (!isVerifyFlow(flowParam) || !email) {
     return <Navigate to="/login" replace />;
   }
+  // The change-email step needs a verified session: wait for the check instead of bouncing to /login.
+  if (flowParam === 'change' && isInitializing) return null;
   const redirect = verifyRedirect(flowParam, isAuthenticated, requiresProfileCompletion, returnTo);
   if (redirect) {
     return <Navigate to={redirect} replace />;

@@ -2,7 +2,7 @@ import json
 
 from django.db.models import Count
 
-from .helpers import _truncate
+from .helpers import _truncate, datetime_range_filters
 
 
 def get_page_views(params):
@@ -11,10 +11,7 @@ def get_page_views(params):
     qs = PageView.objects.all()
     if params.get("path"):
         qs = qs.filter(path__icontains=params["path"])
-    if params.get("date_from"):
-        qs = qs.filter(timestamp__gte=params["date_from"])
-    if params.get("date_to"):
-        qs = qs.filter(timestamp__lte=params["date_to"])
+    qs = qs.filter(**datetime_range_filters("timestamp", params.get("date_from"), params.get("date_to")))
     if params.get("count_only"):
         return f"Page view count: {qs.count()}"
     from django.db.models.functions import TruncDate

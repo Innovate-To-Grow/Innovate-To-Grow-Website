@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
+from django.utils import timezone
 
 from ....services.members.admins import DEACTIVATE, admin_removal_refusal
 from .lockout import admins_in
@@ -45,11 +46,20 @@ def normalize_inline_uuid_none_values(request):
             post_data._mutable = original_mutable
 
 
+def _schedule_sheet_sync() -> None:
+    """``QuerySet.update`` sends no ``post_save``, so tell the member sheet sync about the bulk change itself."""
+    from ....models import Member
+    from ....signals import schedule_member_sync_on_change
+
+    schedule_member_sync_on_change(Member)
+
+
 def activate_members(admin_obj, request, queryset):
     with transaction.atomic():
         # Reactivating never brings back Admin: only an older release leaves an inactive account with it.
         queryset.filter(is_active=False, is_staff=True).update(is_staff=False, is_superuser=False)
-        updated = queryset.update(is_active=True, registration_pending=False)
+        updated = queryset.update(is_active=True, registration_pending=False, updated_at=timezone.now())
+        _schedule_sheet_sync()
     admin_obj.message_user(request, f"{updated} member(s) activated.")
 
 
@@ -63,7 +73,10 @@ def deactivate_members(admin_obj, request, queryset):
         # An explicit admin deactivation also ends any unfinished self-service signup, so the
         # email-code flow can't activate the account afterwards, and removes Admin access (as Member.save() does):
         # a deactivated account is never an Admin.
-        updated = queryset.update(is_active=False, registration_pending=False, is_staff=False, is_superuser=False)
+        updated = queryset.update(
+            is_active=False, registration_pending=False, is_staff=False, is_superuser=False, updated_at=timezone.now()
+        )
+        _schedule_sheet_sync()
     admin_obj.message_user(request, f"{updated} member(s) deactivated.")
 
 

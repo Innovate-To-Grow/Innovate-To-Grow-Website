@@ -97,7 +97,7 @@ describe('SchedulePage', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', {name: 'Demo Day', level: 1})).toBeInTheDocument();
-    expect(screen.getByText('May 7, 2026 · Conference Center')).toBeInTheDocument();
+    expect(screen.getByText('Thursday, May 7, 2026 · Conference Center')).toBeInTheDocument();
     expect(container.querySelector('.schedule-page-text')).toHaveTextContent('Presentation schedule');
     unmount();
 

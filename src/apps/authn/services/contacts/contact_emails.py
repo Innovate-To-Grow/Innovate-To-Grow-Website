@@ -77,6 +77,15 @@ def _send_email_owner_notification(notification: dict) -> None:
 def create_contact_email(*, member, email_address: str, email_type: str = "secondary", subscribe: bool = True):
     normalized = normalize_email(email_address)
 
+    own = ContactEmail.objects.filter(member=member, email_address__iexact=normalized).first()
+    if own is not None:
+        # Re-adding an address the member already holds is not an attempt on someone else's: no security notice.
+        # An unverified one (a failed send, a lost code) gets a fresh code instead.
+        if own.verified:
+            raise AuthChallengeInvalid("This email address is already on your account.")
+        issue_email_challenge(member=member, purpose=PURPOSE, target_email=own.email_address)
+        return own
+
     if registration_email_conflicts(normalized):
         _notify_email_owner_in_background(normalized)
         raise AuthChallengeInvalid("This email address is already in use.")
@@ -106,6 +115,7 @@ def create_contact_email(*, member, email_address: str, email_type: str = "secon
                 email_type=effective_type,
                 subscribe=subscribe,
                 verified=False,
+                self_added=True,
             )
     except IntegrityError:
         _notify_email_owner_in_background(normalized)

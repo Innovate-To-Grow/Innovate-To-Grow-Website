@@ -105,16 +105,22 @@
     content.innerHTML = LOADING_HTML;
     pane.classList.add('is-loading');
 
+    // Responses can arrive out of order: only the latest request may write into the pane.
+    var token = (content._i2gLoadToken = (content._i2gLoadToken || 0) + 1);
+    var isCurrent = function () { return content._i2gLoadToken === token; };
+
     return ns.getFragment(url)
       .then(function (html) {
+        if (!isCurrent()) return;
         content.innerHTML = html;
         ns.initPreviewIframe(content);
       })
       .catch(function () {
+        if (!isCurrent()) return;
         content.replaceChildren(ns.errorBox('Could not load the message. Check your connection and try again.'));
       })
       .finally(function () {
-        pane.classList.remove('is-loading');
+        if (isCurrent()) pane.classList.remove('is-loading');
       });
   };
 

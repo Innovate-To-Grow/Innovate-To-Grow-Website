@@ -107,7 +107,8 @@ class SendTicketEmailTest(_SendTicketEmailCase):
     def test_sends_to_secondary_email(self, mock_load_config, mock_deliver):
         mock_load_config.return_value = _mock_config(ses_configured=True)
         self.registration.attendee_secondary_email = "secondary@example.com"
-        self.registration.save(update_fields=["attendee_secondary_email"])
+        self.registration.secondary_email_verified = True  # An unverified one gets a separate copy without the link.
+        self.registration.save(update_fields=["attendee_secondary_email", "secondary_email_verified"])
 
         send_ticket_email(self.registration)
 

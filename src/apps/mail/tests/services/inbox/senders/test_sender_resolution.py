@@ -76,5 +76,6 @@ class DeliveryConfigTests(TestCase):
                 "from_name": "I2G",
                 "is_active": True,
                 "gmail_account_id": 7,
+                "isolate_send_as": True,
             },
         )

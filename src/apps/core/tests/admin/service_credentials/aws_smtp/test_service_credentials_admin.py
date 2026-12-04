@@ -78,7 +78,7 @@ class AWSCredentialConfigAdminTests(TestCase):
         )
 
     def _request(self):
-        request = RequestFactory().get("/")
+        request = RequestFactory().post("/")
         request.user = self.admin_user
         request.session = self.client.session
         request._messages = FallbackStorage(request)

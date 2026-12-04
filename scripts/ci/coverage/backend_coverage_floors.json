@@ -1,13 +1,13 @@
 {
   "apps": {
-    "authn": {"line": 96, "branch": 40},
-    "core": {"line": 94, "branch": 40},
-    "system_intelligence": {"line": 94, "branch": 40},
-    "cms": {"line": 95, "branch": 40},
-    "event": {"line": 96, "branch": 40},
-    "projects": {"line": 94, "branch": 40},
-    "mail": {"line": 95, "branch": 40},
-    "helpdesk": {"line": 95, "branch": 40},
-    "cli_admin": {"line": 99, "branch": 40}
+    "authn": {"line": 98, "branch": 95},
+    "core": {"line": 97, "branch": 95},
+    "system_intelligence": {"line": 98, "branch": 95},
+    "cms": {"line": 96, "branch": 94},
+    "event": {"line": 98, "branch": 94},
+    "projects": {"line": 98, "branch": 97},
+    "mail": {"line": 97, "branch": 95},
+    "helpdesk": {"line": 98, "branch": 97},
+    "cli_admin": {"line": 99, "branch": 99}
   }
 }

@@ -60,7 +60,7 @@
         const btn = document.getElementById('confirm-send-btn');
         const expected = JSON.parse(document.getElementById('campaign-name-data').textContent);
         input.addEventListener('input', function() {
-            btn.disabled = input.value.trim() !== expected;
+            btn.disabled = input.value.split(/\s+/).join(' ').trim() !== expected.split(/\s+/).join(' ').trim();
         });
     })();
     </script>

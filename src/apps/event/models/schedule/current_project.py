@@ -6,6 +6,20 @@ from apps.core.models import ActiveModel, ProjectControlModel
 
 class CurrentProjectSchedule(ActiveModel, ProjectControlModel):
     name = models.CharField(max_length=255, blank=True, default="", verbose_name="Event Name")
+    date = models.DateField(
+        null=True, blank=True, verbose_name="Event Date", help_text="Shown under the schedule title."
+    )
+    location = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="Event Location",
+        help_text="Shown under the schedule title, after the date.",
+    )
+    description = models.TextField(
+        blank=True, default="", db_default="", help_text="Shown as the lead paragraph of the schedule page."
+    )
     sheet_id = models.CharField(
         max_length=255,
         blank=True,

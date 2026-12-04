@@ -11,6 +11,7 @@ from apps.core.models import GmailAccessAccount
 from apps.mail.models import EmailCampaign
 
 from . import services as campaign_api
+from .lookup import get_campaign_or_404
 
 
 class CampaignGmailMixin:
@@ -23,7 +24,7 @@ class CampaignGmailMixin:
         # of the campaign body.
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to import Gmail HTML into this campaign.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         change_url = reverse("admin:mail_emailcampaign_change", args=[object_id])
         if obj.status != "draft":
             messages.warning(request, "Only draft campaigns can import Gmail HTML.")
@@ -61,7 +62,7 @@ class CampaignGmailMixin:
         # require change access.
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to import Gmail HTML into this campaign.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         change_url = reverse("admin:mail_emailcampaign_change", args=[object_id])
         selection_url = reverse("admin:mail_emailcampaign_import_gmail_html", args=[object_id])
 

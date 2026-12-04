@@ -4,6 +4,10 @@ from django.contrib.auth import get_user_model
 
 from apps.authn.models.security import EmailAuthChallenge
 from apps.authn.services import AuthChallengeInvalid
+from apps.authn.services.email.challenges.registration_password import (
+    forget_registration_secrets,
+    password_for_activation,
+)
 
 from ...shared.responses import build_auth_success_payload
 
@@ -46,7 +50,7 @@ def _complete_login(challenge):
     return build_auth_success_payload(member, "Login successful.")
 
 
-def _complete_registration(challenge):
+def _complete_registration(challenge, registration_token=None):
     member = _lock_challenge_member(challenge)
     if not member.is_active:
         if not member.registration_pending:
@@ -55,7 +59,11 @@ def _complete_registration(challenge):
             raise AuthChallengeInvalid("Verification code is invalid or has expired.")
         member.is_active = True
         member.registration_pending = False
-        member.save(update_fields=["is_active", "registration_pending", "updated_at"])
+        # Only the caller that chose a password at /register/ (holding its token) gets it; any other activation,
+        # including of pending rows created before passwords moved onto the challenge, starts with none.
+        member.password = password_for_activation(challenge, registration_token)
+        member.save(update_fields=["is_active", "registration_pending", "password", "updated_at"])
+        forget_registration_secrets(member)
         _link_email_subscriber(member)
     _mark_contact_email_verified(member, challenge.target_email)
     return build_auth_success_payload(member, "Email verified. Registration successful.")

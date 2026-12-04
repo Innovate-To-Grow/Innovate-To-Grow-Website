@@ -51,12 +51,14 @@ class AdminInvitationAdminTests(_AdminTestBase):
     def test_status_badge_pending(self):
         inv = self._make_invitation()
         html = self.model_admin.status_badge(inv)
-        self.assertIn("span", html)
+        self.assertIn("background:#f59e0b;", html)
+        self.assertIn(">Pending</span>", html)
 
     def test_status_badge_expired_pending(self):
         inv = self._make_invitation(expires_delta_days=-1)
         html = self.model_admin.status_badge(inv)
-        self.assertIn("span", html)
+        self.assertIn("background:#6b7280;", html)
+        self.assertIn(">Expired</span>", html)
 
     @patch("apps.authn.services.email.send_admin_invitation_email")
     def test_save_model_new_sends_invitation(self, mock_send):

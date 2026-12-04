@@ -27,12 +27,12 @@ def _estimate_text_tokens(text: str) -> int:
     return math.ceil(ascii_chars / 4) + non_ascii_bytes
 
 
+def _estimate_messages_tokens(messages: list[dict]) -> int:
+    return sum(_estimate_text_tokens(turn["content"]) + _ENVELOPE_TOKENS_PER_MESSAGE for turn in messages)
+
+
 def _estimate_input_tokens(system_text: str, messages: list[dict]) -> int:
-    return (
-        _estimate_text_tokens(system_text)
-        + _SYSTEM_ENVELOPE_TOKENS
-        + sum(_estimate_text_tokens(turn["content"]) + _ENVELOPE_TOKENS_PER_MESSAGE for turn in messages)
-    )
+    return _estimate_text_tokens(system_text) + _SYSTEM_ENVELOPE_TOKENS + _estimate_messages_tokens(messages)
 
 
 def estimate_prompt_input_tokens(*, system_text: str, prompt: str) -> int:
@@ -64,3 +64,22 @@ def estimate_public_input_tokens(*, message, history, config, context: str) -> i
     """Conservatively estimate the exact tool-free input assembled below."""
     messages = _trimmed_messages(history, message)
     return _estimate_input_tokens(_system_text(config, context), messages)
+
+
+def fit_public_input(*, message, history, config, context: str) -> tuple[list, int]:
+    """The newest part of *history* whose estimated input fits the limit, and the estimate for it.
+
+    History is context the server may shorten, as the character and turn limits do: the oldest turns are dropped
+    until the conservative estimate fits ``public_assistant_max_estimated_input_tokens`` (``0`` = no limit). Text
+    outside ASCII is charged a token per UTF-8 byte, so a CJK history within the character limits can be several
+    times over it. When the new message and the context alone do not fit, the estimate returned is still over the
+    limit and the caller refuses the request.
+    """
+    limit = config.public_assistant_max_estimated_input_tokens
+    system_tokens = _estimate_text_tokens(_system_text(config, context)) + _SYSTEM_ENVELOPE_TOKENS
+    kept = list(history or [])
+    while True:
+        estimate = system_tokens + _estimate_messages_tokens(_trimmed_messages(kept, message))
+        if limit <= 0 or estimate <= limit or not kept:
+            return kept, estimate
+        kept = kept[1:]

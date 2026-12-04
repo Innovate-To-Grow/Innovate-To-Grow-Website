@@ -45,6 +45,9 @@ def serialize_action_request(action: SystemIntelligenceActionRequest) -> dict[st
         "reviewed_at": action.reviewed_at.isoformat() if action.reviewed_at else "",
         "applied_at": action.applied_at.isoformat() if action.applied_at else "",
         "failure_notice": _FAILURE_NOTICE_BY_STATUS.get(action.status, ""),
+        # What applying changes beyond the diff, e.g. an embed widget losing a removed block (predicted while
+        # pending, as it happened once applied).
+        "warnings": [str(w) for w in payload.get("apply_warnings") or [] if w],
     }
 
 

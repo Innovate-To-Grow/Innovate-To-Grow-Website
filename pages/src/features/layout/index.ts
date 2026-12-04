@@ -8,7 +8,7 @@ export { Container as Layout } from './components/Container/Container';
 
 // Layout context provider and hooks
 export { LayoutProvider } from './components/LayoutProvider/LayoutProvider';
-export { useLayout, useMenu, useFooter } from './components/LayoutProvider/context';
+export { useLayout, useMenu, useFooter, useHeaderLinks } from './components/LayoutProvider/context';
 
 export * from './api';
 export {resolveSection, type SectionMatch} from './components/MainMenu/parts/sections';

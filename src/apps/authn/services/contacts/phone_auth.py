@@ -50,7 +50,9 @@ class PhoneNotVerified(Exception):
 
 def _withholds_sign_in_code(national: str) -> bool:
     """Whether ``national`` is saved on a member without being verified: such a number may not sign anyone in."""
-    return ContactPhone.objects.filter(phone_number=national, member__isnull=False, verified=False).exists()
+    return ContactPhone.objects.filter(
+        phone_number=national, member__isnull=False, verified=False, self_added=False
+    ).exists()
 
 
 def request_phone_auth(phone_number: str, region: str = "1-US") -> dict:
@@ -125,6 +127,12 @@ def resolve_or_create_member_by_phone(phone_number: str, region: str = "1-US"):
             .filter(phone_number=national)
             .first()
         )
+        if existing is not None and existing.member is not None and not existing.verified and existing.self_added:
+            # A member typed this number in and never verified it; the code just checked proves the caller holds it,
+            # which that member never did. Their unproven claim is dropped and the caller signs up with it.
+            existing.delete()
+            existing = None
+
         if existing is not None and existing.member is not None:
             return _login_existing(existing), "login"
 

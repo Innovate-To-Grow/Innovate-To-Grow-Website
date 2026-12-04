@@ -14,7 +14,7 @@ from apps.system_intelligence.services.public_assistant import (
     actor_token_limit,
     answer_public_question,
     build_public_context,
-    estimate_public_input_tokens,
+    fit_public_input,
     reconcile_budget,
     release_budget,
     reported_total_tokens,
@@ -63,7 +63,11 @@ class _ChatTurn:
 
 
 def _prepare_chat_input(turn: _ChatTurn):
-    """The public context and the estimated input size; or a refusal ``Response``."""
+    """The public context and the estimated input size; or a refusal ``Response``.
+
+    The oldest history turns that do not fit the estimated-input limit are dropped from ``turn.history``; the request
+    is refused only when the new message and the context alone are over it.
+    """
     config = turn.config
     try:
         context = build_public_context(char_cap=config.public_assistant_max_context_chars)
@@ -73,7 +77,7 @@ def _prepare_chat_input(turn: _ChatTurn):
             {"detail": _BUDGET_UNAVAILABLE_MESSAGE, "code": "budget_unavailable"},
             status.HTTP_503_SERVICE_UNAVAILABLE,
         )
-    estimated_input = estimate_public_input_tokens(
+    history, estimated_input = fit_public_input(
         message=turn.message,
         history=turn.history,
         config=config,
@@ -85,6 +89,7 @@ def _prepare_chat_input(turn: _ChatTurn):
             {"detail": "The request is too large for the public assistant.", "code": "input_too_large"},
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
         )
+    turn.history = history
     return context, estimated_input
 
 

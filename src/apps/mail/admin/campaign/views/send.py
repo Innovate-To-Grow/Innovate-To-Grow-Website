@@ -20,12 +20,13 @@ from apps.mail.services.campaign.content.retry_delivery import delivery_config_f
 from apps.mail.services.campaign.delivery.pacing import delivery_pacing_notice
 
 from . import services as campaign_api
+from .lookup import confirmation_matches, get_campaign_or_404
 
 
 class CampaignSendMixin:
     @action(description="Send Campaign", url_path="send-campaign", icon="send")
     def send_campaign_action(self, request, object_id):
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         if obj.status != "draft":
             messages.warning(request, "This campaign has already been sent.")
             return HttpResponseRedirect(reverse("admin:mail_emailcampaign_change", args=[object_id]))
@@ -37,7 +38,7 @@ class CampaignSendMixin:
         # (kicks off the background send).
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to send this campaign.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         change_url = reverse("admin:mail_emailcampaign_change", args=[object_id])
 
         if obj.status != "draft":
@@ -59,7 +60,7 @@ class CampaignSendMixin:
 
             if getattr(django_settings, "ADMIN_REQUIRE_CONFIRMATION", True):
                 confirmation_text = request.POST.get("confirmation_text", "").strip()
-                if confirmation_text != obj.name:
+                if not confirmation_matches(confirmation_text, obj.name):
                     messages.error(request, "Confirmation text does not match campaign name. Please try again.")
                     return HttpResponseRedirect(reverse("admin:mail_emailcampaign_send_confirm", args=[object_id]))
 

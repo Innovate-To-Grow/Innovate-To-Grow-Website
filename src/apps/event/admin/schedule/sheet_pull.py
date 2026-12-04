@@ -2,9 +2,12 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect
 from django.urls import path, reverse
 from unfold.decorators import action
+
+from apps.core.admin.mixins.post_only import post_only_action
 
 from ...models import CurrentProjectSchedule
 from ...services import ScheduleSyncError, sync_schedule
@@ -21,6 +24,11 @@ class ScheduleSheetPullMixin:
         icon="sync",
         permissions=["change"],
     )
+    @post_only_action(
+        title="Sync from Google Sheets",
+        message="Pull this schedule from its Google Sheet now? Its tracks and projects are replaced by the sheet's.",
+        button="Sync",
+    )
     def sync_from_google_sheets(self, request, object_id):
         """Changelist row action: sync this row and return to the list."""
         changelist_url = reverse("admin:event_currentprojectschedule_changelist")
@@ -32,6 +40,11 @@ class ScheduleSheetPullMixin:
         url_path="sync-from-google-sheets-detail",
         icon="sync",
         permissions=["change"],
+    )
+    @post_only_action(
+        title="Sync from Google Sheets",
+        message="Pull this schedule from its Google Sheet now? Its tracks and projects are replaced by the sheet's.",
+        button="Sync",
     )
     def sync_from_google_sheets_detail(self, request, object_id):
         """Change-form action: sync this row and stay on its change form."""
@@ -75,6 +88,9 @@ class ScheduleSheetPullMixin:
         # Custom URL: re-check the ModelAdmin's permission hook before a schedule sync.
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to sync the schedule.")
+        if request.method != "POST":
+            # The sync rebuilds the schedule: a GET (link, prefetch, cross-site navigation) must not run it.
+            return HttpResponseNotAllowed(["POST"])
         changelist_url = reverse("admin:event_currentprojectschedule_changelist")
         config = self._overview_schedule()
         if not config:

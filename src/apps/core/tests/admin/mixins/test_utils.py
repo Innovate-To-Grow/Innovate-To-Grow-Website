@@ -145,3 +145,16 @@ class FormatDurationTest(TestCase):
 
     def test_zero(self):
         self.assertEqual(format_duration(0), "0s")
+
+    def test_zero_parts_are_left_out(self):
+        cases = {
+            3600: "1h",
+            3600 + 59: "1h",
+            86400: "1d",
+            86400 + 60: "1d 1m",
+            2 * 86400 + 3600: "2d 1h",
+            90.9: "1m 30s",
+        }
+        for seconds, text in cases.items():
+            with self.subTest(seconds=seconds):
+                self.assertEqual(format_duration(seconds), text)

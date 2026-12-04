@@ -1,4 +1,4 @@
-import {useCallback, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState, type KeyboardEvent} from 'react';
 
 import type {AssistantConfig} from '@/features/assistant/api';
 
@@ -26,8 +26,33 @@ const AssistantPanel = ({config, chat, onClose}: AssistantPanelProps) => {
   const {state, disabled, send, handleRetry, handleNewConversation} = chat;
   const unavailableMessage = !config.enabled ? config.unavailable_message : state.unavailable;
   const showStarters = state.messages.length === 0 && config.starter_questions.length > 0;
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Move focus into the dialog when it opens: the message box, or the panel itself
+  // when the input is disabled.
+  useEffect(() => {
+    const panel = panelRef.current;
+    const textarea = panel?.querySelector<HTMLTextAreaElement>('textarea:not(:disabled)');
+    (textarea ?? panel)?.focus();
+  }, []);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      onClose();
+    }
+  };
+
   return (
-    <div className="itg-assistant__panel" role="dialog" aria-label="Chat assistant" aria-modal="false">
+    <div
+      className="itg-assistant__panel"
+      role="dialog"
+      aria-label="Chat assistant"
+      aria-modal="false"
+      tabIndex={-1}
+      ref={panelRef}
+      onKeyDown={handleKeyDown}
+    >
       <div className="itg-assistant__header">
         <h2 className="itg-assistant__title">Ask Innovate to Grow</h2>
         <div className="itg-assistant__header-actions">
@@ -91,6 +116,7 @@ export function AssistantWidget() {
   const chat = useAssistantChat(config.enabled);
   const rootRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
   const tucked = useLauncherYield(dockRef, rootRef, !open);
 
   const handleOpen = useCallback(() => {
@@ -98,15 +124,21 @@ export function AssistantWidget() {
     setOpen((prev) => !prev);
   }, []);
 
+  const handleClose = useCallback(() => {
+    setOpen(false);
+    launcherRef.current?.focus();
+  }, []);
+
   return (
     <div className="itg-assistant" ref={rootRef}>
-      {open && <AssistantPanel config={config} chat={chat} onClose={() => setOpen(false)} />}
+      {open && <AssistantPanel config={config} chat={chat} onClose={handleClose} />}
 
       {/* The dock keeps the launcher's spot (and is what useLauncherYield measures); the launcher
           tucks into the page gutter while a page control is under that spot. */}
       <div className="itg-assistant__dock" ref={dockRef}>
         <button
           type="button"
+          ref={launcherRef}
           className={`itg-assistant__launcher${tucked ? ' is-tucked' : ''}`}
           aria-label="Open chat assistant"
           aria-expanded={open}

@@ -47,6 +47,7 @@ describe('defaultLayoutContext', () => {
     expect(defaultLayoutContext).toEqual({
       state: 'loading',
       menus: [],
+      headerLinks: null,
       footer: null,
       error: null,
     });

@@ -5,6 +5,7 @@ import uuid
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin import helpers
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseBase, HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -80,29 +81,6 @@ class ConfirmActionMixin(ConfirmationBaseMixin):
         confirm_url = reverse(f"admin:{self.opts.app_label}_{self.opts.model_name}_confirm_action")
         return HttpResponseRedirect(confirm_url)
 
-    def _bound_action_form(self, request):
-        """The changelist's action form bound to the chosen action (as Django does it); None if none was chosen."""
-        try:
-            action_index = int(request.POST.get("index", 0))
-        except ValueError:
-            action_index = 0
-        data = request.POST.copy()
-        data.pop(helpers.ACTION_CHECKBOX_NAME, None)
-        data.pop("index", None)
-        try:
-            data.update({"action": data.getlist("action")[action_index]})
-        except IndexError:
-            return None
-        action_form = self.action_form(data, auto_id=None)
-        action_form.fields["action"].choices = self.get_action_choices(request)
-        return action_form
-
-    def _action_description(self, description) -> str:
-        try:
-            return str(description) % {"verbose_name_plural": self.opts.verbose_name_plural}
-        except (KeyError, TypeError, ValueError):
-            return str(description)
-
     def _action_skips_confirmation(self, action_name, request):
         exempt = set()
         for cls in type(self).__mro__:
@@ -175,6 +153,18 @@ class ConfirmActionMixin(ConfirmationBaseMixin):
             request.session.pop(self._session_action_key(), None)
             return HttpResponseRedirect(self._changelist_url())
 
+        # Claim the pending action before running it: the shared-cache add() lets exactly one of two concurrent
+        # submits through (the session alone cannot, both read it before either saves), and the session slot is
+        # dropped now so a later submit finds nothing.
+        session_key = self._session_action_key()
+        token = pending.get("token")
+        if token and not cache.add(f"{session_key}:claim:{token}", 1, timeout=300):
+            messages.warning(request, "This action was already submitted and is running or finished.")
+            return HttpResponseRedirect(self._changelist_url())
+        request.session.pop(session_key, None)
+        if hasattr(request.session, "save"):
+            request.session.save()
+
         func = actions[action_name][0]
         queryset_pks = pending.get("queryset_pks")
         if queryset_pks is None:
@@ -191,8 +181,6 @@ class ConfirmActionMixin(ConfirmationBaseMixin):
             response = func(self, request, queryset)
         finally:
             request.POST = original_post
-
-        request.session.pop(self._session_action_key(), None)
 
         if isinstance(response, HttpResponseBase):
             return response

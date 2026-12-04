@@ -1,10 +1,11 @@
 from django import forms
 
+from apps.cms.admin.cms.page_admin.editor.posted_blocks import PostedBlocksFormMixin
 from apps.cms.models import CMSPage
 from apps.cms.services.routing.route_redirects import page_route_conflicts
 
 
-class CMSPageAdminForm(forms.ModelForm):
+class CMSPageAdminForm(PostedBlocksFormMixin, forms.ModelForm):
     keep_previous_url_as_redirect = forms.BooleanField(
         required=False,
         label="Keep previous URL as a permanent redirect",

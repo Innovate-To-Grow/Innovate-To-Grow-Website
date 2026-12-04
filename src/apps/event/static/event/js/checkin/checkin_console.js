@@ -40,6 +40,7 @@
         recent: [],
         filter: "",
         suggestionActiveIndex: -1,
+        scanPending: false,
     };
 
     var root = document.querySelector("[data-checkin-console]");
@@ -167,7 +168,10 @@
     async function submitScan(value, source) {
         var barcode = String(value || "").trim();
         if (!barcode) return;
+        // A second click or tap while a scan is in flight would only come back as "Already checked in".
+        if (state.scanPending) return;
 
+        state.scanPending = true;
         elements.scanButton.disabled = true;
         try {
             var data = await requestJson(config.scanUrl, {
@@ -203,6 +207,7 @@
         } catch (error) {
             setResult("error", "Network error", [error.message]);
         } finally {
+            state.scanPending = false;
             elements.scanButton.disabled = false;
             if (source !== "camera") elements.input.focus();
         }

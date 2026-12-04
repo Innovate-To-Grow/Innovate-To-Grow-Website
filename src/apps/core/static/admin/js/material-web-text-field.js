@@ -117,18 +117,34 @@
         if (nativeField.step) materialField.step = nativeField.step;
         if (nativeField.rows) materialField.rows = nativeField.rows;
 
+        // The value both sides last agreed on. Scripts that set the native input directly, with no event
+        // (Django's date/time pickers, prepopulate.js slugs, the CMS embed autofill), make it differ; at submit
+        // that newer native value wins instead of being overwritten by the stale Material one.
+        var lastSynced = nativeField.value || "";
+
         function syncToNative() {
             nativeField.value = materialField.value || "";
+            lastSynced = nativeField.value;
             dispatchNativeEvent(nativeField, "input");
             dispatchNativeEvent(nativeField, "change");
+        }
+
+        function syncOnSubmit() {
+            if (nativeField.value !== lastSynced) {
+                materialField.value = nativeField.value || "";
+                lastSynced = nativeField.value;
+                return;
+            }
+            syncToNative();
         }
 
         materialField.addEventListener("input", syncToNative);
         materialField.addEventListener("change", syncToNative);
         nativeField.addEventListener("change", function () {
             materialField.value = nativeField.value || "";
+            lastSynced = nativeField.value;
         });
-        syncFormSubmit(nativeField, syncToNative);
+        syncFormSubmit(nativeField, syncOnSubmit);
         hideNativeField(nativeField);
         wrapper.classList.add("i2g-md-field--enhanced");
     }
@@ -177,7 +193,7 @@
         nativeField.addEventListener("change", function () {
             materialField.value = nativeField.value || "";
         });
-        syncFormSubmit(nativeField, syncToNative);
+        syncFormSubmit(nativeField, syncOnSubmit);
         hideNativeField(nativeField);
         wrapper.classList.add("i2g-md-field--enhanced");
     }

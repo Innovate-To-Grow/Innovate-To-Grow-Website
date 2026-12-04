@@ -4,10 +4,10 @@ MAX_PUBLIC_ASSISTANT_HISTORY_ITEMS = 100
 
 
 class PublicAssistantHistoryItemSerializer(serializers.Serializer):
-    """A single prior conversation turn."""
+    """A single prior conversation turn. A blank one (an empty reply the client kept) is dropped, not rejected."""
 
     role = serializers.ChoiceField(choices=["user", "assistant"])
-    content = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    content = serializers.CharField(allow_blank=True, trim_whitespace=True)
 
 
 class PublicAssistantChatSerializer(serializers.Serializer):
@@ -59,10 +59,14 @@ class PublicAssistantChatSerializer(serializers.Serializer):
         return value
 
     def validate_history(self, value: list[dict]) -> list[dict]:
+        value = [item for item in value if item["content"]]
         item_cap = self._max_message_chars
         if item_cap is not None and item_cap > 0:
+            # Only the visitor's own turns were held to the message cap when they were sent. The assistant's replies
+            # are bounded by the response token limit instead and come back verbatim, so like any turn they are
+            # bounded by the total below, which drops the oldest turns that do not fit.
             for item in value:
-                if len(item["content"]) > item_cap:
+                if item["role"] == "user" and len(item["content"]) > item_cap:
                     raise serializers.ValidationError(f"Each history item must be at most {item_cap} characters.")
         total_cap = self._max_history_chars
         if total_cap is not None and total_cap > 0:

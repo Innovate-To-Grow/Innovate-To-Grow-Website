@@ -109,6 +109,13 @@ class EmailCampaignSafetyMixin(models.Model):
             raise ValidationError({"manual_emails": "A ticket type must be selected."})
         if self.audience_type == "manual" and not self.manual_emails.strip():
             raise ValidationError({"manual_emails": "Please enter at least one email address."})
+        if self.audience_type == "manual":
+            from apps.mail.services.audience.manual_lines import invalid_manual_entries
+
+            invalid = invalid_manual_entries(self.manual_emails)
+            if invalid:
+                shown = ", ".join(invalid[:5]) + (" ..." if len(invalid) > 5 else "")
+                raise ValidationError({"manual_emails": f"Not a valid email address: {shown}"})
         try:
             self._enforce_retry_shape()
         except ValidationError as exc:

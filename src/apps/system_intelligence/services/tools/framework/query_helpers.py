@@ -4,7 +4,7 @@ from django.db.models import QuerySet
 
 from apps.system_intelligence.services.actions.engine.exceptions import ActionRequestError
 from apps.system_intelligence.services.actions.engine.utils import json_safe
-from apps.system_intelligence.services.query_tools.tool_modules.domains.helpers import MAX_ROWS
+from apps.system_intelligence.services.query_tools.tool_modules.domains.helpers import MAX_ROWS, datetime_range_filters
 
 
 def bounded_limit(limit: int | None = None, *, default: int = 20) -> int:
@@ -37,8 +37,5 @@ def require_one(qs: QuerySet, label: str):
 
 
 def apply_date_range(qs: QuerySet, field: str, date_from: str | None = None, date_to: str | None = None) -> QuerySet:
-    if date_from:
-        qs = qs.filter(**{f"{field}__gte": date_from})
-    if date_to:
-        qs = qs.filter(**{f"{field}__lte": date_to})
-    return qs
+    """Filter a DateTimeField *field* to the days from *date_from* to *date_to*, both included."""
+    return qs.filter(**datetime_range_filters(field, date_from, date_to))

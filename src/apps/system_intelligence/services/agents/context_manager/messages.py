@@ -38,11 +38,13 @@ def pending_action_context_message(conversation: ChatConversation) -> dict[str, 
             f"- {action.id}: {action.title} status={action.status} type={action.action_type} "
             f"target={target or 'unknown'} summary={action.summary or '(none)'}"
         )
-    return {"role": "assistant", "content": "\n".join(lines)}
+    # Context notes go in as user turns: the agent input must start with a user turn (Bedrock's Converse API refuses
+    # one that starts with an assistant turn), and the notes lead it.
+    return {"role": "user", "content": "\n".join(lines)}
 
 
 def summary_context_message(summary_text: str) -> dict[str, str]:
     return {
-        "role": "assistant",
+        "role": "user",
         "content": "Rolling summary of earlier System Intelligence conversation context:\n" + summary_text,
     }

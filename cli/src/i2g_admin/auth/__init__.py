@@ -105,11 +105,21 @@ def _is_expired(creds) -> bool:
     return time.time() >= float(expires_at) - EXPIRY_SKEW_SECONDS
 
 
+def _same_url(first, second) -> bool:
+    return str(first or "").rstrip("/") == str(second or "").rstrip("/")
+
+
 def ensure_token(profile=None):
-    """Return (base_url, access_token), reusing a cached token or running login()."""
+    """Return (base_url, access_token), reusing a cached token or running login().
+
+    The cached token is reused only for the base URL the profile resolves to now: after
+    ``configure set base_url <other>`` it belongs to another host, so the CLI logs in to the new one
+    instead of sending commands (and the old token) to the old one.
+    """
     creds = config.load_credentials(profile)
     if creds and creds.get("access_token") and creds.get("base_url") and not _is_expired(creds):
-        return creds["base_url"], creds["access_token"]
+        if _same_url(creds["base_url"], config.current_base_url(profile)):
+            return creds["base_url"], creds["access_token"]
     base_url = config.current_base_url(profile)
     login(base_url, profile=profile)
     creds = config.load_credentials(profile)

@@ -35,6 +35,7 @@ def serialize_cms_page(page: CMSPage | None) -> dict[str, Any]:
         "sort_order": page.sort_order,
         "blocks": [
             {
+                "id": str(block.id),
                 "block_type": block.block_type,
                 "sort_order": block.sort_order,
                 "admin_label": block.admin_label,

@@ -110,7 +110,8 @@ def _client(sender: SmsSender):
     try:
         credentials = resolve_aws_credentials("sns")
     except AwsCredentialsError as exc:
-        raise SmsDeliveryError(CREDENTIALS_MISSING, outcome=PROVIDER_OUTCOME_PERMANENT) from exc
+        outcome = PROVIDER_OUTCOME_TRANSIENT if exc.transient else PROVIDER_OUTCOME_PERMANENT
+        raise SmsDeliveryError(str(exc) if exc.transient else CREDENTIALS_MISSING, outcome=outcome) from exc
     return boto3.client(
         "pinpoint-sms-voice-v2",
         region_name=sender.region,
@@ -181,8 +182,7 @@ def _provider_error(exc: Exception, admission, destination: str) -> SmsDeliveryE
 
 
 def _settle(admission, signal) -> None:
-    """Record ``signal`` (None: AWS was never reached, so give the slot back). A failure to record is logged, never
-    raised: the message's own outcome is already decided."""
+    """Record ``signal``, or give the slot back for None (AWS never reached); a failure to record is only logged."""
     try:
         if signal is None:
             release(admission)

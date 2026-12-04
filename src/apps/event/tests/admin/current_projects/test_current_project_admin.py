@@ -84,7 +84,7 @@ class CurrentProjectScheduleAdminTest(_CurrentProjectScheduleAdminCase):
         archived = CurrentProjectSchedule.objects.create(name="Innovate to Grow 2025", is_active=False)
         mock_sync.return_value = ScheduleSyncStats(sections_created=1, tracks_created=2, slots_created=3)
 
-        response = self.client.get(
+        response = self.client.post(
             reverse("admin:event_currentprojectschedule_sync_from_google_sheets", args=[archived.pk])
         )
 
@@ -97,7 +97,7 @@ class CurrentProjectScheduleAdminTest(_CurrentProjectScheduleAdminCase):
     def test_row_action_failure_names_the_schedule(self, mock_sync):
         archived = CurrentProjectSchedule.objects.create(name="Innovate to Grow 2025", is_active=False)
 
-        response = self.client.get(
+        response = self.client.post(
             reverse("admin:event_currentprojectschedule_sync_from_google_sheets", args=[archived.pk])
         )
 
@@ -107,7 +107,7 @@ class CurrentProjectScheduleAdminTest(_CurrentProjectScheduleAdminCase):
 
     @patch("apps.event.admin.schedule.sheet_pull.sync_schedule")
     def test_row_action_unknown_schedule_shows_error(self, mock_sync):
-        response = self.client.get(
+        response = self.client.post(
             reverse(
                 "admin:event_currentprojectschedule_sync_from_google_sheets",
                 args=["00000000-0000-0000-0000-000000000000"],
@@ -121,7 +121,7 @@ class CurrentProjectScheduleAdminTest(_CurrentProjectScheduleAdminCase):
 
     @patch("apps.event.admin.schedule.sheet_pull.sync_schedule")
     def test_row_action_malformed_object_id_shows_error(self, mock_sync):
-        response = self.client.get(
+        response = self.client.post(
             reverse("admin:event_currentprojectschedule_sync_from_google_sheets", args=["not-a-uuid"])
         )
 

@@ -96,6 +96,16 @@ Members can have multiple contact emails and phones:
   [Audience types](#audience-types)); `verified` plays no part in it
 - **ContactPhone**: Region support, verified flag, subscribe flag
 
+The Contact Emails admin refuses to delete a member's primary address on its own (and freezes its member, address
+and type). Deleting the whole member is allowed: `MemberAdmin.get_deleted_objects` (`admin/members/member/deletion.py`)
+asks only the model-level delete permission for the deleted members' own contact emails and phones, which cascade
+with them, and lets the member's sign-in records (login links, SMS links, ticket texts and CLI tokens/codes, whose
+admins are read-only) go with them without any further permission. So the delete page and **Delete selected members**
+no longer report these as lacking permission. Every other cascaded row is checked as Django does, and the lockout
+rules above still apply. On purpose an Admin's audit trail still blocks the delete: an Admin with admin change history
+(Log entries) or assistant action requests cannot be deleted (the page lists "log entry" as lacking permission and
+deleting answers 403); deactivate that Admin instead.
+
 Contact verification uses the email challenge system or AWS SNS SMS.
 
 ### Account active, Verified and Subscribed
@@ -293,7 +303,7 @@ campaigns, inbox replies, and the **Send Test Email** action (which tests the me
 | `subscribers` | **All subscribers (subscribed email addresses only)**: active members, at their subscribed addresses only (below) |
 | `event_registrants` | Members registered for a specific event |
 | `selected_members` | Manually selected members (ManyToMany) |
-| `manual` | Comma-separated email addresses |
+| `manual` | Email addresses, one per line (commas or semicolons also separate them) |
 | `ticket_type` | Registrants with a specific ticket type |
 | `checked_in` | Registrants who checked in to an event |
 | `not_checked_in` | Registrants who did not check in |
@@ -356,7 +366,7 @@ replacement, `{{name}}` or `{{ name }}`):
 
 | Variable | Replaced with |
 |----------|--------------|
-| `{{ first_name }}`, `{{ last_name }}`, `{{ full_name }}` | Recipient's name (for event-based audiences, the registration's attendee name when set) |
+| `{{ first_name }}`, `{{ last_name }}`, `{{ full_name }}` | Recipient's name (for event-based audiences, the registration's attendee name when set). Each recipient log stores the names when the campaign is sent or queued, so the background worker and a resumed send use the same names; a log from before this was stored uses the member's account name |
 | `{{ login_link }}` | The recipient's login link (see [Login link tokens](#login-link-tokens)); for a manual address that belongs to no active member, a link to the site's sign-in page (`FRONTEND_URL/login`) |
 
 There is no unsubscribe placeholder. With **Include one-click unsubscribe** on, every email to a member (any
@@ -537,7 +547,7 @@ starts with the address the message was received at when it is one of them:
 | From choice | When it is offered | Sent through |
 |---|---|---|
 | Notification Delivery's From address | email delivery is active and configured | the active provider, as before |
-| A Graph mailbox | in the scope with send permission, and the Graph configuration passed what switching email to Graph requires | Microsoft Graph |
+| A Graph mailbox | in the scope with send permission, and the Graph configuration passed what switching email to Graph requires | Microsoft Graph, posted through the Sender Mailbox: a mailbox other than the Sender Mailbox needs an Exchange **Send As** grant for it, or that reply fails with `ErrorSendAsDenied` (other Graph mail keeps going out) |
 | A Gmail API account | on the allow-list and verified by the access check for the installed key | Gmail API |
 | A Gmail Access Account | **Allow Replies From This Account** on, with its SMTP host/port (default `smtp.gmail.com:587`, STARTTLS) | SMTP with the account's own login (app password) |
 

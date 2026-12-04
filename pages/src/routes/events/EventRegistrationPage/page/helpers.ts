@@ -1,3 +1,5 @@
+import {VerificationFlowError} from '@/features/auth/verification/types';
+
 export type EventRegistrationStep = 'loading' | 'select' | 'email' | 'code' | 'form' | 'done';
 
 const STEP_INDEX: Partial<Record<EventRegistrationStep, number>> = {
@@ -25,14 +27,17 @@ const firstFieldMessage = (data: Record<string, unknown>): string | null => {
 };
 
 export function getRegistrationErrorMessage(err: unknown): string {
+  if (err instanceof VerificationFlowError) return err.message;
   const data =
     typeof err === 'object' && err !== null
-      ? (err as {response?: {data?: Record<string, unknown>}}).response?.data
+      ? (err as {response?: {data?: unknown}}).response?.data
       : undefined;
-  if (data) {
-    if (isShortMessage(data.detail)) return data.detail;
-    if (isShortMessage(data.message)) return data.message;
-    const message = firstFieldMessage(data);
+  // A proxy/server error page arrives as a string body: only an object body carries field messages.
+  if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
+    const fields = data as Record<string, unknown>;
+    if (isShortMessage(fields.detail)) return fields.detail;
+    if (isShortMessage(fields.message)) return fields.message;
+    const message = firstFieldMessage(fields);
     if (message) return message;
   }
 

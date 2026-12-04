@@ -66,6 +66,20 @@
         }
     }
 
+    // Only terminal failures are FAIL; in-flight, deferred and opted-out recipients get a neutral badge.
+    var GREEN = 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
+    var RED = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+    var GREY = 'bg-base-100 text-base-600 dark:bg-base-800 dark:text-base-300';
+    var FAILURE_STATUSES = {failed: 1, bounced: 1, complained: 1, rejected: 1, uncertain: 1};
+    var NEUTRAL_LABELS = {processing: 'SENDING', retry: 'WAITING', paused: 'PAUSED', opted_out: 'OPTED OUT', skipped: 'SKIPPED'};
+
+    function activityBadge(status) {
+        if (status === 'sent') return {label: 'SENT', cls: GREEN, failed: false};
+        if (status === 'delivered') return {label: 'DELIVERED', cls: GREEN, failed: false};
+        if (FAILURE_STATUSES[status]) return {label: 'FAIL', cls: RED, failed: true};
+        return {label: NEUTRAL_LABELS[status] || String(status || '').toUpperCase(), cls: GREY, failed: false};
+    }
+
     function updateActivityLog(logs) {
         var container = document.getElementById('activity-log');
         var newEntries = [];
@@ -84,18 +98,12 @@
                 ? escHtml(log.name) + ' &lt;' + escHtml(log.email) + '&gt;'
                 : escHtml(log.email);
 
-            if (log.status === 'sent') {
-                div.innerHTML =
-                    '<span class="text-base-400 shrink-0">' + time + '</span>' +
-                    '<span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">SENT</span>' +
-                    '<span class="text-base-600 dark:text-base-300 truncate">' + displayName + '</span>';
-            } else {
-                div.innerHTML =
-                    '<span class="text-base-400 shrink-0">' + time + '</span>' +
-                    '<span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">FAIL</span>' +
-                    '<span class="text-base-600 dark:text-base-300 truncate">' + displayName + '</span>' +
-                    (log.error ? '<span class="text-red-500 dark:text-red-400 truncate">&mdash; ' + escHtml(log.error) + '</span>' : '');
-            }
+            var badge = activityBadge(log.status);
+            div.innerHTML =
+                '<span class="text-base-400 shrink-0">' + time + '</span>' +
+                '<span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ' + badge.cls + '">' + badge.label + '</span>' +
+                '<span class="text-base-600 dark:text-base-300 truncate">' + displayName + '</span>' +
+                (log.error ? '<span class="' + (badge.failed ? 'text-red-500 dark:text-red-400' : 'text-base-500') + ' truncate">&mdash; ' + escHtml(log.error) + '</span>' : '');
             newEntries.push(div);
         }
 

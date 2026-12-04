@@ -103,6 +103,8 @@ export const drawRunLine = (
   family: string,
 ) => {
   let cursorX = x;
+  // A page break draws the page header at its own size; the line was measured at fontSize.
+  pdf.setFontSize(fontSize);
   for (const token of line.tokens) {
     pdf.setFont(family, fontStyle(token.bold, token.italic));
     if (token.highlight && !token.isSpace) {

@@ -59,10 +59,12 @@ def resolve_operation_destination(request, *, operation: str, data: dict) -> tup
 def _resolve_email_operation(request, user, operation: str, data: dict) -> str:
     """The normalized email for account deletion, contact emails, and the email sign-in operations."""
     if operation == OP_DELETE_ACCOUNT_REQUEST_CODE:
-        email = user.get_primary_email()
+        from apps.authn.services.account import member_verified_email
+        from apps.authn.services.email.auth_email import normalize_email
+
+        email = member_verified_email(user)
         if not email:
             raise ValidationError({"detail": "No verified email is available for account deletion."})
-        from apps.authn.services.email.auth_email import normalize_email
 
         return normalize_email(email)
     if operation == OP_CONTACT_EMAIL_REQUEST_VERIFICATION:

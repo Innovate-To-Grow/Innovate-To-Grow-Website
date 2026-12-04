@@ -103,7 +103,7 @@ const OrganizationFields = ({
 }: OrganizationFieldsProps) => (
   <>
     <div className="auth-form-group">
-      <label className="itg-label auth-form-label">Organization</label>
+      <label className="itg-label auth-form-label" htmlFor="complete-profile-organization">Organization</label>
       <div className="auth-org-toggle">
         <button
           type="button"

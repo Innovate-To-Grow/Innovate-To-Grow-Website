@@ -46,11 +46,15 @@ def llm_review(msg: dict[str, Any]) -> dict[str, Any] | None:
         logger.warning("Scam AI review call failed; falling back to rule result.", exc_info=True)
         return None
 
-    data = _parse_json(text)
-    if data is None:
-        logger.warning("Scam AI review returned unparseable output; falling back to rule result.")
+    try:
+        data = _parse_json(text)
+        if data is None:
+            logger.warning("Scam AI review returned unparseable output; falling back to rule result.")
+            return None
+        return _normalize(data)
+    except Exception:
+        logger.warning("Scam AI review output could not be used; falling back to rule result.", exc_info=True)
         return None
-    return _normalize(data)
 
 
 def _build_prompt(msg: dict[str, Any]) -> str:
@@ -125,11 +129,16 @@ def _normalize(data: dict[str, Any]) -> dict[str, Any]:
         verdict = "suspicious"
     try:
         confidence = max(0.0, min(1.0, float(data.get("confidence", 0))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         confidence = 0.0
     try:
         risk_score = max(0, min(100, int(data.get("risk_score", 0))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         risk_score = 0
-    reasons = [str(reason).strip() for reason in (data.get("reasons") or []) if str(reason).strip()][:6]
+    raw_reasons = data.get("reasons")
+    if isinstance(raw_reasons, str):
+        raw_reasons = [raw_reasons]
+    elif not isinstance(raw_reasons, list):
+        raw_reasons = []
+    reasons = [str(reason).strip() for reason in raw_reasons if str(reason).strip()][:6]
     return {"verdict": verdict, "confidence": confidence, "risk_score": risk_score, "reasons": reasons}

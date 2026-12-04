@@ -34,7 +34,7 @@ class RegisterView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         email = serializer.validated_data["email"]
-        return guarded_send(
+        response = guarded_send(
             request,
             operation=OP_REGISTER,
             destination_kind=KIND_EMAIL,
@@ -56,6 +56,13 @@ class RegisterView(APIView):
             channel=EMAIL_CHANNEL,
             perform=_register_payload(serializer),
         )
+        # Only the request that ran the registration gets its token; a replayed request (same fingerprint) does
+        # not, so the token never sits in the stored send record. Without it the account still activates, with no
+        # password (see services/email/challenges/registration_password.py).
+        token = getattr(serializer, "registration_token", "")
+        if token and response.status_code == status.HTTP_202_ACCEPTED and isinstance(response.data, dict):
+            response.data = {**response.data, "registration_token": token}
+        return response
 
 
 def _register_payload(serializer):
