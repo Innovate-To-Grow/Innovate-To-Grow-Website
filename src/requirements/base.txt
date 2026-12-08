@@ -43,7 +43,7 @@ imap-tools>=1.16.0
 
 # Cryptography (RSA key generation) — floor raised from 41.x to 43.x to pull
 # in CVE fixes to the Rust bindings.
-cryptography>=50.0.2
+cryptography>=51.0.1
 
 # JWT signing: Microsoft Graph client assertions (PS256) and Gmail API service-account assertions (RS256)
 # are signed with PyJWT directly, not only through SimpleJWT.
