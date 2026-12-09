@@ -1,7 +1,7 @@
 """
 Third-party package configuration.
 
-  api/    – Django REST Framework and SimpleJWT.
+  api/    – Django REST Framework and SimpleJWT; password_transport.py: password-transport scheme + at-rest keys.
   admin/  – Unfold theme, tab groups, sidebar navigation, and branding.
   editor/ – CKEditor 5 toolbar and plugin settings.
   email/ – credential_store/ (the private-key store backend: Secrets Manager / local file / memory, and secret

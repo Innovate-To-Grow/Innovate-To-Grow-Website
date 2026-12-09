@@ -1,11 +1,26 @@
 """HTTP, cookie, proxy, CORS/CSRF, and CSP settings for production."""
 
+import os
+
 from django.core.exceptions import ImproperlyConfigured
 
+from ..base.integrations.api.password_transport import AUTH_KEY_AT_REST_ALGORITHM_CHOICES
 from .env import _get_bool_env, _get_int_env, _split_csv_env
 
 # Security hardening
 REQUIRE_ENCRYPTED_PASSWORDS = True
+
+
+def _choice_env(name: str, default: str, choices: tuple[str, ...]) -> str:
+    value = (os.environ.get(name) or default).strip()
+    if value not in choices:
+        raise ImproperlyConfigured(f"{name} must be one of {', '.join(choices)} (got {value!r}).")
+    return value
+
+
+# Password transport (base/integrations/api/password_transport.py): the at-rest key format, overridable from the
+# environment so a rollback needs no code change.
+AUTH_KEY_AT_REST_ALGORITHM = _choice_env("AUTH_KEY_AT_REST_ALGORITHM", "aes256gcm", AUTH_KEY_AT_REST_ALGORITHM_CHOICES)
 
 # HTTP security headers
 SECURE_SERVER_HEADER = None  # Do not expose server software
