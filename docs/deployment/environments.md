@@ -80,6 +80,7 @@ The SES variables below matter only while AWS SES is the selected email provider
 |----------|---------|-----------------|
 | `SES_CONFIGURATION_SET_NAME` | Optional SES configuration set name for campaign tagging | No |
 | `SES_SNS_TOPIC_ARN` | SNS topic ARN used to validate SES bounce/complaint webhook | If using bounce webhook |
+| `SNS_REJECT_SIGNATURE_V1` | `true` refuses SNS SignatureVersion 1 (SHA-1) messages; set the topic to SignatureVersion 2 first ([Post-quantum migration](../architecture/post-quantum-migration.md#sns-sha-1-switch)) | No (deploy-config key, default `false`) |
 
 ### Microsoft Graph (email)
 
@@ -103,7 +104,7 @@ These Django settings (not environment variables) bound the certificate, the acc
 | `GRAPH_MAX_RETRY_AFTER_SECONDS` | `3600` | same | Longest `Retry-After` taken from Microsoft; a longer one is capped |
 | `GRAPH_TOKEN_EXPIRY_MARGIN_SECONDS`, `GRAPH_TOKEN_MAX_LIFETIME_SECONDS` | `300`, `86400` | same | An access token is reused until this long before it expires, and a longer `expires_in` is not believed |
 | `GRAPH_CLIENT_ASSERTION_LIFETIME_SECONDS` | `300` | same | Lifetime of each signed client assertion (Microsoft: 5–10 minutes at most) |
-| `GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS` | `2048` | same | Smallest RSA key the Install page accepts |
+| `GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS` | `3072` | same | Smallest RSA key the Install page accepts (already-installed certificates are not re-checked) |
 | `GRAPH_CERTIFICATE_MAX_INPUT_BYTES` | `65536` | same | Largest certificate, key or `.p12` input |
 | `GRAPH_CERTIFICATE_CLOCK_SKEW_SECONDS` | `300` | same | How far in the future a certificate's validity may start and still count as valid |
 | `GRAPH_CERTIFICATE_CHECK_TIMEOUT_SECONDS` | `10` | same | Timeout of the Entra token test before an install or rollback |
@@ -405,7 +406,9 @@ Before removing legacy env vars from a deployed environment, run `python manage.
 
 | Variable | Purpose | Required in prod |
 |----------|---------|-----------------|
-| `RSA_KEY_PASSPHRASE` | Passphrase for RSA key encryption | Recommended |
+| `RSA_KEY_PASSPHRASE` | Unused: no code reads it. Password-transport private keys are encrypted at rest with a key derived from `DJANGO_SECRET_KEY` | No |
+| `AUTH_PASSWORD_ENCRYPTION` | Password transport: `rsa`, `hybrid_preferred` or `hybrid_only` ([Post-quantum migration](../architecture/post-quantum-migration.md)); anything else stops startup | No (deploy-config key, default `hybrid_preferred`) |
+| `AUTH_KEY_AT_REST_ALGORITHM` | Write format of stored password-transport private keys: `aes256gcm` or `fernet` (rollback only) | No (deploy-config key, default `aes256gcm`) |
 | `DJANGO_SUPERUSER_EMAIL` | Email of the default Admin account (ECS startup, `ENSURE_DEFAULT_ADMIN`; Django's variable name) | No |
 | `DJANGO_SUPERUSER_PASSWORD` | Initial password of the default Admin account (ECS startup) | No |
 

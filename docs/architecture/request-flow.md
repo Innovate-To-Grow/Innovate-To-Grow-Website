@@ -78,15 +78,18 @@ This generation guard prevents a slow request from an old login, logout, or anot
 
 ### Login flow
 
-1. Frontend fetches RSA public key from `/authn/public-key/` (cached 5 minutes)
-2. User's password is encrypted client-side with Web Crypto API (RSA-OAEP)
-3. `POST /authn/login/` sends `{email, password, key_id}`, where `password` contains the base64 ciphertext
-4. Backend decrypts with the exact `auth-encryption` key identified by `key_id` and authenticates
+1. Frontend fetches the public keys from `/authn/public-key/` (cached 5 minutes)
+2. User's password is encrypted client-side: hybrid post-quantum HPKE (ML-KEM-768 + X25519) when offered, else
+   RSA-OAEP ([Post-quantum migration](post-quantum-migration.md))
+3. `POST /authn/login/` sends `{email, password, key_id}`, where `password` contains the ciphertext (`hpke1:`-prefixed
+   for the hybrid scheme)
+4. Backend picks the scheme from the value, decrypts with the exact `auth-encryption` key identified by `key_id`, and
+   authenticates
 5. Returns `{access, refresh, user, requires_profile_completion}`
 6. Frontend stores a new versioned session generation in `localStorage` and dispatches an auth state change event
 7. All three React roots pick up the new auth state
 
-The active RSA key rotates into a new database row after one day; rotation is
+The active key of each scheme (RSA and hybrid) rotates into a new database row after one day; rotation is
 checked when the public key is requested. A retired row remains decryptable
 for 24 hours, is retained until 48 hours, and is then purged. Unknown and
 expired key IDs fail closed. On a key/decryption error, the client clears its

@@ -27,6 +27,9 @@ class ECSRenderedLegacyViewerTests(SimpleTestCase):
             "LEGACY_ORIGIN_HEADER_NAME": "",
             "LEGACY_CONNECT_TIMEOUT_SECONDS": "3",
             "LEGACY_READ_TIMEOUT_SECONDS": "15",
+            "AUTH_PASSWORD_ENCRYPTION": "hybrid_preferred",
+            "AUTH_KEY_AT_REST_ALGORITHM": "aes256gcm",
+            "SNS_REJECT_SIGNATURE_V1": "false",
             **(legacy_env or {}),
         }
         for item in web["environment"]:

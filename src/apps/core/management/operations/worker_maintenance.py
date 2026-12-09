@@ -5,6 +5,7 @@ tasks live in ``email_maintenance``."""
 import logging
 
 from apps.authn.services.members.import_.review.staging.purge import purge_member_imports
+from apps.authn.services.security.hybrid.kem_manager import purge_retired_auth_kem_keypairs
 from apps.authn.services.security.login_guard import purge_expired_failure_windows
 from apps.authn.services.security.rsa.rsa_manager import purge_retired_auth_keypairs
 from apps.authn.services.send_verification import cleanup_expired_records, clear_expired_sessions
@@ -31,6 +32,12 @@ def _purge_retired_keys(should_stop=None) -> None:
         # Keep key material and values derived from the key store out of logs. The static event is enough for
         # operators; detailed counts belong in controlled metrics.
         logger.info("Purged retired RSA keypair rows")
+
+
+def _purge_retired_hybrid_keys(should_stop=None) -> None:
+    # A task of its own, so an RSA purge failure never leaves retired hybrid keys behind (and vice versa).
+    if purge_retired_auth_kem_keypairs():
+        logger.info("Purged retired hybrid keypair rows")
 
 
 def _purge_public_assistant_budgets(should_stop=None) -> None:
@@ -143,6 +150,7 @@ def _helpdesk_automation(should_stop=None) -> None:
 # between tickets.
 MAINTENANCE_TASKS = (
     ("Retired RSA key purge", _purge_retired_keys),
+    ("Retired hybrid key purge", _purge_retired_hybrid_keys),
     ("Public assistant budget purge", _purge_public_assistant_budgets),
     ("Send verification cleanup", _cleanup_send_verification),
     ("Expired session cleanup", _clear_expired_sessions),

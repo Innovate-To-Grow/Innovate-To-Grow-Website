@@ -3,6 +3,7 @@ Security-related models.
 """
 
 from .email_auth_challenge import EmailAuthChallenge
+from .hybrid_kem_keypair import HybridKEMKeypair
 from .impersonation_token import ImpersonationToken
 from .login_failure_window import LoginFailureWindow
 from .phone_verification_challenge import PhoneVerificationChallenge
@@ -16,6 +17,7 @@ from .send_verification import (
 
 __all__ = [
     "EmailAuthChallenge",
+    "HybridKEMKeypair",
     "ImpersonationToken",
     "LoginFailureWindow",
     "PhoneVerificationChallenge",

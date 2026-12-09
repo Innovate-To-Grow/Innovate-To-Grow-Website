@@ -1,0 +1,73 @@
+name: Post-Quantum TLS Probe
+
+# Scheduled check that the public hosts negotiate the hybrid post-quantum TLS key exchange (X25519MLKEM768) and still
+# serve a classical-only client. It ALERTS, it never fails a build: a mismatch opens (or comments on) one tracking
+# issue, and a clean run closes it. Kept out of ci.yml for the same reason as dependency-audit.yml: the result
+# depends on live infrastructure, not on the commit. See docs/architecture/post-quantum-migration.md.
+on:
+  schedule:
+    # Mondays 05:00 UTC, after the dependency audit.
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pqc-tls-probe
+  cancel-in-progress: false
+
+env:
+  ISSUE_TITLE: "Post-quantum TLS probe: a host does not negotiate X25519MLKEM768"
+
+jobs:
+  probe:
+    name: Probe TLS key exchange (scheduled)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/pqc
+
+      # The runner's own OpenSSL (3.0) cannot offer ML-KEM; Debian trixie (the backend image's base) ships 3.5.
+      - name: Probe with OpenSSL 3.5
+        id: probe
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD/scripts/pqc:/probe:ro" -v "$RUNNER_TEMP:/out" debian:trixie-slim sh -c '
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends openssl ca-certificates python3 >/dev/null
+            openssl version
+            python3 -I /probe/probe_tls.py --summary /out/summary.md --mismatches /out/mismatches.txt
+          '
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Raise or clear the alert
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
+        run: |
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$ISSUE_TITLE\"" \
+            --json number,title --jq ".[] | select(.title == env.ISSUE_TITLE) | .number" | head -n1)
+          if [ "$PROBE_OUTCOME" != "success" ] || [ ! -f "$RUNNER_TEMP/summary.md" ]; then
+            echo "::warning::The TLS probe could not run; see $RUN_URL"
+            exit 0
+          fi
+          if [ -s "$RUNNER_TEMP/mismatches.txt" ]; then
+            echo "::warning::Post-quantum TLS mismatch: $(tr '\n' ';' < "$RUNNER_TEMP/mismatches.txt")"
+            body="$(cat "$RUNNER_TEMP/summary.md")
+
+          Run: $RUN_URL"
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$body"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --repo "$GITHUB_REPOSITORY" \
+              --comment "Every probed host negotiates X25519MLKEM768 again. Run: $RUN_URL"
+          fi

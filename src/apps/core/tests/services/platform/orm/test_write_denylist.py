@@ -8,6 +8,7 @@ from apps.authn.models import (
     ContactEmail,
     ContactPhone,
     EmailAuthChallenge,
+    HybridKEMKeypair,
     PhoneVerificationChallenge,
     RSAKeypair,
 )
@@ -46,6 +47,7 @@ class WriteDenylistTests(TestCase):
         ContactEmail,
         ContactPhone,
         EmailAuthChallenge,
+        HybridKEMKeypair,
         PhoneVerificationChallenge,
         RSAKeypair,
     )

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import { clearKeyCache, encryptPasswordWithCurrentKey } from '@/lib/security';
+import { clearKeyCache, encryptPasswordWithCurrentKey, encryptPasswordsWithCurrentKey } from '@/lib/security';
 import { withVerifiedSend } from '@/features/auth/verification';
 import { authApi } from '../session/client';
 import {persistAuthSession} from '../session/storage';
@@ -30,8 +30,10 @@ export const register = async (
   title: string = '',
 ): Promise<RegisterResponse> => {
   try {
-    const { encryptedPassword, keyId } = await encryptPasswordWithCurrentKey(password);
-    const { encryptedPassword: encryptedConfirm } = await encryptPasswordWithCurrentKey(passwordConfirm);
+    const {
+      encryptedPasswords: [encryptedPassword, encryptedConfirm],
+      keyId,
+    } = await encryptPasswordsWithCurrentKey([password, passwordConfirm]);
     return await withVerifiedSend({
       operation: 'register',
       destinationKind: 'email',

@@ -209,9 +209,13 @@ server's wait has passed, doubling the wait for each refusal in a row (capped), 
 
 ### Crypto (`lib/security/crypto.ts`)
 
-- Fetches RSA public key from `/authn/public-key/` (cached 5 minutes)
-- Encrypts passwords with Web Crypto API (RSA-OAEP) before sending to backend
-- Returns base64-encoded ciphertext + `key_id`
+- Fetches the public keys from `/authn/public-key/` (cached 5 minutes): RSA, plus the hybrid `kem` key when offered
+- Encrypts passwords with the hybrid post-quantum scheme (HPKE, X-Wing ML-KEM-768 + X25519, from the pinned
+  `@hpke/*` packages, lazy-loaded from `hybridCrypto.ts`) when the server offers it, else with Web Crypto RSA-OAEP;
+  any failure of the hybrid library falls back to RSA
+- `encryptPasswordsWithCurrentKey([password, confirmation])` encrypts a pair under one scheme and one `key_id`
+- Returns base64 ciphertext (hybrid values are prefixed `hpke1:`) + `key_id` — see
+  [Post-quantum migration](post-quantum-migration.md)
 
 ## Styling
 

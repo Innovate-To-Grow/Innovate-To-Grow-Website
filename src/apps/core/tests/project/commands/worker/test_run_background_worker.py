@@ -27,6 +27,7 @@ LOGGER_NAME = "apps.core.management.commands.run_background_worker"
 # The maintenance services, in task order, with what each returns when there is nothing to do.
 MAINTENANCE_SERVICES = {
     "purge_retired_auth_keypairs": 0,
+    "purge_retired_auth_kem_keypairs": 0,
     "purge_expired_public_assistant_budgets": 0,
     "cleanup_expired_records": NOTHING_CLEANED,
     "clear_expired_sessions": 0,

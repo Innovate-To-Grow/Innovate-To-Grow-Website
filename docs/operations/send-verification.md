@@ -397,6 +397,7 @@ maintenance tasks once at start and then every `--maintenance-seconds` (alias
 | Task | Service | Removes |
 |------|---------|---------|
 | Retired RSA key purge | `purge_retired_auth_keypairs` | RSA keypairs retired more than 48 hours ago |
+| Retired hybrid key purge | `purge_retired_auth_kem_keypairs` | Hybrid post-quantum keypairs retired more than 48 hours ago |
 | Public assistant budget purge | `purge_expired_public_assistant_budgets` | Expired database budget rows (used when `REDIS_URL` is unset) |
 | Send verification cleanup | `cleanup_expired_records` | Marks overdue pending challenges expired; deletes challenges and send requests past retention |
 | Expired session cleanup | `clear_expired_sessions` | Expired `django_session` rows (`clearsessions` for the configured engine; the default database engine is used) |

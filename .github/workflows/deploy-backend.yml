@@ -183,6 +183,9 @@ jobs:
           AMPLIFY_CONFIG_REVISION: ${{ github.run_id }}.${{ github.run_attempt }}
           BACKGROUND_JOBS_ENABLED: ${{ env.BACKGROUND_JOBS_ENABLED || 'false' }}
           BACKGROUND_JOB_METRICS_NAMESPACE: ${{ env.BACKGROUND_JOB_METRICS_NAMESPACE }}
+          AUTH_PASSWORD_ENCRYPTION: ${{ env.AUTH_PASSWORD_ENCRYPTION || 'hybrid_preferred' }}
+          AUTH_KEY_AT_REST_ALGORITHM: ${{ env.AUTH_KEY_AT_REST_ALGORITHM || 'aes256gcm' }}
+          SNS_REJECT_SIGNATURE_V1: ${{ env.SNS_REJECT_SIGNATURE_V1 || 'false' }}
           ECS_EXECUTION_ROLE_ARN: ${{ env.ECS_EXECUTION_ROLE_ARN }}
           ECS_TASK_ROLE_ARN: ${{ env.ECS_TASK_ROLE_ARN }}
           ECS_TASK_FAMILY: ${{ env.ECS_TASK_FAMILY }}
@@ -263,6 +266,9 @@ jobs:
               "__AMPLIFY_CONFIG_REVISION__": env_value("AMPLIFY_CONFIG_REVISION"),
               "__BACKGROUND_JOBS_ENABLED__": env_value("BACKGROUND_JOBS_ENABLED", "false"),
               "__BACKGROUND_JOB_METRICS_NAMESPACE__": env_value("BACKGROUND_JOB_METRICS_NAMESPACE"),
+              "__AUTH_PASSWORD_ENCRYPTION__": env_value("AUTH_PASSWORD_ENCRYPTION", "hybrid_preferred"),
+              "__AUTH_KEY_AT_REST_ALGORITHM__": env_value("AUTH_KEY_AT_REST_ALGORITHM", "aes256gcm"),
+              "__SNS_REJECT_SIGNATURE_V1__": env_value("SNS_REJECT_SIGNATURE_V1", "false"),
               "__AWS_LOG_GROUP__": env_value("ECS_LOG_GROUP", "/ecs/itg-backend"),
               "__DJANGO_SUPERUSER_USERNAME__": env_value("DJANGO_SUPERUSER_USERNAME"),
               "__DJANGO_SUPERUSER_EMAIL__": env_value("DJANGO_SUPERUSER_EMAIL"),

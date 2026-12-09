@@ -124,6 +124,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
     def test_the_worker_cycle_survives_every_task_failing(self, _startup, _recover, claim, _metrics, publish):
         for patcher in patch_maintenance(
             purge_retired_auth_keypairs=RuntimeError("a"),
+            purge_retired_auth_kem_keypairs=RuntimeError("a2"),
             purge_expired_public_assistant_budgets=RuntimeError("b"),
             cleanup_expired_records=RuntimeError("c"),
             clear_expired_sessions=RuntimeError("d"),

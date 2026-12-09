@@ -85,6 +85,9 @@ class ECSTaskDefinitionTopologyTests(SimpleTestCase):
             "LEGACY_ORIGIN_URL": "",
             "LEGACY_VIEWER_URL": "",
             "LEGACY_ORIGIN_HEADER_NAME": "",
+            "AUTH_PASSWORD_ENCRYPTION": "hybrid_preferred",
+            "AUTH_KEY_AT_REST_ALGORITHM": "aes256gcm",
+            "SNS_REJECT_SIGNATURE_V1": "false",
         }
         for item in web["environment"]:
             item["value"] = env_overrides.get(item["name"], values.get(item["name"], "1"))

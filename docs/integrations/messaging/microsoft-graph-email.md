@@ -244,7 +244,7 @@ The app proves its identity with a certificate (Microsoft's `private_key_jwt`): 
 assertion with the private key, and Entra checks it against the uploaded certificate. The private key never
 crosses the network and never goes to OIT. Create it on the operator's own laptop, not on a shared server.
 
-An RSA key of at least `GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS` (2048) bits and a self-signed certificate are
+An RSA key of at least `GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS` (3072) bits and a self-signed certificate are
 enough; Entra only checks that the key matches. With OpenSSL (it prompts for a passphrase and writes an
 encrypted private key):
 
@@ -1132,7 +1132,7 @@ A token request sends no mail, so these failures are always certain: nothing was
 7. **Campaign recipients marked `uncertain`, or `failed` after a Graph error.** Read the job's **Last
    error** (Admin → Background Jobs) and the [error reference](#error-reference); check Sent Items before
    sending again.
-8. **Install refused.** The page names the reason: a key that does not match, a key shorter than 2048 bits,
+8. **Install refused.** The page names the reason: a key that does not match, a key shorter than 3072 bits,
    a certificate that is not valid now, an unexpected SHA-1 thumbprint, or Entra's answer
    ([Install the certificate](#2-install-the-certificate)). `The private key could not be stored` with an
    AWS error code means the identity stack is not deployed or the task role lacks the grant.

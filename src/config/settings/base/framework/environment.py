@@ -32,6 +32,10 @@ BACKEND_URL = os.environ.get("BACKEND_URL", "")
 # ---------------------------------------------------------------------------
 SES_CONFIGURATION_SET_NAME = os.environ.get("SES_CONFIGURATION_SET_NAME", "")
 SES_SNS_TOPIC_ARN = os.environ.get("SES_SNS_TOPIC_ARN", "")
+# Refuse SNS messages signed with SignatureVersion 1 (RSA PKCS#1 v1.5 over SHA-1); accept only version 2 (SHA-256).
+# Off by default: turn it on only after the SES notification topic is set to SignatureVersion 2 in AWS
+# (`aws sns get-topic-attributes`), or every bounce/complaint notification is refused.
+SNS_REJECT_SIGNATURE_V1 = os.environ.get("SNS_REJECT_SIGNATURE_V1", "false").strip().lower() in {"1", "true", "yes"}
 
 # Route redirects are reconciled with Amplify through the ECS task role's
 # ambient boto3 credentials.  The app ID is optional so local installations
