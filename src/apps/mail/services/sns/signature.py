@@ -15,6 +15,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.x509 import load_pem_x509_certificate
+from django.conf import settings
 
 from apps.core.utils.security import SecurityValidationError, validate_aws_sns_https_url
 from apps.mail.services.sns.http import SnsHttpError, fetch_sns_https
@@ -88,6 +89,8 @@ def verify_sns_message(envelope: dict, *, allowed_topic_arns: set[str] | None = 
 
     if signature_version not in ("1", "2"):
         raise SnsVerificationError("Unsupported SNS SignatureVersion")
+    if signature_version == "1" and getattr(settings, "SNS_REJECT_SIGNATURE_V1", False):
+        raise SnsVerificationError("SNS SignatureVersion 1 (SHA-1) is not accepted")
 
     if allowed_topic_arns is not None:
         arn = envelope.get("TopicArn", "")
