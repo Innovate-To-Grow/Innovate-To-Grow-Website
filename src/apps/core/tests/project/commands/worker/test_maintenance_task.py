@@ -34,6 +34,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
 
         self.run_patched(
             purge_retired_auth_keypairs=record("keys", 0),
+            purge_retired_auth_kem_keypairs=record("hybrid keys", 0),
             purge_expired_public_assistant_budgets=record("assistant budgets", 0),
             cleanup_expired_records=record("send verification", NOTHING_CLEANED),
             clear_expired_sessions=record("sessions", 0),
@@ -64,6 +65,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             calls,
             [
                 "keys",
+                "hybrid keys",
                 "assistant budgets",
                 "send verification",
                 "sessions",
@@ -94,6 +96,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             [name for name, _task in run_background_worker.MAINTENANCE_TASKS],
             [
                 "Retired RSA key purge",
+                "Retired hybrid key purge",
                 "Public assistant budget purge",
                 "Send verification cleanup",
                 "Expired session cleanup",

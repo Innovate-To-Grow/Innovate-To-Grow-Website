@@ -109,8 +109,8 @@ DENIED_MODEL_NAME_PARTS = ("credential", "config", "permission", "session", "log
 # Verification challenges are the proof of a one-time code: a pending admin sign-in code re-pointed to another member
 # signs in as them, and a phone challenge set to "verified" is a grant that event registration accepts. Accepting an
 # admin invitation makes its address's member an Admin (is_staff is full power), so invitations are written only in
-# the admin. The active RSA key pair decrypts every password sign-in: a written public half breaks sign-in until a new
-# key is made.
+# the admin. The active RSA and hybrid key pairs decrypt every password sign-in: a written public half breaks sign-in
+# until a new key is made.
 # The CLI audit log is the trail of every CLI write. Background jobs run whatever kind and payload a row names (a
 # notification email to any address, a resent campaign or ticket), and retries go through the admin's Retry action
 # and its guards; nothing in the assistant queues a job. The admin keeps the key, the audit log and the jobs read-only
@@ -121,6 +121,7 @@ DENIED_WRITE_MODEL_LABELS = frozenset(
         "authn.contactemail",
         "authn.contactphone",
         "authn.emailauthchallenge",
+        "authn.hybridkemkeypair",
         "authn.phoneverificationchallenge",
         "authn.rsakeypair",
         "cli_admin.cliauditlog",

@@ -9,6 +9,7 @@ from .member_sheet_sync import MemberSheetSyncConfig, MemberSheetSyncLog
 from .members import AdminInvitation, Member, MemberImportBatch, MemberImportRow
 from .security import (
     EmailAuthChallenge,
+    HybridKEMKeypair,
     ImpersonationToken,
     LoginFailureWindow,
     PhoneVerificationChallenge,
@@ -30,6 +31,7 @@ __all__ = [
     "ContactPhone",
     # Security
     "EmailAuthChallenge",
+    "HybridKEMKeypair",
     "ImpersonationToken",
     "LoginFailureWindow",
     "PhoneVerificationChallenge",

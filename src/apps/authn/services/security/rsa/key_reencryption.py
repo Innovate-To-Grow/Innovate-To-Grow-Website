@@ -26,9 +26,9 @@ class ReencryptionResult:
 
 def _key_stores():
     """(model, private-key field) pairs whose rows hold an at-rest-encrypted private key."""
-    from apps.authn.models import RSAKeypair
+    from apps.authn.models import HybridKEMKeypair, RSAKeypair
 
-    return [(RSAKeypair, "private_key_pem")]
+    return [(RSAKeypair, "private_key_pem"), (HybridKEMKeypair, "private_key")]
 
 
 def reencrypt_private_keys(target: str, *, dry_run: bool = False) -> ReencryptionResult:
