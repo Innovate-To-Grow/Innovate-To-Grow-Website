@@ -4,7 +4,10 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 
-from ..base.integrations.api.password_transport import AUTH_KEY_AT_REST_ALGORITHM_CHOICES
+from ..base.integrations.api.password_transport import (
+    AUTH_KEY_AT_REST_ALGORITHM_CHOICES,
+    AUTH_PASSWORD_ENCRYPTION_CHOICES,
+)
 from .env import _get_bool_env, _get_int_env, _split_csv_env
 
 # Security hardening
@@ -18,8 +21,9 @@ def _choice_env(name: str, default: str, choices: tuple[str, ...]) -> str:
     return value
 
 
-# Password transport (base/integrations/api/password_transport.py): the at-rest key format, overridable from the
-# environment so a rollback needs no code change.
+# Password transport (base/integrations/api/password_transport.py): the scheme and the at-rest key format, each
+# overridable from the environment so a rollback needs no code change.
+AUTH_PASSWORD_ENCRYPTION = _choice_env("AUTH_PASSWORD_ENCRYPTION", "hybrid_preferred", AUTH_PASSWORD_ENCRYPTION_CHOICES)
 AUTH_KEY_AT_REST_ALGORITHM = _choice_env("AUTH_KEY_AT_REST_ALGORITHM", "aes256gcm", AUTH_KEY_AT_REST_ALGORITHM_CHOICES)
 
 # HTTP security headers

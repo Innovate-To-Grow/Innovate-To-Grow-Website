@@ -60,7 +60,7 @@ class EmailCodeHelperResponseTests(SimpleTestCase):
         request = SimpleNamespace(data={})
 
         class _Serializer:
-            def __init__(self, data=None):
+            def __init__(self, data=None, context=None):
                 self.errors = {"email": ["required"]}
 
             def is_valid(self):
@@ -79,7 +79,7 @@ class EmailCodeHelperResponseTests(SimpleTestCase):
         request = SimpleNamespace(data={})
 
         class _Serializer:
-            def __init__(self, data=None):
+            def __init__(self, data=None, context=None):
                 pass
 
             def is_valid(self):

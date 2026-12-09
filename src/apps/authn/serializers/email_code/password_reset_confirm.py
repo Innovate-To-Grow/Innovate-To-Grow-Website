@@ -96,7 +96,9 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         if resolved is None:
             raise serializers.ValidationError({"detail": VERIFICATION_CONFIRM_INVALID})
         attrs["resolved_member"] = resolved.member
-        attrs["decrypted_new_password"] = decrypt_password_pair(attrs, user=resolved.member)
+        attrs["decrypted_new_password"] = decrypt_password_pair(
+            attrs, user=resolved.member, request=self.context.get("request")
+        )
         return attrs
 
     def save(self):

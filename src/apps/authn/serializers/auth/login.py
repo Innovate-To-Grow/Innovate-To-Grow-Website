@@ -56,7 +56,7 @@ class LoginSerializer(serializers.Serializer):
         login_guard.ensure_not_locked(identifier)
 
         try:
-            password = decrypt_field(attrs.get("password", ""), key_id)
+            password = decrypt_field(attrs.get("password", ""), key_id, request=self.context.get("request"))
         except serializers.ValidationError as exc:
             raise serializers.ValidationError({"password": exc.detail}) from exc
 

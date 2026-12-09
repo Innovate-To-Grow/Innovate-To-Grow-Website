@@ -50,7 +50,7 @@ def protected_save(
 
 
 def auth_challenge_response(request, serializer_class):
-    serializer = serializer_class(data=request.data)
+    serializer = serializer_class(data=request.data, context={"request": request})
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     try:
