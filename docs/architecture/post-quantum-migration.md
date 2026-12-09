@@ -1,7 +1,8 @@
 # Post-quantum migration (RSA / ECC → hybrid PQC)
 
 Status: branch `feature/pqc-hybrid-password-envelope` (2026-12). Nothing here is deployed until that branch is merged and
-released; the load-balancer change is a manual step outside the repository.
+released; the load-balancer change is a manual step outside the repository. What was verified, with commands and
+output, is in [Post-quantum verification](../operations/post-quantum-verification.md).
 
 ## Why
 
@@ -134,12 +135,16 @@ Owner: I2G / OIT with AWS console or CLI access to the production account (not p
      --query 'Listeners[?Protocol==`HTTPS`].[ListenerArn,Port,SslPolicy]' --output table
    ```
 
-2. **Check every HTTPS listener on this ALB.** AWS treats non-FIPS, non-PQ policies as "Not Compatible" with PQ
-   policies on the same load balancer; the archive service shares the production ALB, so change all its HTTPS
-   listeners together (they serve the same browsers; the archive gains the same protection).
+2. **Check every HTTPS listener on this ALB** (`i2g-prod-backend-alb`, which also serves
+   `archive.i2g.ucmerced.edu`). AWS: "All secure listeners attached to the same load balancer must use compatible
+   security policies", and non-FIPS, non-PQ policies are "Not Compatible" with PQ policies; with several secure
+   listeners AWS's procedure removes all but one first. The read-only inventory commands and the IAM actions to scope
+   are in [Post-quantum verification → ALB change](../operations/post-quantum-verification.md#6-alb-change-scope-and-permissions).
 3. **Apply the policy AWS recommends**, `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09` (TLS 1.3 + TLS 1.2; groups
    X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, x25519, secp256r1, secp384r1, secp521r1; it keeps the
-   TLS 1.2 suite `ECDHE-RSA-AES128-GCM-SHA256` used today, so TLS 1.2-only clients still connect classically):
+   TLS 1.2 suite `ECDHE-RSA-AES128-GCM-SHA256` used today, so TLS 1.2-only clients still connect classically). It
+   also **drops TLS 1.0 / 1.1 and the RSA key-transport and CBC suites** the listener accepts today (measured
+   2026-12-09); clients that only speak those stop connecting:
 
    ```bash
    aws elbv2 modify-listener --listener-arn <https-listener-arn> \
@@ -159,8 +164,8 @@ Owner: I2G / OIT with AWS console or CLI access to the production account (not p
 Hybrid key exchange happens on TLS 1.3 only; TLS 1.2 clients keep a classical key exchange. The certificate stays
 an ACM RSA-2048 certificate (post-quantum certificates are not available in ACM or browsers yet).
 
-The **Post-Quantum TLS Probe** workflow (`.github/workflows/pqc-tls-probe.yml`, Mondays 05:00 UTC) checks both hosts
-with OpenSSL 3.5. A host that does not negotiate X25519MLKEM768, has an unverified certificate, or refuses a
+The **Post-Quantum TLS Probe** workflow (`.github/workflows/pqc-tls-probe.yml`, Mondays 05:00 UTC) checks the frontend,
+API and archive hosts with OpenSSL 3.5. A host that does not negotiate X25519MLKEM768, has an unverified certificate, or refuses a
 classical-only client opens (or comments on) one issue; a clean run closes it. It never fails a build. It will open
 that issue on its first run until step 3 is done.
 
@@ -197,6 +202,8 @@ hardening: AWS chooses the RSA signature itself.
 | SNS webhook signatures | RSA PKCS#1 v1.5 (SHA-1 / SHA-256) | AWS | Opt-in SHA-256 only (above); PQ signatures when AWS offers them |
 | TLS certificates (both hosts) | ACM RSA-2048 | AWS / browsers | Move to ML-DSA certificates when ACM and browsers support them |
 | TLS key exchange, API host | ECDHE P-256 (TLS 1.2) | I2G / OIT | [API load balancer](#api-load-balancer-manual) |
+| Outbound TLS to Microsoft Graph / Entra | ECDHE secp384r1 chosen by Microsoft (our client offers X25519MLKEM768; Google and AWS endpoints negotiate it) | Microsoft | None on our side; re-check with the probe commands when Microsoft enables hybrid key exchange |
+| TLS key exchange, archive host | ECDHE P-256 (TLS 1.2), same ALB as the API | I2G / OIT | Same change as the API listener |
 | TLS to RDS / Redis (VPC-internal) | Unknown groups; Redis TLS unconfirmed | AWS | Pending a check with production access; AWS-side change |
 | Archive image (`python:3.11-slim`) OpenSSL version | Unknown | us | Pending a check; outbound only |
 | GitHub Actions OIDC tokens | RS256 (GitHub-signed) | GitHub | None possible |
