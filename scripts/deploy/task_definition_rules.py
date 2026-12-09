@@ -41,6 +41,17 @@ REQUIRED_SHARED_ENV = {
     "LEGACY_CONNECT_TIMEOUT_SECONDS",
     "LEGACY_READ_TIMEOUT_SECONDS",
     "NUM_PROXIES",
+    "AUTH_PASSWORD_ENCRYPTION",
+    "AUTH_KEY_AT_REST_ALGORITHM",
+    "SNS_REJECT_SIGNATURE_V1",
+}
+
+# Allowed values of the post-quantum migration switches (src/config/settings/base/integrations/api/
+# password_transport.py and base/framework/environment.py); production refuses to start on anything else.
+CHOICE_ENV = {
+    "AUTH_PASSWORD_ENCRYPTION": {"rsa", "hybrid_preferred", "hybrid_only"},
+    "AUTH_KEY_AT_REST_ALGORITHM": {"aes256gcm", "fernet"},
+    "SNS_REJECT_SIGNATURE_V1": {"true", "false"},
 }
 
 

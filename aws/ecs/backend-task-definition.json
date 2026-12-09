@@ -144,6 +144,18 @@
           "value": "__BACKGROUND_JOB_METRICS_NAMESPACE__"
         },
         {
+          "name": "AUTH_PASSWORD_ENCRYPTION",
+          "value": "__AUTH_PASSWORD_ENCRYPTION__"
+        },
+        {
+          "name": "AUTH_KEY_AT_REST_ALGORITHM",
+          "value": "__AUTH_KEY_AT_REST_ALGORITHM__"
+        },
+        {
+          "name": "SNS_REJECT_SIGNATURE_V1",
+          "value": "__SNS_REJECT_SIGNATURE_V1__"
+        },
+        {
           "name": "DJANGO_SUPERUSER_USERNAME",
           "value": "__DJANGO_SUPERUSER_USERNAME__"
         },
