@@ -17,7 +17,8 @@ import subprocess  # nosec B404 - runs openssl with a fixed argv only
 import sys
 from dataclasses import dataclass
 
-DEFAULT_HOSTS = ("i2g.ucmerced.edu", "api.i2g.ucmerced.edu")
+# The archive shares the API's load balancer (i2g-prod-backend-alb), so its HTTPS listener changes in the same step.
+DEFAULT_HOSTS = ("i2g.ucmerced.edu", "api.i2g.ucmerced.edu", "archive.i2g.ucmerced.edu")
 EXPECTED_GROUP = os.environ.get("PQC_EXPECTED_GROUP", "X25519MLKEM768")
 CLASSICAL_GROUPS = "X25519:P-256"
 TIMEOUT_SECONDS = 20

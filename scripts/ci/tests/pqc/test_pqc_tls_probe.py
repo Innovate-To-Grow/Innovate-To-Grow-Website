@@ -97,3 +97,10 @@ class ProbeWorkflowTests(unittest.TestCase):
     def test_probe_uses_an_openssl_that_can_offer_ml_kem(self):
         probe_step = next(step for step in self.steps if step.get("id") == "probe")
         self.assertIn("debian:trixie-slim", probe_step["run"])
+
+
+class ProbeHostsTests(unittest.TestCase):
+    def test_every_public_host_on_the_shared_load_balancer_is_probed(self):
+        self.assertEqual(
+            probe_tls.DEFAULT_HOSTS, ("i2g.ucmerced.edu", "api.i2g.ucmerced.edu", "archive.i2g.ucmerced.edu")
+        )
