@@ -203,7 +203,7 @@ When verification fails:
 
 Password-reset request responses always contain a `challenge_id`; email and unknown identifiers receive a decoy UUID to preserve the enumeration-safe response shape. Do not infer account existence from that field.
 
-### RSA encryption failures
+### Password encryption failures (RSA and hybrid)
 
 List auth key metadata without exposing private key material:
 
@@ -211,7 +211,8 @@ List auth key metadata without exposing private key material:
 python manage.py shell -c "from apps.authn.models import RSAKeypair as R; print(list(R.objects.filter(name='auth-encryption').order_by('-created_at').values('key_id', 'is_active', 'created_at', 'rotated_at')))"
 ```
 
-Exactly one row should be active. It rotates after one day into a new row;
+The hybrid post-quantum keys are listed the same way with `HybridKEMKeypair as R` (the private key is not among the
+fields shown). Exactly one row of each should be active. It rotates after one day into a new row;
 retired rows remain decryptable for 24 hours, remain stored until 48 hours, and
 are then purged opportunistically. An unknown or expired `key_id`
 intentionally fails closed.
@@ -223,6 +224,9 @@ intentionally fails closed.
   python manage.py shell -c "from apps.authn.services.security.rsa.rsa_manager import get_or_create_auth_keypair; key = get_or_create_auth_keypair(); print({'key_id': str(key.key_id), 'created': key.created_at.isoformat()})"
   ```
 
+- The request log `apps.authn.password_transport` shows which scheme each sign-in used (`scheme=hybrid|rsa`). To
+  stop offering the hybrid scheme, set the deploy-config key `AUTH_PASSWORD_ENCRYPTION=rsa` and redeploy; browsers
+  return to RSA within five minutes ([rollback](../architecture/post-quantum-migration.md#rollback)).
 - If private-key decryption began failing after `DJANGO_SECRET_KEY` changed,
   confirm the secret change first. Restore the prior secret when continuity is
   required, or deliberately regenerate the active `auth-encryption` key in

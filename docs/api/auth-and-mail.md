@@ -282,17 +282,28 @@ never applies to it; its code requests are bounded separately by the per-destina
 
 ### `GET /authn/public-key/`
 
-Returns the current RSA public key for password encryption. Frontend caches this for 5 minutes.
+Returns the current public key(s) for password encryption. Frontend caches this for 5 minutes.
 
 **Response:**
 ```json
 {
   "key_id": "<uuid>",
-  "public_key": "<PEM-encoded RSA public key>"
+  "public_key": "<PEM-encoded RSA public key>",
+  "kem": {
+    "algorithm": "hpke-xwing-mlkem768-x25519-hkdf-sha384-aes-256-gcm",
+    "public_key": "<base64 X-Wing public key, 1,216 bytes>",
+    "key_id": "<uuid>"
+  }
 }
 ```
 
-The active key is named `auth-encryption`. Public-key retrieval rotates a key
+`kem` is the hybrid post-quantum key (ML-KEM-768 + X25519) and is absent when `AUTH_PASSWORD_ENCRYPTION` is `rsa`.
+A client that uses it sends each password field as `hpke1:` + base64(HPKE `enc` ‖ ciphertext) together with
+`kem.key_id` as `key_id`; a value without the `hpke1:` label is treated as RSA-OAEP with the RSA `key_id`. Both
+fields of a pair (password and confirmation) must use the same scheme and key. Details, sizes and rollback:
+[Post-quantum migration](../architecture/post-quantum-migration.md).
+
+The active key of each scheme is named `auth-encryption`. Public-key retrieval rotates a key
 older than one day into a new row with a new `key_id`. Retired rows remain
 eligible for decryption for 24 hours and are retained, then purged
 opportunistically, at 48 hours. Unknown and expired IDs fail closed.
