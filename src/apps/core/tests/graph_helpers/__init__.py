@@ -86,7 +86,7 @@ def make_test_credential(*, tenant_id=TENANT_ID, client_id=CLIENT_ID, fresh_key=
 def make_certificate(
     *,
     days_valid=365,
-    key_size=2048,
+    key_size=3072,
     not_before_days=-1,
     ec_key=False,
     fresh_key=False,
@@ -125,7 +125,7 @@ def certificate_pair(**options):
     return certificate_pem, key_pem
 
 
-def private_key_lines(key=None, *, key_size=2048):
+def private_key_lines(key=None, *, key_size=3072):
     """The base64 body lines of a private key's PKCS#8 PEM (the shared test key by default), for leak scans."""
     key = key or _rsa_key(key_size)
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())

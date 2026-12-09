@@ -192,7 +192,7 @@ hardening: AWS chooses the RSA signature itself.
 | Use | Algorithm | Owner | Plan |
 |---|---|---|---|
 | Password transport fallback | RSA-2048 OAEP | us | Keep while the scheme log shows RSA traffic; then `hybrid_only`, later remove |
-| Microsoft Graph client assertion (`core/services/email/graph/identity/certificate.py`) | PS256, RSA ≥2048 (prod cert 3072) | Microsoft Entra | Entra accepts RSA only. Keep; switch to ML-DSA when Entra supports it. Raising the install minimum to 3072 is pending a decision (the test fixtures use 2048-bit keys) |
+| Microsoft Graph client assertion (`core/services/email/graph/identity/certificate.py`) | PS256, RSA ≥2048 (prod cert 3072) | Microsoft Entra | Entra accepts RSA only. Keep; switch to ML-DSA when Entra supports it. The install minimum is 3072 bits (`GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS`) |
 | Gmail API service-account assertion | RS256 | Google | Google requires RS256. Option: keyless Workload Identity Federation removes our stored RSA key |
 | SNS webhook signatures | RSA PKCS#1 v1.5 (SHA-1 / SHA-256) | AWS | Opt-in SHA-256 only (above); PQ signatures when AWS offers them |
 | TLS certificates (both hosts) | ACM RSA-2048 | AWS / browsers | Move to ML-DSA certificates when ACM and browsers support them |

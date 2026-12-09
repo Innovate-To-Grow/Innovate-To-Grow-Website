@@ -25,8 +25,9 @@ GRAPH_TOKEN_MAX_LIFETIME_SECONDS = 86400
 # Lifetime of each signed client assertion (Microsoft: "5-10 minutes after nbf at most").
 GRAPH_CLIENT_ASSERTION_LIFETIME_SECONDS = 300
 
-# Microsoft Entra requires RSA keys of at least 2048 bits for certificate credentials.
-GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS = 2048
+# Microsoft Entra accepts RSA keys of 2048 bits and up for certificate credentials; this site requires 3072 (about
+# 128-bit classical strength) when a certificate is installed. Installed certificates are not re-checked.
+GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS = 3072
 # Upper bound for one uploaded or pasted certificate, private key or .p12/.pfx bundle.
 GRAPH_CERTIFICATE_MAX_INPUT_BYTES = 65536
 # A certificate whose validity starts up to this far in the future still counts as valid (laptop clock skew).

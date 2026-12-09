@@ -109,7 +109,7 @@ class CredentialStoreCheckTests(SimpleTestCase):
                 settings.GRAPH_CERTIFICATE_EXPIRY_WARNING_DAYS,
                 settings.GRAPH_CERTIFICATE_EXPIRY_CRITICAL_DAYS,
             ),
-            (2048, 65536, 300, 10, 60, 14),
+            (3072, 65536, 300, 10, 60, 14),
         )
         for name in (
             "GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS",

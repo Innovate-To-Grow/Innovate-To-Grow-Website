@@ -104,7 +104,7 @@ These Django settings (not environment variables) bound the certificate, the acc
 | `GRAPH_MAX_RETRY_AFTER_SECONDS` | `3600` | same | Longest `Retry-After` taken from Microsoft; a longer one is capped |
 | `GRAPH_TOKEN_EXPIRY_MARGIN_SECONDS`, `GRAPH_TOKEN_MAX_LIFETIME_SECONDS` | `300`, `86400` | same | An access token is reused until this long before it expires, and a longer `expires_in` is not believed |
 | `GRAPH_CLIENT_ASSERTION_LIFETIME_SECONDS` | `300` | same | Lifetime of each signed client assertion (Microsoft: 5–10 minutes at most) |
-| `GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS` | `2048` | same | Smallest RSA key the Install page accepts |
+| `GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS` | `3072` | same | Smallest RSA key the Install page accepts (already-installed certificates are not re-checked) |
 | `GRAPH_CERTIFICATE_MAX_INPUT_BYTES` | `65536` | same | Largest certificate, key or `.p12` input |
 | `GRAPH_CERTIFICATE_CLOCK_SKEW_SECONDS` | `300` | same | How far in the future a certificate's validity may start and still count as valid |
 | `GRAPH_CERTIFICATE_CHECK_TIMEOUT_SECONDS` | `10` | same | Timeout of the Entra token test before an install or rollback |

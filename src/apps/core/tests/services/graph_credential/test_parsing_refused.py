@@ -91,17 +91,20 @@ class RefusedInputTests(SimpleTestCase):
         self.assert_refused(CERTIFICATE, loaders.RSA_ONLY, certificate=pem(ec_certificate))
 
     def test_keys_below_the_configured_size_are_refused(self):
-        small, small_key = make_certificate(key_size=1024)
-        self.assert_refused(
-            CERTIFICATE,
-            "The certificate's RSA key must be at least 2048 bits.",
-            certificate=pem(small),
-            private_key=key_pem(small_key),
-        )
-        with override_settings(GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS=3072):
+        for key_size in (1024, 2048):  # 2048 was the minimum until the 3072 raise
+            with self.subTest(key_size=key_size):
+                small, small_key = make_certificate(key_size=key_size)
+                self.assert_refused(
+                    CERTIFICATE,
+                    "The certificate's RSA key must be at least 3072 bits.",
+                    certificate=pem(small),
+                    private_key=key_pem(small_key),
+                )
+        # The minimum comes from the setting: raised above the shared 3072-bit test key, that key is refused too.
+        with override_settings(GRAPH_CERTIFICATE_MIN_RSA_KEY_BITS=4096):
             self.assert_refused(
                 CERTIFICATE,
-                "The certificate's RSA key must be at least 3072 bits.",
+                "The certificate's RSA key must be at least 4096 bits.",
                 certificate=pem(self.certificate),
                 private_key=key_pem(self.key),
             )
