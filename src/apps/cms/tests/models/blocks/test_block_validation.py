@@ -118,6 +118,26 @@ class ValidateBlockDataTests(TestCase):
             validate_block_data("sponsor_year", {"year": "2025", "sponsors": ["plain string"]})
         self.assertIn("must be an object", str(ctx.exception))
 
+    def test_sponsor_year_rejects_unsafe_logo_url_and_website(self):
+        for key in ("logo_url", "website"):
+            with self.subTest(key=key), self.assertRaises(ValidationError) as ctx:
+                validate_block_data(
+                    "sponsor_year",
+                    {"year": "2025", "sponsors": [{"name": "Acme", key: "javascript:alert(1)"}]},
+                )
+            self.assertIn("unsafe scheme", str(ctx.exception))
+
+    def test_sponsor_year_allows_empty_logo_url_and_website(self):
+        validate_block_data(
+            "sponsor_year", {"year": "2025", "sponsors": [{"name": "Acme", "logo_url": "", "website": ""}]}
+        )
+
+    def test_sponsor_wall_takes_an_optional_heading_and_logo_switch(self):
+        validate_block_data("sponsor_wall", {})
+        validate_block_data("sponsor_wall", {"heading": "Our sponsors", "show_without_logo": False})
+        with self.assertRaises(ValidationError):
+            validate_block_data("sponsor_wall", {"show_without_logo": "no"})
+
     def test_link_list_non_list_items_is_accepted_without_url_checks(self):
         # items provided but not a list -> URL validation is skipped, no error.
         validate_block_data("link_list", {"items": "not-a-list"})

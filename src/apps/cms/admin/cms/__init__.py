@@ -3,6 +3,7 @@ from .cms_page import CMSPageAdmin
 from .embed.allowed_host import CMSEmbedAllowedHostAdmin
 from .embed.widget import CMSEmbedWidgetAdmin
 from .route_redirect import RouteRedirectAdmin
+from .sponsors import SponsorAdmin
 
 __all__ = [
     "CMSAssetAdmin",
@@ -10,4 +11,5 @@ __all__ = [
     "CMSEmbedWidgetAdmin",
     "CMSPageAdmin",
     "RouteRedirectAdmin",
+    "SponsorAdmin",
 ]

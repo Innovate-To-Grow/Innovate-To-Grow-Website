@@ -15,6 +15,7 @@ BLOCK_TYPE_CHOICES = [
     ("proposal_cards", "Proposal Cards"),
     ("navigation_grid", "Navigation Grid"),
     ("sponsor_year", "Sponsor Year"),
+    ("sponsor_wall", "Sponsor Wall (all years)"),
     ("embed", "Embed (iframe)"),
     ("embed_widget", "Embed CMS Widget"),
 ]
@@ -36,6 +37,7 @@ BLOCK_SCHEMAS = {
     "proposal_cards": {"required": ["proposals"], "optional": ["heading", "footer_html"]},
     "navigation_grid": {"required": ["items"], "optional": ["heading"]},
     "sponsor_year": {"required": ["year", "sponsors"], "optional": []},
+    "sponsor_wall": {"required": [], "optional": ["heading", "show_without_logo"]},
     "embed": {
         "required": ["src"],
         "optional": ["heading", "title", "height", "aspect_ratio", "sandbox", "allow", "allowfullscreen"],

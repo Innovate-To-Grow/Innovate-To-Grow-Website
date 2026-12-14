@@ -1,7 +1,15 @@
-import {cleanup, render} from '@testing-library/react';
+import {cleanup, render, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import type {CMSBlock} from '@/features/cms/api';
+
+vi.mock('@/features/cms/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/cms/api')>()),
+  fetchCMSSponsors: vi.fn().mockResolvedValue({
+    years: [{year: 2024, sponsors: [{name: 'Wall Co', logo_url: '', website: ''}]}],
+  }),
+}));
+
 import {BlockRenderer} from '@/features/cms/components/rendering/BlockRenderer';
 
 /**
@@ -16,7 +24,7 @@ describe('BlockRenderer', () => {
     vi.restoreAllMocks();
   });
 
-  it('dispatches every remaining known block type to its component', () => {
+  it('dispatches every remaining known block type to its component', async () => {
     const blocks: CMSBlock[] = [
       {block_type: 'rich_text', sort_order: 0, data: {body_html: '<p>Rich</p>'}},
       {block_type: 'contact_info', sort_order: 1, data: {items: []}},
@@ -31,6 +39,7 @@ describe('BlockRenderer', () => {
         sort_order: 8,
         data: {year: '2025', sponsors: [{name: 'Acme'}]},
       },
+      {block_type: 'sponsor_wall', sort_order: 9, data: {heading: 'All Sponsors'}},
     ];
 
     const {container} = render(<BlockRenderer blocks={blocks} />);
@@ -44,5 +53,7 @@ describe('BlockRenderer', () => {
     expect(container.querySelector('.cms-proposal-cards')).not.toBeNull();
     expect(container.querySelector('.cms-table-block')).not.toBeNull();
     expect(container.querySelector('.cms-sponsor-year')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('.cms-sponsor-wall')).not.toBeNull());
+    expect(container.querySelector('.cms-sponsor-wall-heading')?.textContent).toBe('All Sponsors');
   });
 });

@@ -88,6 +88,9 @@ class AdminSidebarNavigationTest(SimpleTestCase):
         self.assertEqual(items_by_title["Route Redirects"]["link"], "/admin/cms/routeredirect/")
         self.assertEqual(items_by_title["News Management"]["link"], "/admin/cms/newsarticle/")
         self.assertEqual(items_by_title["Page Analytics"]["link"], "/admin/cms/pageview/")
+        # CMS Assets has no sidebar entry of its own: it is a tab beside Pages.
+        pages_tab = next(tab for tab in settings.UNFOLD["TABS"] if "cms.cmspage" in tab.get("models", []))
+        self.assertIn({"title": "Assets", "link": "/admin/cms/cmsasset/"}, pages_tab["items"])
 
     def test_events_and_projects_navigation_keeps_existing_names(self):
         navigation = settings.UNFOLD["SIDEBAR"]["navigation"]

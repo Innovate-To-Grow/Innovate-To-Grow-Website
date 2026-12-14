@@ -28,6 +28,7 @@
             data.aspect_ratio = '16:9';
             data.allowfullscreen = true;
         }
+        if (blockType === 'sponsor_wall') data.show_without_logo = true;
         if (blockType === 'embed_widget') {
             data.aspect_ratio = '';
             data.hidden_sections = [];

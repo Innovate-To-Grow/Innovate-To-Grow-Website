@@ -1,0 +1,35 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+    <form method="post" class="space-y-4">
+        {% csrf_token %}
+        <p class="text-sm">
+            Choose the sponsor to keep. The others are deleted after their spellings and years move to it.
+            The kept sponsor keeps its own name, logo and website, and takes a logo or website from the others
+            only where it has none.
+        </p>
+        <fieldset class="space-y-2">
+            {% for sponsor in sponsors %}
+                <label class="flex items-center gap-3 rounded-default border border-base-200 dark:border-base-700 px-3 py-2">
+                    <input type="radio" name="target" value="{{ sponsor.pk }}" {% if forloop.first %}checked{% endif %}>
+                    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ sponsor.pk }}">
+                    {% if sponsor.logo and sponsor.logo.file %}
+                        <img src="{{ sponsor.logo.public_url }}" alt="" style="max-height: 32px; max-width: 96px; object-fit: contain;">
+                    {% endif %}
+                    <span class="font-medium">{{ sponsor.name }}</span>
+                    <span class="text-xs text-font-subtle-light dark:text-font-subtle-dark">
+                        {% for row in sponsor.years.all %}{{ row.year }}{% if not forloop.last %}, {% endif %}{% empty %}no years{% endfor %}
+                        &middot;
+                        {% for alias in sponsor.aliases.all %}“{{ alias.spelling }}”{% if not forloop.last %}, {% endif %}{% endfor %}
+                    </span>
+                </label>
+            {% endfor %}
+        </fieldset>
+        <input type="hidden" name="action" value="merge_selected">
+        <input type="hidden" name="confirm_merge" value="1">
+        <div class="flex gap-2">
+            <button type="submit" class="i2g-admin-action i2g-admin-action--primary">Merge</button>
+            <a href="{% url 'admin:cms_sponsor_changelist' %}" class="i2g-admin-action">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

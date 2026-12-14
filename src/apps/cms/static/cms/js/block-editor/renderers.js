@@ -168,7 +168,7 @@
 
     function renderSponsorYearFields(data, idx) {
         return P.textField('Year', data.year, idx, 'year')
-            + '<div class="cms-block-field"><span class="field-hint">Upload logos under CMS Assets, then paste the public media URL into each sponsor item.</span></div>'
+            + '<div class="cms-block-field"><span class="field-hint">For each logo, click Select Asset to pick an uploaded image or upload a new one (name it after the sponsor).</span></div>'
             + P.renderRepeater('Sponsors', data.sponsors || [], idx, 'sponsors', (sponsor, sponsorIdx) =>
                 '<div class="cms-block-field-row">'
                 + P.textField('Name', sponsor.name, idx, 'sponsors.' + sponsorIdx + '.name')
@@ -178,6 +178,12 @@
             );
     }
 
-    const renderers = { hero: renderHeroFields, rich_text: renderRichTextField, faq_list: renderFaqListFields, link_list: renderLinkListFields, cta_group: renderCtaGroupFields, image_text: renderImageTextFields, notice: renderNoticeFields, contact_info: renderContactInfoFields, section_group: renderSectionGroupFields, table: renderTableFields, numbered_list: renderNumberedListFields, proposal_cards: renderProposalCardsFields, navigation_grid: renderNavigationGridFields, sponsor_year: renderSponsorYearFields, embed: renderEmbedFields, embed_widget: renderEmbedWidgetFields };
+    function renderSponsorWallFields(data, idx) {
+        return P.textField('Heading (optional)', data.heading, idx, 'heading')
+            + P.checkboxField('Show sponsors that have no logo yet (as their first letter)', data.show_without_logo !== false, idx, 'show_without_logo')
+            + '<div class="cms-block-field"><span class="field-hint">Shows every year of the sponsor wall, newest first. Edit the sponsors, their logos and years under CMS &gt; Sponsors.</span></div>';
+    }
+
+    const renderers = { hero: renderHeroFields, rich_text: renderRichTextField, faq_list: renderFaqListFields, link_list: renderLinkListFields, cta_group: renderCtaGroupFields, image_text: renderImageTextFields, notice: renderNoticeFields, contact_info: renderContactInfoFields, section_group: renderSectionGroupFields, table: renderTableFields, numbered_list: renderNumberedListFields, proposal_cards: renderProposalCardsFields, navigation_grid: renderNavigationGridFields, sponsor_year: renderSponsorYearFields, sponsor_wall: renderSponsorWallFields, embed: renderEmbedFields, embed_widget: renderEmbedWidgetFields };
     window.ITGCmsBlockRenderers = { renderAll: renderAll };
 })();

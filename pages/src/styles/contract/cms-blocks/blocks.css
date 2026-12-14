@@ -310,6 +310,17 @@
   margin: 0;
 }
 
+/* ---- Sponsor wall: every year's sponsor section, stacked ---- */
+.cms-sponsor-wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 24px;
+}
+
+.cms-sponsor-wall-heading {
+  margin: 0;
+}
+
 /* ---- Sponsors by year: logos centred in a borderless grid (the
    acknowledgement page's logo table, 15px cell padding) ---- */
 .cms-sponsor-year {

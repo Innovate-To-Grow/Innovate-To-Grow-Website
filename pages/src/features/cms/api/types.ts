@@ -13,6 +13,7 @@ import type {TableBlockData} from '@/features/cms/components/blocks/content/list
 import type {NavigationGridData} from '@/features/cms/components/blocks/navigation/NavigationGridBlock';
 import type {SectionGroupData} from '@/features/cms/components/blocks/navigation/SectionGroupBlock';
 import type {ProposalCardsData} from '@/features/cms/components/blocks/showcase/ProposalCardsBlock';
+import type {SponsorWallBlockData} from '@/features/cms/components/blocks/showcase/SponsorWallBlock';
 import type {SponsorYearBlockData} from '@/features/cms/components/blocks/showcase/SponsorYearBlock';
 
 interface CMSBlockBase {
@@ -36,6 +37,7 @@ export type CMSKnownBlock =
   | {block_type: 'table'; sort_order: number; data: TableBlockData}
   | {block_type: 'numbered_list'; sort_order: number; data: NumberedListData}
   | {block_type: 'sponsor_year'; sort_order: number; data: SponsorYearBlockData}
+  | {block_type: 'sponsor_wall'; sort_order: number; data: SponsorWallBlockData}
   | {block_type: 'embed'; sort_order: number; data: EmbedData}
   | {block_type: 'embed_widget'; sort_order: number; data: EmbedWidgetData};
 
@@ -70,4 +72,16 @@ export interface CMSEmbedResponse {
   hidden_sections?: string[];
   hide_section_titles?: boolean;
   schedule_id?: string | null;
+}
+
+/** One sponsor in `GET /cms/sponsors/`; `logo_url` and `website` may be "". */
+export interface CMSSponsor {
+  name: string;
+  logo_url: string;
+  website: string;
+}
+
+/** `GET /cms/sponsors/`: years newest first, sponsors sorted by name. */
+export interface CMSSponsorsResponse {
+  years: Array<{year: number; sponsors: CMSSponsor[]}>;
 }
