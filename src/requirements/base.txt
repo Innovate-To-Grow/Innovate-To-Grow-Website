@@ -39,7 +39,7 @@ litellm>=1.103.10,<1.104
 filelock>=4.3.1
 
 # Email
-imap-tools>=1.16.0
+imap-tools>=1.17.2
 
 # Cryptography (RSA key generation) — floor raised from 41.x to 43.x to pull
 # in CVE fixes to the Rust bindings.
