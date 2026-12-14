@@ -12,7 +12,7 @@ class CmsConfig(AppConfig):
         try:
             from . import admin  # noqa
             from . import signals  # noqa
-            from .services.sponsors import wall  # noqa: F401  (registers the sponsor wall cache receivers)
+            from .services.pages.sponsors import wall  # noqa: F401  (registers the sponsor wall cache receivers)
         except ImportError:
             pass
         register_background_jobs()

@@ -4,7 +4,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.cms.models import CMSAsset, Sponsor, SponsorYear
-from apps.cms.services.sponsors.wall import SPONSOR_WALL_CACHE_KEY
+from apps.cms.services.pages.sponsors.wall import SPONSOR_WALL_CACHE_KEY
 
 from .helpers import TempMediaMixin
 from .test_merge_and_spellings import PNG

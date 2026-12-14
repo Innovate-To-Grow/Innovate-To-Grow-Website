@@ -10,13 +10,13 @@ from rest_framework.views import APIView
 from apps.authn.security import SoftJWTAuthentication
 from apps.cms.models import CMSPage, RouteRedirect, SiteSettings
 from apps.cms.serializers.cms import CMSPageSerializer
+from apps.cms.services.pages.sponsors.wall import get_sponsor_wall
 from apps.cms.services.routing.route_redirects import (
     normalize_and_validate_cms_page_route,
     normalize_and_validate_legacy_source,
 )
 from apps.cms.services.sanitization.embed_hosts import CACHE_TTL as EMBED_HOST_CACHE_TTL
 from apps.cms.services.sanitization.embed_hosts import get_allowed_hosts_snapshot
-from apps.cms.services.sponsors.wall import get_sponsor_wall
 from apps.cms.views.cms_preview import CMSLivePreviewView as CMSLivePreviewView
 from apps.cms.views.cms_preview import CMSPreviewFetchView as CMSPreviewFetchView
 from apps.core.utils.access import user_can_access_app

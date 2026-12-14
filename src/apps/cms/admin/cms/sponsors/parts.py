@@ -5,7 +5,7 @@ from django.forms.models import BaseInlineFormSet
 from unfold.admin import TabularInline
 
 from apps.cms.models import SponsorAlias, SponsorYear
-from apps.cms.services.sponsors.names import normalize_organization_name
+from apps.cms.models.content.sponsors.names import normalize_organization_name
 from apps.core.admin import AppAccessInlineMixin
 
 

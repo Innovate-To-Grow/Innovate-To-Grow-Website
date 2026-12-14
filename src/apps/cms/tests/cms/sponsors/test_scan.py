@@ -2,8 +2,8 @@ from django.core.cache import cache
 from django.test import TestCase
 
 from apps.cms.models import Sponsor, SponsorAlias, SponsorYear
-from apps.cms.services.sponsors.names import normalize_organization_name
-from apps.cms.services.sponsors.scan import scan_project_sponsors
+from apps.cms.models.content.sponsors.names import normalize_organization_name
+from apps.cms.services.pages.sponsors.scan import scan_project_sponsors
 
 from .helpers import current_project, past_project
 

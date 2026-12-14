@@ -7,8 +7,8 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 
-from apps.cms.services.sponsors.merge import merge_sponsors
-from apps.cms.services.sponsors.scan import scan_project_sponsors
+from apps.cms.services.pages.sponsors.merge import merge_sponsors
+from apps.cms.services.pages.sponsors.scan import scan_project_sponsors
 
 CHANGELIST = "admin:cms_sponsor_changelist"
 
@@ -48,4 +48,4 @@ def merge_action(model_admin, request, queryset):
         "sponsors": sponsors,
         "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
     }
-    return TemplateResponse(request, "admin/cms/sponsor/merge.html", context)
+    return TemplateResponse(request, "admin/sponsors/merge.html", context)

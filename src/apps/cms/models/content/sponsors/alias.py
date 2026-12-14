@@ -1,8 +1,9 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from apps.cms.services.sponsors.names import normalize_organization_name
 from apps.core.models import ProjectControlModel
+
+from .names import normalize_organization_name
 
 
 class SponsorAlias(ProjectControlModel):

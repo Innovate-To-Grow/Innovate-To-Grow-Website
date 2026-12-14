@@ -4,7 +4,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from apps.cms.models import Sponsor, SponsorAlias, SponsorYear
-from apps.cms.services.sponsors.names import normalize_organization_name
+from apps.cms.models.content.sponsors.names import normalize_organization_name
 from apps.core.admin import BaseModelAdmin
 
 from .parts import HasLogoFilter, SponsorAliasInline, SponsorYearFilter, SponsorYearInline
@@ -17,7 +17,7 @@ class SponsorAdmin(BaseModelAdmin):
 
     # Staff fix many logos and names in a row; each save is a small, reversible edit.
     require_confirmation = False
-    change_list_template = "admin/cms/sponsor/change_list.html"
+    change_list_template = "admin/sponsors/change_list.html"
     list_display = ("name", "logo_preview", "years_display", "website", "is_hidden")
     list_filter = (HasLogoFilter, SponsorYearFilter, "is_hidden")
     search_fields = ("name", "aliases__spelling")

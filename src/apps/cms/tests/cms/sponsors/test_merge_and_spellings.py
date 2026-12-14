@@ -4,7 +4,7 @@ from django.core.files.base import ContentFile
 from django.test import TestCase
 
 from apps.cms.models import CMSAsset, Sponsor, SponsorAlias, SponsorYear
-from apps.cms.services.sponsors.merge import merge_sponsors
+from apps.cms.services.pages.sponsors.merge import merge_sponsors
 
 from .helpers import TempMediaMixin
 

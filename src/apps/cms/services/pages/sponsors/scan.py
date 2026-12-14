@@ -6,10 +6,9 @@ from dataclasses import dataclass
 from django.db import IntegrityError, transaction
 
 from apps.cms.models import Sponsor, SponsorAlias, SponsorYear
+from apps.cms.models.content.sponsors.names import PLACEHOLDER_NAMES, normalize_organization_name
 from apps.event.services.current_projects import active_schedule_references
 from apps.projects.models import Project
-
-from .names import PLACEHOLDER_NAMES, normalize_organization_name
 
 _TERM_YEAR_RE = re.compile(r"^(\d{4})-")
 
