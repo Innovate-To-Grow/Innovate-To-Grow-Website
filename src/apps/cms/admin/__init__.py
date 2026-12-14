@@ -9,7 +9,14 @@ Organized into modules by feature:
 """
 
 from .analytics import PageViewAdmin
-from .cms import CMSAssetAdmin, CMSEmbedAllowedHostAdmin, CMSEmbedWidgetAdmin, CMSPageAdmin, RouteRedirectAdmin
+from .cms import (
+    CMSAssetAdmin,
+    CMSEmbedAllowedHostAdmin,
+    CMSEmbedWidgetAdmin,
+    CMSPageAdmin,
+    RouteRedirectAdmin,
+    SponsorAdmin,
+)
 from .layout.custom_css_revision import CustomCssRevisionAdmin
 from .layout.footer_content import FooterContentAdmin
 from .layout.header_link import HeaderLinkAdmin
@@ -30,6 +37,7 @@ __all__ = [
     "CMSAssetAdmin",
     "CMSEmbedAllowedHostAdmin",
     "CMSEmbedWidgetAdmin",
+    "SponsorAdmin",
     # News
     "NewsArticleAdmin",
     "NewsFeedSourceAdmin",

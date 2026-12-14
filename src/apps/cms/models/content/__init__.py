@@ -12,6 +12,7 @@ from .cms import (
 )
 from .layout import CustomCssRevision, FooterContent, HeaderLink, Menu, SiteSettings
 from .news import NewsArticle, NewsFeedSource, NewsSyncLog
+from .sponsors import Sponsor, SponsorAlias, SponsorYear
 
 __all__ = [
     # Layout
@@ -34,6 +35,10 @@ __all__ = [
     "NewsArticle",
     "NewsFeedSource",
     "NewsSyncLog",
+    # Sponsors
+    "Sponsor",
+    "SponsorAlias",
+    "SponsorYear",
     # Analytics
     "PageView",
 ]

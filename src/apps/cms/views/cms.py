@@ -16,6 +16,7 @@ from apps.cms.services.routing.route_redirects import (
 )
 from apps.cms.services.sanitization.embed_hosts import CACHE_TTL as EMBED_HOST_CACHE_TTL
 from apps.cms.services.sanitization.embed_hosts import get_allowed_hosts_snapshot
+from apps.cms.services.sponsors.wall import get_sponsor_wall
 from apps.cms.views.cms_preview import CMSLivePreviewView as CMSLivePreviewView
 from apps.cms.views.cms_preview import CMSPreviewFetchView as CMSPreviewFetchView
 from apps.core.utils.access import user_can_access_app
@@ -48,6 +49,19 @@ class CMSEmbedHostsView(APIView):
             f"public, max-age={EMBED_HOST_CACHE_TTL}, stale-while-revalidate={EMBED_HOST_CACHE_TTL}"
         )
         return response
+
+
+class SponsorWallView(APIView):
+    """The sponsor wall (Sponsors in the admin) that sponsor_wall blocks show, grouped by year."""
+
+    rate_limit_scope = "public-read"
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    # noinspection PyMethodMayBeStatic
+    def get(self, request):
+        return public_json_response(request, get_sponsor_wall())
 
 
 def _legacy_route_response(request, raw_route: str):

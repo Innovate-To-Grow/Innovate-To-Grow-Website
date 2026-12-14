@@ -98,6 +98,8 @@ TABS = [
         "models": [
             "cms.sitesettings",
             "cms.cmspage",
+            "cms.cmsasset",
+            "cms.sponsor",
             "cms.cmsembedwidget",
             "cms.cmsembedallowedhost",
             "cms.menu",
@@ -107,6 +109,8 @@ TABS = [
         "items": [
             {"title": "Home Page", "link": "/admin/cms/sitesettings/"},
             {"title": "Pages", "link": "/admin/cms/cmspage/"},
+            {"title": "Assets", "link": "/admin/cms/cmsasset/"},
+            {"title": "Sponsors", "link": "/admin/cms/sponsor/"},
             {"title": "Embed Widgets", "link": "/admin/cms/cmsembedwidget/"},
             {"title": "Embed Allowed Hosts", "link": "/admin/cms/cmsembedallowedhost/"},
             {"title": "Menus", "link": "/admin/cms/menu/"},

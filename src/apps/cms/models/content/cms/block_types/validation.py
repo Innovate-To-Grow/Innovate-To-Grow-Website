@@ -20,6 +20,8 @@ def validate_block_data(block_type, data):
 
     if block_type == "sponsor_year":
         _validate_sponsor_year(data)
+    if block_type == "sponsor_wall" and not isinstance(data.get("show_without_logo", True), bool):
+        raise ValidationError("Block type 'sponsor_wall': 'show_without_logo' must be true or false.")
     if block_type == "link_list":
         _validate_item_urls(data, prefix="Link")
     if block_type == "navigation_grid":
@@ -53,6 +55,13 @@ def _validate_sponsor_year(data):
             raise ValidationError(f"Sponsor #{index + 1} must be an object.")
         if not str(sponsor.get("name", "")).strip():
             raise ValidationError(f"Sponsor #{index + 1} requires a non-empty 'name'.")
+        for key, label in (("logo_url", "logo URL"), ("website", "website")):
+            url = sponsor.get(key, "")
+            if url and not validate_safe_url(url):
+                raise ValidationError(
+                    f"Sponsor #{index + 1}: {label} uses an unsafe scheme. "
+                    "Only http, https, mailto, and tel URLs are allowed."
+                )
 
 
 def _validate_item_urls(data, *, prefix):

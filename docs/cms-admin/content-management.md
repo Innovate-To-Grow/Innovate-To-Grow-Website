@@ -181,7 +181,7 @@ Customizable HTML content for the site footer. Loaded as part of the layout API 
 
 SVG uploads are parsed and rejected (never cleaned) when they hold anything that could run script once the file is opened on the media origin: `<script>`, `<foreignObject>` and similar elements in any namespace spelling, XHTML or other non-SVG elements (Inkscape, Illustrator, RDF/CC/DC editor metadata is allowed), `on*` event handlers, `javascript:`/`vbscript:` URLs, `data:` URLs other than embedded PNG/JPEG/GIF/WebP images, animated `href`s, `xml-stylesheet` instructions and DTD entity or attribute declarations. Re-export such a file as plain SVG, or upload a PNG.
 
-CKEditor 5 handles inline rich text uploads within block content, with uploads restricted to staff users.
+Editors upload and pick assets from the block editor (**Select Asset** / **Insert Asset**, served by the page admin's `assets/` and `assets/upload/` views) or from the **Assets** tab beside **Pages**. Files are stored as `cms/assets/<uuid>/asset.<ext>`, so the asset name is the only human-readable label, and blocks store plain URLs: nothing records where an asset is used. The `ckeditor5/` upload URL is still mounted, but no CMS form uses a CKEditor widget. Staff-facing guide: [Website content](../staff/07-website-content.md).
 
 ## Related pages
 

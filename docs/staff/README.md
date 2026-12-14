@@ -17,7 +17,7 @@ is needed. For how the system is built, see the [System overview](../architectur
 | 4 | Replies, the i2g@ Inbox and the helpdesk | Planned: operating guide for shadow mode |
 | 5 | SMS | Planned: after the SMS compliance work ships |
 | 6 | Events | Planned |
-| 7 | Website content | Planned |
+| 7 | [Website content](07-website-content.md) | **Partly written**: images, sponsor logos, redirects |
 | 8 | FAQ & troubleshooting | Planned |
 
 ### 1. Getting started (planned)
@@ -86,10 +86,11 @@ log. Also, once they ship:
 Setting up an event and its registration form, tickets and their sign-in links, check-in on the day, the Google
 Sheet copy of registrations, exports, and emailing registrants.
 
-### 7. Website content (planned)
+### 7. Website content (partly written)
 
-CMS pages and blocks with live preview, menus, footer and home page, short links (**Route Redirects**), news feeds,
-the schedule and projects imports, style changes.
+Written: images and files (CMS assets versus site images, naming and finding assets), sponsor logos on the
+Partners & Sponsors page, short links (**Route Redirects**) and keeping `/event` current. Planned: CMS pages and
+blocks with live preview, menus, footer and home page, news feeds, the schedule and projects imports, style changes.
 
 ### 8. FAQ & troubleshooting (planned)
 

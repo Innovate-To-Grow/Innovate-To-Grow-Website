@@ -15,6 +15,7 @@ import { TableBlock } from '../blocks/content/lists/TableBlock';
 import { NavigationGridBlock } from '../blocks/navigation/NavigationGridBlock';
 import { SectionGroupBlock } from '../blocks/navigation/SectionGroupBlock';
 import { ProposalCardsBlock } from '../blocks/showcase/ProposalCardsBlock';
+import { SponsorWallBlock } from '../blocks/showcase/SponsorWallBlock';
 import { SponsorYearBlock } from '../blocks/showcase/SponsorYearBlock';
 
 type BlockComponentMap = {
@@ -44,6 +45,7 @@ const BLOCK_COMPONENTS = {
   table: TableBlock,
   numbered_list: NumberedListBlock,
   sponsor_year: SponsorYearBlock,
+  sponsor_wall: SponsorWallBlock,
   embed: EmbedBlock,
   embed_widget: EmbedWidgetBlock,
 } satisfies BlockComponentMap;
