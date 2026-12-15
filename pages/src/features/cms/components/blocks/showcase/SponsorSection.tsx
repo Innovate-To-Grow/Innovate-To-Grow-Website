@@ -1,13 +1,14 @@
 import { safeHref } from '@/lib/security';
 import type { SponsorYearSponsor } from './sponsors';
 
-/** One "{year} Sponsors" section: a title and a grid of logo (or first-letter) cards. */
-export const SponsorYearSection = ({
-  year,
+/** One sponsor section ("2025 Sponsors", or a customized wall's title): an optional title and a grid of logo
+ * (or first-letter) cards. */
+export const SponsorSection = ({
+  title,
   sponsors,
   titleLevel = 2,
 }: {
-  year: string;
+  title: string;
   sponsors: SponsorYearSponsor[];
   titleLevel?: 2 | 3;
 }) => {
@@ -16,7 +17,7 @@ export const SponsorYearSection = ({
 
   return (
     <section className="cms-sponsor-year">
-      <Title className={`cms-sponsor-year-title ${titleClass}`}>{year} Sponsors</Title>
+      {title && <Title className={`cms-sponsor-year-title ${titleClass}`}>{title}</Title>}
       <div className="cms-sponsor-year-grid">
         {/* Names need not be unique (two sponsors may share one), so the position is part of the key. */}
         {sponsors.map((sponsor, index) => {
@@ -41,7 +42,7 @@ export const SponsorYearSection = ({
           if (sponsor.website) {
             return (
               <a
-                key={`${year}-${index}-${sponsor.name}`}
+                key={`${index}-${sponsor.name}`}
                 href={safeHref(sponsor.website)}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -53,7 +54,7 @@ export const SponsorYearSection = ({
           }
 
           return (
-            <div key={`${year}-${index}-${sponsor.name}`} className="cms-sponsor-card">
+            <div key={`${index}-${sponsor.name}`} className="cms-sponsor-card">
               {content}
             </div>
           );

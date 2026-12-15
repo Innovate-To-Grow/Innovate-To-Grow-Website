@@ -14,8 +14,8 @@ BLOCK_TYPE_CHOICES = [
     ("numbered_list", "Numbered List"),
     ("proposal_cards", "Proposal Cards"),
     ("navigation_grid", "Navigation Grid"),
-    ("sponsor_year", "Sponsor Year"),
     ("sponsor_wall", "Sponsor Wall (all years)"),
+    ("sponsor_custom_wall", "Customized Sponsor Wall"),
     ("embed", "Embed (iframe)"),
     ("embed_widget", "Embed CMS Widget"),
 ]
@@ -36,8 +36,8 @@ BLOCK_SCHEMAS = {
     "numbered_list": {"required": ["items"], "optional": ["heading", "preamble_html"]},
     "proposal_cards": {"required": ["proposals"], "optional": ["heading", "footer_html"]},
     "navigation_grid": {"required": ["items"], "optional": ["heading"]},
-    "sponsor_year": {"required": ["year", "sponsors"], "optional": []},
     "sponsor_wall": {"required": [], "optional": ["heading", "show_without_logo"]},
+    "sponsor_custom_wall": {"required": [], "optional": ["heading", "show_without_logo", "years", "sponsor_ids"]},
     "embed": {
         "required": ["src"],
         "optional": ["heading", "title", "height", "aspect_ratio", "sandbox", "allow", "allowfullscreen"],

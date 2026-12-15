@@ -1,0 +1,131 @@
+/* ===== Customized Sponsor Wall picker (js/block-editor/sponsor-picker.js) ===== */
+.cms-sponsor-picker {
+    margin-bottom: 12px;
+}
+
+.cms-sponsor-picker .field-hint {
+    display: block;
+    font-size: 11px;
+    color: #999;
+    margin: 4px 0 12px;
+}
+
+.cms-sponsor-picker-title {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.dark .cms-sponsor-picker-title {
+    color: #9ca3af;
+}
+
+.cms-sponsor-picker-years {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+
+.cms-sponsor-picker-years .cms-block-field-checkbox {
+    margin-bottom: 4px;
+}
+
+.cms-sponsor-picker-count,
+.cms-sponsor-picker-note {
+    color: #999;
+    font-weight: 400;
+}
+
+.cms-sponsor-picker-empty {
+    color: #999;
+    font-style: italic;
+    font-size: 13px;
+}
+
+.cms-sponsor-picker-search {
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.dark .cms-sponsor-picker-search {
+    border-color: #374151;
+}
+
+.cms-sponsor-picker-list {
+    max-height: 360px;
+    overflow-y: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+}
+
+.dark .cms-sponsor-picker-list {
+    border-color: #374151;
+}
+
+.cms-sponsor-picker-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    cursor: pointer;
+}
+
+.cms-sponsor-picker-row[hidden] {
+    display: none;
+}
+
+.cms-sponsor-picker-row + .cms-sponsor-picker-row {
+    border-top: 1px solid #f3f4f6;
+}
+
+.dark .cms-sponsor-picker-row + .cms-sponsor-picker-row {
+    border-top-color: #1f2937;
+}
+
+.cms-sponsor-picker-row input:disabled {
+    cursor: not-allowed;
+}
+
+.cms-sponsor-picker-logo {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 28px;
+}
+
+.cms-sponsor-picker-logo img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.cms-sponsor-picker-letter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    background: #f3f4f6;
+    color: #6b7280;
+    font-weight: 600;
+}
+
+.cms-sponsor-picker-name {
+    flex: 1;
+}

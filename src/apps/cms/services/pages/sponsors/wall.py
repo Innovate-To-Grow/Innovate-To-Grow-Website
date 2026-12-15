@@ -9,12 +9,13 @@ from django.dispatch import receiver
 
 from apps.cms.models import CMSAsset, Sponsor, SponsorYear
 
-SPONSOR_WALL_CACHE_KEY = "cms:sponsor-wall"
+# v2: sponsors carry their id (a sponsor_custom_wall block picks sponsors by id).
+SPONSOR_WALL_CACHE_KEY = "cms:sponsor-wall:v2"
 SPONSOR_WALL_CACHE_TIMEOUT = 300
 
 
 def build_sponsor_wall() -> dict:
-    """``{"years": [{"year", "sponsors": [{"name", "logo_url", "website"}]}]}``, newest year first, names A-Z."""
+    """``{"years": [{"year", "sponsors": [{"id", "name", "logo_url", "website"}]}]}``, newest year first, names A-Z."""
     rows = SponsorYear.objects.filter(is_hidden=False, sponsor__is_hidden=False).select_related(
         "sponsor", "sponsor__logo"
     )
@@ -22,7 +23,9 @@ def build_sponsor_wall() -> dict:
     for row in rows:
         sponsor = row.sponsor
         logo_url = sponsor.logo.public_url if sponsor.logo else ""
-        groups[row.year].append({"name": sponsor.name, "logo_url": logo_url, "website": sponsor.website})
+        groups[row.year].append(
+            {"id": str(sponsor.pk), "name": sponsor.name, "logo_url": logo_url, "website": sponsor.website}
+        )
     return {
         "years": [
             {"year": year, "sponsors": sorted(sponsors, key=lambda item: (item["name"].casefold(), item["name"]))}

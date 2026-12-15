@@ -6,7 +6,7 @@ import type {CMSBlock} from '@/features/cms/api';
 vi.mock('@/features/cms/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/cms/api')>()),
   fetchCMSSponsors: vi.fn().mockResolvedValue({
-    years: [{year: 2024, sponsors: [{name: 'Wall Co', logo_url: '', website: ''}]}],
+    years: [{year: 2024, sponsors: [{id: 'id-wall', name: 'Wall Co', logo_url: '', website: ''}]}],
   }),
 }));
 
@@ -35,9 +35,9 @@ describe('BlockRenderer', () => {
       {block_type: 'proposal_cards', sort_order: 6, data: {proposals: []}},
       {block_type: 'table', sort_order: 7, data: {columns: [], rows: []}},
       {
-        block_type: 'sponsor_year',
+        block_type: 'sponsor_custom_wall',
         sort_order: 8,
-        data: {year: '2025', sponsors: [{name: 'Acme'}]},
+        data: {heading: 'Picked Sponsors', sponsor_ids: ['id-wall']},
       },
       {block_type: 'sponsor_wall', sort_order: 9, data: {heading: 'All Sponsors'}},
     ];
@@ -52,8 +52,9 @@ describe('BlockRenderer', () => {
     expect(container.querySelector('.cms-section-group')).not.toBeNull();
     expect(container.querySelector('.cms-proposal-cards')).not.toBeNull();
     expect(container.querySelector('.cms-table-block')).not.toBeNull();
-    expect(container.querySelector('.cms-sponsor-year')).not.toBeNull();
     await waitFor(() => expect(container.querySelector('.cms-sponsor-wall')).not.toBeNull());
+    const titles = Array.from(container.querySelectorAll('h2.cms-sponsor-year-title')).map((el) => el.textContent);
+    expect(titles).toContain('Picked Sponsors');
     expect(container.querySelector('.cms-sponsor-wall-heading')?.textContent).toBe('All Sponsors');
   });
 });
