@@ -114,7 +114,7 @@ export async function fetchCMSEmbed(
   return getWithOneRetry<CMSEmbedResponse>(`/cms/embed/${embedSlug}/`);
 }
 
-/** Every sponsor grouped by year, for the `sponsor_wall` block. */
+/** Every sponsor grouped by year, for the `sponsor_wall` and `sponsor_custom_wall` blocks. */
 export async function fetchCMSSponsors(signal?: AbortSignal): Promise<CMSSponsorsResponse> {
   const response = await api.get<CMSSponsorsResponse>('/cms/sponsors/', {signal});
   return response.data;

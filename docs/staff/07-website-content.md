@@ -106,6 +106,21 @@ sponsors merged into another one.
 In the page editor, add a **Sponsor Wall (all years)** block. It has an optional heading and a switch for showing
 sponsors without a logo. Changes in the Sponsors list appear on the page within a few minutes.
 
+### Showing only some sponsors
+
+To show part of the wall, for example one year's sponsors on an event page, add a **Customized Sponsor Wall** block
+instead. It shows one grid of logos, A to Z, under an optional title, and picks its sponsors in two ways that can be
+combined:
+
+- **Whole years:** tick a year to show every sponsor listed under it, including sponsors added to that year later.
+- **Single sponsors:** search the list and tick sponsors one by one. Sponsors already shown through a ticked year are
+  ticked and greyed out.
+
+The block only lists sponsors that are on the wall (not hidden, and with at least one visible year). Names, logos and
+years still come from the Sponsors list, so editing a sponsor there updates every block that shows it, and merging
+sponsors keeps the kept sponsor picked. Single sponsors are remembered by their record, so a page exported to another
+site (for example from staging to production) keeps only its whole years: tick the single sponsors again there.
+
 ## 7.3 Short links and redirects
 
 **Content Management System → Route Redirects** sends visitors from one address on the site to another, for

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { fetchCMSSponsors, type CMSSponsorsResponse } from '@/features/cms/api';
-import { SponsorYearSection } from './SponsorYearSection';
+import type { CMSSponsorsResponse } from '@/features/cms/api';
+import { SponsorSection } from './SponsorSection';
 import { normalizeSponsors, type SponsorYearSponsor } from './sponsors';
+import { useSponsorWall } from './useSponsorWall';
 
 export interface SponsorWallBlockData {
   heading?: string;
@@ -29,20 +29,7 @@ function toWallYears(response: CMSSponsorsResponse | null, showWithoutLogo: bool
 
 /** Every sponsor, grouped by year (newest first), from the sponsor records rather than block data. */
 export const SponsorWallBlock = ({ data }: { data: SponsorWallBlockData }) => {
-  const [response, setResponse] = useState<CMSSponsorsResponse | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchCMSSponsors(controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setResponse(result);
-      })
-      .catch(() => {
-        // Loading or failed: the wall simply renders nothing.
-      });
-    return () => controller.abort();
-  }, []);
-
+  const response = useSponsorWall();
   const heading = typeof data?.heading === 'string' ? data.heading.trim() : '';
   const years = toWallYears(response, data?.show_without_logo !== false);
 
@@ -54,9 +41,9 @@ export const SponsorWallBlock = ({ data }: { data: SponsorWallBlockData }) => {
     <section className="cms-sponsor-wall">
       {heading && <h2 className="cms-sponsor-wall-heading itg-section-title">{heading}</h2>}
       {years.map(({ year, sponsors }) => (
-        <SponsorYearSection
+        <SponsorSection
           key={year}
-          year={year}
+          title={`${year} Sponsors`}
           sponsors={sponsors}
           titleLevel={heading ? 3 : 2}
         />

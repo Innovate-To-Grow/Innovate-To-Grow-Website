@@ -16,7 +16,7 @@ import { NavigationGridBlock } from '../blocks/navigation/NavigationGridBlock';
 import { SectionGroupBlock } from '../blocks/navigation/SectionGroupBlock';
 import { ProposalCardsBlock } from '../blocks/showcase/ProposalCardsBlock';
 import { SponsorWallBlock } from '../blocks/showcase/SponsorWallBlock';
-import { SponsorYearBlock } from '../blocks/showcase/SponsorYearBlock';
+import { SponsorCustomWallBlock } from '../blocks/showcase/SponsorCustomWallBlock';
 
 type BlockComponentMap = {
   [Type in CMSKnownBlockType]: (props: {
@@ -44,8 +44,8 @@ const BLOCK_COMPONENTS = {
   proposal_cards: ProposalCardsBlock,
   table: TableBlock,
   numbered_list: NumberedListBlock,
-  sponsor_year: SponsorYearBlock,
   sponsor_wall: SponsorWallBlock,
+  sponsor_custom_wall: SponsorCustomWallBlock,
   embed: EmbedBlock,
   embed_widget: EmbedWidgetBlock,
 } satisfies BlockComponentMap;

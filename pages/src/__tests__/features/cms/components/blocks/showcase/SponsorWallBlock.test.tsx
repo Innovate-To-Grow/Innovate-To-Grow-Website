@@ -17,11 +17,11 @@ const RESPONSE: CMSSponsorsResponse = {
     {
       year: 2025,
       sponsors: [
-        {name: 'Acme', logo_url: 'https://example.com/acme.png', website: 'https://acme.example'},
-        {name: 'beta Corp', logo_url: '', website: ''},
+        {id: 'id-acme', name: 'Acme', logo_url: 'https://example.com/acme.png', website: 'https://acme.example'},
+        {id: 'id-beta', name: 'beta Corp', logo_url: '', website: ''},
       ],
     },
-    {year: 2024, sponsors: [{name: 'Gamma', logo_url: '', website: 'https://gamma.example'}]},
+    {year: 2024, sponsors: [{id: 'id-gamma', name: 'Gamma', logo_url: '', website: 'https://gamma.example'}]},
   ],
 };
 

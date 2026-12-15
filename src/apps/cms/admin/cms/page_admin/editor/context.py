@@ -14,6 +14,7 @@ from apps.cms.models import (
 from apps.cms.models.content.cms.block_types import DEFAULT_SANDBOX
 from apps.cms.models.media import ALLOWED_ASSET_EXTENSIONS, IMAGE_ASSET_EXTENSIONS, MAX_ASSET_UPLOAD_BYTES
 from apps.cms.services.embed import hidden_section_presets_payload
+from apps.cms.services.pages.sponsors.wall import build_sponsor_wall
 from apps.event.models import CurrentProjectSchedule
 
 from .json_utils import _safe_json
@@ -62,6 +63,8 @@ def build_editor_context(obj=None, request=None):
         "embed_allowed_hosts_json": _safe_json(allowed_hosts),
         "embed_widgets_json": _safe_json(embed_widgets),
         "schedules_json": _safe_json(_schedule_choices()),
+        # What a sponsor_custom_wall block can pick from: the sponsor wall as the site shows it, read fresh.
+        "sponsor_wall_json": _safe_json(build_sponsor_wall()),
         "hidden_section_presets_json": _safe_json(hidden_section_presets_payload()),
         "asset_manager_config_json": _safe_json(_asset_manager_config()),
         "embed_default_sandbox": DEFAULT_SANDBOX,

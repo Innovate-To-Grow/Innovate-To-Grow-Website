@@ -4,7 +4,15 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.cms.admin.cms.page_admin.editor import build_editor_context
-from apps.cms.models import BLOCK_SCHEMAS, CMSBlock, CMSEmbedAllowedHost, CMSEmbedWidget, CMSPage
+from apps.cms.models import (
+    BLOCK_SCHEMAS,
+    CMSBlock,
+    CMSEmbedAllowedHost,
+    CMSEmbedWidget,
+    CMSPage,
+    Sponsor,
+    SponsorYear,
+)
 
 
 class BuildEditorContextTests(TestCase):
@@ -43,6 +51,28 @@ class BuildEditorContextTests(TestCase):
         hosts = json.loads(context["embed_allowed_hosts_json"])
         self.assertIn("docs.google.com", hosts)
         self.assertNotIn("inactive.example.com", hosts)
+
+    def test_context_injects_the_sponsor_wall_for_the_custom_wall_picker(self):
+        acme = Sponsor.objects.create(name="Acme", website="https://acme.example")
+        hidden = Sponsor.objects.create(name="Hidden", is_hidden=True)
+        SponsorYear.objects.create(sponsor=acme, year=2025)
+        SponsorYear.objects.create(sponsor=hidden, year=2025)
+
+        wall = json.loads(build_editor_context()["sponsor_wall_json"])
+
+        self.assertEqual(
+            wall,
+            {
+                "years": [
+                    {
+                        "year": 2025,
+                        "sponsors": [
+                            {"id": str(acme.pk), "name": "Acme", "logo_url": "", "website": "https://acme.example"}
+                        ],
+                    }
+                ]
+            },
+        )
 
     def test_context_injects_embed_default_sandbox(self):
         context = build_editor_context()

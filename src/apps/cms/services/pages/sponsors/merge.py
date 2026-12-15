@@ -2,16 +2,17 @@
 
 from django.db import transaction
 
-from apps.cms.models import Sponsor, SponsorAlias, SponsorYear
+from apps.cms.models import CMSBlock, Sponsor, SponsorAlias, SponsorYear
 
 
 def merge_sponsors(target: Sponsor, others) -> int:
     """Move the spellings and years of ``others`` to ``target`` and delete them; returns how many were merged.
 
     ``target`` keeps its own name, logo, website and settings, and takes a logo or website only where it has none.
-    A year both list keeps ``target``'s row.
+    A year both list keeps ``target``'s row. Customized sponsor walls that picked a merged sponsor pick ``target``.
     """
     merged = 0
+    merged_ids = set()
     with transaction.atomic():
         target_years = set(target.years.values_list("year", flat=True))
         for other in others:
@@ -26,7 +27,27 @@ def merge_sponsors(target: Sponsor, others) -> int:
                 target.logo_id = other.logo_id
             if not target.website and other.website:
                 target.website = other.website
+            merged_ids.add(str(other.pk))
             other.delete()
             merged += 1
         target.save()
+        _repoint_custom_walls(merged_ids, str(target.pk))
     return merged
+
+
+def _repoint_custom_walls(merged_ids: set, target_id: str) -> None:
+    """Swap merged sponsors for ``target`` in every sponsor_custom_wall block, keeping each block's order."""
+    if not merged_ids:
+        return
+    for block in CMSBlock.objects.filter(block_type="sponsor_custom_wall"):
+        ids = block.data.get("sponsor_ids") if isinstance(block.data, dict) else None
+        if not isinstance(ids, list) or not any(isinstance(item, str) and item in merged_ids for item in ids):
+            continue
+        repointed = []
+        for sponsor_id in ids:
+            sponsor_id = target_id if sponsor_id in merged_ids else sponsor_id
+            if sponsor_id not in repointed:
+                repointed.append(sponsor_id)
+        block.data["sponsor_ids"] = repointed
+        # Saving (not a queryset update) clears the page's cache through the CMSBlock signals.
+        block.save(update_fields=["data", "updated_at"])

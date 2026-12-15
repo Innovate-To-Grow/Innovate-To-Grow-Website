@@ -32,9 +32,12 @@ class SponsorWallAPITests(TempMediaMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         years = response.data["years"]
         self.assertEqual([group["year"] for group in years], [2026, 2024])
-        self.assertEqual(years[0]["sponsors"], [{"name": "Acme", "logo_url": "", "website": ""}])
+        self.assertEqual(years[0]["sponsors"], [{"id": str(acme.pk), "name": "Acme", "logo_url": "", "website": ""}])
         self.assertEqual([sponsor["name"] for sponsor in years[1]["sponsors"]], ["Acme", "bar Farms"])
-        self.assertEqual(years[1]["sponsors"][1]["logo_url"], logo.public_url)
+        self.assertEqual(
+            years[1]["sponsors"][1],
+            {"id": str(bar.pk), "name": "bar Farms", "logo_url": logo.public_url, "website": "https://bar.example"},
+        )
         self.assertIn("ETag", response)
 
     def test_an_edit_clears_the_cached_wall(self):

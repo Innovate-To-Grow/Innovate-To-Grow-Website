@@ -1,6 +1,6 @@
 import type {EventSchedulePayload} from '../../src/features/events/api';
 import type {NewsArticle, PaginatedResponse} from '../../src/features/news/api';
-import type {CMSEmbedResponse, CMSPageResponse} from '../../src/features/cms/api';
+import type {CMSEmbedResponse, CMSPageResponse, CMSSponsorsResponse} from '../../src/features/cms/api';
 import type {
   AssistantChatSuccessBody,
   AssistantChatUnavailableBody,
@@ -76,6 +76,29 @@ export function schedulePayload(overrides: Partial<EventSchedulePayload> = {}): 
   };
 }
 
+export const E2E_SPONSOR_IDS = {
+  acme: '00000000-0000-4000-8000-000000000001',
+  globex: '00000000-0000-4000-8000-000000000002',
+  initech: '00000000-0000-4000-8000-000000000003',
+} as const;
+
+/** `GET /cms/sponsors/`: Acme Corp in 2025; Globex and Initech in 2024. */
+export function cmsSponsorWall(overrides: Partial<CMSSponsorsResponse> = {}): CMSSponsorsResponse {
+  return {
+    years: [
+      {year: 2025, sponsors: [{id: E2E_SPONSOR_IDS.acme, name: 'Acme Corp', logo_url: '', website: ''}]},
+      {
+        year: 2024,
+        sponsors: [
+          {id: E2E_SPONSOR_IDS.globex, name: 'Globex', logo_url: '', website: 'https://globex.example.com'},
+          {id: E2E_SPONSOR_IDS.initech, name: 'Initech', logo_url: '', website: ''},
+        ],
+      },
+    ],
+    ...overrides,
+  };
+}
+
 export function cmsAcknowledgementPage(overrides: Partial<CMSPageResponse> = {}): CMSPageResponse {
   return {
     slug: 'acknowledgement',
@@ -90,12 +113,10 @@ export function cmsAcknowledgementPage(overrides: Partial<CMSPageResponse> = {})
         data: {heading: 'Partners & Sponsors', heading_level: 1, body_html: '<p>Thank you to our sponsors.</p>'},
       },
       {
-        block_type: 'sponsor_year',
+        block_type: 'sponsor_custom_wall',
         sort_order: 10,
-        data: {
-          year: '2025',
-          sponsors: [{name: 'Acme Corp', logo_url: ''}],
-        },
+        // Sponsors come from `GET /cms/sponsors/` (see `cmsSponsorWall`): mock it for the grid to render.
+        data: {heading: '2025 Sponsors', years: [2025]},
       },
     ],
     ...overrides,
