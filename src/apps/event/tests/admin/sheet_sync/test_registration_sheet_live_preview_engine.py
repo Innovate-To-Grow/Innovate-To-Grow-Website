@@ -64,12 +64,31 @@ class LivePreviewEngineTest(PreviewCase):
         self.assertIsNone(self.event.registration_sheet_gid)
         self.assertEqual((self.config.header_row, self.config.column_mappings), (1, {}))
 
-    def test_unsaved_column_mapping_moves_the_start_to_column_a(self):
+    def test_partial_column_mapping_warns_that_the_other_columns_still_land_at_ae(self):
+        """Order → B and Registration ID → C move the start to B, but the 11 other fields still go after the grid, at
+        AE–AO behind 27 blank columns: a split block, warned about first and repeated by the save bar's status line."""
         overrides = {}
         for index, row in enumerate(RegistrationSheetSyncForm(event=self.event, config=self.config).schema):
             if row["key"] in {"order", "registration_id"}:
                 overrides[f"field_{index}_column"] = "B" if row["key"] == "order" else "C"
         response = self.client.post(self.url, self.page_form(**overrides, live_tabs="0"))
-        self.assertContains(response, "Sync would start at B, not A: column A holds other content, left as it is.")
+        self.assertContains(
+            response, "1 new registration will be written to “Registrations”, row 2, columns B–C, AE–AO."
+        )
+        self.assertContains(response, '<th scope="row">Order</th><td>B</td>')
+        self.assertContains(response, '<th scope="row">Registration ID</th><td>C</td>')
+        self.assertContains(response, '<th scope="row">First Name</th><td>AE</td>')
+        self.assertContains(response, '<th scope="row">Registration Status</th><td>AO</td>')
+        split = (
+            "11 columns would still be added at AE, after 27 blank columns. To keep the columns together, set a Sheet "
+            "column for each field, or use an empty tab."
+        )
+        self.assertContains(response, 'data-preview-state="warning"')
+        self.assertContains(response, f'data-preview-summary="{split}"')
+        self.assertContains(response, split, count=2)  # The status line's summary, and the map's first warning.
+        start = "Sync would start at B, not A: column A holds other content, left as it is."
+        html = response.content.decode()
+        self.assertLess(html.index(f"<strong>Check the columns:</strong> {split}"), html.index(start))
+        self.assertNotContains(response, "New columns would be added at AE")
         self.assertContains(response, "data-tabs-kept")
         self.assertEqual([kind for kind, _ in self.spreadsheet.reads], ["metadata"])

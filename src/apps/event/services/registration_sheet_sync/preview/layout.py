@@ -1,5 +1,6 @@
 """The preview's map of the selected tab, column by column: what each column holds now, which columns the sync keeps
-or binds, the header row, the rows new registrations go to, and plain warnings when the columns do not start at A."""
+or binds, the header row, the rows new registrations go to, and plain warnings when the columns do not start at A or,
+on a tab not managed yet, would be split by blank columns."""
 
 from ..worksheet.snapshot import next_free_row
 from .letters import _span, _spans, column_letter
@@ -116,19 +117,36 @@ def _start_message(cells, first):
     )
 
 
-def _messages(cells, first, column_count):
-    warning, note = _start_message(cells, first) if first else ("", "")
-    warnings, notes = [warning] if warning else [], [note] if note else []
+def _added_after_gaps(cells, first):
+    """``(letter, added, blank)`` for each run of new columns, past the first managed column, that follows blank
+    columns: the run's first letter, how many columns it adds and how many blank columns come before it."""
+    runs = []
     for index in range((first or 0) + 1, len(cells)):
         if cells[index]["kind"] == "new" and cells[index - 1]["kind"] == "blank":
             blank = next(back for back in range(1, index + 1) if cells[index - back]["kind"] != "blank") - 1
-            notes.append(
-                f"New columns would be added at {cells[index]['letter']}, after {_count(blank, 'blank column')}."
+            end = next((after for after in range(index, len(cells)) if cells[after]["kind"] != "new"), len(cells))
+            runs.append((cells[index]["letter"], end - index, blank))
+    return runs
+
+
+def _messages(cells, first, column_count, managed):
+    warning, note = _start_message(cells, first) if first else ("", "")
+    warnings, notes = [warning] if warning else [], [note] if note else []
+    split = []
+    for letter, added, blank in _added_after_gaps(cells, first):
+        gap = f"at {letter}, after {_count(blank, 'blank column')}"
+        if managed:
+            notes.append(f"New columns would be added {gap}.")
+        else:  # Nothing is written yet, so the block can still be kept in one piece.
+            split.append(
+                f"{_count(added, 'column')} would still be added {gap}. To keep the columns together, set a Sheet "
+                "column for each field, or use an empty tab."
             )
     written = [cell["column"] for cell in cells if cell["written"]]
     if written and max(written) > column_count:
         notes.append(f"The grid grows from {column_count} to {max(written)} columns to fit the new columns.")
-    return warnings, notes
+    # A split block is what the map exists to prevent, so it comes first: the save bar's status line repeats it.
+    return [*split, *warnings], notes
 
 
 def _rows(snapshot, plan, header_row):
@@ -157,7 +175,7 @@ def sheet_layout(snapshot, plan, header_row, field_labels):
     """The map of the selected tab that the preview draws; ``field_labels`` names each field key."""
     cells = _cells(snapshot, plan, header_row, field_labels)
     first = _mark_gap(cells)
-    warnings, notes = _messages(cells, first, snapshot.column_count)
+    warnings, notes = _messages(cells, first, snapshot.column_count, plan.managed)
     rows = _rows(snapshot, plan, header_row)
     return {
         "title": snapshot.title,

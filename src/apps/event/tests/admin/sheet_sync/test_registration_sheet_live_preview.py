@@ -29,7 +29,7 @@ def preview_with_map():
     """PREVIEW with the map of a 30-column tab whose only content is a title in A1, and two tabs."""
     snapshot = SheetSnapshot(7, "Registrations", [["Fall 2026 registrations"]], 1000, 30, [], [])
     column = {"key": "first_name", "label": "First Name", "current_label": "", "column": 31, "action": "bind"}
-    plan = SimpleNamespace(columns=[column], bindings={"first_name": 31}, counts={"added": 1})
+    plan = SimpleNamespace(columns=[column], bindings={"first_name": 31}, counts={"added": 1}, managed=False)
     tabs = [
         {
             **TAB,

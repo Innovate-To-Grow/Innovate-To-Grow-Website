@@ -43,7 +43,11 @@ In Django admin → Events → Event, choose **Manage sync**:
    headers, which columns the sync keeps, takes over or adds, the header row and
    the row new registrations go to), warns when the managed columns would not
    start at column A (for example "Sync would start at AE — 29 blank columns
-   before it"), and lists the spreadsheet's tabs with their size, header labels
+   before it") and, on a tab the sync does not manage yet, when blank columns
+   would split them, as when only some fields have a Sheet column (for example
+   "11 columns would still be added at AE, after 27 blank columns"; this
+   warning comes first, and the status line next to **Save settings** repeats
+   it). It also lists the spreadsheet's tabs with their size, header labels
    and whether a registration sync manages them; **Use this tab** fills in the
    worksheet ID. Opening the page does not contact Google, and none of this
    modifies the spreadsheet. Each refresh costs four Sheets API reads, six when

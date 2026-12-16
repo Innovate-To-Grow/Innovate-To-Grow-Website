@@ -1,5 +1,5 @@
-"""The preview warns in plain words whenever the managed columns would not start at column A, and marks the blank
-columns before them."""
+"""The preview warns in plain words whenever the managed columns would not start at column A, or a tab not managed yet
+would get them split by blank columns, and marks the blank columns before them."""
 
 from apps.event.services.registration_sheet_sync import inspect_registration_sheet, sync_registrations_to_sheet
 
@@ -93,6 +93,21 @@ class NotAtColumnAWarningTests(PreviewCase):
         self.assertEqual(layout["segments"][0]["count"], 15)
         self.assertTrue(layout["segments"][0]["header"].startswith("Column 1, Column 2, Column 3"))
         self.assertTrue(layout["warnings"][0].startswith("Sync would start at AA — 11 blank columns before it."))
+
+    def test_columns_split_by_blank_columns_on_a_new_tab_are_a_warning(self):
+        """Order and First Name are found at A–B, so the sync starts at A, but the 11 other fields go after the grid."""
+        self.sheet.values = [["Order", "First Name"]]
+        layout = inspect_registration_sheet(self.event)["layout"]
+        self.assertEqual(kinds(layout)[:4], [("A", "adopt"), ("B", "adopt"), ("C–Z", "blank"), ("AA", "new")])
+        self.assertEqual(
+            layout["warnings"],
+            [
+                "11 columns would still be added at AA, after 24 blank columns. To keep the columns together, set a "
+                "Sheet column for each field, or use an empty tab."
+            ],
+        )
+        self.assertEqual(layout["notes"], ["The grid grows from 26 to 37 columns to fit the new columns."])
+        self.assertIn("columns A–B, AA–AK.", layout["summary"])
 
     def test_two_blank_columns_stay_separate_columns(self):
         self.sheet.values = [["Notes", "", "", *HEADERS]]
