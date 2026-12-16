@@ -3,8 +3,10 @@
 
 {% block extrahead %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}">
+    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=2">
     <script src="{% static 'event/js/event_admin/registration_sheet_sync.js' %}" defer></script>
+    <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
+    <script src="{% static 'event/js/event_admin/registration_sheet_sync_preview.js' %}" defer></script>
 {% endblock %}
 
 {% block breadcrumbs %}
@@ -84,52 +86,10 @@
     </section>
     {% endif %}
 
-    {% if preview %}
-    <section class="sheet-sync-card" id="sync-preview" aria-labelledby="sync-preview-heading">
-        <div class="sheet-sync-card-heading"><div><h2 id="sync-preview-heading">Connection and change preview</h2><p>Worksheet: <strong>{{ preview.connection.worksheet_title }}</strong> · Header row {{ preview.connection.header_row }}. No changes have been applied.</p></div></div>
-        <div class="sheet-sync-counts">
-            <span><strong>{{ preview.counts.added }}</strong> to add</span>
-            <span><strong>{{ preview.counts.updated }}</strong> to update</span>
-            <span><strong>{{ preview.counts.deleted }}</strong> to mark deleted</span>
-            <span><strong>{{ preview.counts.unchanged }}</strong> unchanged</span>
-            <span><strong>{{ preview.counts.header_changes }}</strong> header changes</span>
-        </div>
-        {% if preview.conflicts %}
-            <div class="sheet-sync-notice sheet-sync-notice--error"><strong>Resolve these conflicts before syncing:</strong><ul>{% for conflict in preview.conflicts %}<li>{{ conflict }}</li>{% endfor %}</ul></div>
-        {% elif preview.requires_adoption %}
-            <div class="sheet-sync-notice">This worksheet contains legacy rows. Review the matched rows below before migrating them.</div>
-        {% elif preview.can_sync %}
-            <p class="sheet-sync-ready">Ready for a safe sync.</p>
-        {% endif %}
-        <div class="sheet-sync-table-scroll">
-            <table class="sheet-sync-table">
-                <caption>Column preview</caption>
-                <thead><tr><th scope="col">Registration field</th><th scope="col">Sheet column</th><th scope="col">Ownership</th><th scope="col">Planned change</th></tr></thead>
-                <tbody>{% for column in preview.columns %}<tr><th scope="row">{{ column.label }}</th><td>{{ column.column|default:"New column" }}</td><td>{% if column.managed %}Managed{% else %}Not managed yet{% endif %}</td><td>{{ column.action }}</td></tr>{% endfor %}</tbody>
-            </table>
-        </div>
-        {% if preview.legacy_matches %}
-        <div class="sheet-sync-table-scroll">
-            <table class="sheet-sync-table">
-                <caption>Matched legacy rows</caption>
-                <thead><tr><th scope="col">Sheet row</th><th scope="col">Ticket code</th><th scope="col">Registration</th></tr></thead>
-                <tbody>{% for match in preview.legacy_matches %}<tr><td>{{ match.row }}</td><td>{{ match.ticket_code }}</td><td>{{ match.registration_id }}</td></tr>{% endfor %}</tbody>
-            </table>
-        </div>
-        {% endif %}
-        {% if preview.stale_rows %}
-        <div class="sheet-sync-table-scroll">
-            <table class="sheet-sync-table">
-                <caption>Rows for deleted registrations (will be marked Deleted)</caption>
-                <thead><tr><th scope="col">Sheet row</th><th scope="col">Registration</th></tr></thead>
-                <tbody>{% for stale in preview.stale_rows %}<tr><td>{{ stale.row }}</td><td>{{ stale.registration_id }}</td></tr>{% endfor %}</tbody>
-            </table>
-        </div>
-        {% endif %}
-        {% if preview.requires_adoption and not preview.conflicts %}
-            <form method="post" action="{{ request.path }}">{% csrf_token %}<p class="sheet-sync-hint">Migration uses saved settings. Save any edits below before reviewing.</p><button type="submit" name="action" value="review_adoption" class="sheet-sync-button" {% if not can_change %}disabled{% endif %}>Review legacy migration</button></form>
-        {% endif %}
-    </section>
+    {% if preview or can_change %}
+    <div id="sheet-sync-preview-panel" class="sheet-sync-preview-panel"{% if can_change %} data-live-preview-url="{% url 'admin:event_event_sheet_sync_preview' event.pk %}"{% endif %} aria-busy="false">
+        {% include "admin/event/event/_sheet_sync_preview.html" %}
+    </div>
     {% endif %}
 
     <form method="post" action="{{ request.path }}" id="sheet-sync-settings-form">
@@ -157,9 +117,9 @@
             <section class="sheet-sync-card" aria-labelledby="sync-columns-heading">
                 <h2 id="sync-columns-heading">Headers and columns</h2>
                 <div class="sheet-sync-field sheet-sync-header-row"><label for="{{ form.header_row.id_for_label }}">{{ form.header_row.label }}</label>{{ form.header_row }}{{ form.header_row.errors }}<p>Rows above the header are preserved.</p></div>
-                <p class="sheet-sync-hint">Choose fields and column labels. Leave Sheet column blank to match an existing header or add a new managed column. To map an existing column, enter its letter or number. Check connection to see current columns.</p>
+                <p class="sheet-sync-hint">Choose fields and column labels. Leave Sheet column blank to match an existing header or add a new managed column. To map an existing column, enter its letter or number. The preview above shows the current columns and follows your edits.</p>
                 <p class="sheet-sync-hint">Column mappings apply when a field is first connected. To move a managed column, move it in Google Sheets; sync follows that column.</p>
-                <datalist id="sheet-column-options">{% for column in preview.existing_columns %}<option value="{{ column.column }}">{{ column.label }}</option>{% endfor %}</datalist>
+                <datalist id="sheet-column-options">{% for column in preview.existing_columns %}<option value="{{ column.letter|default:column.column }}">{{ column.label }}</option>{% endfor %}</datalist>
                 <div class="sheet-sync-table-scroll">
                     <table class="sheet-sync-table sheet-sync-field-table">
                         <caption>Registration export fields</caption>
@@ -169,7 +129,7 @@
                 </div>
                 <p class="sheet-sync-hint">Registration ID and Status stay enabled so rows can be matched safely and deleted registrations can be marked without deleting worksheet rows.</p>
             </section>
-            <div class="sheet-sync-savebar"><button type="submit" name="action" value="preview" class="sheet-sync-button">Preview changes</button><button type="submit" name="action" value="save_settings" class="sheet-sync-button sheet-sync-button--primary">Save settings</button></div>
+            <div class="sheet-sync-savebar"><p class="sheet-sync-live-status" data-live-preview-status role="status" aria-live="polite"></p><button type="submit" name="action" value="preview" class="sheet-sync-button">Preview changes</button><button type="submit" name="action" value="save_settings" class="sheet-sync-button sheet-sync-button--primary">Save settings</button></div>
         </fieldset>
     </form>
 

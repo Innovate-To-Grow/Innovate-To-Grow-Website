@@ -1,0 +1,92 @@
+/* The spreadsheet's tabs in the preview card (_sheet_sync_tabs.html) and the live preview status in the save bar. */
+
+.sheet-map,.sheet-tabs {
+  margin: 1.5rem 0;
+}
+
+.sheet-tabs-table th small {
+  display: block;
+  font-size: .7rem;
+  font-weight: 400;
+  color: var(--color-base-500,#6b7280);
+}
+
+.sheet-tabs-row--selected th,.sheet-tabs-row--selected td {
+  background: var(--color-primary-50,#eff6ff);
+}
+
+.sheet-tabs-badge {
+  display: inline-block;
+  margin-left: .35rem;
+  padding: .05rem .45rem;
+  border: 1px solid var(--color-base-300,#d1d5db);
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sheet-tabs-badge--selected,.sheet-tabs-badge--managed {
+  border-color: var(--color-primary-300,#93c5fd);
+  color: var(--color-primary-700,#1d4ed8);
+}
+
+.sheet-tabs-badge--foreign {
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.sheet-tabs-use {
+  padding: .35rem .7rem;
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.sheet-sync-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: .75rem 0;
+  background: var(--color-base-50,#f9fafb);
+}
+
+.sheet-sync-live-status {
+  flex: 1 1 18rem;
+  margin: 0;
+  font-size: .85rem;
+  color: var(--color-base-500,#6b7280);
+}
+
+.sheet-sync-live-status[data-state=warning] {
+  color: #92400e;
+}
+
+.sheet-sync-live-status[data-state=error] {
+  color: #b91c1c;
+}
+
+.dark .sheet-map-rowhead,.dark .sheet-sync-savebar {
+  background: var(--color-base-900,#111827);
+}
+
+.dark .sheet-tabs-row--selected th,.dark .sheet-tabs-row--selected td {
+  background: var(--color-base-800,#1f2937);
+}
+
+.dark .sheet-sync-live-status[data-state=warning] {
+  color: #fde68a;
+}
+
+.dark .sheet-sync-live-status[data-state=error] {
+  color: #fca5a5;
+}
+
+.dark .sheet-tabs-badge--selected,.dark .sheet-tabs-badge--managed {
+  border-color: var(--color-primary-700,#1d4ed8);
+  color: var(--color-primary-300,#93c5fd);
+}
+
+.dark .sheet-tabs-badge--foreign {
+  border-color: #92400e;
+  color: #fde68a;
+}

@@ -1,0 +1,62 @@
+{% comment %}
+The selected tab drawn column by column (services/registration_sheet_sync/preview/layout.py): each column's letter,
+what its header row holds, whether rows below hold values, and what the next new registration writes there. A run
+of blank columns is drawn as one span.
+{% endcomment %}
+<div class="sheet-map" role="group" aria-labelledby="sheet-map-heading">
+    <h3 id="sheet-map-heading" class="sheet-map-heading">Where new registrations go</h3>
+    <p class="sheet-map-summary">{{ layout.summary }}</p>
+    {% for warning in layout.warnings %}<div class="sheet-sync-notice sheet-sync-notice--warning" role="status"><strong>Check the columns:</strong> {{ warning }}</div>{% endfor %}
+    {% if layout.notes %}<ul class="sheet-map-notes">{% for note in layout.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    <div class="sheet-sync-table-scroll sheet-map-scroll" tabindex="0" aria-label="Map of {{ layout.title }}, scrolls sideways">
+        <table class="sheet-map-grid">
+            <caption class="sheet-map-caption">“{{ layout.title }}”: {{ layout.grid.rows }} rows × {{ layout.grid.columns }} columns now</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="sheet-map-rowhead">Row</th>
+                    {% for cell in layout.segments %}
+                    <th scope="col" class="sheet-map-letter sheet-map--{{ cell.kind }}{% if cell.gap %} sheet-map--gap{% endif %}">
+                        {{ cell.letter }}
+                        <small>{% if cell.count > 1 %}{{ cell.count }} {% if cell.kind == 'blank' %}blank{% else %}other{% endif %} columns{% elif cell.kind == 'keep' %}managed{% elif cell.kind == 'adopt' %}taken over{% elif cell.kind == 'new' %}new{% elif cell.kind == 'paused' %}turned off{% elif cell.kind == 'other' %}other{% elif cell.gap %}blank{% endif %}{% if cell.beyond_grid %} · added{% endif %}</small>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% if layout.rows.above %}
+                <tr class="sheet-map-row sheet-map-row--above">
+                    <th scope="row" class="sheet-map-rowhead">{{ layout.rows.above }}</th>
+                    <td colspan="{{ layout.segments|length }}">Above the header row: left as it is.</td>
+                </tr>
+                {% endif %}
+                <tr class="sheet-map-row sheet-map-row--header">
+                    <th scope="row" class="sheet-map-rowhead">{{ layout.rows.header }}<small>header</small></th>
+                    {% for cell in layout.segments %}
+                    <td class="sheet-map--{{ cell.kind }}{% if cell.gap %} sheet-map--gap{% endif %}"{% if cell.header %} title="{{ cell.letter }}: {{ cell.header }}"{% endif %}>
+                        {% if cell.count > 1 %}{{ cell.header|truncatechars:80 }}{% else %}{{ cell.header }}{% endif %}
+                        {% if cell.replaces %}<small>now “{{ cell.replaces }}”</small>{% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% if layout.rows.existing %}
+                <tr class="sheet-map-row sheet-map-row--existing">
+                    <th scope="row" class="sheet-map-rowhead">{{ layout.rows.existing }}</th>
+                    {% for cell in layout.segments %}<td class="sheet-map--{{ cell.kind }}{% if cell.gap %} sheet-map--gap{% endif %}">{% if cell.has_rows %}values{% endif %}</td>{% endfor %}
+                </tr>
+                {% endif %}
+                <tr class="sheet-map-row sheet-map-row--next">
+                    <th scope="row" class="sheet-map-rowhead">{{ layout.rows.new }}<small>{% if layout.rows.added %}{{ layout.rows.added }} new{% else %}next new row{% endif %}</small></th>
+                    {% for cell in layout.segments %}<td class="sheet-map--{{ cell.kind }}{% if cell.gap %} sheet-map--gap{% endif %}">{% if cell.written %}{{ cell.field }}{% endif %}</td>{% endfor %}
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <ul class="sheet-map-legend" aria-label="Map key">
+        <li><span class="sheet-map-swatch sheet-map--keep"></span>Managed: already synced</li>
+        <li><span class="sheet-map-swatch sheet-map--adopt"></span>Taken over: an existing column the sync starts managing</li>
+        <li><span class="sheet-map-swatch sheet-map--new"></span>New: the sync writes its header</li>
+        <li><span class="sheet-map-swatch sheet-map--paused"></span>Turned off: still this event's column, no longer written</li>
+        <li><span class="sheet-map-swatch sheet-map--other"></span>Other content: left as it is</li>
+        <li><span class="sheet-map-swatch sheet-map--gap"></span>Blank, before the first managed column</li>
+    </ul>
+</div>
