@@ -36,11 +36,23 @@ In Django admin → Events → Event, choose **Manage sync**:
 3. Select the fields to synchronize. Changing a display label explicitly updates
    that header on the next sync. Later renames made directly in Google Sheets are
    preserved until the configured label changes again.
-4. Use **Check connection** and **Preview changes**. These actions read Google
-   Sheets but do not modify its content.
+4. Use **Check connection** and **Preview changes**, or simply edit the settings:
+   the preview card follows changes to the spreadsheet, worksheet, header row and
+   each field's include, label and column, using the form as it stands, before
+   anything is saved. It draws the selected tab column by column (letters, current
+   headers, which columns the sync keeps, takes over or adds, the header row and
+   the row new registrations go to), warns when the managed columns would not
+   start at column A (for example "Sync would start at AE — 29 blank columns
+   before it"), and lists the spreadsheet's tabs with their size, header labels
+   and whether a registration sync manages them; **Use this tab** fills in the
+   worksheet ID. Opening the page does not contact Google, and none of this
+   modifies the spreadsheet. Each refresh costs four Sheets API reads, six when
+   the tab list is read again (after a change of spreadsheet, worksheet or header
+   row); refreshes wait for typing to pause, run one at a time, and wait when
+   Google answers 429.
 5. Resolve ambiguous initial field mappings using the column selectors. After a
-   field is bound, move its whole column in Google Sheets to relocate it. Preview
-   again after changing the destination, header row, or mappings.
+   field is bound, move its whole column in Google Sheets to relocate it. Choose
+   **Read the sheet again** in the preview after editing the spreadsheet itself.
 6. Choose **Sync now** to queue a non-destructive reconciliation, or review the
    legacy adoption action when existing rows have no registration IDs, or when
    rows belong to registrations deleted before managed sync (adoption marks
@@ -164,7 +176,7 @@ Google service-account credentials are stored in the database via [`GoogleCreden
 |-------|-------|-----|
 | `SpreadsheetNotFound` | Sheet ID is wrong or service account lacks access | Verify ID and sharing permissions |
 | `WorksheetNotFound` | GID doesn't match any worksheet in the spreadsheet | Check the GID in the sheet URL |
-| `APIError 429` | Google Sheets API rate limit exceeded | Let the durable job retry with backoff; inspect queue age and quota before an explicit retry |
+| `APIError 429` | Google Sheets API rate limit exceeded | Let the durable job retry with backoff; inspect queue age and quota before an explicit retry. The live preview on Manage sync waits and refreshes on its own |
 | `InvalidCredentials` | JSON key is malformed or expired | Re-generate the service account key |
 | No `GoogleCredentialConfig` found | No active config in database | Create one in Django admin |
 | Missing `Registration ID` | Legacy worksheet requires a reviewed identity mapping | Open Manage sync, preview the legacy row matches, then adopt or create a fresh worksheet |

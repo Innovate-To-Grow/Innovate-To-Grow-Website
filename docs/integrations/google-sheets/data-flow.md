@@ -15,7 +15,9 @@ registration UUID, and preserves columns that belong to spreadsheet editors.
 Open an Event and select **Manage sync**. The dedicated management page contains
 connection settings, synchronization timing, field selection and labels, initial
 column mappings, a read-only preview, and execution history. Merely opening the
-page does not call Google or synchronize data.
+page does not call Google or synchronize data. Once a setting changes, the preview
+follows the unsaved form: a map of the selected tab, a warning when the managed
+columns would not start at column A, and the spreadsheet's other tabs.
 
 `RegistrationSheetSyncConfig` stores per-event settings and durable scheduling
 state. Existing Event destination and last-sync fields remain available for
