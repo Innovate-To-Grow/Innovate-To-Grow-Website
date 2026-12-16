@@ -4,10 +4,12 @@
  * (admin/registration_sheet/live_preview.py) and its answer replaces the preview card. Nothing is saved, and opening
  * the page does not contact Google: only a change does.
  *
- * Each preview reads the spreadsheet (four Sheets API reads, six with the tab list), so requests wait for typing to
- * pause, go one at a time at most every few seconds, give up after 30 seconds, skip settings already shown, and back
- * off after a 429, which Google's read quota or the site's own request limiter can send (admin/js/poll-backoff.js).
- * The tab list is read again only when the spreadsheet, worksheet or header row changed; otherwise the last one stays.
+ * Each preview reads the spreadsheet: four Sheets API reads, six with the tab list, out of the 60 a minute that the
+ * service account shares with every sync job (docs/integrations/google-sheets/operations.md). So requests wait for
+ * typing to pause, go one at a time at most every six seconds, give up after 30 seconds, skip settings already shown,
+ * and back off after a 429, which Google's read quota or the site's own request limiter can send
+ * (admin/js/poll-backoff.js). The tab list is read again only when the spreadsheet, worksheet or header row changed;
+ * otherwise the last one stays.
  */
 (function () {
     "use strict";
@@ -19,7 +21,7 @@
     var WATCHED = /^(spreadsheet|worksheet_id|header_row|field_\d+_(enabled|label|column))$/;
     var TYPING_MS = 1200; // after the last keystroke in a text field
     var CHANGE_MS = 300; // after a checkbox, or a text field losing focus
-    var MIN_GAP_MS = 2500; // between two requests
+    var MIN_GAP_MS = 6000; // between two requests: at most 40 reads a minute, 60 with the tab list each time
     var TIMEOUT_MS = 30000; // a request not answered by then is given up, so later changes are not stuck behind it
     var status = form.querySelector("[data-live-preview-status]");
     var columnOptions = document.getElementById("sheet-column-options");

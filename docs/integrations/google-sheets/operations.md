@@ -48,8 +48,13 @@ In Django admin → Events → Event, choose **Manage sync**:
    worksheet ID. Opening the page does not contact Google, and none of this
    modifies the spreadsheet. Each refresh costs four Sheets API reads, six when
    the tab list is read again (after a change of spreadsheet, worksheet or header
-   row); refreshes wait for typing to pause, run one at a time, and wait when
-   Google answers 429.
+   row), from the quota the service account shares with every sync (see
+   [Google Sheets API quota](#google-sheets-api-quota)). Refreshes wait for
+   typing to pause and run one at a time, at most one every 6 seconds. A refresh
+   gives up after 30 seconds, and each of its Google requests after 5 seconds
+   to connect or 20 seconds without an answer; the next change tries again.
+   After a 429, from Google or from the site's own request limiter, the preview
+   waits and then refreshes on its own.
 5. Resolve ambiguous initial field mappings using the column selectors. After a
    field is bound, move its whole column in Google Sheets to relocate it. Choose
    **Read the sheet again** in the preview after editing the spreadsheet itself.
@@ -160,6 +165,22 @@ credentials with `python manage.py verify_service_configs --strict --require-goo
 
 Google service-account credentials are stored in the database via [`GoogleCredentialConfig`](../../../src/apps/core/models/base/service_credentials/shared/google.py). Paste the service-account JSON into Django admin → Site Settings → Google Credential Configs and mark the config as active. No process env vars are required, and the ECS task definition no longer carries `GOOGLE_SHEETS_*` keys.
 
+## Google Sheets API quota
+
+Google allows each user of a Cloud project 60 Sheets API read requests a minute, and the whole project 300; writes
+have the same limits ([usage limits](https://developers.google.com/sheets/api/limits)). The service account is a
+single user, so everything that uses it shares those **60 reads a minute**: the registration sync of every event,
+**Check connection**, **Preview changes** and the live preview on **Manage sync**, Member Sheet Sync, and the
+current-project schedule and past-projects pulls. Once they are spent, Google answers 429 until the quota refills (it
+refills every minute): a sync job retries with backoff and the preview waits, so the cost is a delay, not lost data.
+
+The live preview is the reader that follows typing. Per open **Manage sync** page it refreshes at most once every 6
+seconds, at four reads a refresh, six when it reads the tab list again. An admin editing without pause can therefore
+use 40 of the 60 reads a minute, and all 60 while changing the spreadsheet, worksheet or header row, so every event's
+syncs wait while that lasts. Avoid long editing sessions on **Manage sync** while many registrations are coming in.
+Google Cloud Console → APIs & Services → Google Sheets API → **Quotas** shows the usage, and is where to request a
+higher limit.
+
 ## Troubleshooting
 
 ### Sync not working
@@ -176,7 +197,7 @@ Google service-account credentials are stored in the database via [`GoogleCreden
 |-------|-------|-----|
 | `SpreadsheetNotFound` | Sheet ID is wrong or service account lacks access | Verify ID and sharing permissions |
 | `WorksheetNotFound` | GID doesn't match any worksheet in the spreadsheet | Check the GID in the sheet URL |
-| `APIError 429` | Google Sheets API rate limit exceeded | Let the durable job retry with backoff; inspect queue age and quota before an explicit retry. The live preview on Manage sync waits and refreshes on its own |
+| `APIError 429` | Google Sheets API rate limit exceeded: the service account's 60 reads a minute are shared (see [Google Sheets API quota](#google-sheets-api-quota)) | Let the durable job retry with backoff; inspect queue age and quota before an explicit retry. The live preview on Manage sync waits and refreshes on its own |
 | `InvalidCredentials` | JSON key is malformed or expired | Re-generate the service account key |
 | No `GoogleCredentialConfig` found | No active config in database | Create one in Django admin |
 | Missing `Registration ID` | Legacy worksheet requires a reviewed identity mapping | Open Manage sync, preview the legacy row matches, then adopt or create a fresh worksheet |
