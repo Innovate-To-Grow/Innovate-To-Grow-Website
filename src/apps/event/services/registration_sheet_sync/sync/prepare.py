@@ -11,6 +11,8 @@ from apps.event.models import (
 
 from ..plan.planner import plan_sync
 from ..plan.schema import registration_fields, registration_values
+from ..preview.layout import column_letter, sheet_layout
+from ..preview.tabs import spreadsheet_tabs
 from ..worksheet.sheets import RegistrationSyncConflict, RegistrationSyncError
 from ..worksheet.snapshot import lock_destination, read_snapshot
 
@@ -68,16 +70,18 @@ def _prepare(event, config, worksheet=None, *, lock=False):
     return worksheet, snapshot, plan, credentials
 
 
-def inspect_registration_sheet(event, *, config=None):
-    """Read provider/source state only; never create configuration, jobs or backups."""
+def inspect_registration_sheet(event, *, config=None, include_tabs=False):
+    """Read provider/source state only; never create configuration, jobs or backups. ``include_tabs`` also lists the
+    spreadsheet's tabs, at the cost of two more reads."""
     try:
         config = config or _config_for(event)
-        _, snapshot, plan, _ = _prepare(event, config)
+        worksheet, snapshot, plan, _ = _prepare(event, config)
     except RegistrationSyncError:
         raise
     except Exception as exc:
         raise RegistrationSyncError(f"Unable to inspect registration worksheet: {exc}") from exc
     header = snapshot.values[config.header_row - 1] if len(snapshot.values) >= config.header_row else []
+    labels = {field.key: field.label for field in registration_fields(event, config)}
     return {
         "connection": {
             "sheet_id": event.registration_sheet_id,
@@ -85,8 +89,15 @@ def inspect_registration_sheet(event, *, config=None):
             "worksheet_title": snapshot.title,
             "header_row": config.header_row,
         },
-        "columns": plan.columns,
-        "existing_columns": [{"column": index + 1, "label": label} for index, label in enumerate(header)],
+        "columns": [{**column, "letter": column_letter(column["column"])} for column in plan.columns],
+        "existing_columns": [
+            {"column": index + 1, "letter": column_letter(index + 1), "label": label}
+            for index, label in enumerate(header)
+        ],
+        "layout": sheet_layout(snapshot, plan, config.header_row, labels),
+        "worksheets": (
+            spreadsheet_tabs(worksheet, header_row=config.header_row, event_id=event.pk) if include_tabs else None
+        ),
         "counts": plan.counts,
         "conflicts": plan.conflicts,
         "legacy_matches": plan.legacy_matches,

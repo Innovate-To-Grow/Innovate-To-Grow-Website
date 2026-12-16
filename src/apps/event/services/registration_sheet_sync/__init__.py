@@ -1,10 +1,12 @@
 """Managed export of an event's registrations to a Google Sheet.
 
 ``worksheet`` reads and writes the destination, ``plan`` decides what to write, ``sync`` runs a sync (inspect,
-write, fresh worksheet, failures, entry points) and ``schedule`` decides when. Callers import from this package.
+write, fresh worksheet, failures, entry points), ``schedule`` decides when and ``preview`` draws what a sync would do.
+Callers import from this package.
 """
 
 from .plan.schema import available_registration_fields
+from .preview.layout import column_letter
 from .schedule.batching import schedule_registration_sync
 from .sync.append import _flush_pending_sync
 from .sync.create import create_registration_worksheet
@@ -25,4 +27,5 @@ __all__ = [
     "inspect_registration_sheet",
     "create_registration_worksheet",
     "available_registration_fields",
+    "column_letter",
 ]

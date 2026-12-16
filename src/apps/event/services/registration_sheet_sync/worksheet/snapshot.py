@@ -63,6 +63,11 @@ def _without_trailing_empty_rows(values):
     return values[:end]
 
 
+def next_free_row(snapshot, header_row):
+    """The row the first new registration goes to: below the header row and below every row read."""
+    return max(header_row, len(snapshot.values)) + 1
+
+
 def normalized_label(value):
     return " ".join(unicodedata.normalize("NFC", str(value)).split()).casefold()
 
