@@ -5,21 +5,22 @@
  * the page does not contact Google: only a change does.
  *
  * Each preview reads the spreadsheet (four Sheets API reads, six with the tab list), so requests wait for typing to
- * pause, go one at a time at most every few seconds, skip settings already shown, and back off after a 429, which
- * Google's read quota or the site's own request limiter can send (admin/js/poll-backoff.js). The tab list is read
- * again only when the spreadsheet, worksheet or header row changed; otherwise the last one stays.
+ * pause, go one at a time at most every few seconds, give up after 30 seconds, skip settings already shown, and back
+ * off after a 429, which Google's read quota or the site's own request limiter can send (admin/js/poll-backoff.js).
+ * The tab list is read again only when the spreadsheet, worksheet or header row changed; otherwise the last one stays.
  */
 (function () {
     "use strict";
 
     var panel = document.getElementById("sheet-sync-preview-panel");
     var form = document.getElementById("sheet-sync-settings-form");
-    if (!panel || !form || !panel.dataset.livePreviewUrl || !window.fetch || !window.FormData) return;
+    if (!panel || !form || !panel.dataset.livePreviewUrl || !window.fetch || !window.FormData || !window.AbortController) return;
 
     var WATCHED = /^(spreadsheet|worksheet_id|header_row|field_\d+_(enabled|label|column))$/;
     var TYPING_MS = 1200; // after the last keystroke in a text field
     var CHANGE_MS = 300; // after a checkbox, or a text field losing focus
     var MIN_GAP_MS = 2500; // between two requests
+    var TIMEOUT_MS = 30000; // a request not answered by then is given up, so later changes are not stuck behind it
     var status = form.querySelector("[data-live-preview-status]");
     var columnOptions = document.getElementById("sheet-column-options");
     var backoff = window.I2GPollBackoff;
@@ -81,18 +82,26 @@
         lastStart = Date.now();
         panel.setAttribute("aria-busy", "true");
         setStatus("Reading the spreadsheet for the settings below…", "busy");
+        var controller = new AbortController();
+        var deadline = setTimeout(function () {
+            controller.abort(); // also stops a body still arriving
+        }, TIMEOUT_MS);
         fetch(panel.dataset.livePreviewUrl, {
             method: "POST",
             body: data,
             credentials: "same-origin",
             headers: { "X-Requested-With": "XMLHttpRequest" },
+            signal: controller.signal,
         }).then(function (response) {
             return response.text().then(function (html) {
                 show(response, html, shown, from, data.get("live_tabs") === "1");
             });
         }).catch(function () {
-            setStatus("The preview could not be updated. It tries again at the next change.", "error");
+            setStatus(controller.signal.aborted
+                ? "The preview took too long to update. It tries again at the next change."
+                : "The preview could not be updated. It tries again at the next change.", "error");
         }).then(function () {
+            clearTimeout(deadline);
             busy = false;
             panel.setAttribute("aria-busy", "false");
             if (queued) {

@@ -18,9 +18,9 @@ class LivePreviewEngineTest(PreviewCase):
         # The worksheet the (unsaved) form names, as the real lookup would open it; the first tab when blank.
         mock = patch(
             "apps.event.services.registration_sheet_sync._get_worksheet",
-            side_effect=lambda event: self.spreadsheet.sheets[event.registration_sheet_gid or 42],
+            side_effect=lambda event, **_options: self.spreadsheet.sheets[event.registration_sheet_gid or 42],
         )
-        mock.start()
+        self.get_worksheet = mock.start()
         self.addCleanup(mock.stop)
         self.sheet.col_count = 30
         self.sheet.values = [["Fall 2026 registrations"]]
@@ -50,6 +50,7 @@ class LivePreviewEngineTest(PreviewCase):
         self.assertContains(response, f'data-use-worksheet="{self.empty.id}"')
         self.assertFalse(self.spreadsheet.batches)
         self.assertEqual([kind for kind, _ in self.spreadsheet.reads], ["metadata", "metadata", "values"])
+        self.assertEqual(self.get_worksheet.call_args.kwargs, {"timeout": (5, 20)})
 
     def test_choosing_the_empty_tab_previews_it_from_column_a(self):
         response = self.client.post(self.url, self.page_form(worksheet_id=str(self.empty.id)))
