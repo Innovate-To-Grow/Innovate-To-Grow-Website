@@ -5,7 +5,7 @@ then every header row in one batch); never writes."""
 import re
 
 from ..worksheet.snapshot import METADATA_PREFIX, spreadsheet_for
-from .layout import column_letter
+from .letters import column_letter
 
 _FIELDS = (
     "sheets(properties(sheetId,title,index,sheetType,hidden,gridProperties(rowCount,columnCount)),"

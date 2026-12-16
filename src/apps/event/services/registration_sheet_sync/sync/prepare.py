@@ -11,7 +11,8 @@ from apps.event.models import (
 
 from ..plan.planner import plan_sync
 from ..plan.schema import registration_fields, registration_values
-from ..preview.layout import column_letter, sheet_layout
+from ..preview.layout import sheet_layout
+from ..preview.letters import column_letter
 from ..preview.tabs import spreadsheet_tabs
 from ..worksheet.sheets import RegistrationSyncConflict, RegistrationSyncError
 from ..worksheet.snapshot import lock_destination, read_snapshot

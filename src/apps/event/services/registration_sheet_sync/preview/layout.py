@@ -2,35 +2,12 @@
 or binds, the header row, the rows new registrations go to, and plain warnings when the columns do not start at A."""
 
 from ..worksheet.snapshot import next_free_row
+from .letters import _span, _spans, column_letter
 
 # Side-by-side columns of these kinds are drawn as one span from this many on.
 _RUNS = {"blank": 3, "other": 12}
 _WRITTEN = ("keep", "adopt", "new")  # Columns the sync writes.
 _MANAGED = (*_WRITTEN, "paused")  # Columns this event owns, written or not.
-
-
-def column_letter(column):
-    """The A1 letters of a 1-based column: 1 is A, 27 is AA, 31 is AE."""
-    letters = ""
-    while column > 0:
-        column, remainder = divmod(column - 1, 26)
-        letters = chr(65 + remainder) + letters
-    return letters
-
-
-def _span(first, last):
-    return column_letter(first) if first == last else f"{column_letter(first)}–{column_letter(last)}"
-
-
-def _spans(columns):
-    """Sorted columns as spans of neighbours: [1, 2, 3, 27] is "A–C, AA"."""
-    spans = []
-    for column in columns:
-        if spans and column == spans[-1][1] + 1:
-            spans[-1][1] = column
-        else:
-            spans.append([column, column])
-    return ", ".join(_span(first, last) for first, last in spans)
 
 
 def _count(number, noun):

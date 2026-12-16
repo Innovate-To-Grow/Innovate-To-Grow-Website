@@ -6,7 +6,7 @@ Callers import from this package.
 """
 
 from .plan.schema import available_registration_fields
-from .preview.layout import column_letter
+from .preview.letters import column_letter
 from .schedule.batching import schedule_registration_sync
 from .sync.append import _flush_pending_sync
 from .sync.create import create_registration_worksheet
