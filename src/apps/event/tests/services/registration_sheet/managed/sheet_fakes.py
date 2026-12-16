@@ -43,7 +43,14 @@ class FakeWorksheet:
         self.spreadsheet.sheets[self.id] = self
 
     def get_all_values(self, **_kwargs):
-        return deepcopy(self.values)
+        """As gspread returns them: Google omits trailing empty cells and rows; a tab with none reads as ``[[]]``."""
+        rows = deepcopy(self.values)
+        for row in rows:
+            while row and row[-1] == "":
+                row.pop()
+        while rows and not rows[-1]:
+            rows.pop()
+        return rows or [[]]
 
     def resource(self, grid_metadata):
         resource = {
