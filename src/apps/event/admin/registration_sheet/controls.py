@@ -18,6 +18,7 @@ from apps.event.models import Event, RegistrationSheetSyncConfig
 from apps.event.services import registration_sheet_sync as sync_api
 
 from .form import RegistrationSheetSyncForm, configuration_fingerprint
+from .live_preview import SheetSyncLivePreviewMixin
 from .review import SheetSyncReviewMixin
 
 
@@ -32,7 +33,7 @@ class _SheetSyncPage:
     status: int = 200
 
 
-class RegistrationSheetSyncAdminMixin(SheetSyncReviewMixin):
+class RegistrationSheetSyncAdminMixin(SheetSyncLivePreviewMixin, SheetSyncReviewMixin):
     def get_urls(self):
         return [
             path(
@@ -121,7 +122,7 @@ class RegistrationSheetSyncAdminMixin(SheetSyncReviewMixin):
             return self._save_sheet_sync_settings(request, event, config, page.form)
         draft_event, draft_config = copy.copy(event), copy.copy(config)
         page.form.apply(draft_event, draft_config)
-        page.preview = sync_api.inspect_registration_sheet(draft_event, config=draft_config)
+        page.preview = sync_api.inspect_registration_sheet(draft_event, config=draft_config, include_tabs=True)
         messages.info(
             request,
             "Connection checked. No spreadsheet data or saved settings were changed."
