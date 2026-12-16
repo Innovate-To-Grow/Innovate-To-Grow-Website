@@ -93,7 +93,12 @@ between a row and its notes. Editors should operate on complete records.
 
 ### Connecting existing worksheets
 
-An empty worksheet can be initialized automatically. An existing worksheet with
+An empty worksheet can be initialized automatically, with its managed columns
+starting at column A. A worksheet whose cells are all blank or only whitespace
+counts as empty, whatever its grid size. On a worksheet with content, a field
+with no matching header gets a new column after the worksheet's last grid
+column, so blank custom columns are never taken over; an already managed
+worksheet places new fields the same way. An existing worksheet with
 recognizable headers is mapped using unique normalized names and known aliases;
 manual column mappings resolve labels the system cannot recognize. Once metadata
 exists it takes precedence over visible header wording.
