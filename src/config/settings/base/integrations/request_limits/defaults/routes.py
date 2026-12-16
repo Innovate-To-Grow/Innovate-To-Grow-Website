@@ -40,6 +40,7 @@ ROUTES = {
     "admin:cms_pageview_ip_geo_lookup": "staff-bulk",
     "admin:event_checkin_export": "staff-bulk",
     "admin:event_currentprojectschedule_pull": "staff-bulk",
+    "admin:event_event_sheet_sync_preview": "staff-bulk",  # Manage sync's live preview: 4-6 Google Sheets reads each.
     "admin:event_eventregistration_send_all_ticket_emails": "staff-bulk",
     "admin:projects_pastprojectssheetconfig_pull": "staff-bulk",
     "admin:projects_import_csv": "staff-bulk",

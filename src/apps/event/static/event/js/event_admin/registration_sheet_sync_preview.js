@@ -5,9 +5,9 @@
  * the page does not contact Google: only a change does.
  *
  * Each preview reads the spreadsheet (four Sheets API reads, six with the tab list), so requests wait for typing to
- * pause, go one at a time at most every few seconds, skip settings already shown, and back off while Google's read
- * quota is spent (admin/js/poll-backoff.js). The tab list is read again only when the spreadsheet, worksheet or
- * header row changed; otherwise the last one stays.
+ * pause, go one at a time at most every few seconds, skip settings already shown, and back off after a 429, which
+ * Google's read quota or the site's own request limiter can send (admin/js/poll-backoff.js). The tab list is read
+ * again only when the spreadsheet, worksheet or header row changed; otherwise the last one stays.
  */
 (function () {
     "use strict";
@@ -109,7 +109,8 @@
         }
         if (response.status === 429 && gate) {
             var wait = gate.refused(backoff.retryAfterMs(response));
-            setStatus("Google is limiting reads for a moment; the preview updates " + backoff.waitText(wait) + ".", "busy");
+            // Not "Google": the site's request limiter answers 429 too, before the view runs.
+            setStatus("Requests are limited for a moment; the preview updates " + backoff.waitText(wait) + ".", "busy");
             force = force || readTabs; // the retry reads the tab list again if this request was to
             schedule(wait);
             return;

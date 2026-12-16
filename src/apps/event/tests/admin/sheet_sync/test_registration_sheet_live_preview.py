@@ -4,11 +4,13 @@ import copy
 from types import SimpleNamespace
 from unittest.mock import ANY, patch
 
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.messages import get_messages
-from django.urls import reverse
+from django.urls import resolve, reverse
 from rest_framework.test import APIClient
 
+from apps.core.services.request_limits.classification.scopes import classify_route
 from apps.event.models import Event, RegistrationSheetSyncConfig
 from apps.event.services import registration_sheet_sync as sync_api
 from apps.event.services.registration_sheet_sync.preview.layout import sheet_layout
@@ -145,6 +147,13 @@ class RegistrationSheetLivePreviewTest(_RegistrationSheetSyncAdminCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response["Location"])
         self.inspect.assert_not_called()
+
+    def test_request_limiter_counts_it_as_staff_bulk_outside_the_overload_signal(self):
+        # Its slow Google reads would otherwise count toward the P0-P2 latency that Smart limiting watches.
+        match = resolve(self.preview_url)
+        found = classify_route(match.func, match.view_name, "POST")
+        self.assertEqual((found.scope, found.source), ("staff-bulk", "route"))
+        self.assertEqual(settings.REQUEST_RATE_LIMITS["scopes"]["staff-bulk"]["tier"], "p3")
 
     def test_page_carries_the_live_panel_and_its_scripts_without_contacting_google(self):
         response = self.client.get(self.url)
