@@ -171,6 +171,7 @@ Google service-account credentials are stored in the database via [`GoogleCreden
 | Duplicate field binding or registration ID | A field bound to several columns, none or more than one of which is still headed by the field, or copied identities | Resolve the specific columns or rows listed in the preview and preview again |
 | `Google Sheets refused the sync: this worksheet has reached Google's limit of 30,000 characters of developer metadata per sheet` | Metadata from other tools on the worksheet leaves no room for the sync's entries (the sync already deletes its own copies) | Open Manage sync and use **Review new worksheet**, or remove the other tools' metadata, then **Sync now** |
 | Missing managed header row | A previously bound header row was deleted | Restore the original header row and mapping, or create a fresh managed worksheet after previewing recovery |
+| Managed columns start far to the right (for example at AA or AE) after empty columns | The worksheet held no values at its first sync, and earlier releases placed the managed columns after its grid instead of at column A | Check that nothing outside the spreadsheet refers to those columns by letter. Set the sync to Manual only, delete the whole empty columns on the left in Google Sheets (bindings move with their columns), and preview again: every column Managed, nothing to add. Then Sync now and restore the timing. Never cut and paste the cells instead: the next sync would add every row again |
 
 ### Data drift
 
