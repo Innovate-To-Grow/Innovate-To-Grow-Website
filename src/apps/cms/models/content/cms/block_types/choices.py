@@ -18,6 +18,7 @@ BLOCK_TYPE_CHOICES = [
     ("sponsor_custom_wall", "Customized Sponsor Wall"),
     ("embed", "Embed (iframe)"),
     ("embed_widget", "Embed CMS Widget"),
+    ("dynamic_form", "Dynamic Form"),
 ]
 
 BLOCK_TYPE_KEYS = {choice[0] for choice in BLOCK_TYPE_CHOICES}
@@ -45,5 +46,10 @@ BLOCK_SCHEMAS = {
     "embed_widget": {
         "required": ["slug"],
         "optional": ["heading", "height", "aspect_ratio", "hide_section_titles", "hidden_sections", "schedule_id"],
+    },
+    # A reference to a Dynamic Form (CMS > Dynamic Forms) plus presentation options; see dynamic_form.py.
+    "dynamic_form": {
+        "required": ["form_slug"],
+        "optional": ["show_title", "show_description", "width", "show_progress"],
     },
 }

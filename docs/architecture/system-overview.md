@@ -137,7 +137,9 @@ in [Microsoft Graph email](../integrations/messaging/microsoft-graph-email.md).
   (their emails, phones, password and flags). There are no per-section grants and no higher tier; the former
   "I2G Master" (superuser) tier and the per-app grants (`Member.admin_apps`) were retired, and every Admin now has
   what the I2G Master had. `is_superuser` is only a mirror of `is_staff` that `Member.save()` keeps in step;
-  project code decides on `is_staff` (`apps.core.utils.access.user_is_admin`).
+  project code decides on `is_staff` (`apps.core.utils.access.user_is_admin`). The one exception is
+  **Dynamic Forms**: every Admin may list, create and read form designs, but editing, publishing, responses, files,
+  exports and deletion need a per-form grant ([Dynamic Forms](dynamic-forms.md#access-and-permissions)).
 - **Lockout rules.** Two rules apply to every Admin, on every path that removes an Admin (the member page and its
   bulk actions, delete, Email Monitoring, the member import's deactivation tick, the AI assistant, the account
   page's own deletion): nobody deletes, deactivates or removes Admin access from **their own** Admin account

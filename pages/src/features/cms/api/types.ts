@@ -15,6 +15,7 @@ import type {SectionGroupData} from '@/features/cms/components/blocks/navigation
 import type {ProposalCardsData} from '@/features/cms/components/blocks/showcase/ProposalCardsBlock';
 import type {SponsorWallBlockData} from '@/features/cms/components/blocks/showcase/SponsorWallBlock';
 import type {SponsorCustomWallBlockData} from '@/features/cms/components/blocks/showcase/SponsorCustomWallBlock';
+import type {DynamicFormBlockData} from '@/features/cms/components/blocks/forms/DynamicFormBlock';
 
 interface CMSBlockBase {
   block_type: string;
@@ -39,7 +40,8 @@ export type CMSKnownBlock =
   | {block_type: 'sponsor_wall'; sort_order: number; data: SponsorWallBlockData}
   | {block_type: 'sponsor_custom_wall'; sort_order: number; data: SponsorCustomWallBlockData}
   | {block_type: 'embed'; sort_order: number; data: EmbedData}
-  | {block_type: 'embed_widget'; sort_order: number; data: EmbedWidgetData};
+  | {block_type: 'embed_widget'; sort_order: number; data: EmbedWidgetData}
+  | {block_type: 'dynamic_form'; sort_order: number; data: DynamicFormBlockData};
 
 export interface CMSUnknownBlock extends CMSBlockBase {
   block_type: string;

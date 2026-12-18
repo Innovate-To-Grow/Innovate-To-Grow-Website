@@ -9,6 +9,7 @@ REST API documentation for the Innovate To Grow platform. The API is built with 
 - [Events](events.md) — Event registration, ticketing, schedule, and check-in
 - [Projects](projects.md) — Past project archives and sharing
 - [CMS & News](cms-and-news.md) — CMS pages, news articles, analytics, and layout
+- [Dynamic Forms](dynamic-forms.md) — Form definitions, submissions, own responses and drafts, private uploads, and form-scoped verification codes
 
 ## Who this is for
 

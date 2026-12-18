@@ -1,0 +1,6 @@
+{% extends "admin/change_list.html" %}
+
+{% block nav-global %}{{ block.super }}
+    {% url "admin:dynamic_forms_dynamicform_import" as import_url %}
+    {% include "unfold/helpers/tab_action.html" with title="Import design" link=import_url icon="upload_file" %}
+{% endblock %}

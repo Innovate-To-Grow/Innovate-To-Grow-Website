@@ -35,6 +35,8 @@ from .views import (
     PasswordResetVerifyView,
     PhoneAuthRequestCodeView,
     PhoneAuthVerifyCodeView,
+    ProfileStepUpRequestCodeView,
+    ProfileStepUpVerifyCodeView,
     ProfileView,
     PublicKeyView,
     PublicTokenRefreshView,
@@ -44,6 +46,7 @@ from .views import (
     SendVerificationChallengeView,
     SendVerificationRequestStatusView,
     SessionView,
+    VerifiedProfileUpdateView,
 )
 
 app_name = "authn"
@@ -87,6 +90,18 @@ urlpatterns = [
     path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     # Profile
     path("profile/", ProfileView.as_view(), name="profile"),
+    # Profile edits behind an identity check (a code to one of the member's verified contacts)
+    path(
+        "profile/step-up/request-code/",
+        ProfileStepUpRequestCodeView.as_view(),
+        name="profile-step-up-request-code",
+    ),
+    path(
+        "profile/step-up/verify-code/",
+        ProfileStepUpVerifyCodeView.as_view(),
+        name="profile-step-up-verify-code",
+    ),
+    path("profile/verified-update/", VerifiedProfileUpdateView.as_view(), name="profile-verified-update"),
     path("account-emails/", AccountEmailsView.as_view(), name="account-emails"),
     # Change password
     path("change-password/", ChangePasswordView.as_view(), name="change-password"),

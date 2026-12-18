@@ -98,6 +98,20 @@ def _refuse_capped_number(phone_number: str, *, now) -> None:
         raise PhoneVerificationThrottled(TOO_MANY_ATTEMPTS)
 
 
+def _superseded(phone_number: str, *, purpose, member, context_identifier):
+    """The earlier live codes a new send replaces: the number's codes for ``purpose``. A form-scoped (guest) purpose
+    replaces only the caller's own codes for the same form, version, question and respondent, so a stranger sending
+    a code to the same number can never expire someone else's pending or verified proof."""
+    queryset = PhoneVerificationChallenge.objects.select_for_update().filter(
+        phone_number=phone_number,
+        purpose=purpose,
+        status__in=ACTIVE_STATUSES,
+    )
+    if purpose in PhoneVerificationChallenge.GUEST_PURPOSES:
+        queryset = queryset.filter(member=member, context_identifier=str(context_identifier or ""))
+    return queryset
+
+
 def _reserve_challenge(phone_number: str, *, purpose, member, context_identifier, code: str, now, spend_budget=True):
     """Commit the new challenge (expiring earlier ones) before the external provider call.
 
@@ -112,11 +126,7 @@ def _reserve_challenge(phone_number: str, *, purpose, member, context_identifier
                 raise PhoneVerificationThrottled(TOO_MANY_ATTEMPTS)
             # A number with many recent failed guesses gets single-guess codes (per number, all purposes).
             max_attempts = max_attempts_for(_recent_phone_failures(phone_number, now=now), MAX_VERIFY_ATTEMPTS)
-            PhoneVerificationChallenge.objects.select_for_update().filter(
-                phone_number=phone_number,
-                purpose=purpose,
-                status__in=ACTIVE_STATUSES,
-            ).update(
+            _superseded(phone_number, purpose=purpose, member=member, context_identifier=context_identifier).update(
                 status=PhoneVerificationChallenge.Status.EXPIRED,
                 updated_at=now,
             )

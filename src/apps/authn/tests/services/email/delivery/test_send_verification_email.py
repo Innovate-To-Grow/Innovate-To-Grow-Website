@@ -84,6 +84,27 @@ class SendVerificationEmailTests(TestCase):
         self.assertNotIn("Continue Registration", html)
         self.assertNotIn("Sign In to Your Account", html)
 
+    @override_settings(FRONTEND_URL="https://www.example.com")
+    @patch("apps.authn.services.email.send_email._send_via_ses", return_value=True)
+    @patch("apps.authn.services.email.send_email._load_config")
+    def test_form_and_account_update_codes_never_carry_a_sign_in_link(self, mock_config, mock_ses):
+        mock_config.return_value = _fake_config(ses_configured=True)
+        cases = {
+            "dynamic_form": ("Your form verification code", "verify the email address you entered on a form"),
+            "account_update": ("Confirm your account change", "confirm a change to your account"),
+        }
+        for purpose, (subject, display) in cases.items():
+            with self.subTest(purpose=purpose):
+                # Even a caller passing link arguments gets no sign-in link: these codes never sign anyone in.
+                send_verification_email(
+                    recipient="guest@example.com", code="123456", purpose=purpose, link_flow="auth", link_source="login"
+                )
+                sent = mock_ses.call_args.kwargs
+                self.assertTrue(sent["subject"].startswith(subject))
+                self.assertIn(display, sent["html_body"])
+                self.assertIn("123456", sent["html_body"])
+                self.assertNotIn("email-auth-link", sent["html_body"])
+
     @patch("apps.authn.services.email.send_email._send_via_ses", return_value=True)
     @patch("apps.authn.services.email.send_email._load_config")
     def test_ses_success_completes(self, mock_config, mock_ses):

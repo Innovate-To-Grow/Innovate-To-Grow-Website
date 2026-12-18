@@ -13,12 +13,13 @@ vi.mock('@/features/cms/components/page/cmsRouteRedirect', () => ({
 
 vi.mock('@/features/cms/components/page/useCMSPage', () => ({useCMSPage}));
 
-const blockHeading = vi.hoisted(() => ({text: null as string | null}));
+const blockHeading = vi.hoisted(() => ({text: null as string | null, props: null as Record<string, unknown> | null}));
 
 vi.mock('@/features/cms/components/rendering/BlockRenderer', () => ({
-  BlockRenderer: () => (
-    <div data-testid="blocks">{blockHeading.text ? <h1>{blockHeading.text}</h1> : null}</div>
-  ),
+  BlockRenderer: (props: Record<string, unknown>) => {
+    blockHeading.props = props;
+    return <div data-testid="blocks">{blockHeading.text ? <h1>{blockHeading.text}</h1> : null}</div>;
+  },
 }));
 
 vi.mock('@/components/NotFoundPage', () => ({
@@ -47,6 +48,7 @@ describe('CMSPageComponent page title', () => {
   beforeEach(() => {
     useCMSPage.mockReset();
     blockHeading.text = null;
+    blockHeading.props = null;
   });
 
   afterEach(() => {
@@ -89,5 +91,18 @@ describe('CMSPageComponent page title', () => {
 
     await waitFor(() => expect(screen.getAllByRole('heading', {level: 1})).toHaveLength(1));
     expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('About Us');
+  });
+
+  it.each([
+    ['/2020-fall-event', false, false],
+    ['/2020-fall-event?cms_preview=1', false, true],
+    ['/2020-fall-event?cms_preview_token=abc', false, true],
+    ['/2020-fall-event', true, true],
+  ])('tells the blocks their page route and whether %s is a preview (live: %s)', (entry, isLivePreview, previewMode) => {
+    useCMSPage.mockReturnValue({page, redirectTo: null, loading: false, error: null, isLivePreview});
+
+    renderPage(entry);
+
+    expect(blockHeading.props).toMatchObject({pageRoute: '/2020-fall-event', previewMode});
   });
 });

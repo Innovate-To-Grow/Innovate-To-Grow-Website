@@ -10,6 +10,8 @@ export { classifyLoginLinkFailure } from './navigation/loginLinkFailure';
 export type { LoginLinkFailure, LoginLinkFailureKind } from './navigation/loginLinkFailure';
 export { hasRequiredNameFields } from './account/profileCompletion';
 export { getProfile, updateProfileFields, uploadProfileImage, getAccountEmails } from './account/profile';
+export { requestStepUpCode, verifyStepUpCode, applyVerifiedProfileUpdate } from './account/stepUp';
+export type { StepUpContactKind, StepUpTarget, StepUpCodeResponse, StepUpGrantResponse, VerifiedProfileField, VerifiedProfileValues, VerifiedProfileUpdate } from './account/stepUp';
 export { getSafeInternalRedirectPath, buildCompleteProfilePath, buildLoginPath, getPostAuthPath, getEmailAuthSourcePath } from './navigation/redirects';
 export { loginLinkAutoLogin, impersonateAutoLogin, logout, isAuthenticated, bootstrapAuthSession, openSmsLink, getRegisterLinkPath } from './signin/session';
 export type { SmsLinkResult } from './signin/session';

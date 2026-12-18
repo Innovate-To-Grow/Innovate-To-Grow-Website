@@ -212,6 +212,17 @@ Served from S3 via `django-storages`:
 4. Check representative existing download links as the export's owner (allowed), as another Admin (denied: an export downloads only for the Admin who created it), and anonymously (denied). Also verify that direct unsigned access to the private bucket and old media prefix is denied. Run the command with `--retire` only after those checks pass. Review unreferenced legacy objects separately and retire approved orphaned keys under the storage retention policy.
 5. Schedule `python manage.py system_intelligence_exports --queue-private-orphans` daily. It queues orphan files older than 24 hours and the background worker processes their deletion. Monitor failed `system_intelligence.delete_export` jobs and retry them after resolving storage failures.
 
+### Dynamic forms rollout
+
+1. Update the `aws/ecs/private-exports.yaml` stack (same parameters). Its task-role policy now also grants
+   `${ExportBucket.Arn}/dynamic_forms/*`, where the `dynamic_form_files` storage alias keeps uploads and exports.
+   The application deploy does not apply it; until the stack is updated, form uploads and exports fail.
+2. Apply the migrations (`dynamic_forms 0001`, `authn 0028`, `cms 0037`) as usual.
+3. Keep the background worker running: exports are the `dynamic_forms.export_responses` job and the retention
+   cleanup is a worker maintenance task. One large export occupies the single worker and its local temporary disk
+   while it runs.
+4. Details, limits and the residual authority of Admins and operators: [Dynamic Forms architecture](../architecture/dynamic-forms.md).
+
 ### System Intelligence AI providers (DeepSeek, Kimi, OpenAI, Anthropic)
 
 Bedrock-only sites need nothing: every role keeps using Bedrock until a provider is selected. Before an Admin installs a provider key in production:

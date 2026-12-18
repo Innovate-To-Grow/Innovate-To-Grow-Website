@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+Export… from the responses list: the format choice for the chosen responses, posted to the export request page
+(scope "selected", or "filtered" after "select all"). The ids are frozen when the export is requested.
+{% endcomment %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl" data-df-export-selected>
+    <p class="text-sm mb-2"><strong>{{ selected_form.title }}</strong></p>
+    <p class="text-sm mb-4">
+        {{ response_ids|length }} submitted response{{ response_ids|length|pluralize }}
+        {% if scope == "filtered" %}matching the list's filters{% else %}selected{% endif %}.
+    </p>
+
+    {% if formats %}
+    <form method="post" action="{{ request_url }}">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="{{ selected_form.pk }}">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <input type="hidden" name="filter_summary" value="{{ filter_summary }}">
+        {% for response_id in response_ids %}<input type="hidden" name="response_ids" value="{{ response_id }}">{% endfor %}
+        <fieldset class="mb-4">
+            <legend class="text-sm font-medium mb-2">Format</legend>
+            {% for value, label in formats %}
+            <label class="flex items-center gap-2 text-sm mb-1">
+                <input type="radio" name="format" value="{{ value }}"{% if forloop.first %} checked{% endif %}> {{ label }}
+            </label>
+            {% endfor %}
+        </fieldset>
+        <div class="flex gap-3">
+            <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md text-sm font-medium">Request export</button>
+            <a href="{{ cancel_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Cancel</a>
+        </div>
+    </form>
+    {% else %}
+        <p class="text-sm">You cannot export responses of this form.</p>
+        <a href="{{ cancel_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Back</a>
+    {% endif %}
+</div>
+{% endblock %}

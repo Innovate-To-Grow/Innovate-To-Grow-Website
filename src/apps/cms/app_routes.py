@@ -93,6 +93,8 @@ PUBLIC_APP_ROUTE_PATTERNS = [
     "/_embed/:embedSlug",
     # SMS short links (/l/<token>): the SPA moves the token out of the address at start-up, then shows /l.
     "/l/:token",
+    # Standalone Dynamic Form pages (CMS > Dynamic Forms, "Allow standalone page"). "/forms" itself stays free.
+    "/forms/:formSlug",
 ]
 
 # React-only utility routes that must never be claimed as CMS pages or legacy

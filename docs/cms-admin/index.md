@@ -13,6 +13,7 @@ Content management, Django admin operations, and member/mail tooling for the Inn
 - [i2g-admin CLI](../operations/cli-admin.md) — Terminal CRUD over `/admin-api/` via OAuth2 + PKCE, riding the admin login
 - [Legacy event pages](legacy-event-pages-cms-html.md) — Copy-paste CMS HTML for the legacy event pages
 - [Staff handbook](../staff/README.md) — Step-by-step admin tasks for non-developer staff
+- [Dynamic forms (staff guide)](../staff/09-dynamic-forms.md) — Building forms, placing them on pages, responses, exports and per-form rights; design notes in [Dynamic Forms architecture](../architecture/dynamic-forms.md)
 
 ## Who this is for
 

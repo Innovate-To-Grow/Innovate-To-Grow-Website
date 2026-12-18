@@ -123,6 +123,7 @@
         window.CMS_SPONSOR_WALL = {{ sponsor_wall_json|safe }};
         window.CMS_HIDDEN_SECTION_PRESETS = {{ hidden_section_presets_json|safe }};
         window.CMS_ASSET_MANAGER = {{ asset_manager_config_json|safe }};
+        window.CMS_BLOCK_EXTENSIONS = {{ block_extensions_json|default:"{}"|safe }};
         window.CMS_ROUTE_EDITOR = {
             checkUrl: "{{ route_check_url|escapejs }}",
             pageId: "{{ current_page_id|escapejs }}",
@@ -135,12 +136,13 @@
     <script src="{% static 'vendor/codemirror/5.65.16/mode/javascript/javascript.min.js' %}"></script>
     <script src="{% static 'vendor/codemirror/5.65.16/mode/css/css.min.js' %}"></script>
     <script src="{% static 'vendor/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js' %}"></script>
-    <script src="{% static 'cms/js/block-editor/primitives.js' %}?v=7"></script>
+    <script src="{% static 'cms/js/block-editor/primitives.js' %}?v=8"></script>
     <script src="{% static 'cms/js/block-editor/asset-helpers.js' %}?v=1"></script>
     <script src="{% static 'cms/js/block-editor/assets.js' %}?v=4"></script>
-    <script src="{% static 'cms/js/block-editor/block-preview.js' %}?v=2"></script>
+    <script src="{% static 'cms/js/block-editor/block-preview.js' %}?v=3"></script>
     <script src="{% static 'cms/js/block-editor/sponsor-picker.js' %}?v=2"></script>
-    <script src="{% static 'cms/js/block-editor/renderers.js' %}?v=12"></script>
+    <script src="{% static 'cms/js/block-pickers/dynamic-form-picker.js' %}?v=1"></script>
+    <script src="{% static 'cms/js/block-editor/renderers.js' %}?v=13"></script>
     <script src="{% static 'admin/js/poll-backoff.js' %}"></script>
     <script src="{% static 'cms/js/block-editor/live-preview.js' %}?v=4"></script>
     <script src="{% static 'cms/js/block-editor/cms-block-editor.js' %}?v=12"></script>

@@ -1,0 +1,49 @@
+{% comment %}
+The answers of one response as submitted. Retired questions (no longer in the form) stay readable and are marked.
+Files: a five-minute signed download link (download_files, not while quarantined) and quarantine/release
+(review_responses).
+{% endcomment %}
+<section class="mb-6" data-df-answers>
+    <h2 class="font-semibold mb-3">Answers</h2>
+    {% if answer_rows %}
+    <table class="w-full text-sm border border-base-200 dark:border-base-700">
+        <tbody>
+        {% for row in answer_rows %}
+            <tr class="border-b border-base-100 dark:border-base-800 align-top" data-df-answer="{{ row.id }}"{% if row.retired %} data-df-retired{% endif %}>
+                <th scope="row" class="px-4 py-2 text-left font-medium w-64">
+                    {{ row.label }}
+                    {% if row.retired %}<span class="block text-xs font-normal text-orange-700 dark:text-orange-400">Retired: this question is no longer in the form.</span>{% endif %}
+                </th>
+                <td class="px-4 py-2">
+                    {% if row.display %}<div class="whitespace-pre-line">{{ row.display }}</div>{% elif not row.files %}<span class="text-base-400">Not answered</span>{% endif %}
+                    {% if row.verification %}<div class="text-xs mt-1" data-df-verification>{{ row.verification }}</div>{% endif %}
+                    {% if row.files %}
+                    <ul class="mt-1">
+                        {% for file in row.files %}
+                        <li class="mb-1" data-df-file>
+                            {% if file.download_url %}
+                                <a class="text-primary-600 dark:text-primary-500" href="{{ file.download_url }}" rel="noreferrer">{{ file.name }}</a>
+                                {% if file.content_type == "application/pdf" or file.content_type == "image/png" or file.content_type == "image/jpeg" %}
+                                    · <a class="text-primary-600 dark:text-primary-500" href="{{ file.inline_url }}" target="_blank" rel="noreferrer noopener">View</a>
+                                {% endif %}
+                            {% else %}
+                                {{ file.name }}
+                            {% endif %}
+                            <span class="text-xs">({{ file.size }})</span>
+                            {% if file.missing %}<span class="text-xs text-orange-700 dark:text-orange-400">The file record no longer exists.</span>{% endif %}
+                            {% if file.quarantined %}<span class="text-xs text-red-700 dark:text-red-400" data-df-quarantined>Quarantined{% if file.quarantine_reason %}: {{ file.quarantine_reason }}{% endif %}</span>{% endif %}
+                            {% if file.action_url %}· <a class="text-xs" href="{{ file.action_url }}">{{ file.action_title }}</a>{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="text-xs mt-2">Download links work for five minutes; reload this page for new ones.</p>
+    {% else %}
+        <p class="text-sm">This response holds no answers.</p>
+    {% endif %}
+</section>

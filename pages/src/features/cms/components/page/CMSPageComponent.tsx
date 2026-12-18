@@ -68,6 +68,9 @@ export const CMSPageComponent = ({routeOverride}: CMSPageComponentProps) => {
           <BlockRenderer
             blocks={page.blocks}
             prioritizeFirstImage={route === '/' || route === '/home'}
+            // Every admin preview (live, token, ?cms_preview) is side-effect free: forms there never submit.
+            previewMode={isLivePreview || preview || hasPreviewToken}
+            pageRoute={page.route}
           />
         )}
       </div>

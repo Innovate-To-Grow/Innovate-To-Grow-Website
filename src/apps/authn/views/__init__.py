@@ -25,6 +25,7 @@ from .account.email_code import (
     DeleteAccountCodeVerifyView,
 )
 from .account.profile import ProfileView
+from .account.step_up import ProfileStepUpRequestCodeView, ProfileStepUpVerifyCodeView, VerifiedProfileUpdateView
 from .admin.invitation import AcceptInvitationView
 from .admin.login import AdminLoginView
 from .auth.codes.email_code import (
@@ -64,6 +65,9 @@ __all__ = [
     "PhoneAuthRequestCodeView",
     "PhoneAuthVerifyCodeView",
     "ProfileView",
+    "ProfileStepUpRequestCodeView",
+    "ProfileStepUpVerifyCodeView",
+    "VerifiedProfileUpdateView",
     "AccountEmailsView",
     "ChangePasswordView",
     "ChangePasswordCodeRequestView",

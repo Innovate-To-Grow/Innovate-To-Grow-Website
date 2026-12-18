@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from apps.cms.services.sanitization.sanitize import validate_safe_url
 
 from .choices import BLOCK_SCHEMAS
+from .dynamic_form import normalize_dynamic_form_block_data, validate_dynamic_form_block
 from .embed import normalize_embed_widget_block_data, validate_embed_block, validate_embed_widget_block
 
 
@@ -36,6 +37,8 @@ def validate_block_data(block_type, data):
         validate_embed_block(data)
     if block_type == "embed_widget":
         validate_embed_widget_block(data)
+    if block_type == "dynamic_form":
+        validate_dynamic_form_block(data)
 
 
 def normalize_block_data_for_storage(block_type, data):
@@ -44,6 +47,8 @@ def normalize_block_data_for_storage(block_type, data):
         return normalize_embed_widget_block_data(data)
     if block_type == "sponsor_custom_wall":
         return _normalize_sponsor_custom_wall(data)
+    if block_type == "dynamic_form":
+        return normalize_dynamic_form_block_data(data)
     return data
 
 

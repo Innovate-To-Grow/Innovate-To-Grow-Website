@@ -23,6 +23,13 @@ class EmailAuthChallenge(ProjectControlModel):
         CONTACT_EMAIL_VERIFY = "contact_email_verify", "Contact Email Verify"
         EVENT_REGISTRATION = "event_registration", "Event Registration"
         ADMIN_LOGIN = "admin_login", "Admin Login"
+        DYNAMIC_FORM = "dynamic_form", "Dynamic Form"
+        ACCOUNT_UPDATE = "account_update", "Account Update"
+
+    # Purposes whose challenge may belong to no member (a guest proving an address on a form). Every other purpose
+    # needs a member (the ``email_challenge_member_or_guest_purpose`` check constraint), so a guest row can never
+    # stand in for a member-bound proof.
+    GUEST_PURPOSES = frozenset({Purpose.DYNAMIC_FORM.value})
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -37,7 +44,10 @@ class EmailAuthChallenge(ProjectControlModel):
     member = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="email_auth_challenges",
+        help_text="The member the code belongs to. Empty only for a guest's form-scoped proof (dynamic_form).",
     )
     purpose = models.CharField(
         max_length=32,
@@ -120,6 +130,12 @@ class EmailAuthChallenge(ProjectControlModel):
             models.Index(fields=["purpose", "target_email", "status"]),
             models.Index(fields=["member", "purpose", "status"]),
             models.Index(fields=["expires_at"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(member__isnull=False) | models.Q(purpose="dynamic_form"),
+                name="email_challenge_member_or_guest_purpose",
+            ),
         ]
 
     def __str__(self):

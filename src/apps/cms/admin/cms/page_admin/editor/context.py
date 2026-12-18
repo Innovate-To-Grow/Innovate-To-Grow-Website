@@ -12,6 +12,7 @@ from apps.cms.models import (
     CMSEmbedWidget,
 )
 from apps.cms.models.content.cms.block_types import DEFAULT_SANDBOX
+from apps.cms.models.content.cms.block_types.extensions import extension_editor_context
 from apps.cms.models.media import ALLOWED_ASSET_EXTENSIONS, IMAGE_ASSET_EXTENSIONS, MAX_ASSET_UPLOAD_BYTES
 from apps.cms.services.embed import hidden_section_presets_payload
 from apps.cms.services.pages.sponsors.wall import build_sponsor_wall
@@ -67,6 +68,9 @@ def build_editor_context(obj=None, request=None):
         "sponsor_wall_json": _safe_json(build_sponsor_wall()),
         "hidden_section_presets_json": _safe_json(hidden_section_presets_payload()),
         "asset_manager_config_json": _safe_json(_asset_manager_config()),
+        # Pickers of block types owned by other apps (e.g. dynamic_form), keyed by block type; read per request
+        # because what they list can depend on the admin's own permissions.
+        "block_extensions_json": _safe_json(extension_editor_context(request), cls=DjangoJSONEncoder),
         "embed_default_sandbox": DEFAULT_SANDBOX,
         "route_check_url": reverse("admin:cms_cmspage_route_conflict"),
         "current_page_id": str(obj.pk) if obj else "",

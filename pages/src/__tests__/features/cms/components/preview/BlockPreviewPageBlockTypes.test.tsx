@@ -94,4 +94,27 @@ describe('BlockPreviewPage with the real BlockRenderer', () => {
     expect(container.querySelector('.cms-numbered-list')).not.toBeNull();
     expect(warnSpy).not.toHaveBeenCalled();
   });
+
+  it('previews a dynamic_form block from the draft definition the admin posts, without submitting', async () => {
+    const {warnSpy} = renderPreview();
+    sendBlock({
+      block_type: 'dynamic_form',
+      data: {
+        form_slug: 'feedback',
+        preview_definition: {
+          slug: 'feedback',
+          title: 'Draft form',
+          status: 'open',
+          access: {mode: 'public'},
+          version: {id: 'v1', number: 1},
+          items: [{id: 'q1', type: 'short_text', label: 'Your idea'}],
+          standalone_url: null,
+        },
+      },
+    });
+    expect(await screen.findByLabelText('Your idea', {}, {timeout: 5000})).toBeInTheDocument();
+    expect(screen.getByText('Preview — responses are not recorded.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', {name: 'Draft form'})).toBeInTheDocument();
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
 });

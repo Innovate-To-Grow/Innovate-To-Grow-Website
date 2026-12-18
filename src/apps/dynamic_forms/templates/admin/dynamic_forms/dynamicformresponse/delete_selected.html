@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+Delete selected responses: the counts, then a typed confirmation. The page posts back to the responses list with
+the same action and exactly the responses it counted (never "select all" again, which would re-run the filters).
+{% endcomment %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl" data-df-delete-selected>
+    <div class="mb-4 rounded-default border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-700 dark:bg-red-900/20 dark:text-red-300">
+        <p class="font-semibold">This permanently deletes {{ counts.responses }} response{{ counts.responses|pluralize }} and {{ counts.files }} uploaded file{{ counts.files|pluralize }}.</p>
+        <p class="mt-1">Their answers, edit history and files cannot be recovered. Exports made earlier are not changed.</p>
+    </div>
+
+    <table class="w-full text-sm mb-4 border border-base-200 dark:border-base-700">
+        <tbody>
+        {% for title, total in counts.forms %}
+            <tr class="border-b border-base-100 dark:border-base-800">
+                <th scope="row" class="px-4 py-2 text-left font-medium">{{ title }}</th>
+                <td class="px-4 py-2">{{ total }} response{{ total|pluralize }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{{ action_name }}">
+        <input type="hidden" name="select_across" value="0">
+        {% for pk in selection %}<input type="hidden" name="_selected_action" value="{{ pk }}">{% endfor %}
+        <div class="mb-4">
+            <label for="id_{{ confirm_field }}" class="block text-sm font-medium mb-2">Type <strong>{{ confirm_word }}</strong> to confirm</label>
+            <input type="text" id="id_{{ confirm_field }}" name="{{ confirm_field }}" autocomplete="off" required
+                   class="w-full border border-base-300 dark:border-base-600 rounded-md px-3 py-2 text-sm bg-white dark:bg-base-800">
+            {% if wrong_word %}<p class="text-xs mt-1 text-red-600">Type {{ confirm_word }} exactly to delete.</p>{% endif %}
+        </div>
+        <div class="flex gap-3">
+            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm font-medium">Delete permanently</button>
+            <a href="{{ request.get_full_path }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

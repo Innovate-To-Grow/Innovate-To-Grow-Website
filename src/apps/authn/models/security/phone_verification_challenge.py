@@ -21,6 +21,12 @@ class PhoneVerificationChallenge(ProjectControlModel):
         PASSWORD_RESET = "password_reset", "Password reset"
         PASSWORD_CHANGE = "password_change", "Password change"
         EVENT_REGISTRATION = "event_registration", "Event registration"
+        DYNAMIC_FORM = "dynamic_form", "Dynamic form"
+        ACCOUNT_UPDATE = "account_update", "Account update"
+
+    # Purposes whose lookups never fall back to "any member" when no member is given: a guest's check matches only
+    # guest rows (``member IS NULL``), so a guest can never answer a signed-in member's form-scoped code.
+    GUEST_PURPOSES = frozenset({Purpose.DYNAMIC_FORM.value})
 
     class Status(models.TextChoices):
         SENDING = "sending", "Sending"
@@ -74,8 +80,15 @@ class PhoneVerificationChallenge(ProjectControlModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["phone_number", "purpose"],
-                condition=models.Q(status__in=["sending", "pending", "verified"]),
+                condition=models.Q(status__in=["sending", "pending", "verified"]) & ~models.Q(purpose="dynamic_form"),
                 name="one_active_phone_challenge",
+            ),
+            # A form-scoped code is one per number AND form context (form, version, question, respondent), so one
+            # respondent's send never replaces another respondent's code for the same number.
+            models.UniqueConstraint(
+                fields=["phone_number", "purpose", "context_identifier"],
+                condition=models.Q(status__in=["sending", "pending", "verified"], purpose="dynamic_form"),
+                name="one_active_form_phone_challenge",
             ),
         ]
 
