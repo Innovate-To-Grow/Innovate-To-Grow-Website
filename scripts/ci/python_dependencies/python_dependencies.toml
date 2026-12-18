@@ -40,7 +40,8 @@ mail = [
 # The helpdesk sits above mail (it reads campaigns and the scam checks); mail never imports it.
 helpdesk = ["core", "authn", "event", "mail"]
 system_intelligence = ["core", "authn", "cms", "event", "mail", "projects"]
-cli_admin = ["core"]
+# cli_admin is the migration-only compatibility package of the retired i2g-admin CLI: Django only.
+cli_admin = []
 
 # Individually justified cross-app imports. `from` is an fnmatch pattern of the
 # importing module, `to` a module (prefix) it may import.

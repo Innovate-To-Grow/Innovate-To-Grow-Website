@@ -170,10 +170,9 @@ def _check_store(store, fallback, scopes):
     if store["process_prune_seconds"] < store["process_expiry_seconds"]:
         _fail(("store", "process_prune_seconds"), "must not be below process_expiry_seconds")
     _count(("store", "refusal_history_minutes"), store["refusal_history_minutes"], high=MAX_HISTORY_MINUTES)
-    for key in ("cli_prefix", "admin_prefix"):
-        value = fallback[key]
-        if not isinstance(value, str) or len(value) < 3 or not value.startswith("/") or not value.endswith("/"):
-            _fail(("fallback", key), 'must be a path such as "/admin/"')
+    value = fallback["admin_prefix"]
+    if not isinstance(value, str) or len(value) < 3 or not value.startswith("/") or not value.endswith("/"):
+        _fail(("fallback", "admin_prefix"), 'must be a path such as "/admin/"')
     for key in FALLBACK_SCOPES:
         if fallback[key] not in scopes or is_view_scope(scopes[fallback[key]]):
             _fail(("fallback", key), "must name a route scope in REQUEST_RATE_LIMITS.scopes")

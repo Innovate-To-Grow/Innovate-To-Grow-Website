@@ -126,16 +126,5 @@ SIDEBAR = {
                 {"title": "Admin Log", "link": "/admin/admin/logentry/", "permission": _is_admin},
             ],
         },
-        {
-            "title": "CLI Admin",
-            "permission": _is_admin,
-            "items": [
-                {
-                    "title": "CLI Access & Audit",
-                    "link": "/admin/cli_admin/cliaccesstoken/",
-                    "permission": _is_admin,
-                },
-            ],
-        },
     ],
 }

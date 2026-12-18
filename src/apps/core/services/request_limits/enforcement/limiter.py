@@ -139,7 +139,7 @@ def release(request) -> None:
 
 
 def _own_key(key: str | None) -> bool:
-    """A key one caller owns (a person, a CLI token, a destination), not an IP many callers may share."""
+    """A key one caller owns (a person, a destination), not an IP many callers may share."""
     return key is not None and not key.startswith("ip:")
 
 

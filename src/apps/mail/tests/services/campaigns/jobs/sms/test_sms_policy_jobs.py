@@ -135,7 +135,7 @@ class QueuedSmsPolicyTests(DurableCampaignQueueTestCase):
     @override_settings(FRONTEND_URL="https://i2g.example.edu")
     @patch(SEND, return_value="msg-1")
     def test_a_log_pointed_at_another_member_never_texts_their_sign_in_link(self, send, _config):
-        """Security review H1: a log whose member was changed (the /admin-api/ CLI can write recipient logs) must not
+        """Security review H1: a log whose member was changed (a database write can change recipient logs) must not
         text that member's one-tap sign-in link to the log's phone."""
         sms_settings(links_enabled=True, personal_links_enabled=True)
         victim = make_member(email="victim@example.com")

@@ -24,7 +24,7 @@ is needed. For how the system is built, see the [System overview](../architectur
 
 - Signing in to the admin, and what to do when a code does not arrive.
 - The sidebar: **Content Management System**, **Events**, **Projects**, **Members & Authentication**, **Broadcast
-  Delivery**, **System Intelligence**, **Site Settings**, **CLI Admin**. Every Admin sees every section.
+  Delivery**, **System Intelligence**, **Site Settings**. Every Admin sees every section.
 - Access: there are two kinds of account, **Admin** and regular member. Every Admin can do everything in the admin,
   including changing other Admin accounts; you cannot remove your own Admin access, and the last active Admin is
   kept. Who to ask for an Admin account.

@@ -18,7 +18,7 @@
 {% if action == "delete_account" and deletion %}
 <section class="i2g-monitor-card i2g-monitor-card--danger" aria-labelledby="deletion-heading">
   <h3 id="deletion-heading">Deleting this account also deletes</h3>
-  <p>Deleting a member is permanent: their <strong>event registrations and check-ins</strong> go with it (attendance history and event counts change), as do their contact emails and phones, login links, verification codes, CLI tokens, assistant chats and exports, and the past-project shares they created. Campaign recipient logs and campaign records stay, without the member.</p>
+  <p>Deleting a member is permanent: their <strong>event registrations and check-ins</strong> go with it (attendance history and event counts change), as do their contact emails and phones, login links, verification codes, assistant chats and exports, and the past-project shares they created. Campaign recipient logs and campaign records stay, without the member.</p>
   <ul class="i2g-monitor-meters i2g-monitor-meters--plain">{% for name, count in deletion.model_count %}<li><span>{{ name|capfirst }}</span><strong>{{ count }}</strong></li>{% endfor %}</ul>
   <details class="i2g-monitor-table-view"><summary>Every record that will be deleted</summary><ul>{{ deletion.deleted|unordered_list }}</ul></details>
   {% if deletion.protected %}<p class="i2g-monitor-error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">block</span>Other records protect this account from deletion: {{ deletion.protected|join:", " }}. Deactivate it instead.</p>{% endif %}

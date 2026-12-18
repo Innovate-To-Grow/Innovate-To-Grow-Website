@@ -12,13 +12,13 @@ Keys:
   load, only its abuse rules apply), ``p1`` interactive, ``p2`` background / polling / telemetry, ``p3`` heavy /
   bulk / AI / scanner traffic. Under overload Smart sheds P3 first, then P2, then P1.
 - ``identity``: what one bucket counts. ``member`` = the verified JWT member or the signed-in staff user, never an
-  IP; ``session`` = the signed-in (admin) user; ``cli`` = the CLI token; ``ip`` = the signed-in user if any, else
+  IP; ``session`` = the signed-in (admin) user; ``ip`` = the signed-in user if any, else
   the client IP; ``destination`` = the key an app registers for the scope (the code's destination), else the member;
   ``global`` = no per-caller bucket, only ``global_cap``; ``view`` = a per-view limit (``view_scopes.py``) whose
   view keeps its own key. Sign-in and code flows are never keyed on the IP: most users share one campus address
   (see ``config/settings/base/integrations/api``).
-- ``source_cap``: a per-IP **flood ceiling** for callers without a verified identity (anonymous, or an unverified
-  CLI token) in a scope not keyed on the IP. Their own key is missing or one they choose (a destination), so
+- ``source_cap``: a per-IP **flood ceiling** for callers without a verified identity (anonymous, or an unverifiable
+  bearer token) in a scope not keyed on the IP. Their own key is missing or one they choose (a destination), so
   without it one client could fill the aggregate cap and refuse everyone; with it a single source adds at most this
   many requests to the aggregate, and going over it is a strike against that source. Sized far above any campus
   burst; a deployer maximum like ``global_cap`` (settings only, shown in the admin).
@@ -56,15 +56,6 @@ P1_SCOPES = {
         source=30,
     ),
     "staff-admin": _scope("Admin pages", "p1", "session", 600, global_cap=6_000, source=600),
-    "cli": _scope(
-        "i2g-admin CLI",
-        "p1",
-        "cli",
-        300,
-        global_cap=3_000,
-        description="The /admin-api/ surface (per-member read 120/min and write 60/min today, kept underneath).",
-        source=600,
-    ),
     "tokenized-link": _scope("Links with a token", "p1", "ip", 60, global_cap=600),
     "legacy-proxy": _scope("Legacy site viewer", "p1", "ip", 1_200, global_cap=6_000),
 }

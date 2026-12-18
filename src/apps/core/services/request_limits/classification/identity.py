@@ -4,9 +4,6 @@
   issuer; no database query). An unverifiable token's claims are never read, so a forged ``member_uuid`` can
   neither drain another member's bucket nor dodge its own.
 - **Admin user**: the session user ``AuthenticationMiddleware`` resolves, only when a session cookie is sent.
-- **CLI token**: under the CLI prefix, a bearer that is not a JWT counts per SHA-256 of the token (the hash the CLI
-  stores) in the ``cli`` scope. It is not verified here, so its caller still counts as a **source** (below), and every
-  other scope ignores it: a made-up token per request never buys a fresh bucket.
 - **Client IP**: ``apps.core.utils.client_ip`` with ``NUM_PROXIES`` (the trusted ALB hop in production).
 - **Destination**: a key an app registers for a scope with ``register_identity_resolver`` (for example the hashed
   phone number of a code request), falling back to the member.
@@ -31,8 +28,6 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.core.utils.client_ip import client_ip
 
-from ..runtime.context import section
-
 logger = logging.getLogger("apps.core.services.request_limits.identity")
 
 _RESOLVERS: dict[str, Callable | str] = {}
@@ -42,7 +37,6 @@ _RESOLVERS: dict[str, Callable | str] = {}
 class Identity:
     member: str | None = None
     user: str | None = None
-    cli: str | None = None
     ip: str | None = None
 
     @property
@@ -57,8 +51,6 @@ class Identity:
             return self.person
         if kind == "session":
             return f"u:{self.user}" if self.user else None
-        if kind == "cli":
-            return f"c:{self.cli}" if self.cli else self.person
         if kind == "destination":
             return f"d:{destination}" if destination else self.person
         if kind == "ip":
@@ -105,10 +97,7 @@ def resolve(request) -> Identity:
         return cached
     raw = _bearer(request)
     member = _verified_member(raw) if raw else None
-    cli = None
-    if raw and member is None and request.path_info.startswith(section("fallback")["cli_prefix"]):
-        cli = hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()
-    identity = Identity(member=member, user=_session_user(request), cli=cli, ip=client_ip(request) or None)
+    identity = Identity(member=member, user=_session_user(request), ip=client_ip(request) or None)
     request._request_limit_identity = identity
     return identity
 

@@ -1,7 +1,7 @@
 # Request limits (Smart limit and manual limit)
 
 Every request the site answers goes through one limiter, `apps.core.middleware.RequestRateLimitMiddleware`: DRF and
-plain Django views, the Django admin, the `i2g-admin` CLI API (`/admin-api/`) and webhooks. It limits by **scope** (a
+plain Django views, the Django admin and webhooks. It limits by **scope** (a
 group of endpoints), and every scope has a **priority tier**, so under load the site sheds bulk and background work
 before anything a person is waiting for, and never the verification code a person just asked for. The policies are
 edited on **Site Settings → Request Limits** (`/admin/core/request-limits/`). The finer per-view limits (DRF
@@ -17,7 +17,7 @@ admin log.
 | Tier | What | Under overload |
 |------|------|----------------|
 | **P0 critical** | User-initiated sign-in and verification: verification-code send and check, password sign-in, email-link exchange, ALTCHA challenge, token refresh, session check, event check-in scan, the SES webhook | Never tightened for load and may use every concurrency slot. Only its abuse limits apply |
-| **P1 interactive** | What a person waits for on screen: public and member page data, form submits, registrations, admin pages, the CLI | Cut last, by ×0.85 a step (floor 0.5); restored first |
+| **P1 interactive** | What a person waits for on screen: public and member page data, form submits, registrations, admin pages | Cut last, by ×0.85 a step (floor 0.5); restored first |
 | **P2 background** | Automatic or repeating requests: admin status polling, page-view telemetry, CSP reports, sitemap, embed host refresh, code requests without a valid proof | ×0.7 a step (floor 0.25) |
 | **P3 heavy** | Full-list catalog reads, AI search and assistant, admin exports / imports / syncs / campaign sends, unmatched-path (404) scanner traffic | Cut first, ×0.5 a step (floor 0.1); restored last |
 
@@ -43,7 +43,7 @@ A request's scope is decided in `process_view`, after URL resolution (`apps/core
    override can move any route).
 3. The view's own **`rate_limit_scope`** (a scope, or `{"GET": "scope", "*": "scope"}`).
 4. An app's **`register_scope(...)`** from `AppConfig.ready()`.
-5. Otherwise a **fallback**: `cli` under `/admin-api/`, `staff-admin` under `/admin/`, else `public-read` /
+5. Otherwise a **fallback**: `staff-admin` under `/admin/`, else `public-read` /
    `member-read` for GET and HEAD and `public-write` / `member-write` for the rest. Paths no route matches are
    limited after their 404 in `not-found` (P3).
 
@@ -52,7 +52,7 @@ fails when a site view names no scope or exemption, or when a table key matches 
 `rate_limit_scope` (or `rate_limit_exempt` with its reason).
 
 Scope seeds, tiers and identities: `src/config/settings/base/integrations/request_limits/defaults/scopes.py` (route scopes, P0 in `critical_scopes.py`)
-and `view_scopes.py` (the 24 per-view limits, `view-…`, each with a `parent` route scope whose Smart factor it
+and `view_scopes.py` (the 22 per-view limits, `view-…`, each with a `parent` route scope whose Smart factor it
 follows).
 
 ## Who a request counts against
@@ -63,9 +63,8 @@ Each scope's `identity` picks the bucket key (`apps/core/services/request_limits
 |----------|-----|
 | `member` | The verified member (the JWT's signature, expiry, type, audience and issuer checked offline with SimpleJWT, no query; a forged claim is never read) or the signed-in admin user. Anonymous callers count toward the aggregate cap and the per-source flood ceiling |
 | `session` | The signed-in admin user |
-| `cli` | The SHA-256 of the CLI token, else the member. The token is not verified here, so its caller also counts against the flood ceiling of its source |
 | `destination` | A key an app registers with `register_identity_resolver` (none today), else the member; anonymous callers count toward the aggregate cap and the per-source flood ceiling |
-| `ip` | The signed-in person if any, else the client IP (`apps.core.utils.client_ip`, `NUM_PROXIES`); an unverified CLI token never buys its own bucket here |
+| `ip` | The signed-in person if any, else the client IP (`apps.core.utils.client_ip`, `NUM_PROXIES`) |
 | `global` | No per-caller bucket, only the aggregate cap (required) and the per-source flood ceiling |
 | `view` | A per-view limit: the view keeps its own key (member, visitor token, challenge, …) |
 
@@ -75,12 +74,12 @@ ceiling far above any honest browser, with 12,000/min site-wide), public writes,
 public background requests, telemetry, full-list catalog reads, AI, 404s and the SES webhook. See
 [Environments](../../deployment/environments.md#what-still-keys-on-the-client-ip).
 
-**Per-source flood ceiling.** A caller without a verified identity (anonymous, or an unverified CLI token) in a scope
+**Per-source flood ceiling.** A caller without a verified identity (anonymous) in a scope
 not keyed on the IP has no key of its own, or one it picks (a destination). Such a scope's `source_cap` therefore
 also counts it per client IP: one source adds at most that many requests per period to the aggregate cap, so a
 single client can no longer fill a P0 cap such as sign-in's 1,200/min and refuse every user. The ceilings sit far
 above a campus's honest traffic (sign-in 240/min, code send 120, code check 360, challenge 600, token refresh 1,200,
-admin pages and the CLI 600; about a fifth of the aggregate cap), and Smart scales them like the aggregate cap. A
+admin pages 600; about a fifth of the aggregate cap), and Smart scales them like the aggregate cap. A
 signed-in person never counts against it. The check-in, polling and bulk admin scopes have one too, so an anonymous
 flood of them is bounded although they have no aggregate cap.
 
@@ -142,8 +141,8 @@ tier over its share gets a 429 with `Retry-After: 2` while P0 still gets through
 
 A strike is a refusal of the caller's own making: going over its own limit or its source's flood ceiling at the
 scope's full size (going over only a Smart cut is not its fault), or a 429 the view's own limit answered (a code
-cooldown, an hourly cap, the SMS budget, the sign-in lockout) for a caller with its own key (a person, a CLI token,
-a destination), never for a shared IP. Refusals for the aggregate cap, for want of a slot and during a block are no
+cooldown, an hourly cap, the SMS budget, the sign-in lockout) for a caller with its own key (a person or a
+destination), never for a shared IP. Refusals for the aggregate cap, for want of a slot and during a block are no
 strikes. Ten strikes in five minutes block the caller (or the source) for that scope for 30 seconds, doubling with
 every block within an hour, up to 15 minutes; a block always ends, however much the caller keeps sending, because
 its refusals during the block are not counted. "Everyone together" is never blocked.
@@ -168,8 +167,8 @@ cache key. Recent 429s are counted per scope and minute in the same store (kept 
 ## The 429 answer
 
 `{"detail": "Too many requests. Please try again in N seconds.", "code": "rate_limited", "retry_after": N}` with
-`Retry-After: N` and `Cache-Control: no-store`, exposed to the cross-origin SPA (`CORS_EXPOSE_HEADERS`). The SPA, the
-admin pollers and the CLI wait it out ([API: Throttling](../../api/index.md#throttling)).
+`Retry-After: N` and `Cache-Control: no-store`, exposed to the cross-origin SPA (`CORS_EXPOSE_HEADERS`). The SPA and the
+admin pollers wait it out ([API: Throttling](../../api/index.md#throttling)).
 
 ## Settings
 
@@ -251,6 +250,6 @@ The limiter never takes the site down with it: an error inside it is logged (`re
 | Runtime | `apps/core/services/request_limits/` (`limiter.py`, `scopes.py`, `identity.py`, `priority.py`, `view_limits.py`), `runtime/` (`store.py`, `heartbeat.py`, `registry.py`, `signals.py`, `smart.py`, `abuse.py`, `refusals.py`) |
 | App hooks | `register_scope`, `register_exemption`, `register_identity_resolver`, `register_priority_check` from `AppConfig.ready()` (authn registers the code-send proof check) |
 | Admin | `apps/core/admin/request_limits/` (`views.py`, `forms.py`, `cards.py`); templates `admin/core/request_limits/request_limits.html`, `request_limit_card.html`; `admin/js/poll-backoff.js` |
-| Clients | `pages/src/lib/api/rateLimit.ts` (SPA), `cli/src/i2g_admin/client/rate_limit.py` (CLI) |
+| Clients | `pages/src/lib/api/rateLimit.ts` (SPA) |
 
-The policy, state and heartbeat rows are on the safe-ORM denylist, so the `i2g-admin` CLI cannot read or change them.
+The policy, state and heartbeat rows are on the safe-ORM denylist, so the AI assistant cannot read or change them.

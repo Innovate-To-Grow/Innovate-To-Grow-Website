@@ -4,7 +4,15 @@ import json
 import re
 import unittest
 
-from .ci_workflow import COVERAGE_FLOORS, PLAYWRIGHT_CONFIG, REPOSITORY_ROOT, load_ci, steps_of
+from .ci_workflow import (
+    COVERAGE_FLOORS,
+    PLAYWRIGHT_CONFIG,
+    REPOSITORY_ROOT,
+    WORKFLOW_DIRECTORY,
+    load_ci,
+    load_yaml,
+    steps_of,
+)
 
 
 class MatrixParityTests(unittest.TestCase):
@@ -42,6 +50,14 @@ class MatrixParityTests(unittest.TestCase):
         for name in ("django-test-coverage", "e2e"):
             with self.subTest(job=name):
                 self.assertIs(self.jobs[name]["strategy"]["fail-fast"], False)
+
+    def test_no_job_tests_the_retired_cli(self) -> None:
+        # The standalone i2g-admin CLI (cli/) was removed; only its migration-only Django app remains.
+        for workflow in sorted(WORKFLOW_DIRECTORY.glob("*.yml")):
+            for name in load_yaml(workflow).get("jobs") or {}:
+                with self.subTest(workflow=workflow.name, job=name):
+                    self.assertFalse(name.startswith("cli-"), "the retired CLI has no CI jobs")
+        self.assertNotIn("cli/**", load_ci()[True]["push"]["paths"])  # YAML 1.1 reads `on:` as True
 
     def test_the_smoke_and_e2e_jobs_use_the_same_playwright_image(self) -> None:
         self.assertEqual(

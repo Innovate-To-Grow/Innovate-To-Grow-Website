@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.projects.apps.ProjectsConfig",
     "apps.mail.apps.MailConfig",
     "apps.helpdesk.apps.HelpdeskConfig",
+    # Migration-only: carries cli_admin.0002 (retires the i2g-admin CLI). Remove once every deployed DB has applied it.
     "apps.cli_admin.apps.CliAdminConfig",
     # Third-party
     "corsheaders",

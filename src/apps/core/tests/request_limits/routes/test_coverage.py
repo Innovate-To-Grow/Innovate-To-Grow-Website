@@ -68,7 +68,7 @@ class RouteCoverageTests(SimpleTestCase):
     def test_the_walk_sees_the_whole_site(self):
         self.assertGreater(len(self.routes), 600)
         self.assertTrue(any(route.startswith("admin/") for route, _name, _view in self.routes))
-        self.assertTrue(any(route.startswith("admin-api/") for route, _name, _view in self.routes))
+        self.assertFalse(any(route.startswith("admin-api/") for route, _name, _view in self.routes))
 
     def test_every_route_has_a_scope_or_a_reasoned_exemption(self):
         problems = []

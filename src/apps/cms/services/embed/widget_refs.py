@@ -45,7 +45,7 @@ def widget_sort_orders(widget):
 def clean_widget_block_refs(widget):
     """Validate a blocks widget's references and keep ``block_ids`` and ``block_sort_orders`` in step.
 
-    The ids win, unless the caller changed only the sort orders (or the page) of a saved widget, as a CLI or AI
+    The ids win, unless the caller changed only the sort orders (or the page) of a saved widget, as an AI
     database write does: the widget then takes the ids of the blocks at the new positions.
     """
     refs, orders = widget.block_ids or [], widget.block_sort_orders or []

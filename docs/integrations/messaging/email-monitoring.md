@@ -646,7 +646,7 @@ form saves every column and would overwrite a running scan's lease.
 
 Access: every page, the Amazon SES tab and its JSON included, requires an Admin; the controls are POST with CSRF.
 The telemetry tables and the four
-Bounced addresses tables are denied to the CLI and the assistant (`safe_orm` `DENIED_MODEL_LABELS`) for reads and
+Bounced addresses tables are denied to the assistant (`safe_orm` `DENIED_MODEL_LABELS`) for reads and
 writes. Staff suppressions and reviewed clears use the guarded Bounced addresses actions.
 
 ## Limitations

@@ -14,7 +14,6 @@ from pathlib import Path
 class ChangedAreasPlan:
     backend: bool
     frontend: bool
-    cli: bool
     archive: bool
 
     def github_outputs(self) -> str:
@@ -22,7 +21,6 @@ class ChangedAreasPlan:
             [
                 f"backend={str(self.backend).lower()}",
                 f"frontend={str(self.frontend).lower()}",
-                f"cli={str(self.cli).lower()}",
                 f"archive={str(self.archive).lower()}",
             ]
         )
@@ -55,11 +53,11 @@ def _is_ci_relevant_path(path: str) -> bool:
     little more broadly than that list (which names only the `.github/` files
     that change CI outcomes); erring toward running is the safe direction.
     """
-    return _is_backend_path(path) or path.startswith(("pages/", "cli/", "archive/"))
+    return _is_backend_path(path) or path.startswith(("pages/", "archive/"))
 
 
-FULL_SUITE = ChangedAreasPlan(backend=True, frontend=True, cli=True, archive=True)
-NO_SUITE = ChangedAreasPlan(backend=False, frontend=False, cli=False, archive=False)
+FULL_SUITE = ChangedAreasPlan(backend=True, frontend=True, archive=True)
+NO_SUITE = ChangedAreasPlan(backend=False, frontend=False, archive=False)
 
 
 DIFF_PLANNED_EVENTS = frozenset({"pull_request", "merge_group"})

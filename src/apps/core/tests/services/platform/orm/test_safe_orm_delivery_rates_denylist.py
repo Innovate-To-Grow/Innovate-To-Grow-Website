@@ -1,5 +1,5 @@
 """The shared safe-ORM denylist keeps the delivery-rate policy, its live state and usage, and the legacy rate slot
-away from the assistant and the CLI: a write could raise a rate or reopen a provider breaker."""
+away from the assistant: a write could raise a rate or reopen a provider breaker."""
 
 from unittest.mock import patch
 

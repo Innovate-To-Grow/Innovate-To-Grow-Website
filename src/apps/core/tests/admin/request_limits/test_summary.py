@@ -103,7 +103,8 @@ class CounterModeTests(RequestLimitsAdminTestCase):
         self.assertEqual(lines[1], "Per process: 1,000 / minute per caller (3 processes)")
         # A per-view limit keeps its own counter and is not divided.
         self.assertEqual(
-            self.card(response, "view-cli-read").lines[0], "Now: 120 / minute (counted per the view's own key)"
+            self.card(response, "view-past-project-share-update").lines[0],
+            "Now: 120 / minute (counted per the view's own key)",
         )
 
     @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
@@ -128,7 +129,7 @@ class StatusJsonTests(RequestLimitsAdminTestCase):
         self.assertEqual(response["Content-Type"], "application/json")
         self.assertIn("no-cache", response["Cache-Control"])
         data = response.json()
-        self.assertEqual(len(data["scopes"]), 51)
+        self.assertEqual(len(data["scopes"]), 48)
         ai = next(item for item in data["scopes"] if item["scope"] == "ai")
         self.assertEqual(
             {key: ai[key] for key in ("tier", "mode", "factor", "per_identity", "global_cap", "period_seconds")},

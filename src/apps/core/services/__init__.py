@@ -32,7 +32,7 @@ Subsystem               What it is                                            Im
                         ``rules/`` is pure; ``runtime/`` uses the state rows;
                         ``families`` gates the worker's claims; ``adapters/``
                         turn provider answers into rate signals.
-``db_tools/``           ``safe_orm``: the read-only ORM sandbox (field /       ``cli_admin``, ``system_intelligence``
+``db_tools/``           ``safe_orm``: the read-only ORM sandbox (field /       ``system_intelligence``
                         filter allowlists, ``MAX_ROWS``)
 ``email/``              Provider-neutral MIME + SES/SMTP/Graph/Gmail API       ``authn``, ``event``, ``mail``
                         delivery over one bounded HTTPS ``transport``;
@@ -51,7 +51,7 @@ Subsystem               What it is                                            Im
                         counters, heartbeats and the Smart state;             ``register_priority_check`` or a view's
                         ``view_limits`` gives per-view throttles their live    ``rate_limit_scope``; ``authn``, ``cms``,
                         policy rate, ``priority`` gates P0 promotion.         ``event``, ``mail``, ``projects``,
-                                                                              ``cli_admin``, ``system_intelligence``
+                                                                              ``system_intelligence``
                                                                               (``view_limits`` throttle bases)
 ``status/``             Infrastructure status dashboard client                 ``core`` only (admin infrastructure status)
 ======================  ====================================================  ==================================================

@@ -441,7 +441,7 @@ notices from these and copies the unverified contact hints only for its bounded 
 ([Email monitoring](email-monitoring.md#counting)). The raw MIME is never kept: the mailbox holds
 the original. The worker's hourly maintenance runs the purge
 ("Helpdesk retention") and restarts the ingest chain if mail waits ("Helpdesk ingest scheduling"). Every helpdesk
-model and `core.inboundmessage` are in `safe_orm`'s `DENIED_MODEL_LABELS`: the AI assistant and `/admin-api/` can
+model and `core.inboundmessage` are in `safe_orm`'s `DENIED_MODEL_LABELS`: the AI assistant can
 neither read nor write them.
 
 **Storing message bodies and attachments is new** for this site (the admin inbox reads them on demand only). The

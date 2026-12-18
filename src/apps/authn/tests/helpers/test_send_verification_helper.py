@@ -18,7 +18,7 @@ class AutoVerificationClientTests(SimpleTestCase):
             (APIClient, "_original_api_post"),
             (Client, "_original_django_post"),
         ):
-            for path in ("/admin-api/records/", "/authn/email-auth/request-code/"):
+            for path in ("/authn/logout/", "/authn/email-auth/request-code/"):
                 for body in bodies:
                     with self.subTest(client=client_type.__name__, path=path, body=body):
                         with (
@@ -36,7 +36,7 @@ class AutoVerificationClientTests(SimpleTestCase):
             patch.object(send_verification, "_original_api_post") as original,
             patch.object(send_verification, "mint_send_verification") as mint,
         ):
-            APIClient().post("/admin-api/records/", data=body, format="json")
+            APIClient().post("/authn/logout/", data=body, format="json")
         self.assertIs(original.call_args.kwargs["data"], body)
         self.assertEqual(original.call_args.kwargs["format"], "json")
         mint.assert_not_called()

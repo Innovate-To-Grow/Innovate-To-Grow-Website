@@ -168,17 +168,5 @@ TABS = [
             {"title": "Member Imports", "link": "/admin/authn/memberimportbatch/"},
         ],
     },
-    {
-        "models": [
-            "cli_admin.cliaccesstoken",
-            "cli_admin.cliauthorizationcode",
-            "cli_admin.cliauditlog",
-        ],
-        "items": [
-            {"title": "Access Tokens", "link": "/admin/cli_admin/cliaccesstoken/"},
-            {"title": "Authorization Codes", "link": "/admin/cli_admin/cliauthorizationcode/"},
-            {"title": "Audit Log", "link": "/admin/cli_admin/cliauditlog/"},
-        ],
-    },
     *SYSTEM_INTELLIGENCE_TABS,
 ]

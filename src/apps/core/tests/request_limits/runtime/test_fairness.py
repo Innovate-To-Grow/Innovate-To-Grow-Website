@@ -1,5 +1,5 @@
 """Who a refusal is charged to, end to end: only a caller's own excess is an abuse strike, a block always ends, one
-anonymous source can never fill a P0 aggregate cap for everyone, replayed proofs and made-up CLI tokens buy nothing,
+anonymous source can never fill a P0 aggregate cap for everyone, replayed proofs and made-up bearer tokens buy nothing,
 and CSRF failures are counted (the review of the Smart request limits: B1, B2, M1–M3, m4)."""
 
 import copy
@@ -26,7 +26,7 @@ CAMPUS = "203.0.113.7"
 def scopes_with(**changes):
     scopes = copy.deepcopy(TEST_SCOPES)
     scopes["t-p0-anon"] = {**make_scope("p0", 5, identity="destination", global_cap=10), "source_cap": 3}
-    scopes["t-cli"] = {**make_scope("p1", 100, identity="cli", global_cap=1_000), "source_cap": 3}
+    scopes["t-member"] = {**make_scope("p1", 100, identity="member", global_cap=1_000), "source_cap": 3}
     for name, values in changes.items():
         scopes[name] = {**scopes[name], **values}
     return scopes
@@ -35,7 +35,7 @@ def scopes_with(**changes):
 def limiter(**changes):
     return override_settings(
         REQUEST_RATE_LIMITS_ENABLED=True,
-        REQUEST_RATE_LIMITS=limits_with(scopes_with(**changes), fallback={"cli_prefix": "/cli/"}),
+        REQUEST_RATE_LIMITS=limits_with(scopes_with(**changes)),
         ROOT_URLCONF=URLS,
     )
 
@@ -130,14 +130,16 @@ class SourceCeilingTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(member).access_token}")
         self.assertEqual(self.post(CAMPUS), 200)
 
-    def test_made_up_cli_tokens_share_their_source_ceiling(self):
-        # M2: a fresh bearer per request no longer buys a fresh bucket.
+    def test_made_up_bearer_tokens_share_their_source_ceiling(self):
+        # M2: a fresh unverifiable bearer per request never buys a fresh bucket in a member-keyed scope.
         statuses = [
-            self.client.get("/cli/", REMOTE_ADDR="198.51.100.9", HTTP_AUTHORIZATION=f"Bearer junk-{index}").status_code
+            self.client.get(
+                "/member/", REMOTE_ADDR="198.51.100.9", HTTP_AUTHORIZATION=f"Bearer junk-{index}"
+            ).status_code
             for index in range(5)
         ]
         self.assertEqual(statuses, [200] * 3 + [429] * 2)
-        other = self.client.get("/cli/", REMOTE_ADDR="10.0.0.1", HTTP_AUTHORIZATION="Bearer real")
+        other = self.client.get("/member/", REMOTE_ADDR="10.0.0.1", HTTP_AUTHORIZATION="Bearer real")
         self.assertEqual(other.status_code, 200)
 
 

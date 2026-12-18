@@ -1,5 +1,7 @@
-from .access_token import CliAccessToken
-from .audit_log import CliAuditLog
-from .authorization_code import CliAuthorizationCode
+"""The retired CLI admin app defines no models.
 
-__all__ = ["CliAccessToken", "CliAuditLog", "CliAuthorizationCode"]
+``access_token`` and ``authorization_code`` keep only the default-value callables that the byte-stable
+``0001_initial`` migration imports by dotted path.
+"""
+
+__all__: list[str] = []
