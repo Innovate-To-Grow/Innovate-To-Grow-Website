@@ -7,7 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {flush, jsonResponse, readRepoFile} from '@/__tests__/core/adminStatic';
 
-const FRONTEND = 'http://frontend.test';
+const FRONTEND = 'https://frontend.test';
 const NONCE = 'preview-nonce';
 const DEFINITION_URL = '/admin/dynamic_forms/dynamicform/preview-definition/?slug=';
 

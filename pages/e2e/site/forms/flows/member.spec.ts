@@ -46,7 +46,8 @@ test('account contacts: choose, verify inline and add a new email address', {tag
   const reads = account.meReads;
   const accountRequests: string[] = [];
   page.on('request', (request) => {
-    if (/\/authn\/|\/me\/$/.test(new URL(request.url()).pathname)) accountRequests.push(request.url());
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/authn/') || path.endsWith('/me/')) accountRequests.push(request.url());
   });
   await root.getByRole('radio', {name: /^ada@work\.example\.com /}).check();
   await expect(root.getByText('This email address is already verified.')).toBeVisible();

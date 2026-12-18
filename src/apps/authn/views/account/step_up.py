@@ -35,6 +35,7 @@ from apps.authn.services.account import (
     resolve_step_up_target,
     verify_step_up_code,
 )
+from apps.authn.services.account.step_up import CONTACT_INVALID
 from apps.authn.services.send_verification import OP_ACCOUNT_UPDATE_REQUEST_CODE, fingerprint_payload, guarded_send
 from apps.authn.services.send_verification.rules.constants import EMAIL_CHANNEL, KIND_PHONE, SMS_CHANNEL
 
@@ -44,8 +45,9 @@ STEP_UP_REQUIRED = "Confirm your identity to update your account."
 PROFILE_CONFLICT = "Your account information changed. Review the current values and try again."
 
 
-def _contact_error(exc: StepUpContactError) -> Response:
-    return Response({"detail": str(exc), "code": "step_up_contact_invalid"}, status=status.HTTP_400_BAD_REQUEST)
+def _contact_error(_exc: StepUpContactError) -> Response:
+    # The service raises only CONTACT_INVALID; answer with the constant, never the exception text.
+    return Response({"detail": CONTACT_INVALID, "code": "step_up_contact_invalid"}, status=status.HTTP_400_BAD_REQUEST)
 
 
 def _no_store(response: Response) -> Response:

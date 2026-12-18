@@ -135,14 +135,14 @@ def _resolve_change_password(request, data: dict) -> tuple[str, str]:
 
 def _resolve_account_update(request, data: dict) -> tuple[str, str]:
     """A VERIFIED email or phone of the signed-in member (``contact_kind`` + ``contact_id``), as the send will name it."""
-    from apps.authn.services.account.step_up import StepUpContactError, resolve_step_up_target
+    from apps.authn.services.account.step_up import CONTACT_INVALID, StepUpContactError, resolve_step_up_target
 
     try:
         target = resolve_step_up_target(
             request.user, contact_kind=data.get("contact_kind"), contact_id=data.get("contact_id")
         )
-    except StepUpContactError as exc:
-        raise ValidationError({"contact_id": str(exc)}) from None
+    except StepUpContactError:
+        raise ValidationError({"contact_id": CONTACT_INVALID}) from None
     return target.kind, target.destination
 
 

@@ -19,7 +19,7 @@ CONTROL_MESSAGE = "Remove control characters from this text."
 _MARKUP = re.compile(r"<\s*[a-zA-Z!/?]")
 _SCRIPT_SCHEME = re.compile(r"(?:java|vb)script\s*:", re.IGNORECASE)
 # C0/C1 controls except tab, line feed and carriage return, DEL, and bidirectional override/isolate marks.
-_CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 
