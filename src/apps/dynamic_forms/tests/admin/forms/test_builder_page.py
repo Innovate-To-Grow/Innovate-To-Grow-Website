@@ -59,7 +59,7 @@ class BuilderMarkupTests(AdminCase):
         self.assertIn('<textarea name="draft_settings" id="id_draft_settings" hidden>', html)
         self.assertIn(f'name="draft_revision" id="id_draft_revision" value="{self.form.draft_revision}"', html)
         self.assertNotIn('id="df-builder-detached-controls"', html)
-        self.assertIn("dynamic_forms/css/builder/builder.css?v=1", html)
+        self.assertIn("dynamic_forms/css/builder/builder.css?v=2", html)
         # Everything sits inside the admin form; the Django fieldsets are in the Settings panel.
         start = html.index('id="dynamicform_form"')
         form_html = html[start : html.index("</form>", start)]
@@ -72,7 +72,8 @@ class BuilderMarkupTests(AdminCase):
 
     def test_config_comes_before_the_scripts_in_the_required_order(self):
         html = self.client.get(change_url(self.form)).content.decode()
-        scripts = re.findall(r'<script src="/static/dynamic_forms/js/([\w/-]+\.js)\?v=1"></script>', html)
+        scripts = re.findall(r'<script src="/static/dynamic_forms/js/([\w/-]+\.js)\?v=\d+"></script>', html)
+        self.assertIn("dynamic_forms/js/builder-cards/source.js?v=2", html)
         self.assertEqual(scripts, SCRIPT_ORDER)
         self.assertLess(html.index("window.DYNAMIC_FORM_BUILDER = "), html.index("builder/util.js"))
         self.assertRegex(html, r'<script nonce="[^"]*">window\.DYNAMIC_FORM_BUILDER = ')

@@ -7,6 +7,8 @@ export interface FieldControlProps {
   item: FormQuestionItem;
   value: FieldValue;
   onChange: (value: FieldValue) => void;
+  /** Only controls how the page displays validation while a form code is being entered. */
+  onCodeEntry?: (id: string, open: boolean) => void;
   /** Id of the control the question's label points at (the first control of a group). */
   inputId: string;
   /** Ids of the help text and error message, for aria-describedby. */

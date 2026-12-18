@@ -18,7 +18,9 @@ const memberForm = formDefinition({
       required: true,
       account: {profile_field: 'full_name', allow_inline_edit: true},
     }),
-    profileQuestion('contact_email', 'email', 'email', {label: 'Contact email', required: true}),
+    profileQuestion('contact_email', 'email', 'email', {
+      label: 'Contact email', required: true, account: {profile_field: 'email', allow_inline_edit: true},
+    }),
     profileQuestion('contact_phone', 'phone', 'phone', {label: 'Contact phone'}),
   ],
 });
@@ -37,11 +39,17 @@ async function openMemberForm(page: Page) {
 test('account contacts: choose, verify inline and add a new email address', {tag: '@core'}, async ({page}) => {
   const {form, account, root} = await openMemberForm(page);
   await expect(root.getByText('Automatically filled from your account.')).toBeVisible();
+  const nameBox = await root.getByRole('textbox', {name: 'Name'}).boundingBox();
+  const editBox = await root.getByRole('button', {name: 'Edit', exact: true}).boundingBox();
+  expect(Math.abs(nameBox!.y - editBox!.y)).toBeLessThan(4);
+  expect(editBox!.x).toBeGreaterThan(nameBox!.x + nameBox!.width);
   await expect(root.getByText('Choose an email address from your account.')).toBeVisible();
   await expect(root.getByRole('radio', {name: 'ada@ucmerced.edu Primary Verified'})).toBeChecked();
   await expect(root.getByRole('radio', {name: /^ada@example\.com .*Unverified$/})).toBeVisible();
   await expect(root.getByRole('radio', {name: /^ada@work\.example\.com .*Verified$/})).toBeVisible();
   await expect(root.getByRole('radio', {name: /^\(209\) 555-0111 .*Unverified$/})).toBeVisible();
+  await expect(root.getByRole('button', {name: 'Add New Phone Number'})).toHaveCount(0);
+  await expect(root.getByRole('button', {name: /^Verify \(209\)/})).toBeVisible();
 
   const reads = account.meReads;
   const accountRequests: string[] = [];

@@ -1,0 +1,77 @@
+@layer itg.components {
+/* A form code has its own panel. An account code already sits inside the editor. */
+.dynamic-form-verified > .dynamic-form-code-step {
+  padding: 14px 16px 6px;
+  border-inline-start: 3px solid var(--itg-color-secondary);
+  background: var(--itg-color-bg-panel);
+}
+
+.dynamic-form-code-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-form-code-step .dynamic-form-code-label {
+  color: var(--itg-color-primary);
+  font-size: var(--itg-font-size-small);
+  font-weight: 600;
+}
+
+.dynamic-form-code-row,
+.dynamic-form-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dynamic-form-code-row .dynamic-form-code-input {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+  max-width: 12rem;
+  height: 44px;
+  padding-inline: 6px;
+  background: var(--itg-color-bg-page);
+  border-color: var(--itg-color-border-field);
+  box-shadow: none;
+  font-size: var(--itg-font-size-lead);
+  letter-spacing: 0.2em;
+}
+
+.dynamic-form-code-input::placeholder {
+  font-weight: 400;
+}
+
+.dynamic-form-code-row .itg-btn {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+.dynamic-form-code-actions {
+  gap: 0 20px;
+}
+
+.dynamic-form-code-actions .itg-btn-text {
+  min-height: 36px;
+  font-size: var(--itg-font-size-small);
+}
+
+@container (max-width: 320px) {
+  .dynamic-form-code-row .dynamic-form-code-input {
+    max-width: 100%;
+  }
+
+  .dynamic-form-code-row .itg-btn {
+    flex-grow: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .dynamic-form-code-actions .itg-btn-text {
+    min-height: 44px;
+  }
+}
+}

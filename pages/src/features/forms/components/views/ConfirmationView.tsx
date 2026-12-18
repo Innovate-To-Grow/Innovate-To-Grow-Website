@@ -19,9 +19,21 @@ export const ConfirmationView = ({result, preview, focusId, canEdit, onEdit, onA
   const message = result.confirmation?.message?.trim() || DEFAULT_CONFIRMATION;
   const until = formatFormDateTime(result.editable_until);
   return (
-    <div id={focusId} tabIndex={-1} role="status" className="itg-notice itg-notice-success dynamic-form-confirmation">
-      {preview ? <p className="dynamic-form-preview-note">Preview — nothing was submitted.</p> : null}
-      <p className="dynamic-form-text">{message}</p>
+    <div
+      id={focusId}
+      tabIndex={-1}
+      role="status"
+      className={`itg-notice ${preview ? 'itg-notice-warning' : 'itg-notice-success'} dynamic-form-confirmation`}
+    >
+      {preview ? (
+        <>
+          <strong className="dynamic-form-preview-note">Preview — nothing was submitted.</strong>
+          <div className="dynamic-form-example">
+            <p className="itg-field-hint">Confirmation message shown to respondents</p>
+            <p className="dynamic-form-text">{message}</p>
+          </div>
+        </>
+      ) : <p className="dynamic-form-text">{message}</p>}
       {preview && result.confirmation?.type === 'redirect' ? (
         <p>After submitting, visitors are taken to the page this form redirects to.</p>
       ) : null}

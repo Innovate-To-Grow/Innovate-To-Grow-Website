@@ -1,9 +1,10 @@
 import {useCallback, useRef, type Dispatch} from 'react';
 import {useNavigate} from 'react-router';
 import {submitFormResponse, updateOwnResponse, type SubmitResult} from '@/features/forms/api';
-import {clearedByUpdate, keepCompatibleAnswers} from '../model/answers';
+import {clearedByUpdate, decodeValue, keepCompatibleAnswers} from '../model/answers';
 import {encodeAnswers} from '../model/encode';
 import type {FormAction, FormState} from '../model/formState';
+import {needsFreshContactProof, needsVerification, questionsOf} from '../model/items';
 import {firstPageWith} from '../model/pages';
 import {failureMessage, parseFormError} from './errors';
 import {followRedirect} from './redirect';
@@ -50,6 +51,15 @@ async function recoverFromStale({setup, state, dispatch}: RecoverContext): Promi
   });
 }
 
+/** Keep the chosen contact or typed value but let the visitor replace a rejected or expired proof. */
+function clearRejectedProofs({setup, state, dispatch}: RecoverContext, ids: string[]) {
+  for (const item of questionsOf(setup.definition.items)) {
+    if (!ids.includes(item.id) || !(needsFreshContactProof(item) || needsVerification(item))) continue;
+    const value = decodeValue(item, state.answers[item.id], setup.member, {keepProofs: false, keepFiles: false});
+    if (value !== undefined) dispatch({type: 'change', id: item.id, value});
+  }
+}
+
 /** Turns a failed submission into what the visitor sees, refreshing whatever the server said is out of date. */
 async function recover(error: unknown, context: RecoverContext): Promise<void> {
   const {setup, dispatch, pageIndex} = context;
@@ -68,6 +78,7 @@ async function recover(error: unknown, context: RecoverContext): Promise<void> {
   if (parsed.code === 'account_value_changed' || parsed.code === 'already_submitted') setup.reloadMember();
   const known = Object.fromEntries(Object.entries(parsed.fieldErrors).filter(([id]) => id in pageIndex));
   const ids = Object.keys(known);
+  if (parsed.code === 'verification_required') clearRejectedProofs(context, ids);
   const unplaced = Object.entries(parsed.fieldErrors).filter(([id]) => !(id in pageIndex)).flatMap(([, list]) => list);
   dispatch({
     type: 'submit_failure',

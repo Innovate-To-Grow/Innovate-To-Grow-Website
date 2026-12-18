@@ -10,7 +10,7 @@ import {
   profileValue,
   scaleBounds,
 } from '@/features/forms/components/state/model/items';
-import {firstPageWith, pageIndexById, splitPages} from '@/features/forms/components/state/model/pages';
+import {firstPageWith, groupPageItems, pageIndexById, splitPages} from '@/features/forms/components/state/model/pages';
 import {layout, memberContext, profileQuestion, question} from '../../fixtures/formFixtures';
 
 describe('form state reducer', () => {
@@ -35,6 +35,21 @@ describe('form state reducer', () => {
 });
 
 describe('pages', () => {
+  it('pairs adjacent short questions without splitting a contact pair or crossing a full-width item', () => {
+    const items = [
+      question('name', 'short_text'), question('mobile', 'phone'), question('notes', 'paragraph'),
+      layout('section', 'section'), profileQuestion('who', 'full_name', 'full_name'),
+      profileQuestion('mail', 'email', 'email'), profileQuestion('phone', 'phone', 'phone'),
+      question('upload', 'file_upload'), question('consent', 'consent'),
+      question('day', 'date'), question('time', 'time'), question('size', 'number'),
+    ];
+    const groups = groupPageItems(items);
+    expect(groups.map((group) => group.items.map((item) => item.id))).toEqual([
+      ['name', 'mobile'], ['notes'], ['section'], ['who'], ['mail', 'phone'],
+      ['upload'], ['consent'], ['day', 'time', 'size'],
+    ]);
+  });
+
   it('splits at page breaks, dropping empty pages', () => {
     const items = [layout('p0', 'page_break'), question('a', 'short_text'), layout('p1', 'page_break'), layout('p2', 'page_break'), layout('s', 'section'), question('b', 'short_text')];
     const pages = splitPages(items);

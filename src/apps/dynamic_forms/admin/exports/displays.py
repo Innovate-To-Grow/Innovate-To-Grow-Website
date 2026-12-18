@@ -5,6 +5,7 @@ is queued or running and reveals the download link once it completes. Nothing he
 names or storage keys.
 """
 
+from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -26,9 +27,9 @@ def export_url(name: str, export) -> str:
 def status_text(export) -> str:
     label = export.get_status_display()
     if export.status == ExportStatus.RUNNING:
-        return f"{label} — {export.processed} of {export.total} responses"
+        return f"{label} — {export.processed} of {export.total} response{pluralize(export.total)}"
     if export.status == ExportStatus.COMPLETED:
-        return f"{label} — {export.processed} responses"
+        return f"{label} — {export.processed} response{pluralize(export.processed)}"
     if export.status in (ExportStatus.FAILED, ExportStatus.QUEUED) and export.error:
         return f"{label}: {export.error}"  # a failure, or the note of an automatic retry
     return label
@@ -37,7 +38,7 @@ def status_text(export) -> str:
 def size_text(size) -> str:
     size = int(size or 0)
     if size < 1024:
-        return f"{size} bytes"
+        return f"{size} byte{pluralize(size)}"
     for unit in ("KB", "MB", "GB"):
         size /= 1024
         if size < 1024 or unit == "GB":

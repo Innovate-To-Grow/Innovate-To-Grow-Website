@@ -45,8 +45,8 @@ export const AddContactPanel = ({item, member, idBase, onCreated, onAdded, onClo
         <CodeStep
           flow={flow}
           idBase={`${idBase}-code`}
-          sentText={preview ? `Preview: a code would be sent to ${flow.state.destination}.` : `We sent a code to ${flow.state.destination}.`}
-          note={preview ? <p className="itg-field-hint dynamic-form-preview-hint">{PREVIEW_NOTE}</p> : null}
+          destination={flow.state.destination}
+          previewNote={preview ? PREVIEW_NOTE : undefined}
           onCancel={cancel}
         />
       ) : (

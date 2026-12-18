@@ -40,13 +40,19 @@ describe('extension rules', () => {
       question('f', 'file_upload'),
       question('g', 'file_upload'),
       profileQuestion('o', 'short_text', 'organization'),
+      profileQuestion('account', 'email', 'email', {verification: {mode: 'required', accept_account_verified: false}}),
       question('t', 'short_text'),
     ];
-    const answers = {e: {value: 'x@y.org', challenge_id: 'c', verification_token: 't'}, p: {value: '2095550100'}, f: ['u1'], g: [], o: UNSAVED_ACCOUNT_EDIT, t: 'kept'};
+    const answers = {
+      e: {value: 'x@y.org', challenge_id: 'c', verification_token: 't'}, p: {value: '2095550100'},
+      f: ['u1'], g: [], o: UNSAVED_ACCOUNT_EDIT, t: 'kept',
+      account: {contact_id: 'e1', challenge_id: 'new-code', verification_token: 'token'},
+    };
     expect(principalBoundResets(items, answers)).toEqual([
       ['e', {value: 'x@y.org'}],
       ['f', []],
       ['o', null],
+      ['account', {contact_id: null}],
     ]);
     expect(principalBoundResets([question('e', 'email', {verification: verified})], {e: {challenge_id: 'c'} as never})).toEqual([['e', {value: ''}]]);
   });

@@ -18,6 +18,11 @@ export function hasProof(answer: Partial<VerifiedValueAnswer>): boolean {
   return typeof answer.challenge_id === 'string' && answer.challenge_id !== '';
 }
 
+/** The account badge alone is insufficient when a form asks for its own proof. */
+export function hasContactProof(item: FormQuestionItem, answer: Partial<VerifiedValueAnswer>): boolean {
+  return hasProof(answer) && (item.type === 'phone' || Boolean(answer.verification_token));
+}
+
 /** Whether the member context lists the member's contacts of the question's kind (it does only when the form asks). */
 export function knowsContacts(item: FormQuestionItem, member: FormMemberContext | null): boolean {
   return Boolean(member && (item.type === 'phone' ? member.phones : member.emails));

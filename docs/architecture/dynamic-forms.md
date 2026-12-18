@@ -153,14 +153,14 @@ subscriptions, security settings or primary-email management):
 | Email | the member's contact emails | A choice of all the member's addresses |
 | Phone | the member's contact phones (US) | A choice of all the member's numbers |
 
-New questions start as User input. The builder offers **Source: Member profile** on the matching types once the
-form is Login Required or Restricted; any of them can stay User input (a teammate's name, a project contact).
+New compatible questions default to **Member profile** on Login Required and Restricted forms.
+Admins can select **User input** to collect information such as a teammate's name or a project contact.
 
 **Prefill and Edit.** Values come from `GET /me/` and are shown read-only with "Automatically filled from your
 account." beneath. With **Allow inline edit**, the member can change name, organization and job title without
 leaving the form: **Edit** → change → **Verify & Save** → "Confirm it's you": choose one of the account's
 **verified** email addresses **or** verified phone numbers (masked), receive a 6-digit code, enter it. The server
-then issues a 10-minute grant bound to the member (stored as a hash, usable for several edits in that window,
+then issues a 10-minute grant bound to the member and current sign-in session (stored as a hash, reusable in that window,
 revoked with the member's sessions on a password change or reset, and on sign-out) and saves the change **immediately**, before
 and independent of the form submit: an abandoned or failing form keeps the saved change. **Cancel** leaves the
 account unchanged. A concurrent change is reported, never overwritten (`409 profile_conflict`). The member's admin
@@ -175,6 +175,8 @@ response stores the chosen address or number and its verification state, not the
 
 - **Verify** is offered for every unverified contact, even when verification is optional. It runs the account's
   own contact verification, so success marks that exact contact verified on the account, immediately.
+- **Allow inline edit** controls adding contacts and removing unverified contacts added here. Selecting and
+  verifying existing contacts remain available with this setting off.
 - **Add New Email Address** / **Add New Phone Number** use the account page's endpoints and rules (ownership, limits,
   US numbers only, the phone terms). A new email is created as *secondary* (or *other* if a secondary exists),
   never primary unless it is the member's first address (the server's existing rule), and with `subscribe: false`;
@@ -191,6 +193,8 @@ question may be left blank; a supplied value must be verified.
   destination, are single-use and consumed at submit, and never create, verify or change an account record, sign
   anyone in or subscribe anyone.
 - Account-linked email/phone: the chosen contact must be verified **on the account** (the selector offers Verify).
+  With **Accept previously verified contacts** turned off, each submission or edit also needs a fresh form code
+  sent to that contact. Switching contacts clears the pending code and proof. A blank optional answer needs no code.
 - The server re-checks ownership and verification at submit; client flags are never trusted.
 
 **Public forms.** Responses are never linked to an account, even for signed-in visitors ("Responses to this form are

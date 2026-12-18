@@ -6,7 +6,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient, APITestCase
 
 from apps.authn.models import AccountStepUpGrant, ContactEmail, ContactPhone, EmailAuthChallenge
-from apps.authn.tests.helpers import create_test_member
+from apps.authn.tests.helpers import bearer_header, create_test_member
 from apps.authn.tests.helpers.sms_provider import SMS_CODE, WRONG_CODE, patch_sms_provider
 
 REQUEST = "/authn/profile/step-up/request-code/"
@@ -21,7 +21,7 @@ class StepUpCodesApiTests(APITestCase):
         self.member = create_test_member("owner@example.com")
         self.email = ContactEmail.objects.get(member=self.member)
         self.phone = ContactPhone.objects.create(member=self.member, phone_number="2095550123", verified=True)
-        self.client.force_authenticate(user=self.member)
+        self.client.credentials(HTTP_AUTHORIZATION=bearer_header(self.member))
         patcher = patch("apps.authn.services.email.challenges._random_code", return_value=CODE)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -111,7 +111,7 @@ class StepUpCodesApiTests(APITestCase):
     def test_another_members_code_never_unlocks_a_grant(self):
         other = create_test_member("other@example.com")
         other_client = APIClient()
-        other_client.force_authenticate(user=other)
+        other_client.credentials(HTTP_AUTHORIZATION=bearer_header(other))
         body = {"contact_kind": "email", "contact_id": str(ContactEmail.objects.get(member=other).pk)}
         with patch(SEND):
             other_challenge = other_client.post(REQUEST, body, format="json").data["challenge_id"]

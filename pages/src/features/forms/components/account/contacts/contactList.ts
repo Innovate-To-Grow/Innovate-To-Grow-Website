@@ -16,6 +16,8 @@ export interface ContactRow {
   id: string;
   /** The address, or the formatted number. */
   text: string;
+  /** The actual address or E.164 number, independent of its display formatting. */
+  destination: string;
   /** "Secondary" / "Other" for emails that are not primary; phones have no type. */
   typeLabel: string | null;
   /** Emails only: phones never claim to be primary. */
@@ -34,6 +36,7 @@ function emailRow(item: FormQuestionItem, email: FormMemberEmail): ContactRow {
   return {
     id: email.id,
     text: email.address,
+    destination: email.address,
     typeLabel: primary ? null : (TYPE_LABELS[email.type] ?? null),
     primary,
     verified: email.verified,
@@ -45,6 +48,7 @@ function phoneRow(phone: FormMemberPhone): ContactRow {
   return {
     id: phone.id,
     text: phone.display || formatE164ForDisplay(phone.e164),
+    destination: phone.e164,
     typeLabel: null,
     primary: false,
     verified: phone.verified,

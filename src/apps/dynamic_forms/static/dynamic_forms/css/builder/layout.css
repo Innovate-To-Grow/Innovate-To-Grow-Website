@@ -15,6 +15,10 @@
     --df-on-error-bg: #410002;
     color: var(--df-text);
     font-size: 0.875rem;
+    line-height: 1.5;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
 }
 
 :is(.dark, .dark-theme) .df-builder {
@@ -47,7 +51,8 @@
 }
 
 .df-toolbar__count {
-    color: var(--df-muted);
+    color: var(--df-primary);
+    font-weight: 600;
 }
 
 .df-toolbar__status:not(:empty) {
@@ -104,8 +109,11 @@
 
 .df-palette {
     position: sticky;
-    top: 16px;
-    padding: 12px;
+    top: 5rem;
+    max-height: max(12rem, 100dvh - 10rem);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 16px;
     border: 1px solid var(--df-border);
     border-radius: var(--df-radius);
     background: var(--df-surface);
@@ -127,66 +135,12 @@
 }
 
 .df-palette__buttons {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
     gap: 6px;
 }
 
-.df-button,
-.df-palette__button,
-.df-icon-button {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 6px 12px;
-    border: 1px solid var(--df-border);
-    border-radius: 999px;
-    background: var(--df-surface);
-    color: var(--df-text);
-    font: inherit;
-    font-size: 0.8125rem;
-    line-height: 1.2;
-    cursor: pointer;
-}
-
-.df-button--small,
-.df-icon-button {
-    padding: 4px 10px;
-    font-size: 0.75rem;
-}
-
-.df-button:hover:not(:disabled),
-.df-palette__button:hover,
-.df-icon-button:hover:not(:disabled) {
-    border-color: var(--df-primary);
-    color: var(--df-primary);
-    background: color-mix(in srgb, var(--df-primary) 8%, transparent);
-}
-
-.df-button--danger,
-.df-icon-button--danger {
-    color: var(--df-error);
-}
-
-.df-button--danger.df-button--primary {
-    border-color: var(--df-error);
-    background: var(--df-error);
-    color: var(--df-on-error);
-}
-
-.df-button:disabled,
-.df-icon-button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
-.df-builder :is(button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid var(--df-primary);
-    outline-offset: 2px;
-}
-
-@media (max-width: 1100px) {
+@container (max-width: 850px) {
     .df-layout {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -194,5 +148,6 @@
     .df-palette {
         position: static;
         order: -1;
+        max-height: none;
     }
 }

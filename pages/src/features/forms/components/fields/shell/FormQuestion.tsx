@@ -1,8 +1,9 @@
 import type {FormMemberContext, FormQuestionItem} from '@/features/forms/api';
 import type {FieldValue} from '../../state/model/formState';
 import {resolveField} from './fieldRegistry';
-import {joinIds, questionIds} from './fieldTypes';
+import {joinIds, questionIds, type FieldControlProps} from './fieldTypes';
 import './fields.css';
+import './questionLayout.css';
 
 interface FormQuestionProps {
   item: FormQuestionItem;
@@ -11,13 +12,14 @@ interface FormQuestionProps {
   /** This form instance's id prefix: every DOM id below starts with it. */
   prefix: string;
   onChange: (id: string, value: FieldValue) => void;
+  onCodeEntry?: FieldControlProps['onCodeEntry'];
   disabled: boolean;
   member: FormMemberContext | null;
   preview: boolean;
 }
 
 /** One question: its label (or legend for a group of controls), help text, control and error message. */
-export const FormQuestion = ({item, value, errors, prefix, onChange, disabled, member, preview}: FormQuestionProps) => {
+export const FormQuestion = ({item, value, errors, prefix, onChange, onCodeEntry, disabled, member, preview}: FormQuestionProps) => {
   const entry = resolveField(item);
   if (!entry) return null;
   const ids = questionIds(prefix, item.id);
@@ -49,6 +51,7 @@ export const FormQuestion = ({item, value, errors, prefix, onChange, disabled, m
         item={item}
         value={value}
         onChange={(next) => onChange(item.id, next)}
+        onCodeEntry={onCodeEntry}
         inputId={ids.input}
         describedBy={describedBy}
         invalid={invalid}

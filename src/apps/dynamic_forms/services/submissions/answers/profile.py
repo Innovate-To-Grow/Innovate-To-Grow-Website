@@ -2,16 +2,17 @@
 snapshotted; the client only says what it displayed, and submitting never writes to the account.
 
 - text and full name: ``{"expected": <value shown>}``; a different current value is ``account_value_changed`` (409).
-- email / phone: ``{"contact_id": <uuid> | null}``; the contact must belong to the signed-in member. Its account
-  verification is authoritative (no form code); a question requiring verification needs a VERIFIED contact.
+- email / phone: ``{"contact_id": <uuid> | null}``; the contact must belong to the signed-in member. Verification
+  requires a verified account contact and, when account verification alone is insufficient, a fresh form proof.
 The contact id is never stored: the snapshot keeps the address or number and its verification state.
 """
 
 import uuid
 
 from apps.dynamic_forms.services.schema import PROFILE_MEMBER_ATTRS, resolved_config
-from apps.dynamic_forms.services.submissions.common.versions import requires_verification
+from apps.dynamic_forms.services.submissions.common.versions import accepts_account_verified, requires_verification
 
+from .contacts import PROOF_KEYS, form_code_answer, proof_fields
 from .context import CHANGED, INVALID, UNVERIFIED, AnswerOutcome, FieldProblem, normalized
 
 RELOAD_MESSAGE = "This answer comes from your account. Reload the form and try again."
@@ -69,14 +70,9 @@ def _full_name_answer(item: dict, raw, member) -> AnswerOutcome:
     return AnswerOutcome(value=current if any(current.values()) else None)
 
 
-def _owned_contact(type_: str, raw, member):
+def _owned_contact(type_: str, contact_id, member):
     from apps.authn.models import ContactEmail, ContactPhone
 
-    if raw is None:
-        return None
-    if not isinstance(raw, dict) or set(raw) - {"contact_id"}:
-        raise FieldProblem(INVALID, CONTACT_MESSAGES[type_])
-    contact_id = raw.get("contact_id")
     if contact_id is None or contact_id == "":
         return None
     try:
@@ -91,13 +87,21 @@ def _owned_contact(type_: str, raw, member):
 
 
 def _contact_answer(item: dict, raw, member) -> AnswerOutcome:
+    if raw is None:
+        return AnswerOutcome()
     type_ = item["type"]
-    contact = _owned_contact(type_, raw, member)
+    fresh = requires_verification(item) and not accepts_account_verified(item)
+    keys = {"contact_id"} | PROOF_KEYS if fresh else {"contact_id"}
+    if not isinstance(raw, dict) or set(raw) - keys:
+        raise FieldProblem(INVALID, CONTACT_MESSAGES[type_])
+    contact = _owned_contact(type_, raw.get("contact_id"), member)
     if contact is None:
         return AnswerOutcome()
     value = normalized(item, contact.email_address if type_ == "email" else contact.phone_number)
     if requires_verification(item) and not contact.verified:
         raise FieldProblem(UNVERIFIED, UNVERIFIED_MESSAGES[type_])
+    if fresh:
+        return form_code_answer(item, value, *proof_fields(raw))
     verification = "account_contact" if contact.verified else "none"
     return AnswerOutcome(value=value, extras={"verified": contact.verified, "verification": verification})
 

@@ -13,7 +13,7 @@ from apps.dynamic_forms.services.verification.proofs import ProofClaim
 
 from .context import INVALID, UNVERIFIED, AnswerOutcome, FieldProblem, normalized
 
-ANSWER_KEYS = frozenset({"value", "challenge_id", "verification_token"})
+PROOF_KEYS = frozenset({"challenge_id", "verification_token"})
 MAX_PROOF_LENGTH = 512
 VERIFIED_KINDS = ("account_contact", "form_code")
 SHAPE_MESSAGE = "This answer is not valid. Reload the form and try again."
@@ -32,13 +32,8 @@ def _proof_text(raw: dict, key: str) -> str:
     return value.strip()
 
 
-def unwrap(raw) -> tuple[object, str, str]:
-    """``(typed value, challenge id, verification token)`` of a raw answer."""
-    if not isinstance(raw, dict):
-        return raw, "", ""
-    if set(raw) - ANSWER_KEYS:
-        raise FieldProblem(INVALID, SHAPE_MESSAGE)
-    return raw.get("value"), _proof_text(raw, "challenge_id"), _proof_text(raw, "verification_token")
+def proof_fields(raw: dict) -> tuple[str, str]:
+    return _proof_text(raw, "challenge_id"), _proof_text(raw, "verification_token")
 
 
 def account_has_verified(member, type_: str, value: str) -> bool:
@@ -61,9 +56,25 @@ def _kept_verification(ctx, item: dict, value: str) -> str | None:
     return kind if kind in VERIFIED_KINDS else None
 
 
+def form_code_answer(item: dict, value: str, challenge_id: str, token: str) -> AnswerOutcome:
+    """Bind the supplied proof to the actual normalized value for consumption inside the transaction."""
+    type_ = item["type"]
+    if not challenge_id or (type_ == "email" and not token):
+        raise FieldProblem(UNVERIFIED, UNVERIFIED_MESSAGES[type_])
+    destination = value if type_ == "email" else us_phone_e164(value)
+    claim = ProofClaim(item_id=item["id"], kind=type_, destination=destination, challenge_id=challenge_id, token=token)
+    return AnswerOutcome(value=value, extras={"verified": True, "verification": "form_code"}, claim=claim)
+
+
 def contact_answer(ctx, item: dict, raw) -> AnswerOutcome:
-    text, challenge_id, token = unwrap(raw)
-    value = normalized(item, text)
+    if isinstance(raw, dict):
+        if set(raw) - {"value"} - PROOF_KEYS:
+            raise FieldProblem(INVALID, SHAPE_MESSAGE)
+        challenge_id, token = proof_fields(raw)
+        raw = raw.get("value")
+    else:
+        challenge_id, token = "", ""
+    value = normalized(item, raw)
     if value is None or not requires_verification(item):
         return AnswerOutcome(value=value)
     type_ = item["type"]
@@ -72,8 +83,4 @@ def contact_answer(ctx, item: dict, raw) -> AnswerOutcome:
         return AnswerOutcome(value=value, extras={"verified": True, "verification": kept})
     if accepts_account_verified(item) and account_has_verified(ctx.member, type_, value):
         return AnswerOutcome(value=value, extras={"verified": True, "verification": "account_contact"})
-    if not challenge_id or (type_ == "email" and not token):
-        raise FieldProblem(UNVERIFIED, UNVERIFIED_MESSAGES[type_])
-    destination = value if type_ == "email" else us_phone_e164(value)
-    claim = ProofClaim(item_id=item["id"], kind=type_, destination=destination, challenge_id=challenge_id, token=token)
-    return AnswerOutcome(value=value, extras={"verified": True, "verification": "form_code"}, claim=claim)
+    return form_code_answer(item, value, challenge_id, token)

@@ -3,6 +3,7 @@
 
 .dynamic-form-question {
   min-width: 0;
+  scroll-margin-block: 4rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -15,7 +16,28 @@ fieldset.dynamic-form-question {
 }
 
 .dynamic-form-legend {
+  margin-bottom: 5px;
   padding: 0;
+}
+
+.dynamic-form-question > .itg-label {
+  color: var(--itg-color-primary);
+  font-weight: 600;
+}
+
+.dynamic-form-question :is(.itg-input, .itg-select) {
+  padding-inline: 10px;
+  background-color: var(--itg-color-bg-page);
+  box-shadow: none;
+}
+
+.dynamic-form-question :is(.itg-input, .itg-select, .dynamic-form-file-input):focus-visible {
+  outline: 2px solid var(--itg-color-secondary);
+  outline-offset: 2px;
+}
+
+.dynamic-form-question [aria-invalid="true"]:is(.itg-input, .itg-select, .dynamic-form-file-input) {
+  border-color: var(--itg-color-error);
 }
 
 .dynamic-form-required {
@@ -44,7 +66,7 @@ fieldset.dynamic-form-question {
 
 .dynamic-form-name {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   gap: 12px;
 }
 
@@ -70,7 +92,9 @@ fieldset.dynamic-form-question {
   display: inline-flex;
   align-items: flex-start;
   gap: 8px;
-  min-height: 24px;
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
   cursor: pointer;
   line-height: 24px;
 }
@@ -100,7 +124,7 @@ fieldset.dynamic-form-question {
 }
 
 .dynamic-form-consent,
-.dynamic-form-account,
+.dynamic-form-contacts,
 .dynamic-form-verified,
 .dynamic-form-files {
   display: flex;
@@ -129,19 +153,14 @@ fieldset.dynamic-form-question {
   color: var(--itg-color-success);
 }
 
-.dynamic-form-account input[readonly] {
+.dynamic-form-account .dynamic-form-account-readonly:not([aria-invalid]) {
+  border-color: var(--itg-color-border-input);
   background-color: var(--itg-color-bg-panel);
 }
 
-.dynamic-form-file-input {
-  max-width: 100%;
-  font: inherit;
-}
-
-.dynamic-form-file-list {
-  margin: 0;
-  padding-left: var(--itg-list-indent);
-  overflow-wrap: anywhere;
+.dynamic-form-optional {
+  color: var(--itg-color-text-secondary);
+  font-weight: 400;
 }
 
 @media (max-width: 768px) {

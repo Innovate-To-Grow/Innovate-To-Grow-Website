@@ -35,6 +35,16 @@ export function needsVerification(item: FormQuestionItem): boolean {
   );
 }
 
+/** A verified account contact also needs a code issued specifically for this question. */
+export function needsFreshContactProof(item: FormQuestionItem): boolean {
+  return (
+    isMemberProfile(item)
+    && (item.type === 'email' || item.type === 'phone')
+    && item.verification?.mode === 'required'
+    && item.verification.accept_account_verified === false
+  );
+}
+
 export function optionsOf(item: FormQuestionItem): FormChoiceOption[] {
   const options = item.config?.options;
   return Array.isArray(options) ? options.filter((option) => option && typeof option.id === 'string') : [];

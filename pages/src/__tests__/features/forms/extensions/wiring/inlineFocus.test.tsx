@@ -21,7 +21,9 @@ vi.mock('@/features/auth', async (importOriginal) => ({
 const channels = [{kind: 'email' as const, contact_id: 'e1', masked: 'a•••@ucmerced.edu'}];
 const orgItem = () =>
   profileQuestion('org', 'organization', 'organization', {label: 'Organization', account: {profile_field: 'organization', allow_inline_edit: true}});
-const emailItem = () => profileQuestion('email', 'email', 'email', {label: 'Email', required: true});
+const emailItem = () => profileQuestion('email', 'email', 'email', {
+  label: 'Email', required: true, account: {profile_field: 'email', allow_inline_edit: true},
+});
 const button = (name: string | RegExp) => screen.getByRole('button', {name});
 /** Like a real click: the button takes the focus first (so a step that closes takes it away with it). */
 const click = async (name: string | RegExp) => {

@@ -78,7 +78,7 @@ describe('VerifiedContactField (form-scoped verification)', () => {
     await act(async () => vi.advanceTimersByTime(61_000));
     await click('Resend code');
     expect(api.sendFormCode).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(/A new code was sent\./)).toBeInTheDocument();
+    expect(screen.getByText('We sent a new code to ada@example.com. The code expires in 10 minutes.')).toBeInTheDocument();
     enterCode('222222');
     await click('Verify');
     expect(answerOf()).toMatchObject({challenge_id: 'c1'});

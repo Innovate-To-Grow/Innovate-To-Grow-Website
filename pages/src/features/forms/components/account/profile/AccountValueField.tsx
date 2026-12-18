@@ -33,15 +33,17 @@ export const AccountValueField = ({item, onChange, inputId, describedBy, invalid
         value={shown}
         readOnly
         placeholder={empty ? 'Not in your account yet' : undefined}
-        aria-describedby={joinIds(noteId, describedBy)}
+        aria-describedby={joinIds((!empty || !editing) && noteId, describedBy)}
         aria-invalid={invalid || undefined}
       />
-      <p className="itg-field-hint dynamic-form-account-note" id={noteId}>
-        Automatically filled from your account.
-      </p>
-      {member ? null : <p className="itg-field-hint">Sign in to fill this in from your account.</p>}
+      {empty ? null : (
+        <p className="itg-field-hint dynamic-form-account-note" id={noteId}>
+          Automatically filled from your account.
+        </p>
+      )}
+      {member ? null : <p className="itg-field-hint" id={noteId}>Sign in to fill this in from your account.</p>}
       {empty && !canEdit && member ? (
-        <p className="itg-field-hint">
+        <p className="itg-field-hint" id={noteId}>
           Your account does not include this information yet. Add it on{' '}
           <Link to="/account" target="_blank" rel="noopener">
             your account page

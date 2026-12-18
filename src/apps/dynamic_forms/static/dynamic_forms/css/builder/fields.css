@@ -8,12 +8,13 @@
 
 .df-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: 12px 16px;
     align-items: start;
 }
 
 .df-section {
+    min-width: 0;
     margin: 0;
     padding: 12px;
     border: 1px solid var(--df-border);
@@ -21,7 +22,8 @@
 }
 
 .df-section__title {
-    padding: 0 4px;
+    padding: 0 6px;
+    color: var(--df-primary);
     font-weight: 600;
 }
 
@@ -40,8 +42,8 @@
 }
 
 .df-field__label {
-    color: var(--df-muted);
-    font-size: 0.75rem;
+    color: var(--df-text);
+    font-size: 0.8125rem;
     font-weight: 600;
 }
 
@@ -58,6 +60,8 @@
 
 .df-input {
     box-sizing: border-box;
+    min-width: 0;
+    min-height: 40px;
     width: 100%;
     padding: 7px 10px;
     border: 1px solid var(--df-border);
@@ -82,9 +86,13 @@
 
 .df-check {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     column-gap: 8px;
     align-items: center;
+}
+
+.df-check__label, .df-check__input {
+    cursor: pointer;
 }
 
 .df-check .df-field__hint {
@@ -145,18 +153,6 @@
 
 .df-options > .df-button {
     align-self: flex-start;
-}
-
-.df-link-button {
-    appearance: none;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    text-decoration: underline;
-    cursor: pointer;
 }
 
 .df-readonly__details {

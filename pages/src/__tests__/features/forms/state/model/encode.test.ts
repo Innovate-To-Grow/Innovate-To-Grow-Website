@@ -41,6 +41,22 @@ describe('answer encoding', () => {
     });
   });
 
+  it('includes fresh contact proofs only where requested and never in saved progress', () => {
+    const verification = {mode: 'required' as const, accept_account_verified: false};
+    const items = [
+      profileQuestion('mail', 'email', 'email', {verification}),
+      profileQuestion('phone', 'phone', 'phone', {verification}),
+      profileQuestion('existing', 'email', 'email', {verification: verified}),
+    ];
+    const mail = {contact_id: 'e1', challenge_id: 'mc', verification_token: 'secret'};
+    const phone = {contact_id: 'p1', challenge_id: 'pc'};
+    const answers = {mail, phone, existing: mail};
+    expect(encodeAnswers(items, answers, member)).toEqual({mail, phone, existing: {contact_id: 'e1'}});
+    expect(encodeDraftAnswers(items, answers, member)).toEqual({
+      mail: {contact_id: 'e1'}, phone: {contact_id: 'p1'}, existing: {contact_id: 'e1'},
+    });
+  });
+
   it('encodes verified values with their proofs', () => {
     const phone = question('p', 'phone', {verification: verified});
     expect(encodeValue(phone, {value: '(209) 555-0100', challenge_id: 'c', verification_token: 't'}, null)).toEqual({

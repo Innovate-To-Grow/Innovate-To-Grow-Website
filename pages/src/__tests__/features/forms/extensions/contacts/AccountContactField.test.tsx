@@ -54,6 +54,19 @@ describe('AccountContactField', () => {
     noAccountCalls();
   });
 
+  it('keeps the account selector read-only while allowing inline verification', () => {
+    renderExtension({item: emailItem({verification: verifiedRequired}), member: memberContext()});
+    expect(screen.queryByRole('button', {name: /Add New|Remove|Send code/})).toBeNull();
+    expect(screen.getByRole('button', {name: 'Verify ada@example.com'})).toBeEnabled();
+    expect(errorOf()).toBe('');
+  });
+
+  it('shows how to add a missing required contact when editing in the form is disabled', () => {
+    renderExtension({item: emailItem(), member: memberContext({emails: []})});
+    expect(screen.getByRole('link', {name: 'your account page'})).toHaveAttribute('href', '/account');
+    expect(screen.queryByRole('button', {name: /Add New/})).toBeNull();
+  });
+
   it('verifies an unverified email inline, marks it verified everywhere and keeps the selection', async () => {
     const reloadMember = vi.fn(async () => undefined);
     const changed = vi.fn();

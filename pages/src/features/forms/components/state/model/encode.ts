@@ -9,7 +9,7 @@ import type {
   VerifiedValueAnswer,
 } from '@/features/forms/api';
 import type {FieldValue, FormAnswers} from './formState';
-import {isMemberProfile, needsVerification, profileValue, questionsOf} from './items';
+import {isMemberProfile, needsFreshContactProof, needsVerification, profileValue, questionsOf} from './items';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -41,6 +41,17 @@ function encodeVerified(item: FormQuestionItem, value: FieldValue): FormAnswerPa
   const encoded: VerifiedValueAnswer = {value: item.type === 'phone' ? normalizePhone(raw) : raw};
   if (answer.challenge_id) encoded.challenge_id = answer.challenge_id;
   if (answer.verification_token) encoded.verification_token = answer.verification_token;
+  return encoded;
+}
+
+function encodeAccountContact(value: FieldValue, withProof: boolean): ContactAnswer {
+  const answer = isRecord(value) ? (value as Partial<ContactAnswer>) : {};
+  const contact_id = typeof answer.contact_id === 'string' && answer.contact_id ? answer.contact_id : null;
+  const encoded: ContactAnswer = {contact_id};
+  if (contact_id && withProof && answer.challenge_id) {
+    encoded.challenge_id = answer.challenge_id;
+    if (answer.verification_token) encoded.verification_token = answer.verification_token;
+  }
   return encoded;
 }
 
@@ -95,8 +106,7 @@ function encodeUserInput(item: FormQuestionItem, value: FieldValue): FormAnswerP
 export function encodeValue(item: FormQuestionItem, value: FieldValue, member: FormMemberContext | null): FormAnswerPayload {
   if (isMemberProfile(item)) {
     if (item.type === 'email' || item.type === 'phone') {
-      const contactId = isRecord(value) ? (value as Partial<ContactAnswer>).contact_id : null;
-      return {contact_id: typeof contactId === 'string' && contactId ? contactId : null};
+      return encodeAccountContact(value, needsFreshContactProof(item));
     }
     return {expected: profileValue(item, member)};
   }
@@ -127,7 +137,10 @@ export function encodeDraftAnswers(
 ): FormAnswersPayload {
   const encoded: FormAnswersPayload = {};
   for (const item of questionsOf(items)) {
-    if (isMemberProfile(item) && item.type !== 'email' && item.type !== 'phone') continue;
+    if (isMemberProfile(item)) {
+      if (item.type === 'email' || item.type === 'phone') encoded[item.id] = encodeAccountContact(answers[item.id], false);
+      continue;
+    }
     const value = encodeValue(item, answers[item.id] ?? null, member);
     encoded[item.id] = needsVerification(item) && isRecord(value) ? {value: String(value.value ?? '')} : value;
   }

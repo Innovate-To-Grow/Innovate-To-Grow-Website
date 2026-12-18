@@ -6,7 +6,6 @@ and the detail page show live progress; the detail page offers download, retry (
 """
 
 from django.contrib import admin
-from django.contrib.admin.utils import unquote
 from django.db.models import BooleanField, Case, Value, When
 from django.urls import path
 
@@ -96,10 +95,10 @@ class DynamicFormExportAdmin(NoGenericExportMixin, BaseModelAdmin):
             register_scope(f"admin:{prefix}_{name}", scope)
         return custom + super().get_urls()
 
-    def change_view(self, request, object_id, form_url="", extra_context=None):
-        obj = self.get_object(request, unquote(object_id))
-        extra = {**(extra_context or {}), "export_actions": displays.detail_actions(obj) if obj is not None else {}}
-        return super().change_view(request, object_id, form_url, extra)
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        # The worker can finish mid-request. Render actions and fields from the same snapshot.
+        context["export_actions"] = displays.detail_actions(obj) if obj is not None else {}
+        return super().render_change_form(request, context, add, change, form_url, obj)
 
     def request_view(self, request):
         return request_view(self, request)

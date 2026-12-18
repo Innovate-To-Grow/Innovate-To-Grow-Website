@@ -7,6 +7,7 @@ issued for another form, version, question or respondent never satisfies this on
 import hashlib
 
 from apps.dynamic_forms.services.submissions.common.versions import (
+    accepts_account_verified,
     is_member_profile,
     questions_by_id,
     requires_verification,
@@ -25,10 +26,10 @@ def context_identifier(form, version, field_id: str, principal) -> str:
 
 
 def verifiable_item(version, field_id) -> dict | None:
-    """The version's typed-in email/phone question ``field_id`` when it requires verification, else ``None``.
-
-    Account-linked contacts never take a form code: the account's own verification is authoritative."""
+    """A question taking a form code, including linked contacts that need a fresh proof."""
     item = questions_by_id(version_items(version)).get(field_id) if isinstance(field_id, str) else None
-    if item is None or is_member_profile(item) or not requires_verification(item):
+    if item is None or not requires_verification(item):
+        return None
+    if is_member_profile(item) and accepts_account_verified(item):
         return None
     return item

@@ -1,9 +1,7 @@
-"""Account step-up: re-confirm identity through one of the member's own VERIFIED contacts before an account edit.
+"""Confirm profile edits via a verified contact using a dedicated ``account_update`` email or SMS code.
 
-``request_step_up_code`` sends a code (email, or SMS via the password-flow bridge); ``verify_step_up_code`` consumes
-it once and creates an ``AccountStepUpGrant`` in the same transaction; ``check_step_up_grant`` authorizes an edit. The
-purpose ``account_update`` (context ``account_update:<member id>``) is used by nothing else, so no other code or form
-proof can stand in for it. Grants are revoked with the member's sessions (``session_revocation``).
+Verification consumes the code and issues a grant in one transaction. Only the confirming login session can
+reuse the grant, and ``session_revocation`` revokes it with the member's sessions.
 """
 
 from __future__ import annotations
@@ -117,7 +115,9 @@ def request_step_up_code(*, member, contact_kind, contact_id) -> dict:
     return {"challenge_id": challenge_id, "channel": target.channel, "destination": target.masked}
 
 
-def verify_step_up_code(*, member, contact_kind, contact_id, challenge_id, code) -> tuple[str, datetime]:
+def verify_step_up_code(
+    *, member, session_id: str, contact_kind, contact_id, challenge_id, code
+) -> tuple[str, datetime]:
     """Consume a step-up code (single use) and create a grant in the same transaction; returns ``(secret, expires_at)``.
 
     Raises ``StepUpContactError``, ``AuthChallengeInvalid``/``Throttled`` (email) or ``PhoneVerificationInvalid``/
@@ -126,7 +126,7 @@ def verify_step_up_code(*, member, contact_kind, contact_id, challenge_id, code)
     target = resolve_step_up_target(member, contact_kind=contact_kind, contact_id=contact_id)
 
     def create_grant(_challenge) -> tuple[str, datetime]:
-        return _create_grant(member, channel=target.channel)
+        return _create_grant(member, session_id=session_id, channel=target.channel)
 
     if target.kind == KIND_EMAIL:
         from apps.authn.services.email.challenges import verify_email_code_for_purposes
@@ -154,18 +154,21 @@ def verify_step_up_code(*, member, contact_kind, contact_id, challenge_id, code)
     )
 
 
-def hash_grant_secret(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+def hash_grant_secret(value: str, *, session_id: str) -> str:
+    """Bind the secret to the verified JWT session without storing the token or session identifier."""
+    if not isinstance(session_id, str) or not session_id:
+        raise StepUpRequired()
+    return hashlib.sha256(f"{session_id}:{value}".encode()).hexdigest()
 
 
-def _create_grant(member, *, channel: str) -> tuple[str, datetime]:
+def _create_grant(member, *, session_id: str, channel: str) -> tuple[str, datetime]:
     now = timezone.now()
     AccountStepUpGrant.objects.filter(member=member, expires_at__lte=now).delete()  # spent: keep only live grants
     value = secrets.token_urlsafe(32)
     expires_at = now + GRANT_TTL
     AccountStepUpGrant.objects.create(
         member=member,
-        secret_hash=hash_grant_secret(value),
+        secret_hash=hash_grant_secret(value, session_id=session_id),
         purpose=AccountStepUpGrant.Purpose.PROFILE_UPDATE,
         channel=channel,
         expires_at=expires_at,
@@ -173,13 +176,13 @@ def _create_grant(member, *, channel: str) -> tuple[str, datetime]:
     return value, expires_at
 
 
-def check_step_up_grant(member, secret, *, for_update: bool = False) -> AccountStepUpGrant:
-    """The member's live, unrevoked profile-update grant whose secret is ``secret``; ``StepUpRequired`` otherwise."""
+def check_step_up_grant(member, secret, *, session_id: str, for_update: bool = False) -> AccountStepUpGrant:
+    """The member's live grant for this session and secret; ``StepUpRequired`` otherwise."""
     signed_in = member is not None and getattr(member, "is_authenticated", False)
     if not signed_in or not isinstance(secret, str) or not secret or len(secret) > MAX_GRANT_LENGTH:
         raise StepUpRequired()
     try:
-        digest = hash_grant_secret(secret)
+        digest = hash_grant_secret(secret, session_id=session_id)
     except UnicodeEncodeError:
         raise StepUpRequired() from None
     grants = AccountStepUpGrant.objects.filter(

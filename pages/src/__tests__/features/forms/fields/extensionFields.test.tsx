@@ -35,6 +35,8 @@ describe('extension fields', () => {
   it('explains a missing account value, or a missing member', () => {
     inRouter(<QuestionHarness item={profileQuestion('q', 'job_title', 'job_title', {label: 'Title'})} member={memberContext({profile: {}})} />);
     expect(screen.getByText(/Your account does not include this information yet/)).toBeInTheDocument();
+    expect(screen.queryByText('Automatically filled from your account.')).toBeNull();
+    expect(screen.getByLabelText('Title')).toHaveAccessibleDescription(/Your account does not include/);
     expect(screen.getByRole('link', {name: 'your account page'})).toHaveAttribute('href', '/account');
     cleanup();
     inRouter(<QuestionHarness item={profileQuestion('q', 'job_title', 'job_title', {label: 'Title'})} />);

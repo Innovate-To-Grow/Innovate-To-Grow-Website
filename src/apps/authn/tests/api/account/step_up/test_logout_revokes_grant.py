@@ -17,7 +17,8 @@ class LogoutRevokesStepUpGrantTests(APITestCase):
         cache.clear()
         self.member = create_test_member("grace@example.com", first_name="Ada", last_name="Lovelace")
         self.other = create_test_member("other@example.com")
-        self.client.force_authenticate(user=self.member)
+        self.refresh = RefreshToken.for_user(self.member)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.refresh.access_token}")
         self.grant = verified_update.VerifiedUpdateApiTests.step_up(self.client, self.member)
 
     def _patch(self):
@@ -25,8 +26,8 @@ class LogoutRevokesStepUpGrantTests(APITestCase):
         return self.client.patch(UPDATE, body, format="json")
 
     def test_a_grant_is_refused_after_logout_even_with_a_still_valid_access_token(self):
-        refresh = RefreshToken.for_user(self.member)
-        self.assertEqual(self.client.post("/authn/logout/", {"refresh": str(refresh)}, format="json").status_code, 204)
+        response = self.client.post("/authn/logout/", {"refresh": str(self.refresh)}, format="json")
+        self.assertEqual(response.status_code, 204)
 
         response = self._patch()
         self.assertEqual(response.status_code, 403)

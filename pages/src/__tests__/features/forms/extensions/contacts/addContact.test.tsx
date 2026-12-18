@@ -19,8 +19,12 @@ vi.mock('@/features/auth', async (importOriginal) => ({
   ...auth,
 }));
 
-const emailItem = () => profileQuestion('email', 'email', 'email', {label: 'Email', required: true});
-const phoneItem = () => profileQuestion('phone', 'phone', 'phone', {label: 'Phone'});
+const emailItem = () => profileQuestion('email', 'email', 'email', {
+  label: 'Email', required: true, account: {profile_field: 'email', allow_inline_edit: true},
+});
+const phoneItem = () => profileQuestion('phone', 'phone', 'phone', {
+  label: 'Phone', account: {profile_field: 'phone', allow_inline_edit: true},
+});
 const createdEmail = {id: 'e3', email_address: 'new@example.com', email_type: 'other', subscribe: false, verified: false, created_at: ''};
 const createdPhone = {id: 'p9', phone_number: '+12095550123', region: '1-US', region_display: 'US', subscribe: false, verified: false, created_at: ''};
 const click = async (name: string | RegExp) => {

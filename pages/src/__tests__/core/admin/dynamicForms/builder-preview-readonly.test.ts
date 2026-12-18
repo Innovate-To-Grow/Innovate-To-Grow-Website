@@ -165,7 +165,7 @@ describe('stylesheet', () => {
 
   it('imports its parts and uses only Material tokens the admin defines for light and dark mode', () => {
     const parts = [...readRepoFile(`${CSS}builder.css`).matchAll(/@import "\.\/([a-z]+\.css)\?v=\d+";/g)].map((match) => match[1]);
-    expect(parts).toEqual(['tabs.css', 'layout.css', 'cards.css', 'fields.css', 'preview.css']);
+    expect(parts).toEqual(['tabs.css', 'layout.css', 'actions.css', 'cards.css', 'fields.css', 'preview.css']);
     const tokens = readRepoFile('src/apps/core/static/admin/css/material/google-material-admin-tokens.css');
     const defined = new Set([...tokens.matchAll(/(--md-sys-[a-z-]+)\s*:/g)].map((match) => match[1]));
     const used = parts.flatMap((part) => [...readRepoFile(CSS + part).matchAll(/var\((--md-sys-[a-z-]+)/g)].map((match) => match[1]));

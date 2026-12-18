@@ -59,6 +59,57 @@ test('two forms and a repeated form on one page keep separate state, ids and sou
   expect(new Set(alphaMock.submissions.map((payload) => payload.submission_key)).size).toBe(2);
 });
 
+test('each form uses its own available width and keeps questions in author order', async ({page}) => {
+  const slug = 'visit';
+  await mockDynamicForm(page, formDefinition({
+    slug,
+    title: 'Schedule a campus visit',
+    description: 'Choose a visit time and share any questions for our team.',
+    items: [
+      question('name', 'short_text', {label: 'Your name'}),
+      question('team', 'short_text', {label: 'Team'}),
+      question('notes', 'paragraph', {label: 'Visit notes'}),
+      question('date', 'date', {label: 'Visit date'}),
+      question('time', 'time', {label: 'Visit time'}),
+      question('size', 'number', {label: 'Group size'}),
+    ],
+  }));
+  await mockCmsPage(page, slug, formPage(slug, [formBlock(slug, 0), formBlock(slug, 1, {width: 'narrow'})]));
+  await page.goto('/visit', {waitUntil: 'domcontentloaded'});
+  const standard = page.locator(instanceSelector(slug, 0));
+  const narrow = page.locator(instanceSelector(slug, 1));
+  const bounds = (form: typeof standard, label: string) => form.getByLabel(label, {exact: true}).evaluate((input) => {
+    const {left, right, top, bottom} = input.getBoundingClientRect();
+    return {left, right, top, bottom};
+  });
+
+  const [name, team, notes, date, time, size] = await Promise.all(
+    ['Your name', 'Team', 'Visit notes', 'Visit date', 'Visit time', 'Group size'].map((label) => bounds(standard, label)),
+  );
+  expect(name.top).toBeCloseTo(team.top, 0);
+  expect(team.left).toBeGreaterThan(name.right);
+  expect(notes.top).toBeGreaterThan(name.bottom);
+  expect(notes.left).toBeCloseTo(name.left, 0);
+  expect(notes.right).toBeCloseTo(team.right, 0);
+  expect(date.top).toBeGreaterThan(notes.bottom);
+  expect(date.top).toBeCloseTo(time.top, 0);
+  expect(time.left).toBeGreaterThan(date.right);
+  expect(size.top).toBeCloseTo(date.top, 0);
+  expect(size.left).toBeGreaterThan(time.right);
+  expect(size.right).toBeCloseTo(notes.right, 0);
+
+  const first = await bounds(narrow, 'Your name');
+  const second = await bounds(narrow, 'Team');
+  expect(second.top).toBeGreaterThan(first.bottom);
+  expect(second.left).toBeCloseTo(first.left, 0);
+
+  await standard.getByLabel('Your name').focus();
+  await page.keyboard.press('Tab');
+  await expect(standard.getByLabel('Team')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(standard.getByLabel('Visit notes')).toBeFocused();
+});
+
 test('an embedded form shows only a link to the form on the site', async ({page}) => {
   const writes = recordApiWrites(page);
   const meReads: string[] = [];

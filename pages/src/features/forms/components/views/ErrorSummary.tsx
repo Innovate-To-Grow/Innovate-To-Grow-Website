@@ -17,7 +17,8 @@ interface ErrorSummaryProps {
 function focusField(event: MouseEvent<HTMLAnchorElement>, fieldId: string) {
   event.preventDefault();
   const field = document.getElementById(fieldId);
-  const control = field?.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
+  const control = field?.querySelector<HTMLElement>('.dynamic-form-code-input:enabled')
+    ?? field?.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
   (control ?? field)?.focus();
 }
 

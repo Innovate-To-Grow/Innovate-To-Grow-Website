@@ -35,7 +35,7 @@ describe('contact list helpers', () => {
       ],
     });
     expect(contactRows(profileQuestion('e', 'email', 'email'), member)).toEqual([
-      {id: 'x', text: 'odd@x.org', typeLabel: null, primary: false, verified: false, ineligible: null},
+      {id: 'x', text: 'odd@x.org', destination: 'odd@x.org', typeLabel: null, primary: false, verified: false, ineligible: null},
     ]);
     const phones = contactRows(profileQuestion('p', 'phone', 'phone'), member);
     expect(phones[0]).toMatchObject({text: '(209) 555-0100', primary: false, ineligible: null});

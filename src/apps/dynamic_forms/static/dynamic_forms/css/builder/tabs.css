@@ -1,5 +1,6 @@
 /* Builder page tabs: a .df-tabs row of [data-df-tab] buttons and [data-df-panel] panels (builder/tabs.js). */
 .df-tabs {
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
@@ -8,14 +9,16 @@
     width: fit-content;
     max-width: 100%;
     border: 1px solid var(--md-sys-color-outline-variant, #c4c7ca);
-    border-radius: 999px;
+    border-radius: var(--md-sys-shape-corner-medium, 12px);
     background: var(--md-sys-color-surface-container-lowest, #fff);
 }
 
 .df-tabs [data-df-tab] {
+    flex: 1 1 auto;
     appearance: none;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--md-sys-shape-corner-small, 8px);
+    min-height: 40px;
     padding: 8px 16px;
     background: transparent;
     color: var(--md-sys-color-on-surface, #202124);

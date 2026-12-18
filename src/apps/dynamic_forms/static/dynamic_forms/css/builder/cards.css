@@ -1,8 +1,10 @@
 /* Item cards: header, type badges, groups (sections / page breaks), drag and drop, errors, delete confirmation. */
 .df-list {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 10px;
+    container-type: inline-size;
 }
 
 .df-card {
@@ -51,7 +53,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 12px;
+    border-radius: var(--df-radius) var(--df-radius) 0 0;
+}
+
+.df-card.is-expanded .df-card__header {
+    background: color-mix(in srgb, var(--df-primary) 6%, var(--df-surface));
 }
 
 .df-card__handle {
@@ -111,13 +118,6 @@
     color: var(--df-on-error);
     font-size: 0.6875rem;
     font-weight: 700;
-}
-
-.df-card__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-left: auto;
 }
 
 .df-card__errors {
@@ -183,13 +183,12 @@
     bottom: -8px;
 }
 
-@media (max-width: 640px) {
+@container (max-width: 560px) {
     .df-card--grouped {
-        margin-left: 12px;
+        margin-left: 14px;
     }
 
-    .df-card__actions {
-        width: 100%;
-        margin-left: 0;
+    .df-card--grouped::before {
+        left: -9px;
     }
 }

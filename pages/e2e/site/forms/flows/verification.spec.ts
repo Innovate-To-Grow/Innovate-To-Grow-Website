@@ -49,6 +49,8 @@ test('a guest verifies an email address with a code; editing it asks for a new c
 
   await form.getByRole('button', {name: 'Send code', exact: true}).first().click();
   await expect(form.getByText('We sent a code to guest@example.com.', {exact: false})).toBeVisible();
+  await expect(form.getByText('Verify this email address with a code before you submit.')).toHaveCount(0);
+  await expect(form.locator('.dynamic-form-summary')).toHaveCount(0);
   expect(mock.codeSends).toEqual([
     expect.objectContaining({
       version_id: 'version-contact-us-1',
@@ -103,9 +105,15 @@ test('a 409 verification_required keeps the other answers and points at the emai
   await expect(form.getByRole('textbox', {name: 'Email address'})).toHaveValue('guest@example.com');
   await expect(form.locator('.dynamic-form-confirmation')).toHaveCount(0);
 
+  // A rejected proof must be replaced before another submission can leave the browser.
+  await expect(form.getByText('This email address is verified.')).toHaveCount(0);
+  await form.getByRole('button', {name: 'Submit', exact: true}).click();
+  expect(mock.submissions).toHaveLength(1);
+  await verifyEmail(form, 'guest@example.com');
   await form.getByRole('button', {name: 'Submit', exact: true}).click();
   await expect(form.getByText('Message received.')).toBeVisible();
   expect(mock.submissions).toHaveLength(2);
+  expect(mock.submissions[1].answers.email).toMatchObject({challenge_id: 'challenge-2'});
   expect(mock.submissions[1].answers).toMatchObject({name: 'Guest Visitor', message: 'Hello there.'});
   expect(mock.submissions[1].submission_key).toBe(mock.submissions[0].submission_key);
 });

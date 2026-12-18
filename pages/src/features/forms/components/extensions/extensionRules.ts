@@ -41,7 +41,9 @@ export function principalBoundResets(items: FormItem[], answers: FormAnswers): A
   const resets: Array<[string, FieldValue]> = [];
   for (const item of questionsOf(items)) {
     const value = answers[item.id] ?? null;
-    if (needsVerification(item) && hasProof(verifiedAnswer(value))) {
+    if (isMemberProfile(item) && (item.type === 'email' || item.type === 'phone')) {
+      resets.push([item.id, {contact_id: null}]);
+    } else if (needsVerification(item) && hasProof(verifiedAnswer(value))) {
       resets.push([item.id, {value: verifiedAnswer(value).value ?? ''}]);
     } else if (item.type === 'file_upload' && Array.isArray(value) && value.length) {
       resets.push([item.id, []]);

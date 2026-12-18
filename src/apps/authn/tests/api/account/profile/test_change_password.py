@@ -3,7 +3,7 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from rest_framework.test import APITestCase
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.authn.models import ContactEmail
 
@@ -117,6 +117,7 @@ class ChangePasswordViewTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("access", response.data)
         self.assertIn("refresh", response.data)
+        self.assertEqual(AccessToken(response.data["access"])["sid"], RefreshToken(response.data["refresh"])["sid"])
 
         # Old refresh token should be blacklisted — using it again should fail
         old_refresh_response = self.client.post(

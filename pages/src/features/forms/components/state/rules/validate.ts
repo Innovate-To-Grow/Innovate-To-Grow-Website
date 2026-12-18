@@ -7,8 +7,9 @@ import type {
   VerifiedValueAnswer,
 } from '@/features/forms/api';
 import {pendingWorkError, proofError} from '../../extensions/extensionRules';
+import {hasContactProof} from '../../verification/contactMatch';
 import type {FieldValue, FormAnswers} from '../model/formState';
-import {isMemberProfile, joinFullName, needsVerification, profileValue, questionsOf} from '../model/items';
+import {isMemberProfile, joinFullName, needsFreshContactProof, needsVerification, profileValue, questionsOf} from '../model/items';
 import {fullNameError, textError} from './textRules';
 import {checkboxesError, choiceError, filesError, numberError, scaleError, temporalError} from './valueRules';
 
@@ -32,14 +33,23 @@ function isEmpty(item: FormQuestionItem, value: FieldValue): boolean {
 
 function accountContactError(item: FormQuestionItem, value: FieldValue, member: FormMemberContext | null): string | null {
   const isEmail = item.type === 'email';
-  const contactId = asRecord<ContactAnswer>(value).contact_id ?? null;
+  const answer = asRecord<ContactAnswer>(value);
+  const contactId = answer.contact_id;
   const choose = `Choose ${isEmail ? 'an email address' : 'a phone number'} from your account.`;
   if (!contactId) return item.required ? choose : null;
   const contacts: Array<{id: string; verified: boolean}> = (isEmail ? member?.emails : member?.phones) ?? [];
   const contact = contacts.find((candidate) => candidate.id === contactId);
   if (!contact) return choose;
-  if (item.verification?.mode === 'required' && !contact.verified) {
-    return `This ${isEmail ? 'email address' : 'phone number'} must be verified before you submit.`;
+  return accountProofError(item, answer, contact.verified);
+}
+
+function accountProofError(item: FormQuestionItem, answer: Partial<ContactAnswer>, verified: boolean): string | null {
+  const noun = item.type === 'email' ? 'email address' : 'phone number';
+  if (item.verification?.mode === 'required' && !verified) {
+    return `This ${noun} must be verified before you submit.`;
+  }
+  if (needsFreshContactProof(item) && !hasContactProof(item, answer)) {
+    return `Verify this ${noun} with a new code for this form.`;
   }
   return null;
 }

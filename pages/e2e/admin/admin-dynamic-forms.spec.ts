@@ -168,10 +168,9 @@ test.describe.serial('Dynamic Forms admin flow (live backend)', {tag: '@admin'},
     await page.getByRole('radio', {name: 'Complete archive (ZIP)'}).check();
     await page.getByRole('button', {name: 'Request export'}).click();
     const downloadLink = page.locator('a[data-export-download]:not([hidden])').first();
-    await expect(async () => {
-      if (!(await downloadLink.isVisible())) await page.reload({waitUntil: 'domcontentloaded'});
-      await expect(downloadLink).toBeVisible({timeout: 2_000});
-    }).toPass({timeout: 90_000});
+    await expect(page.locator('[data-export-actions] a[href*="/download/"]')).toBeVisible({timeout: 90_000});
+    await expect(downloadLink).toBeVisible();
+    await expect(page.getByText(/\.zip$/i).first()).toBeVisible();
 
     const response = await page.request.get(new URL((await downloadLink.getAttribute('href'))!, apiBaseUrl).toString());
     expect(response.status()).toBe(200);

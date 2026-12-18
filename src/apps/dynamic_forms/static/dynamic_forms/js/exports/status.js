@@ -14,10 +14,14 @@
     var INTERVAL_MS = 2000;
     var MAX_ERRORS = 5;
 
+    function responseCount(count) {
+        return count + (count === 1 ? " response" : " responses");
+    }
+
     function text(data) {
         var label = String(data.status_label || data.status || "");
-        if (data.status === "running") return label + " — " + data.processed + " of " + data.total + " responses";
-        if (data.status === "completed") return label + " — " + data.processed + " responses";
+        if (data.status === "running") return label + " — " + data.processed + " of " + responseCount(data.total);
+        if (data.status === "completed") return label + " — " + responseCount(data.processed);
         // A failure, or the note of an automatic retry (queued again after a temporary error).
         if ((data.status === "failed" || data.status === "queued") && data.error) return label + ": " + data.error;
         return label;
@@ -32,6 +36,9 @@
         widget.setAttribute("data-status", data.status);
         var label = widget.querySelector("[data-export-status-text]");
         if (label) label.textContent = text(data);
+        var row = widget.closest("tr");
+        var expiry = row && row.querySelector(".field-expires_at");
+        if (expiry && data.expires_display) expiry.textContent = data.expires_display;
         var bar = widget.querySelector("[data-export-progress]");
         if (bar) {
             bar.value = Number(data.percent) || 0;
@@ -76,7 +83,12 @@
                     if (!data) return;
                     errors = 0;
                     render(widget, data);
-                    if (!ACTIVE[data.status]) stop();
+                    if (!ACTIVE[data.status]) {
+                        stop();
+                        // Only the read-only detail page has actions. Refresh its server-rendered
+                        // metadata and download/retry controls once, leaving other list rows alone.
+                        if (document.querySelector("[data-export-actions]")) window.location.reload();
+                    }
                 })
                 .catch(function () {
                     errors += 1;

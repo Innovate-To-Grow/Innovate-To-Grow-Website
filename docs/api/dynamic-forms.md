@@ -138,7 +138,8 @@ Answer encodings: text types, `url`, `date` (`YYYY-MM-DD`), `time` (`HH:MM`) and
 |----------|----------|
 | Typed in (User Input), no verification | `"ada@example.com"` / `"2095550100"` |
 | Typed in, verification required | `{"value": "...", "challenge_id": "<uuid>", "verification_token": "..."}` (`verification_token` for email only) |
-| Account-linked (Member Profile) email / phone | `{"contact_id": "<uuid>" or null}` |
+| Account-linked email / phone, no fresh code needed | `{"contact_id": "<uuid>"}` or `{"contact_id": null}` |
+| Account-linked, verification required and `accept_account_verified: false` | `{"contact_id": "<uuid>", "challenge_id": "<uuid>", "verification_token": "..."}` (token for email only) |
 | Account-linked text or full name | `{"expected": <the value the form displayed>}` |
 
 Account-linked values are always read from the **current** account at submit; `expected` only detects a change
@@ -195,8 +196,10 @@ Only on Login Required and Restricted forms (responses are linked to the account
 
 ## Form-scoped verification
 
-For typed-in email/phone questions with verification **Required** (guests included). A form proof never verifies,
-creates or changes an account record, and never signs anyone in.
+Typed email and phone questions can require a code even for guests. A linked question with verification
+**Required** and `accept_account_verified: false` requires a fresh code for each submission or edit. The destination
+must match one of the signed-in member's verified contacts. A form proof never changes an account or signs anyone
+in. Drafts save the contact selection without the proof.
 
 - `POST .../verification/send/` with `{"version_id", "field_id", "destination"}` plus the ALTCHA proof fields of
   [Send verification](../operations/send-verification.md) (operations `dynamic_form.send_email_code` and

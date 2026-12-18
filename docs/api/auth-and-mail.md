@@ -644,7 +644,9 @@ limits. Throttling and send failures use the standard send-verification and chal
 Success (`200`): `{"detail": "Identity confirmed.", "grant": "<opaque secret>", "expires_at": "<iso8601>"}`. The code
 is single-use; a wrong, expired, replayed or foreign code is `400` with
 `{"detail": "...", "code": "verification_invalid"}`; too many attempts use the standard challenge throttle body
-(`429`). The grant is stored only as a SHA-256 hash, belongs to this member, lasts 10 minutes, may be used for
+(`429`). The grant is stored as a SHA-256 hash bound to the member's current login session. Refreshing a token
+preserves the session identifier. Older access tokens without this identifier require a new check on their
+first refresh. The grant lasts 10 minutes, may be used for
 several edits within that window, and is revoked whenever the member's sessions are revoked (password change or
 reset) and when the member signs out (`POST /authn/logout/` revokes every live grant of the refresh token's member,
 since an access token issued before the logout stays valid for up to an hour). Keep it in memory only.
@@ -667,7 +669,7 @@ order:
 
 | Status | Body | Meaning |
 |--------|------|---------|
-| `403` | `{"detail": "Confirm your identity to update your account.", "code": "step_up_required"}` | Missing, wrong, expired, revoked or another member's grant |
+| `403` | `{"detail": "Confirm your identity to update your account.", "code": "step_up_required"}` | Missing, wrong, expired, revoked or issued in another session |
 | `400` | field errors | Malformed or disallowed change |
 | `409` | `{"detail": "...", "code": "profile_conflict", "current": {"first_name": "...", ...}}` | An `expected` value no longer matches the account; nothing is written |
 | `200` | the same body as `GET /authn/profile/` | Saved; the member's admin history records the changed field names (not values) |

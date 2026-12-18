@@ -40,8 +40,8 @@ export const ContactVerifyPanel = ({itemId, kind, row, idBase, onVerified, onClo
         <CodeStep
           flow={flow}
           idBase={`${idBase}-code`}
-          sentText={preview ? `Preview: a code would be sent to ${row.text}.` : `We sent a code to ${row.text}.`}
-          note={preview ? <p className="itg-field-hint dynamic-form-preview-hint">{PREVIEW_NOTE}</p> : null}
+          destination={row.text}
+          previewNote={preview ? PREVIEW_NOTE : undefined}
           onCancel={cancel}
         />
       ) : (

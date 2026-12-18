@@ -1,4 +1,4 @@
-import {useCallback, useEffect} from 'react';
+import {useCallback, useEffect, useLayoutEffect} from 'react';
 import {
   sendFormCode,
   verifyFormCode,
@@ -15,24 +15,31 @@ import {useCodeFlow, type SentCode} from './useCodeFlow';
 interface FormVerificationOptions {
   item: FormQuestionItem;
   answer: Partial<VerifiedValueAnswer>;
+  /** When supplied the answer references a selected account contact instead of carrying a typed value. */
+  contactId?: string;
   onChange: (value: FieldValue) => void;
+}
+
+interface ProofOwner {
+  principal: string;
+  destination: string | null;
 }
 
 const PREVIEW_CHALLENGE = 'preview';
 
 /**
- * Form-scoped verification of a typed email address or phone number (guests too). The proof is bound by the server to
+ * Form-scoped verification of a typed or selected email address or phone number. The proof is bound by the server to
  * this form, version, question and visitor; it is kept in the answer only, and dropped when the value changes or
  * someone else signs in or out. Nothing here touches an account.
  */
-export function useFormVerification({item, answer, onChange}: FormVerificationOptions) {
+export function useFormVerification({item, answer, contactId, onChange}: FormVerificationOptions) {
   const {slug, versionId, preview, memberId, available} = useFormExtension();
   const principal = memberId ?? 'guest';
   const base = `${versionId}:${item.id}`;
   const isEmail = item.type !== 'phone';
   const typed = answer.value ?? '';
   const destination = destinationOf(item, typed);
-  const [proofOwner, setProofOwner] = useInstanceState<string | null>(`proof:${base}`, null);
+  const [proofOwner, setProofOwner] = useInstanceState<ProofOwner | null>(`proof:${base}`, null);
 
   const send = useCallback(async (): Promise<SentCode> => {
     if (preview || !destination) return {destination: destination ?? ''};
@@ -63,22 +70,31 @@ export function useFormVerification({item, answer, onChange}: FormVerificationOp
 
   const onVerified = useCallback(
     (result: VerifyFormCodeResult) => {
-      setProofOwner(principal);
+      setProofOwner({principal, destination});
       onChange({
-        value: typed,
+        ...(contactId ? {contact_id: contactId} : {value: typed}),
         challenge_id: result.challenge_id,
         ...(result.verification_token ? {verification_token: result.verification_token} : {}),
       });
     },
-    [onChange, principal, setProofOwner, typed],
+    [contactId, destination, onChange, principal, setProofOwner, typed],
   );
 
   const flow = useCodeFlow({storeKey: `verify:${base}:${principal}`, send, verify, onVerified});
 
-  // A proof belongs to whoever was signed in when it was checked: signing in or out makes it stale.
+  // An account selector can switch to another row, to None, or to an account verification step.
+  // Discard its pending code and ignore responses that arrive after the switch.
+  const {reset} = flow;
+  useLayoutEffect(() => {
+    if (contactId) return reset;
+  }, [contactId, destination, reset]);
+
+  // A refreshed account can change a selected address while retaining its contact id.
   useEffect(() => {
-    if (hasProof(answer) && proofOwner !== principal) onChange({value: typed});
-  }, [answer, onChange, principal, proofOwner, typed]);
+    if (!hasProof(answer)) return;
+    if (proofOwner?.principal !== principal) onChange(contactId ? {contact_id: null} : {value: typed});
+    else if (contactId && proofOwner.destination !== destination) onChange({contact_id: contactId});
+  }, [answer, contactId, destination, onChange, principal, proofOwner, typed]);
 
   /** A new value needs a new proof: the proof and any pending code are dropped. */
   const edit = (next: string) => {

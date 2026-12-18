@@ -52,6 +52,38 @@ afterEach(() => {
 });
 
 describe('export status widget', () => {
+  it.each(['completed', 'failed'])('refreshes detail fields and actions once when %s', async (status) => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', {reload});
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, payload({total: 1})))
+      .mockResolvedValue(jsonResponse(200, payload({status})));
+    mount(widget('queued') + '<div data-export-actions></div>');
+
+    await tick();
+    expect(text()).toBe('Running — 0 of 1 response');
+    expect(reload).not.toHaveBeenCalled();
+    await tick(10000);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('updates the completed row’s count and expiry without reloading the exports list', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', {reload});
+    fetchMock.mockResolvedValue(jsonResponse(200, payload({
+      status: 'completed', status_label: 'Completed', processed: 1, expires_display: 'Jan. 7, 2027, noon',
+    })));
+    mount(`<table><tr><td>${widget('completed')}</td><td class="field-expires_at">Existing</td></tr>
+      <tr><td>${widget('running')}</td><td class="field-expires_at">-</td></tr></table>`);
+
+    await tick();
+    expect(document.querySelector('tr:last-child [data-export-status-text]')?.textContent).toBe('Completed — 1 response');
+    expect(document.querySelector('tr:first-child .field-expires_at')?.textContent).toBe('Existing');
+    expect(document.querySelector('tr:last-child .field-expires_at')?.textContent).toBe('Jan. 7, 2027, noon');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('shows progress, then the download link, and stops polling once the export completes', async () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse(200, payload({processed: 2, percent: 50})))

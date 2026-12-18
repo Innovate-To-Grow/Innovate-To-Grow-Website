@@ -70,6 +70,7 @@ describe('FormRenderer preview', () => {
     fireEvent.change(await screen.findByLabelText(/Your name/), {target: {value: 'Ada'}});
     fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
     expect(await screen.findByText('Preview — nothing was submitted.')).toBeInTheDocument();
+    expect(screen.getByText('Confirmation message shown to respondents')).toBeInTheDocument();
     expect(screen.getByText('Thank you! Your response has been recorded.')).toBeInTheDocument();
     expect(api.submitFormResponse).not.toHaveBeenCalled();
     expect(api.fetchFormMemberContext).not.toHaveBeenCalled();

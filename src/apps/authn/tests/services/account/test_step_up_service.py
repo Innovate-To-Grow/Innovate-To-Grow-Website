@@ -26,6 +26,7 @@ from apps.authn.tests.helpers.sms_provider import SMS_CODE, WRONG_CODE, patch_sm
 
 SEND = "apps.authn.services.email.send_email.send_verification_email"
 CODE = "246810"
+SESSION = "current-login"
 
 
 class StepUpServiceTests(TestCase):
@@ -48,7 +49,12 @@ class StepUpServiceTests(TestCase):
     def _verify(self, sent, *, kind="email", contact=None, code=CODE):
         contact = contact or (self.email if kind == "email" else self.phone)
         return verify_step_up_code(
-            member=self.member, contact_kind=kind, contact_id=contact.pk, challenge_id=sent["challenge_id"], code=code
+            member=self.member,
+            session_id=SESSION,
+            contact_kind=kind,
+            contact_id=contact.pk,
+            challenge_id=sent["challenge_id"],
+            code=code,
         )
 
     def test_email_code_unlocks_one_grant_and_is_single_use(self):
@@ -61,11 +67,11 @@ class StepUpServiceTests(TestCase):
 
         secret, expires_at = self._verify(sent)
         grant = AccountStepUpGrant.objects.get(member=self.member)
-        self.assertEqual(grant.secret_hash, hash_grant_secret(secret))
+        self.assertEqual(grant.secret_hash, hash_grant_secret(secret, session_id=SESSION))
         self.assertNotEqual(grant.secret_hash, secret)
         self.assertEqual(grant.channel, "email")
         self.assertAlmostEqual(expires_at, timezone.now() + timedelta(minutes=10), delta=timedelta(seconds=30))
-        self.assertEqual(check_step_up_grant(self.member, secret).pk, grant.pk)
+        self.assertEqual(check_step_up_grant(self.member, secret, session_id=SESSION).pk, grant.pk)
 
         with self.assertRaises(AuthChallengeInvalid):
             self._verify(sent)
@@ -95,7 +101,9 @@ class StepUpServiceTests(TestCase):
         with self.assertRaises(PhoneVerificationInvalid):
             self._verify(sent, kind="phone", code=WRONG_CODE)
         secret, _expires_at = self._verify(sent, kind="phone", code=SMS_CODE)
-        self.assertEqual(check_step_up_grant(self.member, secret).channel, "sms")
+        self.assertEqual(check_step_up_grant(self.member, secret, session_id=SESSION).channel, "sms")
+        with self.assertRaises(StepUpRequired):
+            check_step_up_grant(self.member, secret, session_id="another-login")
         with self.assertRaises(PhoneVerificationInvalid):
             self._verify(sent, kind="phone", code=SMS_CODE)
 
@@ -140,18 +148,20 @@ class StepUpServiceTests(TestCase):
         unusable = ((self.member, "\ud800"), (self.member, secret + "x" * 600), (self.member, 7))
         for member, value in (*bad, *unusable):
             with self.subTest(value=value), self.assertRaises(StepUpRequired):
-                check_step_up_grant(member, value)
+                check_step_up_grant(member, value, session_id=SESSION)
+        with self.assertRaises(StepUpRequired):
+            check_step_up_grant(self.member, secret, session_id="")
 
         revoke_member_sessions(self.member)
         with self.assertRaises(StepUpRequired):
-            check_step_up_grant(self.member, secret)
+            check_step_up_grant(self.member, secret, session_id=SESSION)
         self.assertIsNotNone(AccountStepUpGrant.objects.get().revoked_at)
 
     def test_expired_grants_fail_and_are_pruned(self):
         secret, _ = self._verify(self._request_email())
         AccountStepUpGrant.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         with self.assertRaises(StepUpRequired):
-            check_step_up_grant(self.member, secret)
+            check_step_up_grant(self.member, secret, session_id=SESSION)
         EmailAuthChallenge.objects.all().delete()
         self._verify(self._request_email())
         self.assertEqual(AccountStepUpGrant.objects.count(), 1)

@@ -96,7 +96,7 @@ def _validated(changes, expected) -> tuple[dict, dict]:
     return cleaned, seen
 
 
-def apply_verified_profile_update(*, member, secret, changes, expected):
+def apply_verified_profile_update(*, member, session_id: str, secret, changes, expected):
     """Write allowlisted profile ``changes`` for ``member`` authorized by a step-up grant; returns the saved Member.
 
     Raises ``StepUpRequired`` (no live grant for this member), ``ProfileUpdateInvalid`` (400) or ``ProfileConflict``
@@ -106,7 +106,7 @@ def apply_verified_profile_update(*, member, secret, changes, expected):
     from apps.authn.models import Member
 
     with transaction.atomic():
-        grant = check_step_up_grant(member, secret, for_update=True)
+        grant = check_step_up_grant(member, secret, session_id=session_id, for_update=True)
         cleaned, seen = _validated(changes, expected)
         locked = Member.objects.select_for_update().get(pk=member.pk)
         current = current_profile(locked)

@@ -20,12 +20,18 @@ from .cases import ExportAdminCase
 
 def export(**fields):
     defaults = {"status": "completed", "file": "x", "expires_at": None, "format": "csv", "error": "", "processed": 3}
-    values = {**defaults, **fields}
+    values = {"total": 3, **defaults, **fields}
     labels = {"running": "Running", "completed": "Completed", "failed": "Failed", "queued": "Queued"}
-    return SimpleNamespace(**values, total=values.get("total", 3), get_status_display=lambda: labels[values["status"]])
+    return SimpleNamespace(**values, get_status_display=lambda: labels[values["status"]])
 
 
 class DisplayTests(SimpleTestCase):
+    def test_singular_response_and_byte_counts(self):
+        running = export(status="running", processed=0, total=1)
+        self.assertEqual(displays.status_text(running), "Running — 0 of 1 response")
+        self.assertEqual(displays.status_text(export(processed=1)), "Completed — 1 response")
+        self.assertEqual(displays.size_text(1), "1 byte")
+
     def test_status_and_size_text(self):
         self.assertEqual(displays.status_text(export(status="running", processed=1)), "Running — 1 of 3 responses")
         self.assertEqual(displays.status_text(export()), "Completed — 3 responses")

@@ -3,12 +3,22 @@
    Loaded with the lazily imported renderer, so pages without a form never download it. */
 
 .dynamic-form {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   width: 100%;
-  max-width: 720px;
+  max-width: min(1024px, var(--itg-page-max-width));
   min-width: 0;
+  margin-inline: auto;
+  padding: clamp(16px, 4%, 32px);
+  border: 1px solid var(--itg-color-border);
+  border-top: 6px solid var(--itg-color-sidebar-rule);
+  border-radius: var(--itg-radius-card);
+  background: var(--itg-color-bg-page);
+  color: var(--itg-color-text);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
 .dynamic-form--narrow {
@@ -19,8 +29,15 @@
   max-width: var(--itg-page-max-width);
 }
 
-.dynamic-form-title {
+.dynamic-form .dynamic-form-title {
   margin: 0;
+  color: var(--itg-color-primary);
+  line-height: 1.25;
+}
+
+.dynamic-form-title + .dynamic-form-intro {
+  margin-top: -12px;
+  color: var(--itg-color-text-secondary);
 }
 
 .dynamic-form-intro,
@@ -34,7 +51,7 @@
 .dynamic-form-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   min-width: 0;
 }
 
@@ -75,8 +92,9 @@
 
 .dynamic-form-progress-text {
   margin: 0;
-  color: var(--itg-color-text-secondary);
+  color: var(--itg-color-secondary);
   font-size: var(--itg-font-size-small);
+  font-weight: 600;
 }
 
 .dynamic-form-progress-bar {
@@ -105,6 +123,28 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+
+.dynamic-form-body > .dynamic-form-controls {
+  padding-block-start: 20px;
+  border-top: 1px solid var(--itg-color-border);
+}
+
+.dynamic-form .itg-btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-form-confirmation .dynamic-form-controls:empty {
+  display: none;
+}
+
+.dynamic-form-example {
+  margin-block: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--itg-color-accent-gold);
 }
 
 .dynamic-form-progress-error {
@@ -143,7 +183,7 @@
   border-top: 1px solid var(--itg-color-border);
 }
 
-@media (max-width: 768px) {
+@container (max-width: 440px) {
   .dynamic-form-controls > .itg-btn {
     flex: 1 1 auto;
   }

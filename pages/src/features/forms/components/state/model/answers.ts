@@ -1,7 +1,7 @@
 import type {FormAnswerPayload, FormItem, FormMemberContext, FormQuestionItem} from '@/features/forms/api';
 import type {FieldValue, FormAnswers} from './formState';
 import {emailError} from '../rules/textRules';
-import {isMemberProfile, needsVerification, optionsOf, questionsOf} from './items';
+import {isMemberProfile, needsFreshContactProof, needsVerification, optionsOf, questionsOf} from './items';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -169,7 +169,8 @@ export function clearedByUpdate(previousItems: FormItem[], nextItems: FormItem[]
     if (!before || before.type !== item.type) return [];
     const raw = answers[item.id];
     const hadFiles = item.type === 'file_upload' && Array.isArray(raw) && raw.length > 0;
-    const hadProof = needsVerification(item) && isRecord(raw) && Boolean(raw.challenge_id || raw.verification_token);
+    const hadProof = (needsVerification(item) || needsFreshContactProof(item))
+      && isRecord(raw) && Boolean(raw.challenge_id || raw.verification_token);
     return hadFiles || hadProof ? [item.label.trim() || 'Untitled question'] : [];
   });
 }

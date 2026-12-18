@@ -22,7 +22,6 @@ interface PageControlsProps {
   submitting: boolean;
   editing: boolean;
   onBack: () => void;
-  onNext: () => void;
   canSaveDraft: boolean;
   progress: ProgressStatus;
   onSaveDraft: () => void;
@@ -52,7 +51,7 @@ export const PageControls = (props: PageControlsProps) => {
           {submitLabel}
         </button>
       ) : (
-        <button type="button" className="itg-btn itg-btn-primary" onClick={props.onNext}>
+        <button type="submit" className="itg-btn itg-btn-primary">
           Next
         </button>
       )}

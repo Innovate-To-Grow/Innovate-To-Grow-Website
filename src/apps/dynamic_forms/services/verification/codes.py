@@ -13,6 +13,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 
 from apps.dynamic_forms.services.schema import AnswerError, normalize_answer
+from apps.dynamic_forms.services.submissions.answers.contacts import account_has_verified
 from apps.dynamic_forms.services.submissions.common.errors import FormApiError, invalid_request
 from apps.dynamic_forms.services.submissions.common.gate import (
     find_form,
@@ -21,6 +22,7 @@ from apps.dynamic_forms.services.submissions.common.gate import (
     require_version,
 )
 from apps.dynamic_forms.services.submissions.common.principal import Principal, principal_for_request
+from apps.dynamic_forms.services.submissions.common.versions import is_member_profile
 
 from .context import PURPOSE, context_identifier, verifiable_item
 
@@ -44,18 +46,21 @@ class CodeTarget:
         return self.item["type"]
 
 
-def _destination(item: dict, raw) -> str:
+def _destination(item: dict, raw, member) -> str:
     from apps.authn.services.send_verification import normalize_dynamic_form_destination
 
     item_id = item["id"]
     try:
         destination = normalize_dynamic_form_destination(item["type"], raw)
-        normalize_answer(item, raw)
+        answer = normalize_answer(item, raw)
     except ValidationError as exc:
         message = str((exc.detail.get("destination") or ["Enter a valid destination."])[0])
         raise FormApiError("invalid_destination", message, field_errors={item_id: [message]}) from None
     except AnswerError as exc:
         raise FormApiError("invalid_destination", exc.messages[0], field_errors={item_id: exc.messages}) from None
+    if is_member_profile(item) and (answer is None or not account_has_verified(member, item["type"], answer.value)):
+        message = "Choose a verified contact from your account."
+        raise FormApiError("invalid_destination", message, field_errors={item_id: [message]})
     return destination
 
 
@@ -69,7 +74,7 @@ def resolve_target(request, slug, data: dict) -> CodeTarget:
         raise invalid_request("This question does not take a verification code.")
     principal = principal_for_request(request)
     require_access(form, principal)
-    destination = _destination(item, data["destination"])
+    destination = _destination(item, data["destination"], principal.member)
     context = context_identifier(form, version, item["id"], principal)
     return CodeTarget(form, version, item, principal, destination, context)
 

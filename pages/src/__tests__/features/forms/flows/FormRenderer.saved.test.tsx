@@ -6,6 +6,7 @@ import {
   memberContext,
   memberDefinition,
   networkError,
+  profileQuestion,
   question,
   signedIn,
   submitResult,
@@ -16,6 +17,8 @@ const api = vi.hoisted(() => ({
   fetchFormDefinition: vi.fn(),
   fetchFormMemberContext: vi.fn(),
   submitFormResponse: vi.fn(),
+  sendFormCode: vi.fn(),
+  verifyFormCode: vi.fn(),
   updateOwnResponse: vi.fn(),
   fetchOwnResponse: vi.fn(),
   saveDraft: vi.fn(),
@@ -101,6 +104,44 @@ describe('FormRenderer saved progress and own responses', () => {
     expect(screen.queryByRole('button', {name: 'Submit another response'})).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: 'Edit your response'}));
     expect(await screen.findByRole('button', {name: 'Update response'})).toBeInTheDocument();
+  });
+
+  it('requires a new form proof on edits and lets an expired proof be replaced without losing the selection', async () => {
+    const item = profileQuestion('contact', 'email', 'email', {
+      required: true, verification: {mode: 'required', accept_account_verified: false},
+    });
+    api.fetchFormDefinition.mockResolvedValue(memberDefinition({
+      items: [item], settings: settings({submission_limit_mode: 'one_per_account', allow_response_editing: true}),
+    }));
+    const member = memberContext({existing_response: existing});
+    member.emails![1].verified = true;
+    api.fetchFormMemberContext.mockResolvedValue(member);
+    api.fetchOwnResponse.mockResolvedValue({
+      ...existing, answers: {contact: {contact_id: 'e2'}}, version: {id: 'v1', number: 1},
+    });
+    api.sendFormCode.mockResolvedValue({detail: 'sent', challenge_id: 'challenge'});
+    api.verifyFormCode
+      .mockResolvedValueOnce({verified: true, challenge_id: 'challenge', verification_token: 'expired'})
+      .mockResolvedValueOnce({verified: true, challenge_id: 'challenge', verification_token: 'replacement'});
+    api.updateOwnResponse
+      .mockRejectedValueOnce(apiError(409, {code: 'verification_required', field_errors: {contact: ['Get a new code.']}}))
+      .mockResolvedValueOnce(submitResult({id: 'resp-9'}));
+
+    renderForm();
+    fireEvent.click(await screen.findByRole('button', {name: 'Edit your response'}));
+    fireEvent.click(await screen.findByRole('button', {name: 'Update response'}));
+    expect(api.updateOwnResponse).not.toHaveBeenCalled();
+    for (const token of ['expired', 'replacement']) {
+      fireEvent.click(await screen.findByRole('button', {name: 'Send code'}));
+      fireEvent.change(await screen.findByLabelText('Verification code'), {target: {value: '123456'}});
+      fireEvent.click(screen.getByRole('button', {name: 'Verify'}));
+      expect(await screen.findByText('This email address is verified for this form.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', {name: 'Update response'}));
+      expect(api.updateOwnResponse).toHaveBeenLastCalledWith('feedback', 'resp-9', {
+        version_id: 'v1', answers: {contact: {contact_id: 'e2', challenge_id: 'challenge', verification_token: token}},
+      });
+    }
+    expect(await screen.findByText('Thanks for your feedback!')).toBeInTheDocument();
   });
 
   it('shows the real names of the files of the response being edited', async () => {

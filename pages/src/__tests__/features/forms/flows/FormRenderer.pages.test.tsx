@@ -5,7 +5,7 @@ import {FormRenderer} from '@/features/forms/components/root/FormRenderer';
 import {apiError, definition, guest, layout, question, submitResult} from '../fixtures/formFixtures';
 import {renderForm} from '../fixtures/renderForm';
 
-const api = vi.hoisted(() => ({fetchFormDefinition: vi.fn(), submitFormResponse: vi.fn()}));
+const api = vi.hoisted(() => ({fetchFormDefinition: vi.fn(), submitFormResponse: vi.fn(), sendFormCode: vi.fn()}));
 const auth = vi.hoisted(() => ({current: {} as unknown}));
 vi.mock('@/features/forms/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/forms/api')>()),
@@ -64,6 +64,31 @@ describe('FormRenderer pages', () => {
     await screen.findByText('Thanks for your feedback!');
     expect(api.submitFormResponse.mock.calls[0][1].answers).toEqual({q1: 'Ada', q2: null});
     expect(api.submitFormResponse).not.toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps Next on the verification page and replaces the old warning with a code reminder', async () => {
+    const form = twoPages();
+    form.items[1] = question('q1', 'email', {
+      label: 'Email', required: true, verification: {mode: 'required', accept_account_verified: false},
+    });
+    api.fetchFormDefinition.mockResolvedValue(form);
+    api.sendFormCode.mockResolvedValueOnce({detail: 'sent', challenge_id: 'c1'});
+    renderForm();
+    const email = await screen.findByLabelText(/Email/);
+    const next = screen.getByRole('button', {name: 'Next'});
+    fireEvent.change(email, {target: {value: 'ada@example.com'}});
+    fireEvent.click(next);
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('group', {name: 'Please fix 1 problem:'})).toHaveTextContent('Verify this email address');
+    fireEvent.click(screen.getByRole('button', {name: 'Send code'}));
+    await screen.findByLabelText('Verification code');
+    expect(email).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText(/Verify this email address/)).toBeNull();
+    expect(screen.queryByRole('group', {name: 'Please fix 1 problem:'})).toBeNull();
+    fireEvent.click(next);
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('group', {name: 'Please fix 1 problem:'})).toHaveTextContent('Enter the code and select Verify.');
+    expect(screen.getByLabelText('Verification code')).toBeInTheDocument();
   });
 
   it('hides the progress when the block turns it off', async () => {

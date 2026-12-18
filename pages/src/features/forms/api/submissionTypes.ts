@@ -13,16 +13,20 @@ export interface ExpectedAnswer {
   expected: string | FullNameAnswer;
 }
 
-/** A `member_profile` email/phone answer: one of the member's own contacts (or none). */
-export interface ContactAnswer {
+/** A form-scoped check. Email also needs a token. Never saved to drafts. */
+interface VerificationProof {
+  challenge_id?: string;
+  verification_token?: string;
+}
+
+/** A `member_profile` contact. Some forms require a new code even for verified contacts. */
+export interface ContactAnswer extends VerificationProof {
   contact_id: string | null;
 }
 
 /** A `user_input` email/phone answer that needs verification. */
-export interface VerifiedValueAnswer {
+export interface VerifiedValueAnswer extends VerificationProof {
   value: string;
-  challenge_id?: string;
-  verification_token?: string;
 }
 
 export type FormAnswerPayload =

@@ -12,6 +12,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseNotAllowed, HttpResponseRedirect, JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from django.utils import formats, timezone
 
 from ...constants import ExportFormat
 from ...models import DynamicFormExport
@@ -66,7 +67,10 @@ def status_view(request, export_id):
     if not can_export_any(request.user, export.form):
         raise Http404("No such export.")
     download_url = export_url("download", export) if can_download(export, request.user) else None
-    response = JsonResponse(status_payload(export, download_url=download_url))
+    payload = status_payload(export, download_url=download_url)
+    if export.expires_at:
+        payload["expires_display"] = formats.localize(timezone.template_localtime(export.expires_at))
+    response = JsonResponse(payload)
     response["Cache-Control"] = NO_STORE
     return response
 

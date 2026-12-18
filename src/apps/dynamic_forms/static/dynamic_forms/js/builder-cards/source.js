@@ -26,7 +26,9 @@
         if (linked) {
             controls.push(F.checkbox(item.id, 'allow_inline_edit', 'Allow inline edit',
                 !item.account || item.account.allow_inline_edit !== false, {
-                    hint: 'Members can update this value in their account without leaving the form.',
+                    hint: spec.supports_verification
+                        ? 'Allow adding a contact or removing a new, unverified one. Members can always choose and verify saved contacts.'
+                        : 'Members can update their account here after confirming their identity with a code.',
                 }));
         }
         return controls;
@@ -42,7 +44,7 @@
         if (required) {
             controls.push(F.checkbox(item.id, 'accept_account_verified', 'Accept previously verified contacts',
                 verification.accept_account_verified !== false, {
-                    hint: 'A signed-in member\u2019s matching verified account contact counts without a new code.',
+                    hint: 'Allow a verified account contact without a new code. Turn off to require a separate code for this form.',
                 }));
         }
         return controls;

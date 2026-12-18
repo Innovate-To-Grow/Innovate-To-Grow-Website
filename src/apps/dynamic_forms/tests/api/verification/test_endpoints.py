@@ -53,7 +53,7 @@ class SendRefusalTests(FormApiTestCase):
         self.assertEqual(self.send_code(form, version, "q_email", "a@example.com").data["code"], "login_required")
         self.assert_nothing_sent()
 
-    def test_account_linked_contacts_never_take_form_codes(self):
+    def test_account_linked_contacts_accepting_account_verification_do_not_take_form_codes(self):
         verification = {"mode": "required", "accept_account_verified": True}
         items = [account_question("q_email", "email", "Email", verification=verification)]
         form, version = self.publish(items, access_mode="login_required")

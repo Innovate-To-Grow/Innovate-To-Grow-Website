@@ -10,6 +10,7 @@ import {
 } from './extensionContext';
 import {applyMemberPatch, mergePatches, type MemberPatch} from './memberOverlay';
 import './extensions.css';
+import './uploads.css';
 
 interface FormExtensionProviderProps {
   slug: string;

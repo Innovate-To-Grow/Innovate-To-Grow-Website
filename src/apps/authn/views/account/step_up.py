@@ -17,6 +17,7 @@ from apps.authn.security.throttles import (
     EmailCodeVerifyThrottle,
     PhoneCodeRequestThrottle,
 )
+from apps.authn.security.tokens import access_session_id
 from apps.authn.serializers import ProfileSerializer
 from apps.authn.serializers.account.step_up import StepUpContactSerializer, StepUpVerifySerializer
 from apps.authn.services import (
@@ -103,6 +104,7 @@ class ProfileStepUpVerifyCodeView(APIView):
         try:
             secret, expires_at = verify_step_up_code(
                 member=request.user,
+                session_id=access_session_id(request),
                 contact_kind=data["contact_kind"],
                 contact_id=data["contact_id"],
                 challenge_id=data["challenge_id"],
@@ -128,6 +130,7 @@ class VerifiedProfileUpdateView(APIView):
         try:
             member = apply_verified_profile_update(
                 member=request.user,
+                session_id=access_session_id(request),
                 secret=read_body_string(request, "grant"),
                 changes=data.get("changes"),
                 expected=data.get("expected"),

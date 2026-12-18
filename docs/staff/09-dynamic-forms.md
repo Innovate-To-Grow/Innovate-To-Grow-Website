@@ -82,6 +82,10 @@ selected form** and **View responses** open in a new tab, so your page edits are
 creating a form. Options: show the title, show the description, width (narrow, standard, wide) and the progress
 indicator. Details: [Content Management](../cms-admin/content-management.md#dynamic-form-blocks).
 
+The layout follows the space available inside the block. **Narrow** keeps one question per row. **Standard**
+and **Wide** can show up to three short questions or two contact selectors side by side. Long answers, file
+uploads and consent keep a full row. The reading and keyboard order follows the order in the builder.
+
 - One form can be on several pages, or twice on one page: all responses arrive in the same list, each with the page
   it came from.
 - Every form also has its own page at `/forms/<slug>` (switch off **Allow standalone page** to remove it).
@@ -96,12 +100,14 @@ Member profile**. The member then sees their saved value, marked "Automatically 
 - with **Allow inline edit**, can change their name, organization or job title from the form after a one-time code
   sent to one of their **verified** email addresses or phone numbers. The change is saved to their account at once,
   even if they never submit the form;
-- for email and phone, chooses one of their own addresses or numbers (verified or not), can **Verify** one, or add a
-  new one (it is never made primary and never subscribed to newsletters). Choosing one does not change the account.
+- for email and phone, chooses a saved contact and can **Verify** it on their account. **Allow inline edit** lets
+  them add a contact or remove an unverified one they just added. Choosing a contact only changes the form answer.
 
 **Required**, **Verification: Required** and the access mode are separate settings: a required question does not
 send a code, and an optional verified question can be left empty. With **Accept previously verified contacts**,
-an address already verified on the member's account counts without a new code. Guests on Public forms verify a
+an address or number already verified on the member's account counts without a new code. Turning this off for
+a linked question requires a fresh form code on each submission or edit. A member with an unverified contact
+first verifies it on the account, then requests the form code. Guests on Public forms verify a
 typed email or phone with a code that is valid for this form only; it never creates an account or subscribes
 anyone. Nothing typed into a form changes an account by itself, and submitting a form sends no email and adds
 nobody to a mailing list.

@@ -1,4 +1,4 @@
-import {useCallback} from 'react';
+import {useCallback, useRef} from 'react';
 import {useInstanceState} from '../extensions/extensionContext';
 import {isCancelled, requestErrorMessage, retryAt} from './requestErrors';
 
@@ -20,7 +20,7 @@ export interface CodeFlowState {
   resendAt: number | null;
   expiresAt: number | null;
   error: string | null;
-  /** How many codes were sent (a resend says "A new code was sent."). */
+  /** Number of successful sends, including resends. */
   sends: number;
 }
 
@@ -55,12 +55,16 @@ export interface CodeFlowOptions<T> {
 export function useCodeFlow<T>({storeKey, send, verify, onVerified}: CodeFlowOptions<T>) {
   const [state, setState] = useInstanceState<CodeFlowState>(storeKey, IDLE_FLOW);
 
+  // A reset can happen while sending or checking a code (including a change of selected contact).
+  const revision = useRef(0);
   const sendCode = useCallback(async () => {
     if (state.phase === 'sending' || state.phase === 'verifying') return;
+    const sentAt = revision.current;
     const previous = state;
     setState((current) => ({...current, phase: 'sending', error: null}));
     try {
       const sent = await send();
+      if (sentAt !== revision.current) return;
       const now = Date.now();
       setState((current) => ({
         ...current,
@@ -74,6 +78,7 @@ export function useCodeFlow<T>({storeKey, send, verify, onVerified}: CodeFlowOpt
         sends: current.sends + 1,
       }));
     } catch (error: unknown) {
+      if (sentAt !== revision.current) return;
       if (isCancelled(error)) {
         setState(previous);
         return;
@@ -103,10 +108,13 @@ export function useCodeFlow<T>({storeKey, send, verify, onVerified}: CodeFlowOpt
       return;
     }
     setState((current) => ({...current, phase: 'verifying', error: null}));
+    const checkedAt = revision.current;
     let result: T;
     try {
       result = await verify(state.code, state.challengeId);
+      if (checkedAt !== revision.current) return;
     } catch (error: unknown) {
+      if (checkedAt !== revision.current) return;
       setState((current) => ({
         ...current,
         phase: 'sent',
@@ -124,7 +132,10 @@ export function useCodeFlow<T>({storeKey, send, verify, onVerified}: CodeFlowOpt
     }
   }, [onVerified, setState, state, verify]);
 
-  const reset = useCallback(() => setState(IDLE_FLOW), [setState]);
+  const reset = useCallback(() => {
+    revision.current += 1;
+    setState(IDLE_FLOW);
+  }, [setState]);
   /** Shows a problem found before anything was sent (e.g. an invalid address). */
   const fail = useCallback((error: string) => setState((current) => ({...current, error})), [setState]);
 

@@ -10,8 +10,8 @@ from apps.core.models import ProjectControlModel
 class AccountStepUpGrant(ProjectControlModel):
     """A member re-confirmed their identity through a verified email or phone and may make ordinary profile edits.
 
-    The client holds the secret (returned once, when the code is accepted); only its SHA-256 is stored. A grant is
-    bound to one member and one purpose, lives a few minutes, and is revoked with the member's sessions.
+    The client holds the secret (returned once, when the code is accepted). Its stored digest includes the verified
+    login session. A grant is bound to one member and one purpose and is revoked with the member's sessions.
     """
 
     class Purpose(models.TextChoices):

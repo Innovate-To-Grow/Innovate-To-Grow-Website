@@ -50,7 +50,9 @@ describe('another member in the same form instance', () => {
   it('shows a contact created after the member context was re-read meanwhile', async () => {
     let created: (value: unknown) => void = () => undefined;
     auth.createContactEmail.mockImplementation(() => new Promise((resolve) => (created = resolve)));
-    const item = profileQuestion('email', 'email', 'email', {label: 'Email', required: true});
+    const item = profileQuestion('email', 'email', 'email', {
+      label: 'Email', required: true, account: {profile_field: 'email', allow_inline_edit: true},
+    });
     const view = renderExtension({item, member: memberContext()});
     await act(async () => fireEvent.click(screen.getByRole('button', {name: 'Add New Email Address'})));
     fireEvent.change(screen.getByLabelText(/New email address/), {target: {value: 'new@example.com'}});

@@ -19,6 +19,7 @@ from apps.authn.services.account.step_up import _create_grant
 from apps.authn.tests.helpers import create_test_member
 
 CURRENT = {"first_name": "Ada", "middle_name": "", "last_name": "Lovelace", "organization": "UC Merced", "title": ""}
+SESSION = "current-login"
 
 
 class VerifiedProfileUpdateServiceTests(TestCase):
@@ -27,11 +28,12 @@ class VerifiedProfileUpdateServiceTests(TestCase):
         self.member = create_test_member("ada@example.com", first_name="Ada", last_name="Lovelace")
         Member.objects.filter(pk=self.member.pk).update(organization="UC Merced")
         self.member.refresh_from_db()
-        self.secret, _ = _create_grant(self.member, channel="email")
+        self.secret, _ = _create_grant(self.member, session_id=SESSION, channel="email")
 
     def apply(self, changes, expected=None, secret=None):
         return apply_verified_profile_update(
             member=self.member,
+            session_id=SESSION,
             secret=self.secret if secret is None else secret,
             changes=changes,
             expected=CURRENT if expected is None else expected,
@@ -126,7 +128,7 @@ class VerifiedProfileUpdateServiceTests(TestCase):
 
     def test_no_grant_or_someone_elses_grant_is_refused(self):
         other = create_test_member("other@example.com")
-        other_secret, _ = _create_grant(other, channel="sms")
+        other_secret, _ = _create_grant(other, session_id=SESSION, channel="sms")
         for secret in ("", "wrong", other_secret):
             with self.subTest(secret=secret), self.assertRaises(StepUpRequired):
                 self.apply({"title": "Analyst"}, secret=secret)
