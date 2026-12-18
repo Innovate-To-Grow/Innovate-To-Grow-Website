@@ -1,7 +1,7 @@
 import type {CSSProperties} from 'react';
 import type {EventSchedulePayload, ScheduleSection} from '@/features/events/api';
 import {scheduleToneClass} from '@/features/events/schedule/scheduleTones';
-import {grandAwardLabel} from './scheduleModel';
+import {grandWinnerLabel} from './scheduleModel';
 
 interface WinnersSectionProps {
   data: EventSchedulePayload;
@@ -29,7 +29,7 @@ export const WinnersSection = ({data, sections}: WinnersSectionProps) => {
                 className={`schedule-grand-winner-line is-${grandWinner.section.toLowerCase()}`}
                 key={`${grandWinner.section}-${grandWinner.winner}`}
               >
-                <span className="schedule-grand-winner-label">{grandAwardLabel(grandWinner.section)}:</span>{' '}
+                <span className="schedule-grand-winner-label">{grandWinnerLabel(grandWinner)}:</span>{' '}
                 {grandWinner.winner}
               </p>
             ))}

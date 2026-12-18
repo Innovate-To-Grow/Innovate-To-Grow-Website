@@ -178,7 +178,8 @@ export interface EventSchedulePayload {
    */
   event: {id: string; name: string; date?: string; location?: string; description?: string};
   show_winners: boolean;
-  grand_winners: {section: string; winner: string}[];
+  /** `award` is the award's name from the sheet's `Award:` row; blank or missing means the class's neutral default. */
+  grand_winners: {section: string; winner: string; award?: string}[];
   expo: ScheduleAgendaSection;
   presentations_title: string;
   sections: ScheduleSection[];
