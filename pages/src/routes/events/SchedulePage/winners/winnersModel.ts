@@ -1,0 +1,71 @@
+import type {EventSchedulePayload, ScheduleSection, ScheduleTrack, WinnersDisplay} from '@/features/events/api';
+
+export type GrandWinner = EventSchedulePayload['grand_winners'][number];
+
+/** What the winners section needs of a track; the public schedule's tracks and the admin preview's both have it. */
+export type WinnerTrack = Pick<ScheduleTrack, 'id' | 'track_number' | 'topic' | 'winner'>;
+
+export interface WinnerSection extends Pick<ScheduleSection, 'id' | 'code' | 'label'> {
+  tracks: WinnerTrack[];
+}
+
+/** The event and its grand winners: from the public schedule payload, or from the admin preview's winners payload. */
+export interface WinnersData {
+  event: {id: string; name: string};
+  show_winners: boolean;
+  grand_winners: GrandWinner[];
+}
+
+// Sponsor-neutral on purpose: the sponsor changes from event to event, and its name comes from the sheet. Mirrored by
+// NEUTRAL_AWARD_LABELS in src/apps/event/services/schedule_display/defaults.py (the admin's label hints).
+const GRAND_AWARD_LABELS: Record<string, string> = {
+  CAP: 'Engineering Award',
+  CSE: 'Software Award',
+  CEE: 'Civil & Environmental Award',
+  ENGSL: 'Engineering Award',
+};
+
+export const grandAwardLabel = (sectionCode: string) => GRAND_AWARD_LABELS[sectionCode] ?? 'Grand Award';
+
+/**
+ * A grand award's label: the one typed for its class on the schedule's Winners display page, else the award's name
+ * from the sheet's `Award:` row, else the class's neutral default.
+ */
+export function awardLabel(grandWinner: GrandWinner, display: WinnersDisplay): string {
+  const typed = display.award_labels[grandWinner.section.toUpperCase()]?.trim();
+  return typed || grandWinner.award?.trim() || grandAwardLabel(grandWinner.section);
+}
+
+/** Each class that has a track winner, with only its winning tracks, in the payload's order. */
+export function winningSections(sections: WinnerSection[]): WinnerSection[] {
+  return sections
+    .map(({id, code, label, tracks}) => ({id, code, label, tracks: tracks.filter((track) => track.winner)}))
+    .filter((section) => section.tracks.length > 0);
+}
+
+/** Whether a part the settings switch on has winners: the grand awards, or the track winners. */
+export function hasWinnersToShow(data: WinnersData, sections: WinnerSection[], display: WinnersDisplay): boolean {
+  const grand = display.grand.show && (data.grand_winners ?? []).length > 0;
+  const tracks = display.tracks.show && sections.some((section) => section.tracks.some((track) => track.winner));
+  return grand || tracks;
+}
+
+/** Whether visitors see the winners section at all: Show winners is on, and a part switched on has winners. */
+export const showsWinnersSection = (data: WinnersData, sections: WinnerSection[], display: WinnersDisplay) =>
+  data.show_winners && hasWinnersToShow(data, sections, display);
+
+/**
+ * Why visitors would not see the section the admin preview shows (none when they would). The same wording as the
+ * notes on the admin page (src/apps/event/services/schedule_display/preview.py).
+ */
+export function hiddenSectionReasons(data: WinnersData, sections: WinnerSection[], display: WinnersDisplay): string[] {
+  const reasons: string[] = [];
+  if (!data.show_winners) reasons.push('Show winners is off: visitors see no winners section.');
+  const anyWinners =
+    (data.grand_winners ?? []).length > 0 || sections.some((section) => section.tracks.some((track) => track.winner));
+  if (!anyWinners) reasons.push('No winners synced yet: add them to the sheet, then pull it.');
+  else if (!hasWinnersToShow(data, sections, display)) {
+    reasons.push('With these settings the section has no winners to show.');
+  }
+  return reasons;
+}

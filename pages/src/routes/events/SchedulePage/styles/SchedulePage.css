@@ -3,4 +3,5 @@
    add new rules to the file that owns them. */
 @import './scheduleSections.css';
 @import './scheduleWinners.css';
+@import './scheduleWinnersGrand.css';
 @import './schedulePresentations.css';

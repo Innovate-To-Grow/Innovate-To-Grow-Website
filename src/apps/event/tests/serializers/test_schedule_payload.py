@@ -66,7 +66,7 @@ class ScheduleProjectRowsTest(TestCase):
 
     def test_grand_winners_carry_the_award_name_to_the_public_api(self):
         winner = {"section": "CAP", "winner": "CAP-201: Water", "award": "TriCal Engineering Award"}
-        CurrentProjectSchedule.objects.filter(pk=self.config.pk).update(grand_winners=[winner])
+        CurrentProjectSchedule.objects.filter(pk=self.config.pk).update(grand_winners=[winner], show_winners=True)
 
         response = APIClient().get("/event/schedule/", {"schedule_id": str(self.config.pk)})
 

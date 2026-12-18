@@ -155,6 +155,37 @@ added schedule is visible before you activate it; with several rows only the act
 - **Auto Sync** + interval are per row; `python manage.py sync_schedule` honours them for every row. A row that
   stops being active (you activate another schedule — a one-step change that archives the previous row — or untick
   **Active**) has Auto Sync switched off; re-enable it per row on purpose
+- **Winners display** (per-row action, also on the change form and in its *Winners* row) opens the page below
+
+#### Winners display
+
+Each schedule's **Winners display** page sets its winners section wherever the schedule appears: `/schedule` and
+every CMS page that embeds it. The change form keeps a one-line summary in its *Winners* row (for example
+"Hidden · Card style · Custom labels: CSE") and the button to the page.
+
+- **Show winners on the site** is the reveal (it used to be on the change form). While it is off, visitors see no
+  winners section and the public API sends no winners ([events API](../api/events.md#get-eventschedule)).
+- **Heading** (blank for "Winners!") and **Add the event name after the heading**.
+- **Show the grand awards** and their style: **Line** (the original look), **Large** (bigger text with a rule in
+  the class colour) or **Card** (each award on its own card, in the class colour).
+- **Award labels**, one per class on the schedule or with a grand winner. A typed label wins; leave it blank for
+  the name in the sheet's `Award:` row, else a neutral default. The hint under each field says which one the site
+  shows.
+- **Show the track winners**.
+
+The preview beside the form is the site's own winners section (the frontend's `/_winners-preview`, framed at
+`FRONTEND_URL`) with the unsaved settings, at desktop, tablet or phone width. Each change has the server check the
+settings as Save would and send the schedule's winners; it writes nothing. The notes under the preview say where
+each label comes from and why visitors would not see the section (Show winners off, no winners synced, everything
+hidden). When the frontend can't be reached the page says so, and Save still works; in local development start it
+with `npm run dev`.
+
+**Save** writes only Show winners and the display settings, without the change form's type-to-confirm step, and
+a save that changes nothing writes nothing. Visitors see a saved change within about 1–6 minutes (the CDN cache).
+The schedule stores only the settings that differ from the defaults; **Reset to defaults** puts the form back to
+the original look (it leaves Show winners alone) and saves nothing until Save. Opening the page needs view
+permission on the schedule; the preview and Save need change permission (the schedule admin grants both to
+Admins only). A CMS embed block's **Winners** hidden-section preset still hides the whole section on its page.
 
 Registration form settings use **Prompt for Phone Number** and **Verify phone**. Verification is disabled and cleared when the phone prompt is off. Registration exports provide separate **Event Start Date** and **Event End Date** columns.
 
