@@ -2,6 +2,8 @@
 /* Dynamic form questions: labels, help, errors and every control type (design-system .itg-input etc.). */
 
 .dynamic-form-question {
+  box-sizing: border-box;
+  container-type: inline-size;
   min-width: 0;
   scroll-margin-block: 4rem;
   margin: 0;

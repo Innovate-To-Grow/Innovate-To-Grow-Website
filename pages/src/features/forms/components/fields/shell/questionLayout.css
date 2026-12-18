@@ -1,11 +1,6 @@
 @layer itg.components {
 /* Size tracks against the form block, including CMS sidebars and the builder preview. Flex wrapping
    lets the last field fill a short row without moving later questions ahead of it. */
-.dynamic-form-question {
-  box-sizing: border-box;
-  container-type: inline-size;
-}
-
 .dynamic-form-row {
   display: flex;
   flex-wrap: wrap;
