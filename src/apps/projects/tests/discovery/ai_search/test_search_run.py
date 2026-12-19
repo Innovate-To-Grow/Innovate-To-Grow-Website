@@ -32,7 +32,7 @@ class RunPastProjectAISearchTests(TestCase):
     def setUp(self):
         cache.clear()
         self.config = SystemIntelligenceConfig.objects.create(
-            name="AI", is_active=True, default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0"
+            name="AI", is_active=True, model_id="us.anthropic.claude-sonnet-4-20250514-v1:0"
         )
 
     def run_search(self, reply, **overrides):
@@ -43,10 +43,10 @@ class RunPastProjectAISearchTests(TestCase):
         return outcome, agent
 
     def test_missing_model_is_refused_before_any_model_call(self):
-        self.config.default_model_id = ""
+        self.config.model_id = ""
         self.config.save()
 
-        with patch(AGENT) as agent, self.assertRaisesMessage(BedrockError, "No valid public assistant model"):
+        with patch(AGENT) as agent, self.assertRaisesMessage(BedrockError, "No valid AI model"):
             run_past_project_ai_search(query="solar", limit=1, config=self.config, prepared=prepared())
 
         agent.assert_not_called()

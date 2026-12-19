@@ -14,7 +14,7 @@ def _review(text):
         patch.object(llm_classifier, "resolve_route"),
         patch.object(llm_classifier.SystemIntelligenceConfig, "load"),
         patch.object(llm_classifier.AWSCredentialConfig, "load"),
-        patch.object(llm_classifier, "_call_bedrock", return_value=text),
+        patch.object(llm_classifier, "_call_model", return_value=text),
     ):
         return llm_review({"text": "hello"})
 

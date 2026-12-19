@@ -14,7 +14,6 @@ from apps.core.models import ProjectControlModel
 
 DISABLED_NEEDS_KEY = "Install an API key before enabling this provider."
 TIMEOUT_RANGE = (5, 600)
-CONTEXT_WINDOW_MAX = 10_000_000
 ENDPOINT_RESET_FIELDS = ("key_secret_ref", "key_version_id", "key_hint", "key_installed_at", "is_enabled")
 
 
@@ -66,12 +65,6 @@ class LLMProviderConfig(ProjectControlModel):
         default=120,
         verbose_name="Request Timeout (seconds)",
         help_text="How long one model call may take before it is abandoned.",
-    )
-    context_window_tokens = models.PositiveIntegerField(
-        default=0,
-        verbose_name="Context Window (tokens)",
-        help_text="Input context window of the models used through this provider. 0 looks it up in LiteLLM's model "
-        "list and otherwise assumes a conservative 64,000.",
     )
     key_secret_ref = models.CharField(max_length=512, blank=True, default="", editable=False)
     key_version_id = models.CharField(max_length=64, blank=True, default="", editable=False)
@@ -146,7 +139,5 @@ class LLMProviderConfig(ProjectControlModel):
         low, high = TIMEOUT_RANGE
         if not low <= (self.request_timeout_seconds or 0) <= high:
             errors["request_timeout_seconds"] = f"Must be between {low} and {high} seconds."
-        if (self.context_window_tokens or 0) > CONTEXT_WINDOW_MAX:
-            errors["context_window_tokens"] = f"Must be at most {CONTEXT_WINDOW_MAX:,}."
         if errors:
             raise ValidationError(errors)

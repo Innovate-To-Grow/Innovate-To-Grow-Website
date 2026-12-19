@@ -23,7 +23,7 @@ class PreparePastProjectAISearchTests(TestCase):
         self.config = SystemIntelligenceConfig.objects.create(
             name="AI",
             is_active=True,
-            default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
         )
         semester = Semester.objects.create(year=2025, season=Semester.Season.SPRING, is_published=True)
         self.project = create_project(semester, project_title="Solar Sensor Irrigation Network")

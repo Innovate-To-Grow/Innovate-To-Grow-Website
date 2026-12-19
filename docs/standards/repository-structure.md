@@ -96,8 +96,7 @@ that names no business app:
 | Delivery-rate limiter (Smart rate, budgets, stops) | `core/services/delivery_rates/` | `authn`, `event`, `mail` (job kinds declare a delivery family and lane in `register_job_kind`) |
 
 Domain subsystems that used to live here have moved to their owners. The Bedrock client is now
-`system_intelligence/services/bedrock/`, the assistant's query tools are
-`system_intelligence/services/query_tools/`, and the sitemap view is `cms/views/sitemap.py`.
+`system_intelligence/services/bedrock/` and the sitemap view is `cms/views/sitemap.py`.
 `core` does not import business apps at module level, and
 `scripts/ci/python_dependencies/` enforces that. See
 [Code Quality Rules](code-quality.md#dependency-directions) for the allowed direction of every app

@@ -1,6 +1,6 @@
 """The System Intelligence configuration form.
 
-Each role (Default, Public Assistant) picks a provider and a model name. With no provider the model must be in the
+The config picks one provider and one model name, which every feature uses. With no provider the model must be in the
 live Bedrock catalog (when the catalog can be read); with an AI provider any model name the provider serves is
 accepted. The model inputs suggest Bedrock catalog entries and the configured providers' known model names.
 """
@@ -17,32 +17,24 @@ from .provider_forms import ModelIdInput
 
 logger = logging.getLogger(__name__)
 
-MODEL_PAIRS = (("default_model_id", "default_provider"), ("public_assistant_model_id", "public_assistant_provider"))
+MODEL_PAIRS = (("model_id", "provider"),)
 NOT_IN_BEDROCK = "This is not an available Bedrock model. Select an AI provider for non-Bedrock models."
 MODEL_REQUIRED = "Enter the model this AI provider should use."
 
 
 class SystemIntelligenceConfigForm(forms.ModelForm):
-    default_model_id = forms.CharField(
+    model_id = forms.CharField(
         required=False,
         max_length=256,
-        label="Default AI Model",
-        help_text="Bedrock model or inference profile ID, or the model name of the Default AI Provider "
-        "(e.g. deepseek-chat, kimi-k2-0905-preview).",
-    )
-    public_assistant_model_id = forms.CharField(
-        required=False,
-        max_length=256,
-        label="Public Assistant Model",
-        help_text="Model of the Public Assistant AI Provider (Bedrock when that is blank). Blank uses the Default AI "
-        "Provider and Model.",
+        label="AI Model",
+        help_text="Bedrock model or inference profile ID, or the model name of the AI Provider "
+        "(e.g. deepseek-chat, kimi-k2-0905-preview). Every System Intelligence feature uses it.",
     )
 
     class Meta:
         model = SystemIntelligenceConfig
         fields = "__all__"
         widgets = {
-            "system_prompt": UnfoldAdminTextareaWidget(attrs={"rows": 8}),
             "public_assistant_system_prompt": UnfoldAdminTextareaWidget(attrs={"rows": 8}),
             "public_assistant_unavailable_message": UnfoldAdminTextareaWidget(attrs={"rows": 3}),
             "public_assistant_welcome_message": UnfoldAdminTextareaWidget(attrs={"rows": 3}),
@@ -90,6 +82,6 @@ class SystemIntelligenceConfigForm(forms.ModelForm):
             if provider is None:
                 if model_id and self._bedrock_ids is not None and model_id not in self._bedrock_ids and not unchanged:
                     self.add_error(model_field, NOT_IN_BEDROCK)
-            elif not model_id and model_field == "default_model_id":
+            elif not model_id:
                 self.add_error(model_field, MODEL_REQUIRED)
         return cleaned

@@ -39,30 +39,30 @@ class SystemIntelligenceConfigAdminTests(TestCase):
         self.assertEqual(rendered_badge(self.admin.status_badge, active), ("Active", "success"))
         self.assertEqual(rendered_badge(self.admin.status_badge, inactive), ("Inactive", "danger"))
 
-    def test_default_model_display_empty(self):
-        obj = SystemIntelligenceConfig(name="A", default_model_id="")
-        self.assertEqual(self.admin.default_model_display(obj), "—")
+    def test_model_display_empty(self):
+        obj = SystemIntelligenceConfig(name="A", model_id="")
+        self.assertEqual(self.admin.model_display(obj), "—")
 
-    def test_default_model_display_resolves_friendly_name(self):
-        obj = SystemIntelligenceConfig(name="A", default_model_id="claude-2")
+    def test_model_display_resolves_friendly_name(self):
+        obj = SystemIntelligenceConfig(name="A", model_id="claude-2")
         with patch(BEDROCK, return_value=GROUPED):
-            self.assertEqual(self.admin.default_model_display(obj), "Claude Two")
+            self.assertEqual(self.admin.model_display(obj), "Claude Two")
 
-    def test_default_model_display_falls_back_to_id_when_not_found(self):
-        obj = SystemIntelligenceConfig(name="A", default_model_id="unknown-id")
+    def test_model_display_falls_back_to_id_when_not_found(self):
+        obj = SystemIntelligenceConfig(name="A", model_id="unknown-id")
         with patch(BEDROCK, return_value=GROUPED):
-            self.assertEqual(self.admin.default_model_display(obj), "unknown-id")
+            self.assertEqual(self.admin.model_display(obj), "unknown-id")
 
-    def test_default_model_display_falls_back_to_id_on_exception(self):
-        obj = SystemIntelligenceConfig(name="A", default_model_id="some-id")
+    def test_model_display_falls_back_to_id_on_exception(self):
+        obj = SystemIntelligenceConfig(name="A", model_id="some-id")
         with patch(BEDROCK, side_effect=RuntimeError("boom")):
-            self.assertEqual(self.admin.default_model_display(obj), "some-id")
+            self.assertEqual(self.admin.model_display(obj), "some-id")
 
-    def test_default_model_display_names_the_provider_without_reading_bedrock(self):
+    def test_model_display_names_the_provider_without_reading_bedrock(self):
         provider = LLMProviderConfig.objects.create(name="DeepSeek", preset=LLMProviderConfig.Preset.DEEPSEEK)
-        obj = SystemIntelligenceConfig(name="A", default_provider=provider, default_model_id="deepseek-chat")
+        obj = SystemIntelligenceConfig(name="A", provider=provider, model_id="deepseek-chat")
         with patch(BEDROCK) as catalog:
-            self.assertEqual(self.admin.default_model_display(obj), "DeepSeek · deepseek-chat")
+            self.assertEqual(self.admin.model_display(obj), "DeepSeek · deepseek-chat")
         catalog.assert_not_called()
 
     def test_activate_this_config_marks_active_and_redirects(self):
@@ -135,11 +135,11 @@ class SystemIntelligenceConfigAdminTests(TestCase):
 
     def test_change_form_is_split_into_tabs_that_keep_every_field_once(self):
         names = [str(name) for name, _options in self.admin.fieldsets if name]
-        self.assertEqual(names, ["Admin Assistant", "Public Assistant", "Public Limits", "Audit Logging", "Info"])
+        self.assertEqual(names, ["AI Model", "Public Assistant", "Public Limits", "Audit Logging", "Info"])
         self.assertTrue(all(options.get("classes") == ["tab"] for name, options in self.admin.fieldsets if name))
         fields = [field for _name, options in self.admin.fieldsets for field in options["fields"]]
         self.assertEqual(len(fields), len(set(fields)))
-        for field in ("default_provider", "system_prompt", "public_assistant_provider", "public_assistant_log_enabled"):
+        for field in ("provider", "model_id", "public_assistant_system_prompt", "public_assistant_log_enabled"):
             self.assertIn(field, fields)
 
     # Save directly: the confirm-on-save step is covered by apps.core's own tests.
@@ -165,8 +165,7 @@ class SystemIntelligenceConfigAdminTests(TestCase):
                 {
                     "public_assistant_global_token_limit": "750000",
                     "public_assistant_starter_questions": "[]",
-                    "default_model_id": "claude-1",
-                    "public_assistant_model_id": "",
+                    "model_id": "claude-1",
                 }
             )
             saved = self.client.post(url, {key: value for key, value in data.items() if value is not None})

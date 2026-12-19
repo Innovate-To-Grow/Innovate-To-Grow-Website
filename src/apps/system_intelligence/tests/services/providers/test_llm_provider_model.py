@@ -75,13 +75,6 @@ class LLMProviderCleanTests(TestCase):
                     ctx.exception.message_dict, {"request_timeout_seconds": ["Must be between 5 and 600 seconds."]}
                 )
 
-    def test_context_window_limit(self):
-        LLMProviderConfig(name="A", context_window_tokens=10_000_000).clean()
-        LLMProviderConfig(name="A", context_window_tokens=None).clean()
-        with self.assertRaises(ValidationError) as ctx:
-            LLMProviderConfig(name="A", context_window_tokens=10_000_001).clean()
-        self.assertEqual(ctx.exception.message_dict, {"context_window_tokens": ["Must be at most 10,000,000."]})
-
     def test_errors_are_collected_together(self):
         provider = LLMProviderConfig(
             name="A", preset=Preset.CUSTOM, base_url="", is_enabled=True, request_timeout_seconds=1

@@ -38,7 +38,7 @@ class PublicAssistantChatTestBase(TestCase):
             name="Test",
             is_active=True,
             public_assistant_enabled=True,
-            public_assistant_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
         )
         # An active, configured AWS credential config so the view does not
         # short-circuit to "unavailable" for non-AI reasons.
@@ -84,8 +84,7 @@ class HappyPathTests(PublicAssistantChatTestBase):
         mock_invoke.assert_not_called()
 
     def test_unresolvable_model_returns_available_false(self):
-        self.config.public_assistant_model_id = ""
-        self.config.default_model_id = ""
+        self.config.model_id = ""
         self.config.save()
         with patch(INVOKE_PATH, return_value=MOCK_RESULT) as mock_invoke:
             response = self.client.post(self.chat_url, {"message": "hi"}, format="json")

@@ -17,7 +17,7 @@ class DenylistTests(CliApiTestCase):
             ("sessions", "session"),
             ("auth", "group"),
             ("core", "awscredentialconfig"),
-            ("system_intelligence", "chatmessage"),
+            ("system_intelligence", "systemintelligenceconfig"),
             ("cms", "cmspage"),
         ]
         for app_label, model_name in denied:

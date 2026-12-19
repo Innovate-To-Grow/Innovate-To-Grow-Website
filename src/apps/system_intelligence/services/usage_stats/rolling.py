@@ -1,9 +1,6 @@
-"""The rolling 24-hour token totals: input, output and cache tokens per turn, and which turns recorded any usage."""
+"""The rolling 24-hour token totals: input, output and cache tokens per turn."""
 
-from apps.system_intelligence.models import (
-    AssistantMessageLog,
-    ChatMessage,
-)
+from apps.system_intelligence.models import AssistantMessageLog
 
 _CACHE_READ_TOKEN_KEYS = (
     "cacheReadInputTokens",
@@ -69,14 +66,6 @@ def _finalize_cache_metrics(totals):
     return totals
 
 
-def _has_recorded_usage(usage):
-    return (
-        any(_token_int(usage, key) > 0 for key in ("inputTokens", "outputTokens", "totalTokens"))
-        or _token_int_any(usage, _CACHE_READ_TOKEN_KEYS) > 0
-        or _token_int_any(usage, _CACHE_WRITE_TOKEN_KEYS) > 0
-    )
-
-
 def _rolling_24h(cutoff):
     """Application-recorded model usage over the trailing 24 hours.
 
@@ -91,15 +80,5 @@ def _rolling_24h(cutoff):
         totals["output_tokens"] += _token_int(usage, "outputTokens")
         _add_cache_tokens(totals, usage)
         totals["invocations"] += 1
-
-    admin_messages = ChatMessage.objects.filter(created_at__gte=cutoff, role="assistant").values_list(
-        "model_id", "token_usage"
-    )
-    for model_id, usage in admin_messages:
-        totals["input_tokens"] += _token_int(usage, "inputTokens")
-        totals["output_tokens"] += _token_int(usage, "outputTokens")
-        _add_cache_tokens(totals, usage)
-        if model_id or _has_recorded_usage(usage):
-            totals["invocations"] += 1
 
     return _finalize_cache_metrics(totals)

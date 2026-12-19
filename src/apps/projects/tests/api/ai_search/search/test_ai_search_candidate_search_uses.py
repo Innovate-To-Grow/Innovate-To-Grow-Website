@@ -62,8 +62,7 @@ class PastProjectAISearchAPIViewTests(_PastProjectAISearchAPIViewCase):
 
     def test_unavailable_logs_unavailable_row(self):
         self.authenticate()
-        self.config.default_model_id = ""
-        self.config.public_assistant_model_id = ""
+        self.config.model_id = ""
         self.config.save()
 
         response = self.client.post("/projects/past-ai-search/", {"query": "solar"}, format="json")
