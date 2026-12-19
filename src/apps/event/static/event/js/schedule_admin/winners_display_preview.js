@@ -97,7 +97,7 @@
         }, TIMEOUT_MS);
         fetch(url, {
             method: "POST",
-            body: new FormData(form),
+            body: helpers.settingsData(form),
             credentials: "same-origin",
             headers: { "X-Requested-With": "XMLHttpRequest" },
             signal: controller.signal,

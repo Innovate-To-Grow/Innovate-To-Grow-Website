@@ -29,9 +29,9 @@ const radios = ['line', 'large', 'card']
   .join('');
 const jsonScript = (id: string, data: unknown) => `<script id="${id}" type="application/json">${JSON.stringify(data)}</script>`;
 
-function pageMarkup(base: string, previewUrl: string) {
+function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: boolean) {
   return templateMarkup(TEMPLATE, 'content', {
-    'form.show_winners': checkbox('show_winners', false),
+    'form.show_winners': checkbox('show_winners', checked),
     'form.heading': '<input type="text" name="heading" id="id_heading" maxlength="60" value="">',
     'form.show_event_name': checkbox('show_event_name'),
     'form.grand_show': checkbox('grand_show'),
@@ -42,6 +42,8 @@ function pageMarkup(base: string, previewUrl: string) {
     'row.sheet': 'TriCal Engineering Award',
     'row.default': 'Engineering Award',
     'row.source_text': 'From the sheet: TriCal Engineering Award',
+    'reveal_confirm.saved': String(shown),
+    'reveal_confirm.phrase': shown ? 'hide winners' : 'show winners',
     preview_url: previewUrl,
     frontend_url: base,
     saved_preview: jsonScript('winners-display-saved', SAVED),
@@ -52,13 +54,16 @@ function pageMarkup(base: string, previewUrl: string) {
 // Each test runs the scripts on a fresh page; the window and its listeners outlive it, so they are removed after.
 const windowListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
 
-export function start({bound = false, base = FRONTEND, previewUrl = PREVIEW_URL} = {}) {
+type PageOptions = {bound?: boolean; base?: string; previewUrl?: string; shown?: boolean; checked?: boolean};
+
+/** `shown` is the saved Show winners; `checked` its checkbox as the page renders it (a refused Save differs). */
+export function start({bound = false, base = FRONTEND, previewUrl = PREVIEW_URL, shown = false, checked = shown}: PageOptions = {}) {
   const addListener = window.addEventListener.bind(window);
   vi.spyOn(window, 'addEventListener').mockImplementation((name: string, listener, options) => {
     if (listener) windowListeners.push([name, listener]);
     addListener(name, listener, options);
   });
-  document.body.innerHTML = pageMarkup(base, previewUrl);
+  document.body.innerHTML = pageMarkup(base, previewUrl, shown, checked);
   // The markup keeps both branches of each {% if %}: put it in the state an admin with change permission sees.
   document.querySelectorAll('[disabled]').forEach((node) => node.removeAttribute('disabled'));
   const form = document.getElementById('winners-display-form') as HTMLFormElement;

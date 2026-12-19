@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 
 from apps.core.services.request_limits.classification.scopes import classify_route
+from apps.event.models import CurrentProjectSchedule
 from apps.event.tests.admin.winners_display.cases import PREVIEW, WinnersDisplayCase, schedule_admin
 from apps.event.tests.helpers import make_member
 from apps.event.tests.helpers.schedules import GRAND_WINNERS
@@ -56,6 +57,23 @@ class WinnersDisplayPreviewTest(WinnersDisplayCase):
         )
         self.assertFalse(LogEntry.objects.exists())
         sync.assert_not_called()
+
+    @override_settings(ADMIN_REQUIRE_CONFIRMATION=True, REQUEST_RATE_LIMITS_ENABLED=False)
+    def test_turning_show_winners_on_or_off_needs_no_typed_phrase(self):
+        """Only Save asks for "show winners" / "hide winners"; the preview answers the same with or without it."""
+        for saved in (False, True):
+            with self.subTest(saved=saved):
+                CurrentProjectSchedule.objects.filter(pk=self.schedule.pk).update(show_winners=saved)
+                toggled = self.form_data(show_winners=None if saved else "on")
+
+                response = self.client.post(self.preview_url, toggled)
+                typed = self.client.post(self.preview_url, {**toggled, "reveal_confirm": "show winners"})
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIs(response.json()["payload"]["show_winners"], not saved)
+                self.assertEqual((typed.status_code, typed.json()), (200, response.json()))
+                self.assertIs(self.reload().show_winners, saved)
+                self.assertFalse(LogEntry.objects.exists())
 
     def test_the_answer_is_never_cached(self):
         response = self.client.post(self.preview_url, self.form_data())

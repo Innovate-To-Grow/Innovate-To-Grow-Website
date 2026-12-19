@@ -44,6 +44,14 @@
                     <div class="winners-display-check">{{ form.show_winners }}<label for="{{ form.show_winners.id_for_label }}">{{ form.show_winners.label }}</label></div>
                     <div data-field-errors="show_winners">{{ form.show_winners.errors }}</div>
                     <p class="winners-display-hint">{{ form.show_winners.help_text }}</p>
+                    {% if reveal_confirm %}
+                        <div class="winners-display-field winners-display-confirm" data-reveal-confirm data-saved="{{ reveal_confirm.saved|yesno:'true,false' }}"{% if not reveal_confirm.pending %} hidden{% endif %}>
+                            <p id="reveal-confirm-note">{{ reveal_confirm.note }}</p>
+                            <label for="id_reveal_confirm">Type <strong>“{{ reveal_confirm.phrase }}”</strong> to confirm:</label>
+                            <input type="text" id="id_reveal_confirm" name="reveal_confirm" autocomplete="off" spellcheck="false" aria-describedby="reveal-confirm-note"{% if reveal_confirm.refused %} aria-invalid="true"{% endif %}>
+                            <p class="winners-display-hint">Only a change of Show winners asks for this; the other settings save with one click.</p>
+                        </div>
+                    {% endif %}
                 </section>
 
                 <section class="winners-display-card" aria-labelledby="winners-heading-heading">

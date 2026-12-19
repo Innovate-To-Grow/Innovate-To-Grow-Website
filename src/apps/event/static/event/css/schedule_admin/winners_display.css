@@ -100,7 +100,7 @@
   min-width: 0;
 }
 
-.winners-display-field>label,.winners-display-styles legend {
+.winners-display-field>label,.winners-display-styles legend,#reveal-confirm-note {
   display: block;
   font-weight: 600;
   font-size: .9rem;
@@ -121,7 +121,7 @@
 }
 
 .winners-display-field input[aria-invalid=true] {
-  border-color: #b91c1c;
+  border-color: #b91c1c!important; /* over the admin theme's input border, which is !important too */
 }
 
 .winners-display-check,#id_grand_style label {
@@ -170,6 +170,11 @@
   margin: .4rem 0;
   list-style: none;
   padding: 0;
+}
+
+.winners-display-confirm {
+  border-left: 3px solid #d97706;
+  padding-left: .8rem;
 }
 
 .winners-display-notice {

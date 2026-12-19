@@ -180,8 +180,13 @@ each label comes from and why visitors would not see the section (Show winners o
 hidden). When the frontend can't be reached the page says so, and Save still works; in local development start it
 with `npm run dev`.
 
-**Save** writes only Show winners and the display settings, without the change form's type-to-confirm step, and
-a save that changes nothing writes nothing. Visitors see a saved change within about 1–6 minutes (the CDN cache).
+**Save** writes only Show winners and the display settings, and a save that changes nothing writes nothing. Only a
+Save that turns **Show winners** on or off asks for a typed confirmation, as the admin's other typed confirmations do
+while `ADMIN_REQUIRE_CONFIRMATION` is on (it is in production): as soon as the checkbox differs from the saved value, a
+box under it asks for **show winners** (turning it on) or **hide winners** (turning it off). Without the phrase the
+page comes back as submitted, says so, and saves nothing. Every other change saves in one click without the change
+form's type-to-confirm step, and the preview never asks. Visitors see a saved change within about 1–6 minutes (the
+CDN cache).
 The schedule stores only the settings that differ from the defaults; **Reset to defaults** puts the form back to
 the original look (it leaves Show winners alone) and saves nothing until Save. Opening the page needs view
 permission on the schedule; the preview and Save need change permission (the schedule admin grants both to

@@ -107,7 +107,7 @@
   line-height: 1.5;
 }
 
-.winners-display-notes li[data-level=warning] {
+.winners-display-notes li[data-level=warning],#reveal-confirm-note {
   color: #92400e;
 }
 
@@ -170,6 +170,6 @@
   color: #86efac;
 }
 
-.dark .winners-display-notes li[data-level=warning] {
+.dark .winners-display-notes li[data-level=warning],.dark #reveal-confirm-note {
   color: #fde68a;
 }

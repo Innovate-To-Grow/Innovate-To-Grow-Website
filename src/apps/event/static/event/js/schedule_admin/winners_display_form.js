@@ -1,17 +1,20 @@
 /**
  * The form side of the Winners display page (winners_display_preview.js runs the preview): comparing settings,
  * showing a 400's field errors beside the fields, keeping each award label's "where this label comes from" hint in step
- * with what is typed, Reset to defaults, the preview's notes, and the warning before leaving with unsaved changes.
+ * with what is typed, Reset to defaults, the preview's notes, the warning before leaving with unsaved changes, and the
+ * typed confirmation a Save needs only when it turns Show winners on or off.
  */
 (function () {
     "use strict";
 
     var LABEL_PREFIX = "award_label_";
+    var REVEAL_CONFIRM = "reveal_confirm"; // the typed phrase: for Save only, never a setting or a preview change
 
     /** The form as a string, to compare settings: as the page rendered it (``asRendered``) or as it is now. */
     function serialize(form, asRendered) {
         return Array.prototype.map.call(form.elements, function (field) {
-            if (!field.name || field.name === "csrfmiddlewaretoken" || field.type === "submit") return "";
+            if (!field.name || field.name === "csrfmiddlewaretoken" || field.name === REVEAL_CONFIRM) return "";
+            if (field.type === "submit") return "";
             if (field.type === "checkbox" || field.type === "radio") {
                 return (asRendered ? field.defaultChecked : field.checked) ? field.name + "=" + field.value : "";
             }
@@ -78,13 +81,40 @@
         form.querySelectorAll("input[name^=" + LABEL_PREFIX + "]").forEach(updateLabelHint);
         form.addEventListener("input", function (event) {
             var target = event.target;
-            if (!target || !target.name) return;
+            if (!target || !target.name || target.name === REVEAL_CONFIRM) return;
             if (target.name.indexOf(LABEL_PREFIX) === 0) updateLabelHint(target);
             onEdit(target.type === "text" ? typingMs : changeMs);
         });
         form.addEventListener("change", function (event) {
-            if (event.target && event.target.name) onEdit(changeMs);
+            if (event.target && event.target.name && event.target.name !== REVEAL_CONFIRM) onEdit(changeMs);
         });
+    }
+
+    /** The preview request's body: the settings as typed, without the confirmation phrase. */
+    function settingsData(form) {
+        var data = new FormData(form);
+        data.delete(REVEAL_CONFIRM);
+        return data;
+    }
+
+    /**
+     * Shows the typed confirmation (and requires it) only while Show winners differs from the saved value, which the
+     * box carries in ``data-saved``: every other Save stays one click. The server checks the phrase either way.
+     */
+    function watchReveal(form) {
+        var box = form.querySelector("[data-reveal-confirm]");
+        var checkbox = form.elements.namedItem("show_winners");
+        var input = form.elements.namedItem(REVEAL_CONFIRM);
+        if (!box || !checkbox || !input) return;
+        var saved = box.dataset.saved === "true";
+        function update() {
+            var changing = checkbox.checked !== saved;
+            box.hidden = !changing;
+            input.disabled = !changing;
+            input.required = changing;
+        }
+        checkbox.addEventListener("change", update);
+        update();
     }
 
     /** Asks before leaving while ``isUnsaved()``; submitting the form (Save) is not leaving. */
@@ -107,6 +137,11 @@
         resetToDefaults: resetToDefaults,
         showNotes: showNotes,
         watch: watch,
+        settingsData: settingsData,
         guardUnsaved: guardUnsaved,
     };
+
+    // The confirmation must work even when the preview cannot start, so it is wired here, not by the preview script.
+    var pageForm = document.getElementById("winners-display-form");
+    if (pageForm) watchReveal(pageForm);
 }());

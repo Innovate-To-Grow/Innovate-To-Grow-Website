@@ -1,6 +1,7 @@
 """A schedule's Winners display page: Show winners and how the winners section looks, beside a live preview that the
 site itself renders (FRONTEND_URL/_winners-preview) from the unsaved form. The preview endpoint only reads: it validates
-the form like Save, applies it to a copy of the schedule and answers with that copy's winners and settings."""
+the form like Save, applies it to a copy of the schedule and answers with that copy's winners and settings. A Save that
+turns Show winners on or off also needs its typed phrase (``winners_reveal``)."""
 
 import copy
 
@@ -24,6 +25,7 @@ from ...services.schedule_display import (
     winners_preview_payload,
 )
 from .winners_form import WinnersDisplayForm
+from .winners_reveal import refusal_message, reveal_confirm_context, reveal_confirmed
 
 PAGE_TEMPLATE = "admin/event/currentprojectschedule/winners_display.html"
 PAGE_URL_NAME = "admin:event_currentprojectschedule_winners_display"
@@ -77,6 +79,7 @@ class WinnersDisplayAdminMixin:
         if not self.has_view_permission(request, schedule):
             raise PermissionDenied("You do not have permission to view this schedule.")
         can_change = self.has_change_permission(request, schedule)
+        refused = False
         if request.method == "GET":
             form, status = WinnersDisplayForm(schedule=schedule), 200
         elif not can_change:
@@ -84,8 +87,12 @@ class WinnersDisplayAdminMixin:
         else:
             form, status = WinnersDisplayForm(request.POST, schedule=schedule), 400
             if request.POST.get("action") == "save" and form.is_valid():
-                return self._save_winners_display(request, schedule, form)
-        context = self._winners_display_context(request, schedule, form, can_change)
+                if reveal_confirmed(request, schedule, form):
+                    return self._save_winners_display(request, schedule, form)
+                # Turning Show winners on or off without its typed phrase: the page again, as submitted, saving nothing.
+                refused = True
+                messages.error(request, refusal_message(schedule))
+        context = self._winners_display_context(request, schedule, form, can_change, refused=refused)
         return TemplateResponse(request, PAGE_TEMPLATE, context, status=status)
 
     def winners_display_preview_view(self, request, pk):
@@ -119,7 +126,7 @@ class WinnersDisplayAdminMixin:
         messages.success(request, format_html("{}{}", SAVED_MESSAGE, link))
         return redirect(PAGE_URL_NAME, schedule.pk)
 
-    def _winners_display_context(self, request, schedule, form, can_change):
+    def _winners_display_context(self, request, schedule, form, can_change, *, refused=False):
         saved_payload = winners_preview_payload(schedule)
         return {
             **self.admin_site.each_context(request),
@@ -131,6 +138,7 @@ class WinnersDisplayAdminMixin:
             "form": form,
             "label_rows": form.label_rows(),
             "can_change": can_change,
+            "reveal_confirm": reveal_confirm_context(schedule, form, refused=refused) if can_change else None,
             "preview_url": reverse(f"{PAGE_URL_NAME}_preview", args=[schedule.pk]) if can_change else "",
             "frontend_url": _frontend_url(),
             "saved_preview": {"payload": saved_payload, "notes": preview_notes(schedule, saved_payload)},
