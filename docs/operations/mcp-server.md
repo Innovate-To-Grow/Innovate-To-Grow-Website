@@ -30,7 +30,7 @@ trailing slash.
 | `/.well-known/oauth-protected-resource/mcp` | Protected-resource metadata (RFC 9728); also at `/.well-known/oauth-protected-resource` |
 | `/.well-known/oauth-authorization-server` | Authorization-server metadata (RFC 8414) |
 | `/mcp/oauth/authorize` | Starts a grant: checks the client, then the Admin signs in and consents |
-| `/mcp/oauth/consent/<uuid>` | The consent page (access level and duration) |
+| `/mcp/oauth/consent/<uuid>` | The consent page (access level, delivery opt-in and duration) |
 | `/mcp/oauth/token` | Authorization-code (PKCE) and refresh-token grants |
 | `/mcp/oauth/revoke` | Token revocation (RFC 7009) |
 
@@ -52,6 +52,51 @@ leave any client ID / secret fields empty, sign in to I2G Admin when the browser
 Each approval creates one **connection** (Site Settings → MCP Connections). It lasts for the period chosen on the
 consent page; after that the client must sign in again.
 
+## Tool catalog
+
+The original 22 tools have three minimum access levels. Each call also checks the owner's Admin permissions.
+
+| Minimum grant | Tools |
+|---|---|
+| Read (10) | `list_models`, `describe_model`, `search_records`, `get_record`, `find_members`, `get_member`, `cms_list_pages`, `cms_get_page`, `cms_check_route`, `cms_block_types` |
+| Write (9) | `create_record`, `update_record`, `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks`, `cms_delete_block` |
+| Full (3) | `delete_record`, `cms_delete_page`, `run_admin_action` |
+
+Version 1.1 adds five tools. A full connection with delivery enabled can discover all 27.
+
+| Minimum grant | Tool | How to use it |
+|---|---|---|
+| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress. |
+| Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations and conflicts locally. |
+| Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. |
+| Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply. |
+| Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`. Only the event's configured managed table is in scope. |
+
+## Client approval and delivery
+
+Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
+to start an in-process sender. On the OAuth consent page, choose full access and enable campaign sends and
+registration sheet sync. Existing connections keep that capability off until the owner reconnects.
+
+Configure the client to ask before each outbound write (often called **Needs Approval**). The three tools set
+`readOnlyHint=false`, `destructiveHint=true`, `openWorldHint=true` and `idempotentHint=false`.
+[MCP annotations](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations) describe
+effects. The client controls the prompt. An unattended client with an opted-in grant can execute these calls.
+There is no separate reviewer, approval queue or confirmation code for these three operations.
+
+1. Identify the draft with `get_record` or the event with `search_records`. Read its status and show the target
+   and effect, including the eligible recipient count or the managed sheet destination, before requesting approval.
+2. Submit the returned arguments in one write call. The opaque revision is specific to this connection and the
+   saved state. At enqueue time the server checks the actual audience and draft, or the event, sheet settings
+   and sync generation. If these change, read status again and request fresh approval.
+3. A `queued` response means the worker has work to do. Read status again to check progress. A sync can coalesce
+   changes and uses the live registrations and configured destination when the worker runs. Keep sheet settings
+   stable until it finishes. Manage destinations, conflicts and structural sheet operations in Admin.
+
+MCP and Admin use the same application database. Queue creation and Admin history share a transaction. Successful
+outbound calls are audited as irreversible. Rolling back a database edit cannot recall messages or undo a sheet
+update. The registration sync action is excluded from `run_admin_action` so it cannot bypass the dedicated tool.
+
 ## Security model
 
 **OAuth 2.1 with PKCE, no registration.** Authorization requires PKCE `S256` (`plain` is refused) and an exact
@@ -70,6 +115,7 @@ name and redirect host. They choose:
 
 - **Access level**: *Read only*; *Read and write*; or *Read, write and destructive* (delete, bulk admin actions).
   Tools above the level are hidden from the client's tool list and refused if called anyway.
+- **Campaign sends and registration sheet sync** are optional and require full access.
 - **Duration**: 1 hour, 8 hours, 24 hours (default), 7 days or 30 days.
 
 **Tokens.** Authorization codes (60 seconds, single use), access tokens, refresh tokens and confirmation codes are
@@ -107,7 +153,7 @@ Admin, tool, arguments (secret-looking keys masked, confirmation codes left out,
 error, denied, awaiting confirmation, rate limited), a result summary or error, client name, IP and duration. Writes
 also leave the usual Django admin history (`LogEntry`) entries, as if the Admin had made them by hand.
 
-The tool and its records run in **one transaction**: a call that fails changes nothing. Each changed object gets an
+The tool and its records run in **one transaction**: a call that fails changes nothing. Each snapshotted object gets an
 **`McpChange`** row with full before/after snapshots of the object and the rows that change with it (inline children,
 cascade-deleted rows, CMS blocks). A call is marked:
 
@@ -116,7 +162,7 @@ cascade-deleted rows, CMS blocks). A call is marked:
 | No changes | A read, or nothing was written |
 | Reversible | Every change is snapshotted; *Roll back* restores it exactly |
 | Partly reversible | An admin action may have done more than the snapshots hold, or the call also had an effect outside the database |
-| Not reversible | Only effects outside the database (an email or SMS sent, a Sheet written) |
+| Not reversible | Outbound jobs and external effects such as campaign delivery and sheet writes |
 
 *Roll back* on a call restores the `before` snapshots and deletes what the call created, under the rolling-back
 Admin's own permissions. If a record changed again since the call, or removing a created record would also delete or
@@ -128,7 +174,7 @@ reversible because the registration Sheet is not re-synced by a rollback.
 ## Two-step confirmation
 
 Every tool that changes or removes data carries the MCP `destructiveHint` annotation (only the create-only tools do
-not), so clients can ask the user first. Deletes and bulk admin actions also never act on the first call. The first call returns a **preview** of what would happen
+not), so clients can ask the user first. Record deletion, CMS page deletion and bulk admin actions also require a second call. The first call returns a **preview** of what would happen
 and a one-time **confirmation code** (valid ten minutes, stored hashed, bound to the connection, the tool and a hash of
 the exact arguments). Only a second call with the same arguments plus that code runs the tool. A wrong, reused,
 expired or mismatched code (other arguments, tool or connection) is refused. The server instructions tell the AI to
@@ -164,7 +210,7 @@ because a replay of it is how reuse is detected; tokens of a revoked or expired 
 |---|---|
 | Endpoint and protocol | `views/endpoint.py`, `services/protocol/` (versions, JSON-RPC framing, dispatch, server instructions) |
 | OAuth | `views/{authorize,consent,token,metadata}.py`, `services/oauth/` (CIMD, grants, tokens, bearer check, Origin check) |
-| Tools | `services/tools/core/` (Tool, registry, runner, confirmation, results, admin request bridge), `services/tools/{admin,cms,members}/` |
+| Tools | `services/tools/core/` (Tool, registry, runner, confirmation, results, admin request bridge), `services/tools/{admin,cms,delivery,members}/` |
 | Audit and rollback | `models/audit.py`, `services/audit/`, `admin/` |
 | Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/` |
 | Cleanup | `services/maintenance/`, `management/commands/mcp_server_cleanup.py` |
