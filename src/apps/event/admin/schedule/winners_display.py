@@ -17,12 +17,14 @@ from unfold.decorators import action
 
 from ...models import CurrentProjectSchedule
 from ...services.schedule_display import (
+    CUSTOM_HTML_EXAMPLES,
     CUSTOM_HTML_MAX_BLOCKS,
     TEXT_SIZE_TARGETS,
     default_winners_display,
     describe_changes,
     display_summary,
     normalize_winners_display,
+    placeholder_catalogue,
     preview_notes,
     winners_preview_payload,
 )
@@ -108,8 +110,7 @@ class WinnersDisplayAdminMixin:
             return JsonResponse({"errors": form.field_errors()}, status=400)
         draft = copy.copy(schedule)
         form.apply(draft)
-        payload = winners_preview_payload(draft)
-        return JsonResponse({"payload": payload, "notes": preview_notes(draft, payload)})
+        return JsonResponse(_preview_answer(draft))
 
     def _save_winners_display(self, request, schedule, form):
         before_shown, before_stored = schedule.show_winners, schedule.winners_display
@@ -129,7 +130,7 @@ class WinnersDisplayAdminMixin:
         return redirect(PAGE_URL_NAME, schedule.pk)
 
     def _winners_display_context(self, request, schedule, form, can_change, *, refused=False):
-        saved_payload = winners_preview_payload(schedule)
+        saved_preview = _preview_answer(schedule)
         return {
             **self.admin_site.each_context(request),
             "opts": self.model._meta,
@@ -143,15 +144,25 @@ class WinnersDisplayAdminMixin:
             "custom_html_rows": form.custom_html_rows(),
             "custom_html_template": custom_html_template_row(),
             "custom_html_max": CUSTOM_HTML_MAX_BLOCKS,
+            "custom_html_examples": CUSTOM_HTML_EXAMPLES,
+            "placeholder_groups": saved_preview["placeholders"],
             "can_change": can_change,
             "reveal_confirm": reveal_confirm_context(schedule, form, refused=refused) if can_change else None,
             "preview_url": reverse(f"{PAGE_URL_NAME}_preview", args=[schedule.pk]) if can_change else "",
             "frontend_url": _frontend_url(),
-            "saved_preview": {"payload": saved_payload, "notes": preview_notes(schedule, saved_payload)},
+            "saved_preview": saved_preview,
             "display_defaults": default_winners_display(),
             "change_url": reverse("admin:event_currentprojectschedule_change", args=[schedule.pk]),
             "public_url": _public_schedule_url(schedule),
         }
+
+
+def _preview_answer(schedule) -> dict:
+    """What the preview shows for ``schedule`` (saved or a draft): its winners payload, the notes for the admin, and the
+    synced info its custom HTML can use (the Insert synced info buttons and the table of values)."""
+    payload = winners_preview_payload(schedule)
+    notes = preview_notes(schedule, payload)
+    return {"payload": payload, "notes": notes, "placeholders": placeholder_catalogue(payload)}
 
 
 def _frontend_url() -> str:

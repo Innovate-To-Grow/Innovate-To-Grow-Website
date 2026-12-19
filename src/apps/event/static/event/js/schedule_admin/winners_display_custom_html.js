@@ -1,8 +1,9 @@
 /**
  * The Custom HTML card of the Winners display page (_winners_custom_html.html): Add HTML block (a copy of the page's
- * <template> row, its HTML the example), Remove, Move up / Move down and Insert example. Blocks are numbered in page
- * order: every field is named custom_html-<n>-<field> from 0, the order the server stores. A change that fires no
- * "input" event of its own (adding, removing, moving) tells the preview with the form's "i2g-winners-display-edit".
+ * <template> row, its HTML the example), Remove and Move up / Move down. Blocks are numbered in page order: every field
+ * is named custom_html-<n>-<field> from 0, the order the server stores. A change that fires no "input" event of its
+ * own (adding, removing, moving) tells the preview with the form's "i2g-winners-display-edit". The example and synced
+ * info buttons above each HTML box: winners_display_placeholders.js.
  */
 (function () {
     "use strict";
@@ -56,7 +57,6 @@
             button(row, "move=up").setAttribute("aria-label", "Move block " + number + " up");
             button(row, "move=down").setAttribute("aria-label", "Move block " + number + " down");
             button(row, "remove").setAttribute("aria-label", "Remove block " + number);
-            button(row, "example").setAttribute("aria-label", "Insert the example into block " + number);
         });
         if (emptyNote) emptyNote.hidden = all.length > 0;
         if (addButton) addButton.disabled = all.length >= max;
@@ -108,20 +108,11 @@
         (same.disabled ? button(row, "move=" + (direction === "up" ? "down" : "up")) : same).focus();
     }
 
-    function insertExample(row) {
-        var field = row.querySelector("textarea");
-        if (!isStarter(field.value) && !window.confirm("Replace this block's HTML with the example?")) return;
-        field.value = example;
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-        field.focus();
-    }
-
     list.addEventListener("click", function (event) {
         var target = event.target.closest("button");
         var row = target && target.closest("[data-custom-html-row]");
         if (!row || !editable) return;
         if (target.hasAttribute("data-custom-html-remove")) remove(row);
-        else if (target.hasAttribute("data-custom-html-example")) insertExample(row);
         else if (target.dataset.customHtmlMove) move(row, target.dataset.customHtmlMove);
     });
     if (addButton) addButton.addEventListener("click", add);

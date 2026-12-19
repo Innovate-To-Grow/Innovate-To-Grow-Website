@@ -33,7 +33,7 @@ SIZE_FIELD_PREFIX = "size_"  # one drop-down per part with a text size, e.g. siz
 BLOCK_PREFIX = "custom_html"
 BLOCK_FIELDS = ("id", "position", "enabled", "html")
 _BLOCK_FIELD = re.compile(rf"{BLOCK_PREFIX}-(\d{{1,2}})-(?:{'|'.join(BLOCK_FIELDS)})")
-CODE_PLACEHOLDER = "<p>Type HTML here, or use Insert example.</p>"
+CODE_PLACEHOLDER = "<p>Type HTML here, or start from an example above.</p>"
 
 
 class HtmlSourceField(forms.CharField):

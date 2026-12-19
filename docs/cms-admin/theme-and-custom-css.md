@@ -78,6 +78,8 @@ can target it without depending on the rest of the page:
 | `.schedule-winners-custom`, `data-custom-html-position="<position>"` (`before_heading`, `after_heading`, …) | the custom HTML blocks at one position |
 | `.schedule-winners-custom-block` | one custom HTML block |
 | `.schedule-winners-custom-center` | a class a custom HTML block may use to center its text (the example does) |
+| `.schedule-winners-custom-banner` | a class for a custom HTML block: white text, centred, on a navy panel (the *Big congratulations banner* example) |
+| `.schedule-winners-custom-card`, `.schedule-winners-custom-eyebrow` | classes for a custom HTML block: a white card with a gold top rule, and a small capitalised line above a title (the *Winner spotlight card* example) |
 
 Use the settings before CSS: whether winners show, the heading, the grand-award style, the award labels, what is
 shown, the text sizes and the custom HTML blocks are set per event on its **Winners display** page, with a preview

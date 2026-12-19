@@ -140,6 +140,10 @@
             } else {
                 helpers.showErrors(form, {});
                 if (notesList) helpers.showNotes(notesList, data.notes || []);
+                // The synced info with these settings' values, for the custom HTML buttons and table.
+                if (Array.isArray(data.placeholders)) {
+                    form.dispatchEvent(new CustomEvent("i2g-winners-placeholders", { detail: data.placeholders }));
+                }
                 problem = "";
                 lastShown = shown;
                 payload = data.payload;

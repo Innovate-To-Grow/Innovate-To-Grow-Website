@@ -5,13 +5,15 @@
     {{ block.super }}
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_preview.css' %}?v=1">
-    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_custom_html.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_custom_html.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_placeholders.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_sizes.css' %}?v=1">
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/schedule_admin/winners_display_frame.js' %}?v=1" defer></script>
     <script src="{% static 'event/js/schedule_admin/winners_display_form.js' %}?v=3" defer></script>
-    <script src="{% static 'event/js/schedule_admin/winners_display_custom_html.js' %}?v=1" defer></script>
-    <script src="{% static 'event/js/schedule_admin/winners_display_preview.js' %}?v=1" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_custom_html.js' %}?v=2" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_placeholders.js' %}?v=1" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_preview.js' %}?v=2" defer></script>
 {% endblock %}
 
 {% block breadcrumbs %}
@@ -147,5 +149,6 @@
     </div>
     {{ saved_preview|json_script:"winners-display-saved" }}
     {{ display_defaults|json_script:"winners-display-defaults" }}
+    {{ custom_html_examples|json_script:"winners-custom-html-examples" }}
 </div>
 {% endblock %}

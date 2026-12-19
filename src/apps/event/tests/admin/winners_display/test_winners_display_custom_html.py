@@ -55,7 +55,7 @@ class CustomHtmlPageTest(CustomHtmlCase):
         self.assertIn(escape('<div class="itg-well schedule-winners-custom-center">'), template)
         self.assertIn(escape(CUSTOM_HTML_EXAMPLE.splitlines()[0]), template)
         self.assertIn('<option value="end_of_section" selected>', template)
-        self.assertIn('placeholder="&lt;p&gt;Type HTML here, or use Insert example.&lt;/p&gt;"', template)
+        self.assertIn('placeholder="&lt;p&gt;Type HTML here, or start from an example above.&lt;/p&gt;"', template)
         self.assertIn("data-custom-html-add", html)
         self.assertIn("No custom HTML yet.", html)
 

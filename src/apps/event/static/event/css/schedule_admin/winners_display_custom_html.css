@@ -1,5 +1,6 @@
 /* The Winners display page's Custom HTML card (_winners_custom_html.html): one bordered block per custom HTML block, its
-   position and switch, a code editor and its buttons. The page's other parts: winners_display(_preview).css. */
+   position and switch, a code editor and its buttons. The example and synced-info buttons and the table of synced info:
+   winners_display_placeholders.css. The page's other parts: winners_display(_preview).css. */
 .winners-custom-html-list {
   list-style: none;
   margin: .75rem 0 0;
@@ -28,7 +29,7 @@
   margin: 0;
 }
 
-.winners-custom-html-actions .winners-display-button,.winners-custom-html-tools .winners-display-button {
+.winners-custom-html-actions .winners-display-button,.winners-custom-html-examples .winners-display-button {
   padding: .3rem .7rem;
   font-size: .8rem;
 }
@@ -71,14 +72,6 @@
 
 .winners-custom-html-block [aria-invalid=true] {
   border-color: #b91c1c!important; /* over the admin theme's border, which is !important too */
-}
-
-.winners-custom-html-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem 1rem;
-  margin-top: .5rem;
 }
 
 .winners-custom-html-block select:focus-visible,.winners-custom-html-code:focus-visible {

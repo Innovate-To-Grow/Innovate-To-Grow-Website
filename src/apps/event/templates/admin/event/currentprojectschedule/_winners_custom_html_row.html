@@ -16,13 +16,15 @@
                                 </div>
                                 <div class="winners-display-check">{{ row.enabled }}<label for="{{ row.enabled.id_for_label }}">{{ row.enabled.label }}</label></div>
                             </div>
+                            <div class="winners-custom-html-examples" data-custom-html-examples hidden></div>
+                            <details class="winners-placeholder-insert" data-placeholder-insert open hidden>
+                                <summary>Insert synced info</summary>
+                                <p class="winners-display-hint">Click one to add it where the cursor is in the HTML box below, or at the end if you have not clicked in the box. The site shows the value, which follows the sheet after each sync.</p>
+                                <div class="winners-placeholder-chips" data-placeholder-chips></div>
+                            </details>
                             <div class="winners-display-field">
                                 <label for="{{ row.html.id_for_label }}">{{ row.html.label }}</label>
                                 {{ row.html }}
                                 <div data-field-errors="{{ row.html.html_name }}">{{ row.html.errors }}</div>
-                                <div class="winners-custom-html-tools" data-custom-html-tools hidden>
-                                    <button type="button" class="winners-display-button" data-custom-html-example>Insert example</button>
-                                    <span class="winners-display-hint">Puts the starting example back in this block.</span>
-                                </div>
                             </div>
                         </li>

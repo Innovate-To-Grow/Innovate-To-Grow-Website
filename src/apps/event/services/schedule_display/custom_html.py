@@ -8,7 +8,10 @@ around the parts that are shown. Blocks never make the section appear on their o
 The HTML is stored as the admin typed it, comments included, and sanitized on its way out: the public schedule API (only
 while visitors see the section) and the live preview send just the switched-on blocks, cleaned by the CMS's rich-text
 sanitizer (its tags and attributes: no scripts, no ``style=``, no ``on…=`` handlers, no ``javascript:`` links), and
-leave out a block that is blank once cleaned. The SPA cleans the HTML again (``SafeHtml``, DOMPurify), as for CMS HTML.
+leave out a block that is blank once cleaned. The SPA then fills in the synced info the HTML names, such as
+``{{winner 1}}`` (``winnersPlaceholders.ts``; ``placeholders.py`` lists it for the admin), as escaped text, and cleans
+the result again (``SafeHtml``, DOMPurify), as for CMS HTML. What a new block starts with, and the examples on offer,
+are in ``examples.py``.
 """
 
 from __future__ import annotations
@@ -34,19 +37,6 @@ CUSTOM_HTML_DEFAULT_POSITION = "end_of_section"
 CUSTOM_HTML_MAX_BLOCKS = 10
 CUSTOM_HTML_MAX_LENGTH = 20_000  # characters of one block's HTML
 CUSTOM_HTML_ID_MAX_LENGTH = 40
-
-# What a new block starts with on the Winners display page. Apart from its comments it passes the sanitizer unchanged
-# (a test pins that), and it uses classes, not style="…", which the sanitizer removes.
-CUSTOM_HTML_EXAMPLE = """\
-<!-- Example: a thank-you box. Change the words and the link, or replace it all. -->
-<!-- Allowed: headings, paragraphs, lists, links, images, tables and class="...". -->
-<!-- Left out on the site: scripts, style="...", on...= attributes and javascript: links. -->
-<div class="itg-well schedule-winners-custom-center">
-  <p><strong>Thank you to our sponsors and judges!</strong></p>
-  <p>Their support makes these awards possible.
-    <a href="/acknowledgement">Meet our partners and sponsors</a></p>
-</div>
-"""
 
 _BLOCK_ID = re.compile(rf"[A-Za-z0-9_-]{{1,{CUSTOM_HTML_ID_MAX_LENGTH}}}")
 

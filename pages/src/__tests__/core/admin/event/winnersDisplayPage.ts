@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// The Winners display page on its own markup, with its four scripts running: the harness of
+// The Winners display page on its own markup, with its five scripts running: the harness of
 // winners-display-*-static*.test.ts (src/apps/event/static/event/js/schedule_admin/winners_display_*.js).
 
 import {afterEach, beforeEach, vi} from 'vitest';
@@ -7,7 +7,7 @@ import {afterEach, beforeEach, vi} from 'vitest';
 import {installPollBackoff, readRepoFile, templateMarkup} from '../../adminStatic';
 
 const TEMPLATE = 'src/apps/event/templates/admin/event/currentprojectschedule/winners_display.html';
-export const SCRIPTS = ['frame', 'form', 'custom_html', 'preview'].map((part) =>
+export const SCRIPTS = ['frame', 'form', 'custom_html', 'placeholders', 'preview'].map((part) =>
   readRepoFile(`src/apps/event/static/event/js/schedule_admin/winners_display_${part}.js`),
 );
 export const PREVIEW_URL = '/admin/event/currentprojectschedule/s-1/winners-display/preview/';
@@ -60,9 +60,10 @@ const checkbox = (name: string, checked = true) =>
 const radios = ['line', 'large', 'card']
   .map((style) => `<label><input type="radio" name="grand_style" value="${style}"${style === 'line' ? ' checked' : ''}>${style}</label>`)
   .join('');
-const jsonScript = (id: string, data: unknown) => `<script id="${id}" type="application/json">${JSON.stringify(data)}</script>`;
+export const jsonScript = (id: string, data: unknown) =>
+  `<script id="${id}" type="application/json">${JSON.stringify(data)}</script>`;
 
-function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: boolean, maxBlocks: number) {
+function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: boolean, maxBlocks: number, vars: Record<string, string>) {
   return templateMarkup(TEMPLATE, 'content', {
     ...blockFields((field) => `custom_html-0-${field}`),
     custom_html_max: String(maxBlocks),
@@ -87,6 +88,7 @@ function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: b
     frontend_url: base,
     saved_preview: jsonScript('winners-display-saved', SAVED),
     display_defaults: jsonScript('winners-display-defaults', DEFAULTS),
+    ...vars,
   });
 }
 
@@ -102,6 +104,10 @@ type PageOptions = {
   /** Whether the page renders one saved custom HTML block (custom_html-0-…); by default it has none. */
   savedBlock?: boolean;
   maxBlocks?: number;
+  /** More template values, or other ones (the saved preview, the examples, the synced-info table's one row). */
+  vars?: Record<string, string>;
+  /** False: the page as an admin who may only view it sees it (its fieldset disabled). */
+  canChange?: boolean;
 };
 
 /** `shown` is the saved Show winners; `checked` its checkbox as the page renders it (a refused Save differs). */
@@ -113,15 +119,17 @@ export function start({
   checked = shown,
   savedBlock = false,
   maxBlocks = 10,
+  vars = {},
+  canChange = true,
 }: PageOptions = {}) {
   const addListener = window.addEventListener.bind(window);
   vi.spyOn(window, 'addEventListener').mockImplementation((name: string, listener, options) => {
     if (listener) windowListeners.push([name, listener]);
     addListener(name, listener, options);
   });
-  document.body.innerHTML = pageMarkup(base, previewUrl, shown, checked, maxBlocks);
+  document.body.innerHTML = pageMarkup(base, previewUrl, shown, checked, maxBlocks, vars);
   // The markup keeps both branches of each {% if %}: put it in the state an admin with change permission sees.
-  document.querySelectorAll('[disabled]').forEach((node) => node.removeAttribute('disabled'));
+  if (canChange) document.querySelectorAll('[disabled]').forEach((node) => node.removeAttribute('disabled'));
   // ... and one pass of each {% for %}: the custom HTML loop's row stays only when the test wants a saved block.
   if (!savedBlock) document.querySelector('[data-custom-html-list] [data-custom-html-row]')?.remove();
   const form = document.getElementById('winners-display-form') as HTMLFormElement;

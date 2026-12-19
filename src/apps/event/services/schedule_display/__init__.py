@@ -2,7 +2,6 @@
 
 from .custom_html import (
     CUSTOM_HTML_DEFAULT_POSITION,
-    CUSTOM_HTML_EXAMPLE,
     CUSTOM_HTML_MAX_BLOCKS,
     CUSTOM_HTML_MAX_LENGTH,
     CUSTOM_HTML_POSITION_LABELS,
@@ -20,6 +19,7 @@ from .defaults import (
     WINNERS_DISPLAY_DEFAULTS,
     neutral_award_label,
 )
+from .examples import CUSTOM_HTML_EXAMPLE, CUSTOM_HTML_EXAMPLES
 from .labels import award_label_sources, describe_label_source
 from .normalize import (
     compact_winners_display,
@@ -29,6 +29,7 @@ from .normalize import (
     public_winners_display,
     published_winners_display,
 )
+from .placeholders import placeholder_catalogue, project_name
 from .preview import class_label_codes, preview_notes, winners_preview_payload
 from .summary import describe_changes, display_summary
 
@@ -36,6 +37,7 @@ __all__ = [
     "AWARD_LABEL_MAX_LENGTH",
     "CUSTOM_HTML_DEFAULT_POSITION",
     "CUSTOM_HTML_EXAMPLE",
+    "CUSTOM_HTML_EXAMPLES",
     "CUSTOM_HTML_MAX_BLOCKS",
     "CUSTOM_HTML_MAX_LENGTH",
     "CUSTOM_HTML_POSITIONS",
@@ -58,7 +60,9 @@ __all__ = [
     "has_winners_to_show",
     "neutral_award_label",
     "normalize_winners_display",
+    "placeholder_catalogue",
     "preview_notes",
+    "project_name",
     "public_winners_display",
     "published_winners_display",
     "winners_preview_payload",

@@ -1,7 +1,7 @@
 // /schedule's winners section in each grand-award style an event can choose on its Winners display page: at 1400px
 // and 390px the awards keep their sizes and colours and WCAG AA contrast, long names wrap inside the section, the text
-// sizes scale each part on top of the style, custom HTML blocks show at their positions, and the admin's
-// /_winners-preview renders the same section, alone, from a posted message.
+// sizes scale each part on top of the style, custom HTML blocks show at their positions with their synced info filled
+// in, and the admin's /_winners-preview renders the same section, alone, from a posted message.
 import AxeBuilder from '@axe-core/playwright';
 import type {Page} from '@playwright/test';
 
@@ -17,12 +17,13 @@ const GRAND = [
   {section: 'CEE', winner: 'CEE-301: Water Watchers', award: ''},
 ];
 
-// The admin page's example as the API sends it: sanitized, its comments gone.
+// The admin page's starting example as the API sends it (sanitized, its comments gone), and its banner example.
 const EXAMPLE = `<div class="itg-well schedule-winners-custom-center">
   <p><strong>Thank you to our sponsors and judges!</strong></p>
-  <p>Their support makes these awards possible.
+  <p>Their support makes the {{event_name}} awards possible.
     <a href="/acknowledgement">Meet our partners and sponsors</a></p>
 </div>`;
+const BANNER = '<div class="schedule-winners-custom-banner"><h2>Congratulations to {{winner 1}}!</h2><p>{{award 1}}</p></div>';
 
 const DEFAULT_SIZES: WinnersTextSizes = {heading: 'default', grand_label: 'default', grand_winner: 'default', track: 'default'};
 
@@ -154,10 +155,10 @@ test('in the line style on a phone the award label and the winner each take thei
   expect(await grandAwards(page, 'line').then((awards) => awards.filter((award) => award.overflows))).toEqual([]);
 });
 
-test('custom HTML blocks show at their positions, styled by class, within the page width', async ({page}) => {
+test('custom HTML blocks show at their positions with synced info, styled by class, within the page width', async ({page}) => {
   await page.setViewportSize({width: 390, height: 900});
   await mockSchedule(page, payload('line', [
-    {id: 'top', position: 'before_heading', html: '<p>Congratulations to every team!</p>', enabled: true},
+    {id: 'top', position: 'before_heading', html: BANNER, enabled: true},
     {id: 'thanks', position: 'end_of_section', html: EXAMPLE, enabled: true},
   ]));
   await page.goto('/schedule', {waitUntil: 'networkidle'});
@@ -165,8 +166,10 @@ test('custom HTML blocks show at their positions, styled by class, within the pa
   const section = page.locator('.schedule-page-section-winners');
   await expect(section.locator(':scope > :first-child')).toHaveAttribute('data-custom-html-position', 'before_heading');
   await expect(section.locator(':scope > :last-child')).toHaveAttribute('data-custom-html-position', 'end_of_section');
+  await expect(section.locator('.schedule-winners-custom-banner h2')).toHaveText('Congratulations to CAP-202: Once Upon a Spine!');
+  await expect(section.locator('.schedule-winners-custom-banner h2')).toHaveCSS('color', 'rgb(255, 255, 255)');
   const box = section.locator('.itg-well.schedule-winners-custom-center');
-  await expect(box).toContainText('Thank you to our sponsors and judges!');
+  await expect(box).toContainText('Their support makes the E2E Showcase awards possible.');
   await expect(box).toHaveCSS('text-align', 'center');
   await expect(box.getByRole('link', {name: 'Meet our partners and sponsors'})).toHaveAttribute('href', '/acknowledgement');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

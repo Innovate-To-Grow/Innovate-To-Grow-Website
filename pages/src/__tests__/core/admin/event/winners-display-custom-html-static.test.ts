@@ -5,8 +5,8 @@ import {EXAMPLE, start, usePageHarness} from './winnersDisplayPage';
 
 /**
  * The Winners display page's Custom HTML card (winners_display_custom_html.js): Add HTML block with the example, Move
- * up / down, Remove and Insert example, the fields numbered in page order, and the preview and the unsaved-changes guard
- * following those changes (winners_display_form.js).
+ * up / down and Remove, the fields numbered in page order, and the preview and the unsaved-changes guard following those
+ * changes (winners_display_form.js). The example and synced info buttons: winners-display-placeholders-static.test.ts.
  */
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-custom-html-list] > [data-custom-html-row]')];
 const button = (scope: ParentNode, selector: string) => scope.querySelector(`[data-custom-html-${selector}]`) as HTMLButtonElement;
@@ -27,7 +27,7 @@ describe('Winners display custom HTML', () => {
 
     const [row] = rows();
     expect(addButton().hidden).toBe(false);
-    expect([...row.querySelectorAll<HTMLElement>('[data-custom-html-tools]')].map((tools) => tools.hidden)).toEqual([false, false]);
+    expect([...row.querySelectorAll<HTMLElement>('[data-custom-html-tools]')].map((tools) => tools.hidden)).toEqual([false]);
     expect(row.querySelector('[data-custom-html-number]')?.textContent).toBe('1');
     expect(button(row, 'move=up').disabled && button(row, 'move=down').disabled).toBe(true);
     expect(button(row, 'remove').getAttribute('aria-label')).toBe('Remove block 1');
@@ -97,33 +97,6 @@ describe('Winners display custom HTML', () => {
     expect(rows()).toHaveLength(0);
     expect((document.querySelector('[data-custom-html-empty]') as HTMLElement).hidden).toBe(false);
     expect(document.activeElement).toBe(addButton());
-  });
-
-  it('puts the example back after asking, and previews it once typing would have paused', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const {fromFrame, ackLatest} = start({savedBlock: true});
-    fromFrame({type: 'schedule-winners-preview-ready'});
-    ackLatest();
-    page.fetch().mockResolvedValue(jsonResponse(200, {payload: {}, notes: []}));
-    const [row] = rows();
-    code(row).value = 'Mine';
-    code(row).dispatchEvent(new Event('input', {bubbles: true}));
-    await vi.advanceTimersByTimeAsync(400);
-    await flush();
-    expect(page.fetch()).toHaveBeenCalledTimes(1);
-
-    button(row, 'example').click();
-    expect(confirm).toHaveBeenCalledWith('Replace this block\'s HTML with the example?');
-    expect(code(row).value).toBe('Mine');
-
-    confirm.mockReturnValue(true);
-    button(row, 'example').click();
-    expect(code(row).value).toBe(EXAMPLE);
-    expect(document.activeElement).toBe(code(row));
-    await vi.advanceTimersByTimeAsync(399);
-    expect(page.fetch()).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(page.fetch()).toHaveBeenCalledTimes(2);
   });
 
   it('stops adding at the most blocks a section takes', () => {
