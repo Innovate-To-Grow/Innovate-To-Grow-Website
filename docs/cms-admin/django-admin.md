@@ -225,11 +225,12 @@ winners to show), and until then the public API sends none of them, so a congrat
 of the reveal.
 
 The preview beside the form is the site's own winners section (the frontend's `/_winners-preview`, framed at
-`FRONTEND_URL`) with the unsaved settings, at desktop, tablet or phone width. Each change has the server check the
-settings as Save would and send the schedule's winners; it writes nothing. The notes under the preview say where
-each label comes from and why visitors would not see the section (Show winners off, no winners synced, everything
-hidden). When the frontend can't be reached the page says so, and Save still works; in local development start it
-with `npm run dev`.
+`FRONTEND_URL`) with the unsaved settings, at desktop, tablet or phone width. It stays in view while you scroll down
+the form, and a preview taller than the window scrolls inside its own panel; in a window 1100px wide or less it sits
+above the form and scrolls with the page. Each change has the server check the settings as Save would and send the
+schedule's winners; it writes nothing. The notes under the preview say where each label comes from and why visitors
+would not see the section (Show winners off, no winners synced, everything hidden). When the frontend can't be
+reached the page says so, and Save still works; in local development start it with `npm run dev`.
 
 **Save** writes only Show winners and the display settings, and a save that changes nothing writes nothing. Only a
 Save that turns **Show winners** on or off asks for a typed confirmation, as the admin's other typed confirmations do

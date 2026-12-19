@@ -5,7 +5,7 @@ SENSITIVE_FIELD_RE = re.compile(
     re.IGNORECASE,
 )
 # is_staff makes a member an Admin with every permission (is_superuser only mirrors it), so neither is ever read or
-# written through the assistant or the CLI: account elevation stays in the Members admin.
+# written through the assistant: account elevation stays in the Members admin.
 DENIED_FIELD_NAMES = {
     "is_staff",
     "is_superuser",
@@ -26,11 +26,6 @@ DENIED_MODEL_LABELS = {
     # Members → Import review and purged on a schedule. None of their names matches DENIED_MODEL_NAME_PARTS.
     "authn.memberimportbatch",
     "authn.memberimportrow",
-    # The i2g-admin CLI's sign-in: the token exchange issues a bearer token for whichever member an authorization
-    # code names, so a written code is a CLI session as anyone, any Admin included. The CLI denies both tables
-    # for itself as well; the access tokens also match "token" in DENIED_MODEL_NAME_PARTS.
-    "cli_admin.cliaccesstoken",
-    "cli_admin.cliauthorizationcode",
     "core.awscredentialconfig",
     # Delivery-rate policy, live pacing state and usage: changing them would let a caller raise a rate or reopen a
     # provider breaker outside Mail → Delivery Rates. None of their names matches DENIED_MODEL_NAME_PARTS.
@@ -108,10 +103,9 @@ DENIED_MODEL_NAME_PARTS = ("credential", "config", "permission", "session", "log
 # admin invitation makes its address's member an Admin (is_staff is full power), so invitations are written only in
 # the admin. The active RSA key pair decrypts every password sign-in: a written public half breaks sign-in until a new
 # key is made.
-# The CLI audit log is the trail of every CLI write. Background jobs run whatever kind and payload a row names (a
-# notification email to any address, a resent campaign or ticket), and retries go through the admin's Retry action
-# and its guards; nothing in the assistant queues a job. The admin keeps the key, the audit log and the jobs read-only
-# too. (The CLI denies all of authn.)
+# Background jobs run whatever kind and payload a row names (a notification email to any address, a resent campaign
+# or ticket), and retries go through the admin's Retry action and its guards; nothing in the assistant queues a job.
+# The admin keeps the key and the jobs read-only too.
 DENIED_WRITE_MODEL_LABELS = frozenset(
     {
         "authn.admininvitation",
@@ -120,7 +114,6 @@ DENIED_WRITE_MODEL_LABELS = frozenset(
         "authn.emailauthchallenge",
         "authn.phoneverificationchallenge",
         "authn.rsakeypair",
-        "cli_admin.cliauditlog",
         "core.backgroundjob",
     }
 )
@@ -159,5 +152,5 @@ __all__ = [
     "SENSITIVE_FIELD_RE",
 ]
 
-# Most rows any record listing (assistant tool or CLI admin API) returns in one call.
+# Most rows any record listing (an assistant tool) returns in one call.
 MAX_ROWS = 50

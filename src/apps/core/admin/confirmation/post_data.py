@@ -9,7 +9,7 @@ from django.http import QueryDict
 REDACTED = "********"
 
 # Mirrors apps.core.services.db_tools.safe_orm.constants.SENSITIVE_FIELD_RE, which is already the
-# project's policy for the CLI / AI data path. The confirmation diff is rendered to HTML *and*
+# project's policy for the AI data path. The confirmation diff is rendered to HTML *and*
 # JSON-serialized into the DB-backed session, so a raw value here is exposed twice over.
 SENSITIVE_FIELD_RE = re.compile(
     r"(password|passwd|secret|token|api_?key|private_?key|credential|salt|hash|signature)",

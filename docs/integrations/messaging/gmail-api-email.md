@@ -105,7 +105,7 @@ users the service account can impersonate". gmail.send cannot read mail ("Send e
 2. **Exactly one delegated scope.** Proven by the access check's broader-scope canary and by "View details" in the
    Admin console. The canary cannot enumerate every scope Google offers.
 3. **The key lives only in Secrets Manager**: a pinned version, a narrow task-role grant and a resource policy; it is
-   never shown, logged or cached, and its config is on the safe-ORM (CLI) denylist. The ECS task role is still a
+   never shown, logged or cached, and its config is on the safe-ORM denylist. The ECS task role is still a
    single point of compromise for domain-wide send-as.
 4. **A dedicated Google Cloud project** with few editors, a key-creation organization policy, and no
    `iam.serviceAccountTokenCreator` or `iam.serviceAccountKeyAdmin` grants.

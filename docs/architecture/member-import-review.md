@@ -44,7 +44,7 @@ keeps the parsed values, never the file. Each row stores:
 - `analysis`: the conflict's facts, the options (enabled or disabled with a reason) and the default;
 - `risky`: the R-items per member the row could update; `choice`, `ticks`, `chosen_by`, `chosen_at`; the `outcome`.
 
-Both tables are in `DENIED_MODEL_LABELS` (no AI action engine or `/admin-api/` access). `review/purge.py` enforces
+Both tables are in `DENIED_MODEL_LABELS` (no AI action engine access). `review/purge.py` enforces
 `settings.MEMBER_IMPORT` (24 h for unapplied batches; after 30 days every field that names a person is blanked:
 values, snapshots, analysis, warnings, outcome details, last error and activity details; records kept 1 year), from the
 worker's maintenance (`Member import purge`) and from each upload-page visit. The reader stops at `max_rows` member rows
