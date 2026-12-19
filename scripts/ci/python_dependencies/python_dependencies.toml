@@ -42,6 +42,9 @@ helpdesk = ["core", "authn", "event", "mail"]
 system_intelligence = ["core", "authn", "cms", "event", "projects"]
 # cli_admin is the migration-only compatibility package of the retired i2g-admin CLI: Django only.
 cli_admin = []
+# The MCP server drives every app's registered admin (its generic tools reach models through admin.site, not imports),
+# so it imports only the apps whose models and services its tools and wiring name directly.
+mcp_server = ["core", "authn", "cms", "event", "projects", "mail"]
 
 # Individually justified cross-app imports. `from` is an fnmatch pattern of the
 # importing module, `to` a module (prefix) it may import.

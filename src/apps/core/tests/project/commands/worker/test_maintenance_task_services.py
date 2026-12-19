@@ -141,6 +141,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             run_helpdesk_automation=RuntimeError("m"),
             purge_expired_helpdesk=RuntimeError("k"),
             ensure_inbox_poll_scheduled=RuntimeError("m"),
+            purge_expired_mcp_records=RuntimeError("n"),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

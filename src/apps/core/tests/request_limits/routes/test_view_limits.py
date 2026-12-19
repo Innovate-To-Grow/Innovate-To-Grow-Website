@@ -54,6 +54,8 @@ class SeedTests(TestCase):
             "view-contact-email-create": (5, 3600),
             "view-past-project-share": (10, 60),
             "view-past-project-share-update": (120, 60),
+            "view-mcp-read": (120, 60),
+            "view-mcp-write": (30, 60),
             "view-pageview-visitor": (120, 60),
             "view-pageview-legacy": (600, 60),
             "view-pageview-total": (3000, 60),

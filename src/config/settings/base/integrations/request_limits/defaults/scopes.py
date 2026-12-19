@@ -56,6 +56,15 @@ P1_SCOPES = {
         source=30,
     ),
     "staff-admin": _scope("Admin pages", "p1", "session", 600, global_cap=6_000, source=600),
+    "mcp": _scope(
+        "MCP connector",
+        "p1",
+        "destination",
+        300,
+        global_cap=3_000,
+        description="MCP and OAuth discovery, grants and calls. Count by bearer token or signed-in user, with "
+        "an aggregate cap for all requests. Tool calls also count per connection.",
+    ),
     "tokenized-link": _scope("Links with a token", "p1", "ip", 60, global_cap=600),
     "legacy-proxy": _scope("Legacy site viewer", "p1", "ip", 1_200, global_cap=6_000),
 }
