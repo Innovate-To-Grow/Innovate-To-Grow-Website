@@ -36,6 +36,15 @@ def is_exposed(model, *, write: bool = False) -> bool:
     return not (write and is_model_denied(model, write=True))
 
 
+def exposed_actions(model_admin, request):
+    """Keep synchronous registration exports out of the generic action path, including older grants."""
+    return {
+        name: action
+        for name, action in model_admin.get_actions(request).items()
+        if name != "sync_registrations_to_sheet"
+    }
+
+
 def exposed_admins():
     """``(model, model_admin)`` for every readable registered model, ordered by label."""
     pairs = [(model, model_admin) for model, model_admin in admin.site._registry.items() if is_exposed(model)]
