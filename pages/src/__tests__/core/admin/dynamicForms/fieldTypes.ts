@@ -67,7 +67,7 @@ export const FIELD_TYPES = [
     ],
   }),
   question('consent', 'Consent / agreement', 'other', {
-    export_group: 'bool', config: [cfg('statement', 'Statement', 'textarea', {required: true, max_length: 2000}),
+    export_group: 'consent', config: [cfg('statement', 'Statement', 'textarea', {required: true, max_length: 2000}),
       cfg('link_url', 'Link URL', 'text', {default: '', max_length: 500, format: 'link'}),
       cfg('link_label', 'Link text', 'text', {default: '', max_length: 100})],
   }),
