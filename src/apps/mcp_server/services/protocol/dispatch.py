@@ -54,7 +54,7 @@ def _ping(request, connection, user, params):
 
 
 def _tools_list(request, connection, user, params):
-    tools = [tool.describe() for tool in all_tools() if connection.allows(tool.access)]
+    tools = [tool.describe() for tool in all_tools() if tool.available_to(connection)]
     payload = {"tools": tools}
     if is_modern(request, params):
         payload.update(ttlMs=LIST_TTL_MS, cacheScope="private")

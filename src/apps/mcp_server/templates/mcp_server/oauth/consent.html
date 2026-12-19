@@ -12,6 +12,7 @@
         dd { margin-left: 0; }
         label { display: block; font-weight: 600; margin-top: 1rem; }
         input, select { width: 100%; padding: .4rem; margin-top: .25rem; box-sizing: border-box; }
+        input[type="checkbox"] { width: auto; margin-right: .5rem; }
         .note { background: #fef3c7; padding: .75rem; border-radius: .375rem; }
         .errors { color: #b91c1c; }
         .actions { display: flex; gap: .75rem; margin-top: 1.5rem; }
@@ -39,8 +40,12 @@
             {% csrf_token %}
             {% if form.non_field_errors %}<div class="errors">{{ form.non_field_errors }}</div>{% endif %}
             {% for field in form %}
-                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
+                {% if field.field.widget.input_type == "checkbox" %}
+                    <label>{{ field }}{{ field.label }}</label>
+                {% else %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                {% endif %}
                 {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
             {% endfor %}
             <div class="actions">
