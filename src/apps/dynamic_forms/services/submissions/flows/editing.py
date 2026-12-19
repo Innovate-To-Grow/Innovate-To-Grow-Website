@@ -73,19 +73,17 @@ def encoded_answers(response, member) -> dict:
     answers = {}
     for entry in document_entries(response.answers):
         value = entry.get("value")
-        if value is None:
-            continue
-        if entry.get("source") != "member_profile":
-            answers[entry["id"]] = value
-        elif entry.get("type") in ("email", "phone"):
-            contact_id = _account_contact_id(member, entry)
-            if contact_id is not None:
+        if entry.get("source") == "member_profile" and entry.get("type") in ("email", "phone"):
+            contact_id = _account_contact_id(member, entry) if value is not None else None
+            if value is None or contact_id is not None:
                 answers[entry["id"]] = {"contact_id": contact_id}
+        elif entry.get("source") != "member_profile" and value is not None:
+            answers[entry["id"]] = value
     return answers
 
 
 def own_response_body(request, slug, response_id) -> dict:
-    """``{"id", "number", "answers", "files", "version", "editable_until", "can_edit"}`` (``version`` = the
+    """``{"id", "number", "answers", "verified_fields", "files", "version", "editable_until", "can_edit"}`` (``version`` = the
     response's). ``files`` maps each answered file question to its current files' ``upload_id``, ``name``, ``size``
     and ``content_type`` (from the snapshot), so the editor can show real file names."""
     form = find_form(slug)
@@ -95,6 +93,11 @@ def own_response_body(request, slug, response_id) -> dict:
         "id": str(response.pk),
         "number": response.number,
         "answers": encoded_answers(response, request.user),
+        "verified_fields": [
+            entry["id"]
+            for entry in document_entries(response.answers)
+            if entry.get("source") == "user_input" and entry.get("verified") is True
+        ],
         "files": snapshot_files(response.answers),
         "version": version_ref(response.version),
         "editable_until": iso(response.edit_until),

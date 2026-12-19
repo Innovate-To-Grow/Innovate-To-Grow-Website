@@ -10,7 +10,7 @@ the member's account and never starts jobs or external syncs.
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.dynamic_forms.constants import ResponseStatus
@@ -69,7 +69,11 @@ def check_limit(form, key, principal, *, exclude=None) -> None:
 
     if key is None:
         return
-    existing = DynamicFormResponse.objects.filter(form=form, status=ResponseStatus.SUBMITTED, limit_key=key)
+    match = Q(limit_key=key)
+    if key.startswith("member:") and principal.member is not None:
+        # A submission made before one_per_account was enabled has no member limit key.
+        match |= Q(member=principal.member)
+    existing = DynamicFormResponse.objects.filter(match, form=form, status=ResponseStatus.SUBMITTED)
     if exclude is not None:
         existing = existing.exclude(pk=exclude.pk)
     found = existing.first()

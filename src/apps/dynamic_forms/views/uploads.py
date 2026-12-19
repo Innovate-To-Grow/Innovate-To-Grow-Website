@@ -7,10 +7,28 @@ from rest_framework.response import Response
 
 from apps.authn.security import SoftJWTAuthentication
 from apps.dynamic_forms.serializers import UploadSerializer
+from apps.dynamic_forms.services.submissions.common.gate import find_form, require_access, require_open
+from apps.dynamic_forms.services.submissions.common.principal import principal_for_request
 from apps.dynamic_forms.services.uploads import create_upload, delete_upload
 from apps.dynamic_forms.services.uploads.intake.limits import check_request_size
 
 from .base import FormApiView, validated
+
+
+class FormSessionView(FormApiView):
+    """Establish the guest cookie before parallel uploads or verification requests bind to it."""
+
+    rate_limit_scope = "public-write"
+    authentication_classes = [SoftJWTAuthentication]
+    permission_classes = [AllowAny]
+
+    def post(self, request, slug):
+        form = find_form(slug)
+        require_open(form)
+        # Resolve a stale cookie before deriving a principal from the session key.
+        request.session.keys()
+        require_access(form, principal_for_request(request))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class FormUploadsView(FormApiView):
