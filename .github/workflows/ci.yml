@@ -354,7 +354,7 @@ jobs:
         # to src/apps/* and scripts/ci/coverage/backend_coverage_floors.json. cli_admin is the
         # migration-only compatibility package left behind by the retired i2g-admin CLI; its job
         # tests the retirement migration. The safe_orm 100% gate runs on the core entry.
-        app: [authn, core, system_intelligence, cms, event, projects, mail, helpdesk, cli_admin]
+        app: [authn, core, system_intelligence, cms, event, projects, mail, helpdesk, dynamic_forms, cli_admin]
     services:
       postgres:
         image: postgres:16

@@ -14,7 +14,10 @@ DENIED_FIELD_NAMES = {
     "permissions",
     "bypass_password",
 }
-DENIED_READ_APP_LABELS = {"admin", "contenttypes", "sessions"}
+# Dynamic forms as a whole: respondents' answers and files, private exports, per-form access grants and their audit
+# trail. They are reachable only through CMS → Dynamic Forms, which checks each form's grants (apps/dynamic_forms/
+# access.py); the app label also covers every model the app adds later and Django's tables for them.
+DENIED_READ_APP_LABELS = {"admin", "contenttypes", "sessions", "dynamic_forms"}
 DENIED_WRITE_APP_LABELS = DENIED_READ_APP_LABELS | {"auth"}
 DENIED_MODEL_LABELS = {
     "auth.group",
