@@ -8,9 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.cms.admin.cms.page_admin.editor import build_editor_context, save_blocks_from_json
 from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage
-from apps.event.tests.helpers import make_admin
-from apps.system_intelligence.models import ChatConversation, SystemIntelligenceActionRequest
-from apps.system_intelligence.services import actions
+from apps.core.services.db_tools.safe_orm import assign_model_fields, get_object, validate_write_payload
 
 
 class _Messages:
@@ -34,7 +32,6 @@ def _make_page(slug, bodies):
 class WidgetRefWriteTests(TestCase):
     def setUp(self):
         cache.clear()
-        self.actor = make_admin(email="widget-refs@example.com")
         self.page = _make_page("partners", ["A", "B", "C"])
         self.widget = CMSEmbedWidget(widget_type="blocks", page=self.page, slug="sponsors", block_sort_orders=[0])
         self.widget.full_clean()
@@ -45,15 +42,11 @@ class WidgetRefWriteTests(TestCase):
         return [block["data"]["body_html"] for block in APIClient().get("/cms/embed/sponsors/").data["blocks"]]
 
     def _record_update(self, changes):
-        """A database write of only these fields: the assistant proposes it and an Admin approves it."""
-        conversation = ChatConversation.objects.create(created_by=self.actor)
-        context = actions.set_action_context(str(conversation.pk), str(self.actor.pk))
-        try:
-            actions.propose_db_update("cms", "CMSEmbedWidget", str(self.widget.pk), changes)
-        finally:
-            actions.reset_action_context(context)
-        proposal = SystemIntelligenceActionRequest.objects.get(conversation=conversation)
-        actions.approve_action_request(proposal.pk, self.actor)
+        """A database write of only these fields, through the shared safe-ORM record write."""
+        widget = get_object(CMSEmbedWidget, str(self.widget.pk), for_update=True)
+        assign_model_fields(widget, validate_write_payload(CMSEmbedWidget, changes))
+        widget.full_clean()
+        widget.save()
 
     def _editor_save(self, blocks):
         messages = _Messages()
