@@ -3,7 +3,7 @@
 
 {% block extrahead %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=5">
     <script src="{% static 'event/js/event_admin/registration_sheet_sync.js' %}" defer></script>
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/event_admin/registration_sheet_sync_preview.js' %}" defer></script>
@@ -25,18 +25,18 @@
 
 {% block content %}
 <div class="sheet-sync-page">
-    <header class="sheet-sync-heading">
+    <div class="sheet-sync-heading">{# not <header>: the admin theme styles every header as its top bar #}
         <div>
             <p class="sheet-sync-eyebrow">{{ event.name }}</p>
             <h1>Registration sheet sync</h1>
             <p>Keep registration data up to date while preserving your worksheet layout, formulas, and other content.</p>
         </div>
         <nav class="sheet-sync-links" aria-label="Event tools">
-            <a href="{{ change_url }}">Back to event</a>
-            <a href="{{ registrations_url }}">Registrations</a>
-            <a href="{{ sync_log_url }}">Sync history</a>
+            <a class="sheet-sync-button" href="{{ change_url }}">Back to event</a>
+            <a class="sheet-sync-button" href="{{ registrations_url }}">Registrations</a>
+            <a class="sheet-sync-button" href="{{ sync_log_url }}">Sync history</a>
         </nav>
-    </header>
+    </div>
 
     {% if sync_error %}<div class="sheet-sync-notice sheet-sync-notice--error" role="alert">{{ sync_error }}</div>{% endif %}
     {% if form.errors %}<div class="sheet-sync-notice sheet-sync-notice--error" role="alert">Review the highlighted settings below. Nothing was saved or synced.{{ form.non_field_errors }}</div>{% endif %}
