@@ -1,7 +1,7 @@
 """Who a request counts against: members verified offline from their JWT (never from unverified claims), the admin
-session user, the CLI token, the client IP, and app-registered destinations."""
+session user, the client IP, and app-registered destinations."""
 
-import hashlib
+import dataclasses
 from datetime import timedelta
 
 import jwt
@@ -52,7 +52,7 @@ class IdentityTests(TestCase):
             with self.subTest(name):
                 found = identity.resolve(self.factory.get("/news/", **_bearer(token)))
                 self.assertIsNone(found.member)
-                self.assertIsNone(found.cli)
+                self.assertIsNone(found.person)
 
     def test_a_token_without_the_member_claim_is_nobody(self):
         token = AccessToken.for_user(self.member)
@@ -63,7 +63,7 @@ class IdentityTests(TestCase):
         for header in ("Bearer", "Basic abc", "Bearer a b", "Token abc"):
             with self.subTest(header=header):
                 found = identity.resolve(self.factory.get("/", HTTP_AUTHORIZATION=header))
-                self.assertEqual((found.member, found.cli), (None, None))
+                self.assertEqual((found.member, found.person), (None, None))
 
     def test_the_session_user_counts_only_with_a_session_cookie(self):
         request = self.factory.get("/admin/")
@@ -81,10 +81,14 @@ class IdentityTests(TestCase):
         bare.COOKIES[settings.SESSION_COOKIE_NAME] = "session"
         self.assertIsNone(identity.resolve(bare).user)
 
-    def test_a_cli_token_counts_by_its_hash_only_under_the_cli_prefix(self):
-        found = identity.resolve(self.factory.get("/admin-api/whoami/", **_bearer("cli-token")))
-        self.assertEqual(found.cli, hashlib.sha256(b"cli-token").hexdigest())
-        self.assertIsNone(identity.resolve(self.factory.get("/news/", **_bearer("cli-token"))).cli)
+    def test_an_unverifiable_bearer_never_buys_an_identity_on_any_path(self):
+        # The retired /admin-api/ prefix is no longer special: a non-JWT bearer there is just an anonymous source.
+        for path in ("/admin-api/whoami/", "/news/"):
+            with self.subTest(path=path):
+                found = identity.resolve(self.factory.get(path, REMOTE_ADDR="10.0.0.9", **_bearer("opaque-token")))
+                self.assertEqual(found, identity.Identity(ip="10.0.0.9"))
+                self.assertEqual(found.source, "ip:10.0.0.9")
+        self.assertNotIn("cli", {field.name for field in dataclasses.fields(identity.Identity)})
 
     @override_settings(NUM_PROXIES=1)
     def test_the_client_ip_honours_the_trusted_proxies(self):
@@ -102,25 +106,24 @@ class KeyTests(TestCase):
     def test_keys_per_kind(self):
         member = identity.Identity(member="m", ip="1.1.1.1")
         staff = identity.Identity(user="s", ip="1.1.1.1")
-        cli = identity.Identity(cli="h", ip="1.1.1.1")
         anonymous = identity.Identity(ip="1.1.1.1")
         nobody = identity.Identity()
         table = {
-            "member": ("u:m", "u:s", None, None, None),
-            "session": (None, "u:s", None, None, None),
-            "cli": ("u:m", "u:s", "c:h", None, None),
-            # An unverified CLI token never buys its own bucket outside the cli scope.
-            "ip": ("u:m", "u:s", "ip:1.1.1.1", "ip:1.1.1.1", None),
-            "destination": ("u:m", "u:s", None, None, None),
-            "global": (None, None, None, None, None),
+            "member": ("u:m", "u:s", None, None),
+            "session": (None, "u:s", None, None),
+            "ip": ("u:m", "u:s", "ip:1.1.1.1", None),
+            "destination": ("u:m", "u:s", None, None),
+            "global": (None, None, None, None),
+            # The retired "cli" kind (and any unknown kind) keys nothing: only the aggregate cap would apply.
+            "cli": (None, None, None, None),
         }
         for kind, expected in table.items():
             with self.subTest(kind=kind):
-                self.assertEqual(tuple(who.key(kind) for who in (member, staff, cli, anonymous, nobody)), expected)
+                self.assertEqual(tuple(who.key(kind) for who in (member, staff, anonymous, nobody)), expected)
         self.assertEqual(anonymous.key("destination", "abc"), "d:abc")
         self.assertEqual(
-            tuple(who.source for who in (member, staff, cli, anonymous, nobody)),
-            (None, None, "ip:1.1.1.1", "ip:1.1.1.1", None),
+            tuple(who.source for who in (member, staff, anonymous, nobody)),
+            (None, None, "ip:1.1.1.1", None),
         )
 
     def test_the_source_key_is_left_out_when_it_is_the_bucket_key(self):

@@ -52,8 +52,6 @@ P1_VIEW_SCOPES = {
         HOUR,
         "New. Per member: resending a ticket email (each builds the barcode and calendar file and sends a mail).",
     ),
-    "view-cli-read": _view("CLI reads, per member", "p1", "cli", 120, MINUTE, "Per staff member (cli_read)."),
-    "view-cli-write": _view("CLI writes, per member", "p1", "cli", 60, MINUTE, "Per staff member (cli_write)."),
 }
 
 P2_VIEW_SCOPES = {
