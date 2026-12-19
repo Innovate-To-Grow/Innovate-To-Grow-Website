@@ -78,13 +78,15 @@ def resolve_placement(form, source):
     if kind == SourceKind.STANDALONE:
         if not form.allow_standalone_page:
             return None
+        version = form.published_version
+        title = version.schema.get("title") if version is not None else None
         return Placement(
             kind=SourceKind.STANDALONE.value,
             page=None,
             block_id=None,
             sort_order=None,
             route=f"/forms/{form.slug}",
-            title=form.title,
+            title=title if isinstance(title, str) else form.title,
         )
     if kind == SourceKind.PAGE:
         return _page_placement(form, source)
