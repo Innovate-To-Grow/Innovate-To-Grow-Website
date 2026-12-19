@@ -13,7 +13,7 @@ from apps.system_intelligence.services.public_assistant.chat import estimates, i
 def _config(**overrides):
     defaults = {
         "name": "Test",
-        "public_assistant_model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+        "model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
         "public_assistant_max_response_tokens": 1024,
         "public_assistant_temperature": 0.3,
     }
@@ -40,7 +40,7 @@ class InvokeTests(TestCase):
     def test_no_model_raises(self):
         with self.assertRaises(BedrockError):
             invoke.answer_public_question(
-                config=_config(public_assistant_model_id="", default_model_id=""),
+                config=_config(model_id=""),
                 message="hi",
                 history=[],
                 context="",

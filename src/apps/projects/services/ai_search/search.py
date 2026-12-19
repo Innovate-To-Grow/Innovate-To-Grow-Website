@@ -7,7 +7,7 @@ from apps.projects.services.ai_search.candidates import SCOPE_PAST, find_ai_sear
 from apps.projects.services.ai_search.prompt import _SYSTEM_TEXT, _build_prompt, _parse_ids
 from apps.system_intelligence.models import SystemIntelligenceConfig
 from apps.system_intelligence.services.agents import run_tool_free_agent
-from apps.system_intelligence.services.agents.providers import PUBLIC_ROLE, resolve_route
+from apps.system_intelligence.services.agents.providers import resolve_route
 from apps.system_intelligence.services.bedrock import BedrockError
 from apps.system_intelligence.services.public_assistant import estimate_prompt_input_tokens
 
@@ -94,10 +94,10 @@ def run_past_project_ai_search(
     if prepared is None:
         return {"project_ids": [], "usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}}
 
-    route = resolve_route(config, PUBLIC_ROLE)
+    route = resolve_route(config)
     normalized_model_id = route.model_id
     if not normalized_model_id:
-        raise BedrockError("No valid public assistant model is configured.")
+        raise BedrockError("No valid AI model is configured.")
 
     limit = prepared.limit
     system_text = prepared.system_text

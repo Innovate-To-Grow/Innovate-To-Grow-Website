@@ -41,6 +41,10 @@ class BuildTrackRowsTest(TestCase):
 
 
 class BuildGrandWinnersTest(TestCase):
+    @staticmethod
+    def _award_row(**cells):
+        return {"Track": "Award:", "Room": "", "Class": "CAP", "Topic": "", "Winner": "CAP-202: Spine", **cells}
+
     def test_collects_award_rows(self):
         records = [
             {"Track": "Award:", "Class": "CAP", "Winner": "Team Alpha"},
@@ -48,7 +52,32 @@ class BuildGrandWinnersTest(TestCase):
             {"Track": "1", "Class": "CAP", "Winner": "ignored"},  # not award -> skipped
         ]
         winners = build_grand_winners(records)
-        self.assertEqual(winners, [{"section": "CAP", "winner": "Team Alpha"}])
+        self.assertEqual(winners, [{"section": "CAP", "winner": "Team Alpha", "award": ""}])
+
+    def test_award_name_comes_from_topic(self):
+        # The live sheets put the name in Room and Topic; Topic wins.
+        row = self._award_row(Room="Room copy", Topic="TriCal Engineering Award")
+        self.assertEqual(
+            build_grand_winners([row]),
+            [{"section": "CAP", "winner": "CAP-202: Spine", "award": "TriCal Engineering Award"}],
+        )
+
+    def test_award_name_falls_back_to_room_when_topic_is_blank(self):
+        row = self._award_row(Room="Lakireddy Software Award", Class="CSE")
+        self.assertEqual(build_grand_winners([row])[0]["award"], "Lakireddy Software Award")
+
+    def test_award_name_is_blank_when_topic_and_room_are_blank(self):
+        self.assertEqual(build_grand_winners([self._award_row()])[0]["award"], "")
+
+    def test_an_award_column_beats_topic_and_room(self):
+        row = self._award_row(Award="TriCal Award", Topic="Topic copy", Room="Room copy")
+        self.assertEqual(build_grand_winners([row])[0]["award"], "TriCal Award")
+        blank_award = self._award_row(**{"Award Name": "", "Topic": "From Topic"})
+        self.assertEqual(build_grand_winners([blank_award])[0]["award"], "From Topic")
+
+    def test_award_name_whitespace_is_collapsed(self):
+        row = self._award_row(Topic="  TriCal  Software\tAward ")
+        self.assertEqual(build_grand_winners([row])[0]["award"], "TriCal Software Award")
 
 
 class BuildSlotRowsTest(TestCase):

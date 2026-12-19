@@ -108,8 +108,7 @@ go-live.
 
 Known gaps that remain (not fixed by this change): a campaign the web process is already sending keeps its
 provider when the provider is switched ([Emergency revocation](#emergency-revocation)); the inbox cache keys
-do not include the mailbox; the site does not log which admin opened which message; the AI scam review's
-request carries the admin assistant's tool definitions; a bounce never suppresses an address by itself: staff
+do not include the mailbox; the site does not log which admin opened which message; a bounce never suppresses an address by itself: staff
 suppress it on [Bounced addresses](email-monitoring.md#bounced-addresses), and only campaigns skip it.
 
 ## Prerequisites
@@ -805,10 +804,8 @@ that mailbox." It does not stop Graph sending: the Sender Mailbox's own mail kee
   Amazon Bedrock. It uses the model of the active AI settings (`SystemIntelligenceConfig`) and the region
   and IAM key of `AWSCredentialConfig`. The site keeps no copy of the request; whether Bedrock
   model-invocation logging is on is an AWS account setting this repository does not manage. The review runs
-  whenever AWS and the AI settings are configured; there is no separate switch. The request also carries the
-  admin assistant's query-tool definitions: the prompt tells the model not to call them, but if it does, the
-  site runs those read-only database queries and returns the results to Bedrock (a behaviour of the shared
-  Bedrock client that predates Graph; see [Open items](#open-items-before-go-live)).
+  whenever AWS and the AI settings are configured; there is no separate switch. The request is a tool-free
+  agent call: it carries no tool definitions and the model cannot query the database.
 - **No AI review of Sent mail.** Sent mail, by folder or by sender as above, keeps the rule score only and is
   never sent to Bedrock: the site wrote it, and it can hold live codes (a password-reset code scores in the
   medium band because of the word "password").

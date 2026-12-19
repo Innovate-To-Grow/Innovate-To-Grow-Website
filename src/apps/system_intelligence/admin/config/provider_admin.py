@@ -25,7 +25,7 @@ class LLMProviderConfigAdmin(ProviderKeyActionsMixin, BaseModelAdmin):
             },
         ),
         (_("Custom endpoint"), {"fields": ("api_format", "base_url")}),
-        (_("Limits"), {"fields": ("request_timeout_seconds", "context_window_tokens")}),
+        (_("Limits"), {"fields": ("request_timeout_seconds",)}),
         (_("API key"), {"fields": ("key_display", "key_installed_at")}),
         (_("Info"), {"fields": ("id", "created_at", "updated_at")}),
     )

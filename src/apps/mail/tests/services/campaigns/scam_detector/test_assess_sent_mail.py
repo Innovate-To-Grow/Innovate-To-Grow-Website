@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
 
@@ -40,7 +40,7 @@ class AssessSentMailTests(TestCase):
         self.assert_rule_result_without_ai(reset, folder="SENT")
 
     def test_inbox_mail_in_the_medium_band_still_gets_the_ai_opinion(self):
-        payload = {"text": '{"verdict": "scam", "confidence": 0.9, "risk_score": 90, "reasons": ["spoofed"]}'}
+        payload = MagicMock(text='{"verdict": "scam", "confidence": 0.9, "risk_score": 90, "reasons": ["spoofed"]}')
         with patch(_LLM_PATH, return_value=payload) as invoke:
             result = assess_email(_medium_msg(from_own_mailbox=False), folder="INBOX")
 

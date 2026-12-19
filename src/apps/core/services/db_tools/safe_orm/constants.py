@@ -87,13 +87,7 @@ DENIED_MODEL_LABELS = {
     "mail.smsoptout",
     "mail.smsoptoutsyncstate",
     "mail.ticketsms",
-    "system_intelligence.chatconversation",
-    "system_intelligence.chatmessage",
-    "system_intelligence.systemintelligenceactionrequest",
     "system_intelligence.systemintelligenceconfig",
-    # An admin's export belongs to them, like their conversations: its download authorizes on ``created_by``, so a
-    # written owner hands one admin's file to another. The export tools create these rows themselves.
-    "system_intelligence.systemintelligenceexport",
     "cms.cmsblock",
     "cms.cmspage",
 }

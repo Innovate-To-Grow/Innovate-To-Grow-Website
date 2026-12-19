@@ -12,7 +12,7 @@ from apps.authn.models import (
     PhoneVerificationChallenge,
     RSAKeypair,
 )
-from apps.core.models import BackgroundJob
+from apps.core.models import AWSCredentialConfig, BackgroundJob, EmailServiceConfig
 from apps.core.services.db_tools.safe_orm import (
     DENIED_MODEL_LABELS,
     DENIED_WRITE_MODEL_LABELS,
@@ -30,10 +30,9 @@ from apps.core.tests.services.platform.orm.test_safe_orm import Member
 from apps.event.tests.helpers import make_admin, make_member
 from apps.mail.models import EmailCampaign
 from apps.projects.models import Semester
-from apps.system_intelligence.models import SystemIntelligenceExport
 
-# Every model the shared denylist refused, read and write, when the CLI admin API was retired (its own sign-in tables
-# went with it). Removing a label from DENIED_MODEL_LABELS must be a deliberate change to this list as well.
+# Every model the shared denylist refused, read and write, when the CLI admin API and the admin chat were retired
+# (their own tables went with them). Removing a label from DENIED_MODEL_LABELS must be a deliberate change to this list as well.
 PINNED_DENIED_MODEL_LABELS = """
 auth.group auth.permission authn.memberimportbatch authn.memberimportrow cms.cmsblock cms.cmspage
 core.awscredentialconfig core.deliveryratelimit core.deliveryratepolicy core.deliveryratestate
@@ -47,9 +46,7 @@ helpdesk.intakestate helpdesk.responsetemplate helpdesk.slatarget helpdesk.ticke
 helpdesk.ticketcategory helpdesk.ticketevent helpdesk.ticketmessage mail.bounceaggregationstate
 mail.bouncedaddress mail.bouncedaddressaction mail.bouncedaddresscampaign mail.inboxaccountstate
 mail.smslinkrevocation mail.smsoptout mail.smsoptoutsyncstate mail.ticketsms
-system_intelligence.chatconversation system_intelligence.chatmessage
-system_intelligence.systemintelligenceactionrequest system_intelligence.systemintelligenceconfig
-system_intelligence.systemintelligenceexport
+system_intelligence.systemintelligenceconfig
 """.split()
 
 
@@ -84,7 +81,7 @@ class WriteDenylistTests(TestCase):
         PhoneVerificationChallenge,
         RSAKeypair,
     )
-    FULLY_DENIED = (SystemIntelligenceExport,)
+    FULLY_DENIED = (AWSCredentialConfig, EmailServiceConfig)
 
     def test_each_model_is_listed_by_its_label(self):
         self.assertEqual(DENIED_WRITE_MODEL_LABELS, {model._meta.label_lower for model in self.WRITE_DENIED})

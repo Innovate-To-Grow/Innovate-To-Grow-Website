@@ -1,24 +1,23 @@
-"""Which provider and model one System Intelligence role calls, and whether it can be called right now.
+"""Which provider and model System Intelligence calls, and whether it can be called right now.
 
-A role is ``default`` (admin assistant, context summaries, scam review) or ``public`` (public chat, past-project AI
-search). ``provider is None`` means Amazon Bedrock through the active AWS Credential Config.
+Every feature (public chat, past-project AI search, inbox scam review) uses the one provider and model of the active
+``SystemIntelligenceConfig``. ``provider is None`` means Amazon Bedrock through the active AWS Credential Config.
 """
 
 from dataclasses import dataclass
 from typing import Any
 
-from apps.system_intelligence.models.config_agent import DEFAULT_ROLE, PUBLIC_ROLE
 from apps.system_intelligence.services.bedrock.models.catalog import normalize_bedrock_model_id
 
 from ..invocation.errors import SystemIntelligenceAgentError
 
 BEDROCK_LABEL = "Amazon Bedrock"
-NO_MODEL = "No AI model is configured. Select a default model first."
+NO_MODEL = "No AI model is configured. Select one in System Intelligence → Assistant Settings first."
 NO_AWS = "AWS credentials are not configured. Add an active AWS Credential Config first."
 DISABLED = 'The AI provider "{name}" is disabled.'
 NO_KEY = 'The AI provider "{name}" has no API key installed.'
 
-__all__ = ["DEFAULT_ROLE", "PUBLIC_ROLE", "ModelRoute", "ProviderConfigurationError", "resolve_route", "route_problem"]
+__all__ = ["ModelRoute", "ProviderConfigurationError", "resolve_route", "route_problem"]
 
 
 class ProviderConfigurationError(SystemIntelligenceAgentError):
@@ -51,8 +50,8 @@ class ModelRoute:
         return self.model_id if self.provider is None else f"provider:{self.provider.pk}:{self.model_id}"
 
 
-def resolve_route(config, role: str = DEFAULT_ROLE) -> ModelRoute:
-    provider, model_id = config.route_for(role)
+def resolve_route(config) -> ModelRoute:
+    provider, model_id = config.route_for()
     if provider is None:
         return ModelRoute(None, normalize_bedrock_model_id(model_id))
     return ModelRoute(provider, (model_id or "").strip())

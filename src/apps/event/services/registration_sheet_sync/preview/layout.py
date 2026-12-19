@@ -129,8 +129,10 @@ def _added_after_gaps(cells, first):
     return runs
 
 
-def _messages(cells, first, column_count, managed):
+def _messages(cells, first, column_count, managed, placed):
     warning, note = _start_message(cells, first) if first else ("", "")
+    if warning and placed:  # Staff chose every new column (the table editor), so the start is where they put it.
+        warning, note = "", f"The table starts at {cells[first]['letter']}, where it was placed."
     warnings, notes = [warning] if warning else [], [note] if note else []
     split = []
     for letter, added, blank in _added_after_gaps(cells, first):
@@ -171,11 +173,13 @@ def _summary(title, cells, rows):
     return f"New registrations will be written to “{title}” from row {rows['next']}, columns {where}."
 
 
-def sheet_layout(snapshot, plan, header_row, field_labels):
-    """The map of the selected tab that the preview draws; ``field_labels`` names each field key."""
+def sheet_layout(snapshot, plan, header_row, field_labels, mappings=None):
+    """The map of the selected tab that the preview draws; ``field_labels`` names each field key and ``mappings``
+    are the configured Sheet columns (a table placed column by column is not warned about where it starts)."""
     cells = _cells(snapshot, plan, header_row, field_labels)
     first = _mark_gap(cells)
-    warnings, notes = _messages(cells, first, snapshot.column_count, plan.managed)
+    placed = bool(mappings) and bool(plan.new_bindings) and set(plan.new_bindings) <= set(mappings)
+    warnings, notes = _messages(cells, first, snapshot.column_count, plan.managed, placed)
     rows = _rows(snapshot, plan, header_row)
     return {
         "title": snapshot.title,

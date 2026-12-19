@@ -52,6 +52,11 @@ reused on many pages while each block shows a different year. Resolution order a
 2. the widget's own **Schedule** field (CMS Embed Widget admin), else
 3. the **Active** `CurrentProjectSchedule`.
 
+The winners section follows the schedule it shows: whether winners show at all, the heading, the grand-award style
+and the award labels are set per event on that schedule's **Winners display** page
+([Django admin](django-admin.md#winners-display)), so every page showing that year looks the same. A block can
+still hide the whole section on its page with the **Winners** preset in `hidden_sections`.
+
 The block value is validated on save: it must reference an existing schedule and the widget must embed
 `/schedule` (the editor clears it automatically when you switch the block to another widget). A block that fails
 validation refuses the whole save, its error listed at the top of the form, and the editor keeps the blocks you

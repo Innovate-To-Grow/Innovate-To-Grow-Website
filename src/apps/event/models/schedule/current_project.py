@@ -45,6 +45,13 @@ class CurrentProjectSchedule(ActiveModel, ProjectControlModel):
     grand_winners = models.JSONField(
         default=list, blank=True, verbose_name="Grand Winners", help_text="Auto-synced from Google Sheet Award rows."
     )
+    winners_display = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        verbose_name="Winners display",
+        help_text="How the winners section looks. Edit it on the schedule's Winners display page.",
+    )
     last_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
     sync_error = models.TextField(blank=True, default="")
     auto_sync_enabled = models.BooleanField(

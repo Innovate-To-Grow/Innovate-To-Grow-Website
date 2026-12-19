@@ -1,10 +1,7 @@
 """Shared, security-critical safe-ORM primitives.
 
-Promoted out of ``apps.system_intelligence.services.actions`` so the model
-introspection / denylist / write-validation / cascade-impact layer is a single
-source of truth for the AI chat action engine and its query and export tools,
-kept in ``core`` so it names no business app. The ``system_intelligence``
-modules keep thin re-export shims at their old import paths.
+The model introspection / denylist / write-validation / cascade-impact layer,
+the single source of truth for the admin's own data export and confirmation pages.
 """
 
 from .cascade import cascade_summary, collect_cascade_impact

@@ -16,7 +16,7 @@ from apps.projects.services.ai_search import (
 )
 from apps.projects.throttles import PastProjectAISearchRateThrottle
 from apps.system_intelligence.models import AssistantMessageLog, SystemIntelligenceConfig
-from apps.system_intelligence.services.agents.providers import PUBLIC_ROLE, resolve_route, route_problem
+from apps.system_intelligence.services.agents.providers import resolve_route, route_problem
 from apps.system_intelligence.services.public_assistant import (
     FEATURE_AI_SEARCH,
     BudgetBackendUnavailable,
@@ -139,7 +139,7 @@ class PastProjectAISearchAPIView(APIView):
         # Token budgets are keyed on the MEMBER, never on the client IP (the
         # whole campus shares one). ip_hash is recorded in the audit log only.
         actor = member_actor(request.user.pk)
-        route = resolve_route(config, PUBLIC_ROLE)
+        route = resolve_route(config)
         turn = _SearchTurn(
             request=request,
             config=config,

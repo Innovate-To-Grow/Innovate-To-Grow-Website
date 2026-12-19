@@ -1,0 +1,140 @@
+/*
+ * Changelist filter sheet. Loaded from admin/base_site.html after Unfold's compiled stylesheet.
+ */
+
+/* Filter sheet (Unfold's #changelist-filter: a scrim with a panel on the right; list_filter_sheet is always on).
+   The panel is sized to its filters instead of the viewport, so the actions sit under the last group rather
+   than at the bottom of an empty panel, and each filter's choices are Material filter chips. */
+#changelist-filter {
+    background-color: rgba(0, 0, 0, 0.32) !important;
+}
+
+.dark #changelist-filter {
+    background-color: rgba(0, 0, 0, 0.56) !important;
+}
+
+#changelist-filter > div:not(#changelist-filter-close) {
+    align-self: flex-start;
+    background-color: var(--md-sys-color-surface-container-lowest) !important;
+    border: 1px solid var(--md-sys-color-outline-variant) !important;
+    border-radius: var(--md-sys-shape-corner-large) !important;
+    box-shadow: var(--md-sys-elevation-2) !important;
+    max-height: calc(100% - 2rem);
+    max-width: calc(100% - 2rem);
+    width: 22rem;
+}
+
+.dark #changelist-filter > div:not(#changelist-filter-close) {
+    background-color: var(--md-sys-color-surface-container) !important;
+}
+
+#changelist-filter > div:not(#changelist-filter-close) > div {
+    display: flex;
+    flex-direction: column;
+    height: auto !important;
+    max-height: 100%;
+}
+
+/* The groups' container (Unfold: "flex flex-col gap-4 px-3 py-2.5"). */
+#changelist-filter .flex-col.gap-4.px-3 {
+    gap: 1.25rem !important;
+    padding: 1rem !important;
+}
+
+#changelist-filter h3 {
+    color: var(--md-sys-color-on-surface-variant) !important;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.5rem !important;
+    text-transform: uppercase;
+}
+
+#changelist-filter ul {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0 !important;
+}
+
+#changelist-filter li {
+    border: 0 !important;
+    flex: 0 1 auto !important;
+    max-width: 100%;
+}
+
+#changelist-filter li > a {
+    align-items: center;
+    background-color: transparent;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--md-sys-shape-corner-small);
+    color: var(--md-sys-color-on-surface-variant) !important;
+    display: inline-flex !important;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    gap: 0.25rem;
+    line-height: 1.25rem;
+    max-width: 100%;
+    min-height: 2rem;
+    overflow: hidden;
+    padding: 0.25rem 0.75rem !important;
+    text-overflow: ellipsis;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    white-space: nowrap;
+}
+
+#changelist-filter li > a:hover {
+    background-color: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+    color: var(--md-sys-color-on-surface) !important;
+}
+
+/* Unfold marks the selected choice only with font-semibold + text-primary-600 on the <li>. */
+#changelist-filter li.font-semibold > a {
+    background-color: var(--md-sys-color-primary-container);
+    border-color: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container) !important;
+    font-weight: 600;
+    padding-left: 0.5rem !important;
+}
+
+#changelist-filter li.font-semibold > a::before {
+    content: "check";
+    font-family: "Material Symbols Outlined";
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1;
+}
+
+/* Filter actions (Show/Hide counts, Clear all filters, Apply Filters): pill buttons under the groups. */
+/* The actions footer (Unfold: "border-t ... flex flex-col gap-2 p-3"). */
+#changelist-filter .border-t.flex-col.gap-2 {
+    background: transparent !important;
+    border-top: 1px solid var(--md-sys-color-outline-variant) !important;
+    padding: 0.75rem 1rem !important;
+}
+
+#changelist-filter-extra-actions > a,
+#changelist-filter button[type="submit"] {
+    align-items: center;
+    border-radius: 999px !important;
+    display: inline-flex;
+    font-size: 0.875rem;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding: 0.375rem 1rem !important;
+}
+
+#changelist-filter-extra-actions > a {
+    border: 1px solid var(--md-sys-color-outline-variant) !important;
+    color: var(--md-sys-color-primary) !important;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+#changelist-filter-extra-actions > a:hover {
+    background-color: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+    border-color: var(--md-sys-color-primary) !important;
+}

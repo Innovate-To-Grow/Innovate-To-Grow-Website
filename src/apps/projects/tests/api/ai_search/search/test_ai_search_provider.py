@@ -28,8 +28,8 @@ class _ProviderSearchCase(ProviderStoreMixin, TestCase):
         self.config = SystemIntelligenceConfig.objects.create(
             name="AI",
             is_active=True,
-            public_assistant_provider=self.provider,
-            public_assistant_model_id="deepseek-chat",
+            provider=self.provider,
+            model_id="deepseek-chat",
             public_assistant_ip_token_limit=100_000,
             public_assistant_ip_token_window_seconds=3600,
         )
@@ -80,8 +80,8 @@ class AISearchEndpointProviderTests(_ProviderSearchCase):
         keyless = make_provider(name="Kimi", preset="moonshot_cn", with_key=False, enabled=False)
         keyless.is_enabled = True  # enabled without a key (bypassing clean): still never called
         keyless.save()
-        self.config.public_assistant_provider = keyless
-        self.config.public_assistant_model_id = "kimi-latest"
+        self.config.provider = keyless
+        self.config.model_id = "kimi-latest"
         self.config.save()
         response, search = self._post_unavailable()
         self.assertFalse(response.data["available"])

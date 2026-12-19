@@ -159,12 +159,15 @@ class RegistrationSheetLivePreviewTest(_RegistrationSheetSyncAdminCase):
         response = self.client.get(self.url)
         self.assertContains(response, f'data-live-preview-url="{self.preview_url}"')
         self.assertContains(response, "data-live-preview-status")
-        self.assertContains(response, "Opening this page does not contact Google.", count=2)
+        self.assertContains(response, "A saved spreadsheet is read as this page opens.")
+        self.assertContains(response, 'data-auto-load="1"')  # the saved spreadsheet is read by the browser, not here
         html = response.content.decode()
         self.assertLess(html.index("admin/js/poll-backoff.js"), html.index("registration_sheet_sync_preview.js"))
         self.inspect.assert_not_called()
         with patch.object(type(admin.site._registry[Event]), "has_change_permission", return_value=False):
-            self.assertNotContains(self.client.get(self.url), "data-live-preview-url")
+            readonly = self.client.get(self.url)
+            self.assertNotContains(readonly, "data-live-preview-url")
+            self.assertNotContains(readonly, "data-auto-load")
 
     def test_preview_and_check_actions_show_the_map_and_tabs(self):
         for action in ("preview", "check_connection"):

@@ -22,7 +22,7 @@ class AISearchModelOutputTests(TestCase):
         self.config = SystemIntelligenceConfig.objects.create(
             name="AI",
             is_active=True,
-            default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
             public_assistant_ip_token_limit=100_000,
             public_assistant_ip_token_window_seconds=3600,
         )

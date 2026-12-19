@@ -54,6 +54,8 @@ const VerifyEmailPage = React.lazy(() => import('@/features/auth/components/page
 const VerifyPhonePage = React.lazy(() => import('@/features/auth/components/pages/verify/VerifyPhonePage').then(m => ({default: m.VerifyPhonePage})));
 
 // Content pages (lazy) — only non-CMS pages
+// The admin's Winners display preview: lazy, so the schedule's CSS stays out of the main bundle.
+const WinnersPreviewPage = React.lazy(() => import('@/routes/events/SchedulePage/winners/WinnersPreviewPage').then(m => ({default: m.WinnersPreviewPage})));
 const NewsPage = React.lazy(() => import('@/routes/news/NewsPage').then(m => ({default: m.NewsPage})));
 const NewsDetailPage = React.lazy(() => import('@/routes/news/NewsDetailPage').then(m => ({default: m.NewsDetailPage})));
 const ProjectsPage = React.lazy(() => import('@/routes/projects/ProjectsPage').then(m => ({default: m.ProjectsPage})));
@@ -167,6 +169,7 @@ const buildRoutes = (latestLocation: LatestLocationSource): RouteObject[] => [
     // Block preview route — rendered in iframe for admin live preview, no menu/footer
     {path: '/_block-preview', element: <BlockPreviewPage/>, ...topLevelError},
     {path: '/_footer-preview', element: <FooterPreviewPage/>, ...topLevelError},
+    {path: '/_winners-preview', element: lazyRoute(<WinnersPreviewPage/>), ...topLevelError},
     // Public embed widget — rendered in third-party iframe, no menu/footer
     {path: '/_embed/:embedSlug', element: <EmbedBlockPage appRoutes={EMBED_APP_ROUTES}/>, ...topLevelError},
     {

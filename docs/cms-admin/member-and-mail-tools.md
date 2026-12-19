@@ -103,7 +103,7 @@ with them, and lets the member's sign-in records (login links, SMS links and tic
 read-only) go with them without any further permission. So the delete page and **Delete selected members**
 no longer report these as lacking permission. Every other cascaded row is checked as Django does, and the lockout
 rules above still apply. On purpose an Admin's audit trail still blocks the delete: an Admin with admin change history
-(Log entries) or assistant action requests cannot be deleted (the page lists "log entry" as lacking permission and
+(Log entries) cannot be deleted (the page lists "log entry" as lacking permission and
 deleting answers 403); deactivate that Admin instead.
 
 Contact verification uses the email challenge system or AWS SNS SMS.

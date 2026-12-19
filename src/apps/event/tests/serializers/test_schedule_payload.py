@@ -64,6 +64,15 @@ class ScheduleProjectRowsTest(TestCase):
         self.assertEqual(rows["201"]["year_semester"], "2026-2 Fall")
         self.assertEqual(rows["101"]["year_semester"], "2026-2 Fall")
 
+    def test_grand_winners_carry_the_award_name_to_the_public_api(self):
+        winner = {"section": "CAP", "winner": "CAP-201: Water", "award": "TriCal Engineering Award"}
+        CurrentProjectSchedule.objects.filter(pk=self.config.pk).update(grand_winners=[winner], show_winners=True)
+
+        response = APIClient().get("/event/schedule/", {"schedule_id": str(self.config.pk)})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["grand_winners"], [winner])
+
 
 class ScheduleQueryCountTest(TestCase):
     """The schedule endpoint reads slots from the prefetch, so its query count does not grow with the tracks."""

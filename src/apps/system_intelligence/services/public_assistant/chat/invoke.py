@@ -1,8 +1,8 @@
 """Tool-free OpenAI Agents SDK invocation for the public assistant.
 
-This path is TOOL-FREE by construction: it builds a tool-free agent, never
-imports the admin tools, and never reuses the admin system prompt. The only
-model id, prompt, and inference parameters come from the public fields on
+This path is TOOL-FREE by construction: it builds a tool-free agent with no
+tools. The model is System Intelligence's one AI provider and model; the
+prompt and inference parameters come from the public fields on
 ``SystemIntelligenceConfig``.
 """
 
@@ -10,7 +10,7 @@ import logging
 
 from apps.core.models import AWSCredentialConfig
 from apps.system_intelligence.services.agents import run_tool_free_agent
-from apps.system_intelligence.services.agents.providers import PUBLIC_ROLE, resolve_route
+from apps.system_intelligence.services.agents.providers import resolve_route
 from apps.system_intelligence.services.bedrock import BedrockError
 
 from .context import build_public_context
@@ -39,15 +39,15 @@ def _is_temperature_error(exc: Exception) -> bool:
 
 
 def answer_public_question(*, message, history, config, context=None) -> dict:
-    """Answer a public question with a tool-free Agents SDK call to the public role's provider (Bedrock or other).
+    """Answer a public question with a tool-free Agents SDK call to System Intelligence's AI provider (Bedrock or other).
 
     Returns ``{"text": str, "usage": {"inputTokens", "outputTokens", "totalTokens"}}``.
     Raises ``BedrockError`` if the model id is invalid or the call fails.
     """
-    route = resolve_route(config, PUBLIC_ROLE)
+    route = resolve_route(config)
     normalized_model_id = route.model_id
     if not normalized_model_id:
-        raise BedrockError("No valid public assistant model is configured.")
+        raise BedrockError("No valid AI model is configured.")
 
     if context is None:
         context = build_public_context()

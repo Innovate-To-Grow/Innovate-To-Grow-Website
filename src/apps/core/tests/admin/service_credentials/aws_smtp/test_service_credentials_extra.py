@@ -117,10 +117,10 @@ class AWSBedrockTestActionTest(TestCase):
 
     def test_no_model_selected_errors(self):
         obj = AWSCredentialConfig.objects.create(name="Cfg", is_active=True, access_key_id="K", secret_access_key="S")
-        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, default_model_id="")
+        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, model_id="")
         request = _request(self.user)
         response = self.admin.test_bedrock_api(request, str(obj.pk))
-        self.assertIn("no default AI model selected", _messages(request)[0])
+        self.assertIn("no AI model selected", _messages(request)[0])
 
     @patch("boto3.client")
     def test_skips_with_info_when_default_provider_is_set(self, mock_client):
@@ -128,9 +128,7 @@ class AWSBedrockTestActionTest(TestCase):
 
         provider = LLMProviderConfig.objects.create(name="DeepSeek", preset="deepseek")
         obj = AWSCredentialConfig.objects.create(name="Cfg", is_active=True, access_key_id="K", secret_access_key="S")
-        SystemIntelligenceConfig.objects.create(
-            name="SI", is_active=True, default_provider=provider, default_model_id="deepseek-chat"
-        )
+        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, provider=provider, model_id="deepseek-chat")
         request = _request(self.user)
         response = self.admin.test_bedrock_api(request, str(obj.pk))
         self.assertEqual(response.status_code, 302)
@@ -144,7 +142,7 @@ class AWSBedrockTestActionTest(TestCase):
         runtime.converse.return_value = {"output": {"message": {"content": [{"text": " OK "}]}}}
         mock_client.return_value = runtime
         obj = AWSCredentialConfig.objects.create(name="Cfg", is_active=True, access_key_id="K", secret_access_key="S")
-        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, default_model_id="m1")
+        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, model_id="m1")
         request = _request(self.user)
         self.admin.test_bedrock_api(request, str(obj.pk))
         self.assertTrue(any("Bedrock API test passed" in m for m in _messages(request)))
@@ -157,7 +155,7 @@ class AWSBedrockTestActionTest(TestCase):
         runtime.converse.side_effect = ClientError({"Error": {"Code": "AccessDenied", "Message": "denied"}}, "Converse")
         mock_client.return_value = runtime
         obj = AWSCredentialConfig.objects.create(name="Cfg", is_active=True, access_key_id="K", secret_access_key="S")
-        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, default_model_id="m1")
+        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, model_id="m1")
         request = _request(self.user)
         self.admin.test_bedrock_api(request, str(obj.pk))
         self.assertTrue(any("Bedrock API test failed: denied" in m for m in _messages(request)))
@@ -165,7 +163,7 @@ class AWSBedrockTestActionTest(TestCase):
     @patch("boto3.client", side_effect=RuntimeError("network down"))
     def test_generic_error_message(self, _mock_client):
         obj = AWSCredentialConfig.objects.create(name="Cfg", is_active=True, access_key_id="K", secret_access_key="S")
-        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, default_model_id="m1")
+        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, model_id="m1")
         request = _request(self.user)
         self.admin.test_bedrock_api(request, str(obj.pk))
         self.assertTrue(any("Bedrock API test failed: network down" in m for m in _messages(request)))

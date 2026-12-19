@@ -1,0 +1,41 @@
+/* The Winners display page's Text sizes card (winners_display.html): one drop-down per part of the winners section, two
+   to a row where the form is wide enough. The page's other parts: winners_display(_preview|_custom_html).css. */
+.winners-display-sizes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(13rem,1fr));
+  gap: 0 1.25rem;
+}
+
+.winners-display-sizes .winners-display-field {
+  margin: .6rem 0;
+}
+
+.winners-display-sizes select {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--color-base-300,#d1d5db);
+  border-radius: .4rem;
+  background: transparent;
+  padding: .5rem .65rem;
+  font: inherit;
+  font-size: .9rem;
+  color: inherit;
+  box-sizing: border-box;
+}
+
+.winners-display-sizes select:focus-visible {
+  outline: 2px solid var(--color-primary-500,#3b82f6);
+  outline-offset: 2px;
+}
+
+.winners-display-sizes select[aria-invalid=true] {
+  border-color: #b91c1c!important; /* over the admin theme's border, which is !important too */
+}
+
+.dark .winners-display-sizes select {
+  border-color: var(--color-base-700,#374151);
+}
+
+.dark .winners-display-sizes select option {
+  background: var(--color-base-900,#111827);
+}

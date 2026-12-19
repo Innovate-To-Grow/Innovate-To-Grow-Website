@@ -4,7 +4,7 @@ The usage dashboard surfaces Amazon Bedrock token/invocation consumption next to
 the site's own conversation logs, so an operator can watch assistant activity on
 a big screen at a glance.
 
-- Admin route: **System Intelligence → Usage & Logs** (`/admin/system-intelligence/usage/`), whose tabs also hold the conversation logs, message logs and action requests.
+- Admin route: **System Intelligence → Usage & Logs** (`/admin/system-intelligence/usage/`), whose tabs also hold the conversation logs and message logs.
 - The limits that bound public assistant and AI-search spend are described in
   [Assistant and AI search limits](assistant-limits.md); the dashboard does not show budget usage, which is on the System Intelligence config admin page next to the global limit.
 - JSON feed: `/admin/system-intelligence/usage/data/` (`?force=1` bypasses the cache).
@@ -16,7 +16,7 @@ a big screen at a glance.
 | Stat cards (24h input/output tokens, invocations, conversations today, messages 7d) | CloudWatch + local DB |
 | Tokens — last 30 days (stacked input/output bars) | CloudWatch |
 | Invocations — last 30 days | CloudWatch |
-| Tokens by source (Public Chat / AI Search / Admin Chat) | local DB |
+| Tokens by source (Public Chat / AI Search) | local DB |
 | By-model table (input/output/invocations) | CloudWatch |
 | Recent conversations (links to the matching `AssistantConversationLog`) | local DB |
 | Top prompts (30d) | local DB |

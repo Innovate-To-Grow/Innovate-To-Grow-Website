@@ -65,6 +65,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Innermost, so its process_exception sees an admin view's exception first: the in-layout error page with an
+    # error ID and traceback, for active staff only (apps/core/middleware/admin_errors.py).
+    "apps.core.middleware.AdminErrorPageMiddleware",
 ]
 
 # Hosts CMS content may embed in iframes; the CSP middleware allows them as

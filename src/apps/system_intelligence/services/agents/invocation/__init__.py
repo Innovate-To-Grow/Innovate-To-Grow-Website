@@ -1,3 +1,3 @@
-"""Running the agent: the synchronous runner and the stream (``runner``, ``stream``), the chat history split
-(``history``), stream-event normalization (``events``, ``event_parts``) and the errors it reports (``errors``).
+"""Running a tool-free agent call (``runner``), the token usage it reports (``events``) and the errors it reports
+(``errors``).
 """
