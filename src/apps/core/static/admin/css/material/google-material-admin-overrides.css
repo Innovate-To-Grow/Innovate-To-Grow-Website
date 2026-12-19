@@ -76,6 +76,54 @@ html[x-cloak] {
     padding-right: 0 !important;
 }
 
+/* Changelist surfaces. #changelist carries Unfold's .module class, so the theme's panel rule painted the whole
+   changelist as one card (a lighter block behind the toolbar and the rows, in dark mode most of all). It is only a
+   layout container: the page surface shows through it, and the toolbar and results draw their own surfaces. */
+#changelist.module,
+.dark #changelist.module {
+    background-color: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Unfold's base-200 / base-800 borders are its own blue-tinted greys; use the theme's divider colour. */
+#changelist [class*="border-base-"] {
+    border-color: var(--md-sys-color-outline-variant) !important;
+}
+
+/* From Unfold's lg breakpoint up the results are a table: the toolbar box above it gets the same surface as the
+   table, which overlaps its bottom edge, so the two read as one card. */
+@media (min-width: 64rem) {
+    #changelist [class*="lg:rounded-t-default"] {
+        background-color: var(--md-sys-color-surface-container-lowest) !important;
+    }
+
+    .dark #changelist [class*="lg:rounded-t-default"] {
+        background-color: var(--md-sys-color-surface-container) !important;
+    }
+}
+
+/* Below it each row is a stacked card. The results wrapper keeps its lg:bg-white / lg:dark:bg-base-900 classes,
+   which the theme's panel rule matched at every width, and every other tbody keeps Unfold's striping tint, which
+   filled the gap between cards; both stay clear so the cards sit on the page surface like the toolbar. */
+@media (max-width: 63.999rem) {
+    #changelist-form [class*="lg:bg-white"],
+    .dark #changelist-form [class*="lg:dark:bg-base-900"],
+    #result_list > tbody {
+        background-color: transparent !important;
+    }
+
+    #result_list > tbody > tr.block {
+        background-color: var(--md-sys-color-surface-container-lowest);
+        box-shadow: none;
+        overflow: hidden;
+    }
+
+    .dark #result_list > tbody > tr.block {
+        background-color: var(--md-sys-color-surface-container);
+    }
+}
+
 .i2g-admin-theme-toggle {
     position: relative;
 }

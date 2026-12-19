@@ -144,7 +144,8 @@ class AdminThemeRenderingTests(TestCase):
 
     def test_configured_unfold_styles_are_resolvable_static_assets(self):
         for style_factory in settings.UNFOLD["STYLES"]:
-            style_path = style_factory(None).removeprefix("/static/")
+            # A ?v= cache-busting query is part of the URL, not of the file's path.
+            style_path = style_factory(None).split("?", 1)[0].removeprefix("/static/")
             with self.subTest(style_path=style_path):
                 self.assertIsNotNone(finders.find(style_path))
 
