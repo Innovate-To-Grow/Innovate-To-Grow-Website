@@ -1,6 +1,6 @@
 """
 Request limits: one middleware (``apps.core.middleware.RequestRateLimitMiddleware``) limits every request the site
-answers — DRF and plain views, the Django admin, the CLI API and webhooks — by **scope** (an endpoint group).
+answers — DRF and plain views, the Django admin and webhooks — by **scope** (an endpoint group).
 
 - ``defaults/scopes.py`` (and ``critical_scopes.py``, ``view_scopes.py``): every scope with its priority tier,
   identity and seeds (each seeds a ``RequestRateLimitPolicy``).

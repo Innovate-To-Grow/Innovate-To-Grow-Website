@@ -139,7 +139,7 @@ class HistoryAdminTests(ImportTestCase):
 
 
 class PlatformWiringTests(ImportTestCase):
-    def test_the_ai_and_cli_layers_cannot_reach_the_staged_imports(self):
+    def test_the_ai_layer_cannot_reach_the_staged_imports(self):
         from apps.core.services.db_tools.safe_orm.constants import DENIED_MODEL_LABELS
 
         self.assertIn("authn.memberimportbatch", DENIED_MODEL_LABELS)

@@ -2,7 +2,7 @@
 
 Django removes a CASCADE child that has no delete signals and no relations of its own, and every many-to-many link,
 with one query instead of loading the rows. The impact counted only the loaded rows, so such a delete was reported as
-having no cascade and the CLI's confirm_cascade guard let it through.
+having no cascade and a confirmation hid the rows the delete would also remove.
 """
 
 from unittest.mock import patch
@@ -12,7 +12,6 @@ from django.core.cache import cache
 from django.test import TestCase, tag
 
 from apps.authn.models import Member
-from apps.cli_admin.services.crud import CascadeNotConfirmedError, cli_delete
 from apps.core.services.db_tools.safe_orm import collect_cascade_impact
 from apps.event.models.schedule.models import EventScheduleSection, EventScheduleSlot, EventScheduleTrack
 
@@ -58,19 +57,3 @@ class FastDeletedRowsTests(TestCase):
             impact = collect_cascade_impact(self.track)
 
         self.assertEqual(impact["total"], 3)
-
-    def test_cli_delete_without_confirm_cascade_is_refused_and_keeps_the_children(self):
-        admin = Member.objects.create_user(email="cli-admin@example.com", password="x", is_active=True, is_staff=True)
-
-        with self.assertRaises(CascadeNotConfirmedError) as refused:
-            cli_delete(
-                actor=admin,
-                request_ip="203.0.113.5",
-                app_label="event",
-                model_name="eventscheduletrack",
-                pk=str(self.track.pk),
-            )
-
-        self.assertIn("3 event.EventScheduleSlot", str(refused.exception))
-        self.assertTrue(EventScheduleTrack.objects.filter(pk=self.track.pk).exists())
-        self.assertEqual(EventScheduleSlot.objects.filter(track=self.track).count(), 3)

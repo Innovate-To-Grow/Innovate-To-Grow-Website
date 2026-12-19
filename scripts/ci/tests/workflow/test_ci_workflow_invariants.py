@@ -97,7 +97,6 @@ class RequiredResultGateTests(unittest.TestCase):
         self.assertEqual(
             set(self.rollups),
             {
-                "cli-required-result",
                 "frontend-required",
                 "backend-required-result",
                 "security-required-result",

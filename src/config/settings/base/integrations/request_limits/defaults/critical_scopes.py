@@ -10,8 +10,8 @@ P0_SCOPES = {
         "destination",
         20,
         global_cap=1_200,
-        description="Password sign-in (site and admin), change-password, maintenance bypass, staff invitations and "
-        "the CLI token exchange. Each identifier is also bounded by the sign-in lockout.",
+        description="Password sign-in (site and admin), change-password, maintenance bypass and staff invitations. "
+        "Each identifier is also bounded by the sign-in lockout.",
         source=240,
     ),
     "auth-code-send": _scope(

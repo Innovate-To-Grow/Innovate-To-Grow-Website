@@ -135,7 +135,7 @@ class Event(ProjectControlModel):
     def clean_fields(self, exclude=None):
         # Rows written by the previous application revision have a null
         # ``end_date`` during the expand phase. Normalize a loaded row before
-        # full_clean() so CLI/System Intelligence can safely update unrelated
+        # full_clean() so System Intelligence can safely update unrelated
         # fields and persist the single-day range.
         excluded = set(exclude or ())
         if not self._state.adding and "end_date" not in excluded and self.end_date is None and self.date is not None:

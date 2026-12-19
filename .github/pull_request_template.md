@@ -15,7 +15,6 @@ Point reviewers to any key decision or part of the diff that needs close review.
 - [ ] CMS editing, publishing, or Django admin and staff workflows
 - [ ] Django API, models, or background jobs (`src/`)
 - [ ] Authentication, permissions, or external integrations such as Google Sheets, email, or SMS
-- [ ] `i2g-admin` CLI (`cli/`)
 - [ ] Flask archive site (`archive/page/`)
 - [ ] GitHub Actions, AWS infrastructure, or deployment
 - [ ] Documentation
@@ -31,7 +30,6 @@ Use the checks that apply to your change:
 - Python style (src/): ruff check . and ruff format --check .
 - React (pages/): npm run lint, npm run check:structure, npm run test:coverage, npm run build
 - Browser flows (pages/): npm run e2e -- --project=chromium, or name the Playwright spec and browser tested
-- i2g-admin (cli/): uv sync --frozen --extra test, then uv run pytest
 - Flask archive (archive/page/): python -m pytest tests
 - Link to the GitHub Actions run if it provides relevant evidence. The required check is CI Result.
 -->
@@ -49,7 +47,7 @@ Remove this section if it does not apply.
 <!--
 Keep the items that apply. Remove this section if there is no rollout impact.
 - API: identify changes to request or response shapes, permissions, or status codes.
-  Note which React types, Playwright mocks, or CLI consumers were updated.
+  Note which React types or Playwright mocks were updated.
 - Database: list new migrations or backfills and how they were tested on PostgreSQL.
   Explain compatibility with the running ECS release while the migration task runs.
 - Operations: list changes to configuration keys, feature flags, IAM, or provider setup.
