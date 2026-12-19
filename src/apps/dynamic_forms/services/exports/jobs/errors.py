@@ -9,6 +9,10 @@ class RetryableExportError(Exception):
     """A temporary failure (storage or database unavailable): the background job retries the whole export."""
 
 
+class SelectionChanged(RetryableExportError):
+    """An edit introduced a version that the column plan did not include."""
+
+
 class ExportFailed(Exception):
     """The export was marked failed with a safe message; nothing to retry."""
 

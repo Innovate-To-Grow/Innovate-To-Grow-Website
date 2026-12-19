@@ -22,7 +22,14 @@ from apps.dynamic_forms.models import DynamicFormExport
 
 from ..requests.access import can_run_export
 from .build import build_artifact
-from .errors import BUILD_FAILED, PERMISSION_REVOKED, ExportCancelled, ExportFailed, RetryableExportError
+from .errors import (
+    BUILD_FAILED,
+    PERMISSION_REVOKED,
+    ExportCancelled,
+    ExportFailed,
+    RetryableExportError,
+    SelectionChanged,
+)
 from .responses import load_selection
 from .state import ACTIVE_STATUSES, Progress, mark_completed, mark_failed, mark_running
 
@@ -76,7 +83,11 @@ def execute_export(export_id, *, heartbeat=None) -> str:
     if export is None or export.status not in ACTIVE_STATUSES:
         return SKIPPED
     try:
-        return _run(export, heartbeat)
+        try:
+            return _run(export, heartbeat)
+        except SelectionChanged:
+            # Rebuild the sheets and archive together. Further churn follows the ordinary retry policy.
+            return _run(export, heartbeat)
     except (ExportCancelled, RetryableExportError, JobClaimLost):
         raise
     except Exception as exc:  # noqa: BLE001 - every failure must leave the export in a final, explained state.

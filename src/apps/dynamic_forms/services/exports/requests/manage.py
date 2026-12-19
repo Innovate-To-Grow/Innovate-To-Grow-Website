@@ -16,6 +16,7 @@ from apps.dynamic_forms.models import DynamicFormExport
 from apps.dynamic_forms.services.lifecycle import record
 
 from .access import is_requester, require_export_capabilities
+from .create import lock_requester_quota
 from .dispatch import dispatch_export, export_dedupe_key
 
 NOT_RETRYABLE = "Only a failed export can be retried."
@@ -32,6 +33,7 @@ def retry_export(export, *, actor) -> DynamicFormExport:
     _require_requester(export, actor)
     require_export_capabilities(actor, export.form, export.format)
     with transaction.atomic():
+        lock_requester_quota(actor)
         locked = DynamicFormExport.objects.select_for_update().filter(pk=export.pk).first()
         if locked is None or locked.status != ExportStatus.FAILED:
             raise ValueError(NOT_RETRYABLE)

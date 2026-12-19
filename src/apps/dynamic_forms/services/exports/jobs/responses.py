@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from apps.dynamic_forms.constants import ResponseStatus
 from apps.dynamic_forms.models import DynamicFormResponse, DynamicFormUpload, DynamicFormVersion
 
+from .errors import SelectionChanged
+
 ID_CHUNK = 500
 ROW_CHUNK = 100
 
@@ -73,4 +75,6 @@ def iter_responses(export, selection: Selection, *, with_uploads: bool = False, 
         uploads = _uploads_by_response(list(found)) if with_uploads else {}
         for pk in chunk:
             if pk in found:
+                if found[pk].version_id not in selection.version_ids:
+                    raise SelectionChanged
                 yield found[pk], uploads.get(pk, {})
