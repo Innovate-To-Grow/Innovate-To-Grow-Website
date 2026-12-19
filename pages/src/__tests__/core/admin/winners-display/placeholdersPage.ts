@@ -1,7 +1,7 @@
 // The Winners display page with synced info and examples to offer: the fixtures and finders of
 // winners-display-{placeholders,examples}-static.test.ts (winners_display_placeholders.js).
 
-import type {Mock} from 'vitest';
+import type {vi} from 'vitest';
 
 import {jsonResponse} from '../../adminStatic';
 import {SAVED, jsonScript, start} from '../event/winnersDisplayPage';
@@ -37,7 +37,7 @@ const VARS = {
 export const open = (options: Parameters<typeof start>[0] = {}) => start({savedBlock: true, vars: VARS, ...options});
 
 /** The preview's frame ready, and every preview request answered with `placeholders`. */
-export function answering(fetchMock: Mock, frame: ReturnType<typeof start>, placeholders?: unknown) {
+export function answering(fetchMock: ReturnType<typeof vi.fn>, frame: ReturnType<typeof start>, placeholders?: unknown) {
   frame.fromFrame({type: 'schedule-winners-preview-ready'});
   frame.ackLatest();
   fetchMock.mockResolvedValue(jsonResponse(200, {payload: {}, notes: [], placeholders}));
