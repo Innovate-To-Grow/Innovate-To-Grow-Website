@@ -75,8 +75,11 @@ class AccessTests(CertificatePagesMixin, TestCase):
             self.assertEqual(self.client.get(self.url("install_certificate")).status_code, 403)
             self.assertEqual(self.client.post(self.url("install_certificate"), self.pem_data()).status_code, 403)
 
-        self.assertEqual(allowed.call_count, 2)
-        for call in allowed.call_args_list:
+        # The admin 403 page's sidebar also asks has_change_permission(request), without an object; count only the
+        # two checks of the selected config.
+        object_checks = [call for call in allowed.call_args_list if len(call.args) == 3]
+        self.assertEqual(len(object_checks), 2)
+        for call in object_checks:
             self.assertEqual(call.args[-1], self.config)
         self.assertEqual(dict(MicrosoftGraphCertificate.objects.values_list("pk", "state")), before)
         self.assertEqual(stored_versions(), versions)
