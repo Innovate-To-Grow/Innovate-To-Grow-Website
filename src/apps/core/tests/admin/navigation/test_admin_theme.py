@@ -87,6 +87,16 @@ class AdminThemeRenderingTests(TestCase):
         self.assertIn(".i2g-admin-theme-toggle__button", source)
         self.assertIn(".i2g-admin-theme-toggle__option.is-active", source)
 
+    def test_changelist_styles_are_loaded_after_unfold_styles(self):
+        response = self.client.get(reverse("admin:index"))
+        html = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        for style_path in ("admin/css/components/changelist.css", "admin/css/components/changelist-filter.css"):
+            with self.subTest(style_path=style_path):
+                self.assertIsNotNone(finders.find(style_path))
+                self.assertLess(html.index("/static/unfold/css/styles.css"), html.index(f"/static/{style_path}"))
+
     def test_root_x_cloak_does_not_hide_admin_shell(self):
         response = self.client.get(reverse("admin:index"))
         html = response.content.decode()
@@ -144,7 +154,8 @@ class AdminThemeRenderingTests(TestCase):
 
     def test_configured_unfold_styles_are_resolvable_static_assets(self):
         for style_factory in settings.UNFOLD["STYLES"]:
-            style_path = style_factory(None).removeprefix("/static/")
+            # A ?v= cache-busting query is part of the URL, not of the file's path.
+            style_path = style_factory(None).split("?", 1)[0].removeprefix("/static/")
             with self.subTest(style_path=style_path):
                 self.assertIsNotNone(finders.find(style_path))
 
