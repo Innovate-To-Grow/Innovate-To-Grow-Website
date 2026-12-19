@@ -3,10 +3,15 @@
 
 {% block extrahead %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=3">
     <script src="{% static 'event/js/event_admin/registration_sheet_sync.js' %}" defer></script>
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/event_admin/registration_sheet_sync_preview.js' %}" defer></script>
+    <script src="{% static 'event/js/sheet_editor/core.js' %}" defer></script>
+    <script src="{% static 'event/js/sheet_editor/place.js' %}" defer></script>
+    <script src="{% static 'event/js/sheet_editor/draw.js' %}" defer></script>
+    <script src="{% static 'event/js/sheet_editor/panel.js' %}" defer></script>
+    <script src="{% static 'event/js/sheet_editor/events.js' %}" defer></script>
 {% endblock %}
 
 {% block breadcrumbs %}
@@ -37,7 +42,7 @@
 
     <section class="sheet-sync-card" aria-labelledby="sync-status-heading">
         <div class="sheet-sync-card-heading">
-            <div><h2 id="sync-status-heading">Sync status</h2><p>Saved status from the background worker. Opening this page does not contact Google.</p></div>
+            <div><h2 id="sync-status-heading">Sync status</h2><p>Saved status from the background worker.</p></div>
             <form method="post" action="{{ request.path }}">
                 {% csrf_token %}
                 <button type="submit" name="action" value="sync_now" class="sheet-sync-button sheet-sync-button--primary" {% if not can_change or not event.registration_sheet_id %}disabled{% endif %}>Sync now</button>
@@ -86,8 +91,18 @@
     </section>
     {% endif %}
 
+    <section class="sheet-sync-card sheet-editor" data-sheet-editor aria-labelledby="sheet-editor-heading"{% if not can_change %} data-readonly{% endif %}>
+        <div class="sheet-sync-card-heading">
+            <div>
+                <h2 id="sheet-editor-heading">Table placement</h2>
+                <p>The registration table on the worksheet. Drag ⠿ to the cell where the table should start, drag a header to reorder the columns, double-click a header to rename it, and use × to leave a field out. Changes fill in the settings below; nothing is saved until Save settings.</p>
+            </div>
+        </div>
+        <div data-editor-body><noscript><p class="sheet-sync-hint">Use Headers and columns below to choose the header row and each field's column.</p></noscript></div>
+    </section>
+
     {% if preview or can_change %}
-    <div id="sheet-sync-preview-panel" class="sheet-sync-preview-panel"{% if can_change %} data-live-preview-url="{% url 'admin:event_event_sheet_sync_preview' event.pk %}"{% endif %} aria-busy="false">
+    <div id="sheet-sync-preview-panel" class="sheet-sync-preview-panel"{% if can_change %} data-live-preview-url="{% url 'admin:event_event_sheet_sync_preview' event.pk %}"{% if event.registration_sheet_id and not preview %} data-auto-load="1"{% endif %}{% endif %} aria-busy="false">
         {% include "admin/event/event/_sheet_sync_preview.html" %}
     </div>
     {% endif %}
@@ -117,16 +132,19 @@
             <section class="sheet-sync-card" aria-labelledby="sync-columns-heading">
                 <h2 id="sync-columns-heading">Headers and columns</h2>
                 <div class="sheet-sync-field sheet-sync-header-row"><label for="{{ form.header_row.id_for_label }}">{{ form.header_row.label }}</label>{{ form.header_row }}{{ form.header_row.errors }}<p>Rows above the header are preserved.</p></div>
-                <p class="sheet-sync-hint">Choose fields and column labels. Leave Sheet column blank to match an existing header or add a new managed column. To map an existing column, enter its letter or number. The preview above shows the current columns and follows your edits.</p>
+                <p class="sheet-sync-hint">Table placement above fills these in. In the list, leave Sheet column blank to match an existing header or add a new managed column; to map a column, enter its letter or number.</p>
                 <p class="sheet-sync-hint">Column mappings apply when a field is first connected. To move a managed column, move it in Google Sheets; sync follows that column.</p>
                 <datalist id="sheet-column-options">{% for column in preview.existing_columns %}<option value="{{ column.letter|default:column.column }}">{{ column.label }}</option>{% endfor %}</datalist>
+                <details class="sheet-sync-field-details"{% if form.errors %} open{% endif %}>
+                <summary>Fields as a list</summary>
                 <div class="sheet-sync-table-scroll">
                     <table class="sheet-sync-table sheet-sync-field-table">
                         <caption>Registration export fields</caption>
                         <thead><tr><th scope="col">Include</th><th scope="col">Registration field</th><th scope="col">Column label</th><th scope="col">Sheet column</th></tr></thead>
-                        <tbody>{% for row in form.field_rows %}<tr data-sync-field="{{ row.key }}"><td>{{ row.enabled }}{{ row.enabled.errors }}</td><th scope="row">{{ row.label }}{% if row.required %}<span class="sheet-sync-hint">Always included</span>{% endif %}</th><td>{{ row.column_label }}{{ row.column_label.errors }}</td><td>{{ row.column }}{{ row.column.errors }}</td></tr>{% endfor %}</tbody>
+                        <tbody>{% for row in form.field_rows %}<tr data-sync-field="{{ row.key }}" data-default-label="{{ row.label }}"><td>{{ row.enabled }}{{ row.enabled.errors }}</td><th scope="row">{{ row.label }}{% if row.required %}<span class="sheet-sync-hint">Always included</span>{% endif %}</th><td>{{ row.column_label }}{{ row.column_label.errors }}</td><td>{{ row.column }}{{ row.column.errors }}</td></tr>{% endfor %}</tbody>
                     </table>
                 </div>
+                </details>
                 <p class="sheet-sync-hint">Registration ID and Status stay enabled so rows can be matched safely and deleted registrations can be marked without deleting worksheet rows.</p>
             </section>
             <div class="sheet-sync-savebar"><p class="sheet-sync-live-status" data-live-preview-status role="status" aria-live="polite"></p><button type="submit" name="action" value="preview" class="sheet-sync-button">Preview changes</button><button type="submit" name="action" value="save_settings" class="sheet-sync-button sheet-sync-button--primary">Save settings</button></div>

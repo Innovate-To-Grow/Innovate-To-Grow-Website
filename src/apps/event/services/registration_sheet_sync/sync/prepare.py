@@ -11,6 +11,7 @@ from apps.event.models import (
 
 from ..plan.planner import plan_sync
 from ..plan.schema import registration_fields, registration_values
+from ..preview.canvas import sheet_canvas
 from ..preview.layout import sheet_layout
 from ..preview.letters import column_letter
 from ..preview.tabs import spreadsheet_tabs
@@ -87,7 +88,8 @@ def inspect_registration_sheet(event, *, config=None, include_tabs=False):
     except Exception as exc:
         raise RegistrationSyncError(f"Unable to inspect registration worksheet: {exc}") from exc
     header = snapshot.values[config.header_row - 1] if len(snapshot.values) >= config.header_row else []
-    labels = {field.key: field.label for field in registration_fields(event, config)}
+    fields = registration_fields(event, config)
+    labels = {field.key: field.label for field in fields}
     return {
         "connection": {
             "sheet_id": event.registration_sheet_id,
@@ -100,7 +102,8 @@ def inspect_registration_sheet(event, *, config=None, include_tabs=False):
             {"column": index + 1, "letter": column_letter(index + 1), "label": label}
             for index, label in enumerate(header)
         ],
-        "layout": sheet_layout(snapshot, plan, config.header_row, labels),
+        "layout": sheet_layout(snapshot, plan, config.header_row, labels, config.column_mappings),
+        "canvas": sheet_canvas(snapshot, plan, config.header_row, fields),
         "worksheets": (
             spreadsheet_tabs(worksheet, header_row=config.header_row, event_id=event.pk) if include_tabs else None
         ),

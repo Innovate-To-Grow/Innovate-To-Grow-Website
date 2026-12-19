@@ -107,6 +107,9 @@ class RegistrationSheetSyncAdminTest(_RegistrationSheetSyncAdminCase):
         self.assertContains(response, 'aria-label="Include First Name"')
         self.assertContains(response, 'aria-label="First Name column label"')
         self.assertContains(response, 'aria-label="First Name sheet column"')
+        self.assertContains(response, "data-sheet-editor")  # the table editor, empty until the sheet is read
+        self.assertContains(response, "sheet_editor/core.js")
+        self.assertNotContains(response, 'id="sheet-sync-canvas"')
         self.assertFalse(RegistrationSheetSyncConfig.objects.filter(event=self.event).exists())
         self.inspect.assert_not_called()
         self.sync.assert_not_called()

@@ -1,7 +1,9 @@
 {% comment %}
 The preview card. The sheet-sync page shows it after Check connection or Preview changes; the live preview view
 (admin/registration_sheet/live_preview.py) renders it alone, for the settings as they stand in the form, and the
-page's script swaps it in. data-preview-summary is the one line the save bar repeats.
+page's script swaps it in. data-preview-summary is the one line the save bar repeats. Its canvas (json_script
+"sheet-sync-canvas") feeds the table editor above it (static/event/js/sheet_editor/), which reads it again each
+time the card is swapped in.
 {% endcomment %}
 <section class="sheet-sync-card sheet-sync-preview" id="sync-preview" aria-labelledby="sync-preview-heading"
     data-preview-state="{% if live_error %}error{% elif not preview %}empty{% elif preview.conflicts %}error{% elif preview.layout.warnings %}warning{% else %}ok{% endif %}"
@@ -14,7 +16,7 @@ page's script swaps it in. data-preview-summary is the one line the save bar rep
             {% elif live_error or live_hint %}
                 <p>Shows the settings below as they are now, unsaved.</p>
             {% else %}
-                <p>Change the connection, header row or columns below, or choose Preview changes, to see where new registrations would go. Opening this page does not contact Google.</p>
+                <p>Change the connection, header row or columns below, or choose Preview changes, to see where new registrations would go. A saved spreadsheet is read as this page opens.</p>
             {% endif %}
         </div>
         {% if can_change %}<button type="button" class="sheet-sync-button" data-live-preview-refresh hidden>Read the sheet again</button>{% endif %}
@@ -43,7 +45,8 @@ page's script swaps it in. data-preview-summary is the one line the save bar rep
         {% elif preview.can_sync %}
             <p class="sheet-sync-ready">Ready for a safe sync.</p>
         {% endif %}
-        {% if preview.layout %}{% include "admin/event/event/_sheet_sync_map.html" with layout=preview.layout %}{% endif %}
+        {% if preview.canvas %}{{ preview.canvas|json_script:"sheet-sync-canvas" }}{% endif %}
+        {% if preview.layout %}<details class="sheet-map-details"{% if not preview.canvas %} open{% endif %}><summary>Column-by-column map</summary>{% include "admin/event/event/_sheet_sync_map.html" with layout=preview.layout %}</details>{% endif %}
         {% if preview.worksheets %}{% include "admin/event/event/_sheet_sync_tabs.html" with listing=preview.worksheets %}{% elif live %}<div data-preview-tabs data-tabs-kept hidden></div>{% endif %}
         <div class="sheet-sync-table-scroll">
             <table class="sheet-sync-table">
