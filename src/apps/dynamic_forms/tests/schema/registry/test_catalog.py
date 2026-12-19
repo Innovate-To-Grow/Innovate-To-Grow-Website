@@ -104,7 +104,7 @@ class FieldRegistryTests(SimpleTestCase):
             "rating": "scale",
             "linear_scale": "scale",
             "yes_no": "bool",
-            "consent": "bool",
+            "consent": "consent",
             "date": "date",
             "time": "time",
             "datetime": "datetime",
