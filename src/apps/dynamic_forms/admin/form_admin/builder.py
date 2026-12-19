@@ -17,7 +17,7 @@ from ...services.exports.requests import can_export_any
 from ...services.lifecycle.rules import published_items
 from ...services.schema import builder_metadata, default_settings
 from ..common import export_request_url, has, local_time, response_change_url, responses_url
-from .draft_fields import stored_items
+from .draft_fields import initial_from_settings, settings_from_cleaned, stored_items
 
 PREVIEW_PATH = "/_block-preview"
 LATEST_LIMIT = 5
@@ -48,6 +48,9 @@ def _draft_values(request, obj, form, can_edit: bool) -> tuple[str, int]:
 def builder_config(request, obj, form, *, can_edit: bool) -> dict:
     """The ``window.DYNAMIC_FORM_BUILDER`` object."""
     settings = obj.draft_settings if isinstance(obj.draft_settings, dict) and obj.draft_settings else None
+    if can_edit and request.method == "POST" and form is not None and form.errors:
+        # Preserve valid edits in the fallback used when a setting has no editable control.
+        settings = settings_from_cleaned({**initial_from_settings(settings), **form.cleaned_data})
     config = {
         "schemaTextareaId": "id_draft_schema",
         "settingsTextareaId": "id_draft_settings",

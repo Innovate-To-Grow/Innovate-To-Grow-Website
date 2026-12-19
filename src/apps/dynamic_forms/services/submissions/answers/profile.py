@@ -67,7 +67,7 @@ def _full_name_answer(item: dict, raw, member) -> AnswerOutcome:
     compared = NAME_PARTS if show_middle else ("first", "last")
     if any(_text(expected.get(part)) != current[part] for part in compared):
         raise FieldProblem(CHANGED, CHANGED_MESSAGE)
-    return AnswerOutcome(value=current if any(current.values()) else None)
+    return AnswerOutcome(value=normalized(item, current))
 
 
 def _owned_contact(type_: str, contact_id, member):

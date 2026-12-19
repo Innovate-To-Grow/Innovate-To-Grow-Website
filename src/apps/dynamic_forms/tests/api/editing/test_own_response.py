@@ -63,6 +63,7 @@ class OwnResponseTests(FormApiTestCase):
             response.data["answers"],
             {"q_title": "Bikes", "q_email": "team@example.com", "q_contact": {"contact_id": str(self.contact.pk)}},
         )
+        self.assertEqual(response.data["verified_fields"], ["q_email"])
         self.assertEqual(response.data["files"], {})  # no file questions
 
     def test_a_deleted_contact_is_left_for_the_member_to_choose_again(self):

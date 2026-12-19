@@ -38,7 +38,7 @@ def _validate(form, actor, fmt, scope) -> None:
     require_export_capabilities(actor, form, fmt)
 
 
-def _lock_requester_quota(actor) -> None:
+def lock_requester_quota(actor) -> None:
     """Count the requester's active exports under a lock on their account row (call inside the transaction), so
     simultaneous requests cannot all see room and overshoot the limit together."""
     get_user_model()._base_manager.select_for_update().filter(pk=actor.pk).values_list("pk", flat=True).first()
@@ -56,7 +56,7 @@ def request_export(*, form, actor, fmt, scope, response_ids=None, filter_summary
     """
     _validate(form, actor, fmt, scope)
     with transaction.atomic():
-        _lock_requester_quota(actor)
+        lock_requester_quota(actor)
         frozen = freeze_response_ids(form, scope, response_ids)
         export = DynamicFormExport.objects.create(
             form=form,
