@@ -2,7 +2,7 @@
 
 Django's delete page (``get_deleted_objects``) asks the registered admin of every cascaded row for delete permission.
 The Contact Emails admin refuses an owned primary (a member's sign-in address is never deleted on its own), and the
-login-link, SMS-link, ticket-SMS and CLI token admins are read-only, so nearly every member showed "lacking
+login-link, SMS-link and ticket-SMS admins are read-only, so nearly every member showed "lacking
 permissions" and both the delete page and "Delete selected members" answered 403. When the member goes, these rows go
 with them:
 
@@ -27,8 +27,6 @@ SIGN_IN_RECORD_MODELS = frozenset(
         "mail.LoginLinkToken",
         "mail.SmsLinkToken",
         "mail.TicketSms",
-        "cli_admin.CliAccessToken",
-        "cli_admin.CliAuthorizationCode",
     }
 )
 

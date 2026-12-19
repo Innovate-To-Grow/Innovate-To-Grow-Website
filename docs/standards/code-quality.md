@@ -1,8 +1,8 @@
 # Code Quality Rules
 
 Executable size, complexity, and dependency rules for the active code: the Django backend (`src/`),
-the React SPA (`pages/`), the `i2g-admin` CLI (`cli/`), the archive service (`archive/page/`), and the
-CI helpers (`scripts/`). Every rule here is enforced by a check you can run locally. CI and the
+the React SPA (`pages/`), the archive service (`archive/page/`), and the CI helpers
+(`scripts/`). Every rule here is enforced by a check you can run locally. CI and the
 pre-push hooks run the same commands.
 
 ## Commands
@@ -126,7 +126,7 @@ from the cycle check. They still count for boundaries.
 | `helpdesk` | `core`, `authn`, `event`, `mail` (it sits above `mail`; `mail` never imports it) |
 | `projects` | `core`, `authn`; from `system_intelligence` only `models`, `services.agents`, `services.bedrock`, `services.public_assistant`, `services.usage_log` |
 | `system_intelligence` | `core`, `authn`, `cms`, `event`, `projects` (its public assistant's site context reads the content apps) |
-| `cli_admin` | `core` (it reaches models only through `core.services.db_tools.safe_orm`) |
+| `cli_admin` | nothing (migration-only compatibility package of the retired `i2g-admin` CLI) |
 
 An entry can be a whole app or one public module path inside it. A module entry admits that module and
 its submodules only (`event.services.public` does not admit `event.services.public_extra`).

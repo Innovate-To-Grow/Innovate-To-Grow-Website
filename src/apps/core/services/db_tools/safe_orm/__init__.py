@@ -1,8 +1,7 @@
 """Shared, security-critical safe-ORM primitives.
 
 The model introspection / denylist / write-validation / cascade-impact layer,
-the single source of truth for the ``cli_admin`` admin-API surface and the
-admin's own data export and confirmation pages.
+the single source of truth for the admin's own data export and confirmation pages.
 """
 
 from .cascade import cascade_summary, collect_cascade_impact

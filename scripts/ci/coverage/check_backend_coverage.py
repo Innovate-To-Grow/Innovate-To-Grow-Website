@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Enforce independent per-app line and branch floors from coverage.py JSON."""
+"""Enforce independent per-app line and branch floors from coverage.py JSON.
+
+A branch floor of ``null`` declares an app with no branches at all (e.g. a migration-only compatibility
+package); it fails as soon as the app gains a branch, so a real floor has to be set then.
+"""
 
 from __future__ import annotations
 
@@ -36,7 +40,7 @@ def load_json(path: Path, label: str) -> dict[str, Any]:
     return value
 
 
-def parse_floors(config: dict[str, Any]) -> dict[str, tuple[float, float]]:
+def parse_floors(config: dict[str, Any]) -> dict[str, tuple[float, float | None]]:
     apps = config.get("apps")
     if not isinstance(apps, dict) or not apps:
         raise ConfigurationError("configuration must contain a non-empty 'apps' object")
@@ -55,7 +59,8 @@ def parse_floors(config: dict[str, Any]) -> dict[str, tuple[float, float]]:
             if unknown:
                 details.append(f"unknown {', '.join(sorted(unknown))}")
             raise ConfigurationError(f"invalid floor for app {app!r}: {'; '.join(details)}")
-        parsed[app] = (_number(floors["line"], f"{app}.line"), _number(floors["branch"], f"{app}.branch"))
+        branch = None if floors["branch"] is None else _number(floors["branch"], f"{app}.branch")
+        parsed[app] = (_number(floors["line"], f"{app}.line"), branch)
     return parsed
 
 
@@ -102,7 +107,7 @@ def _app_totals(app: str, files: dict[str, Any]) -> dict[str, int] | None:
     return totals
 
 
-def _floor_failures(app: str, totals: dict[str, int], line_floor: float, branch_floor: float) -> list[str]:
+def _floor_failures(app: str, totals: dict[str, int], line_floor: float, branch_floor: float | None) -> list[str]:
     failures = []
     statements = totals["num_statements"]
     branches = totals["num_branches"]
@@ -114,7 +119,10 @@ def _floor_failures(app: str, totals: dict[str, int], line_floor: float, branch_
             failures.append(
                 f"{app}: line {actual:.2f}% is below {line_floor:.2f}% ({totals['covered_lines']}/{statements})"
             )
-    if branches == 0:
+    if branch_floor is None:
+        if branches:
+            failures.append(f"{app}: {branches} branches measured but the branch floor is null; set a numeric floor")
+    elif branches == 0:
         failures.append(f"{app}: zero branches; cannot enforce branch floor {branch_floor:.2f}%")
     else:
         actual = totals["covered_branches"] * 100 / branches
@@ -125,7 +133,7 @@ def _floor_failures(app: str, totals: dict[str, int], line_floor: float, branch_
     return failures
 
 
-def check_coverage(report: dict[str, Any], floors: dict[str, tuple[float, float]]) -> list[str]:
+def check_coverage(report: dict[str, Any], floors: dict[str, tuple[float, float | None]]) -> list[str]:
     meta = report.get("meta")
     if not isinstance(meta, dict) or meta.get("branch_coverage") is not True:
         raise ConfigurationError("coverage report must be collected with branch coverage enabled")

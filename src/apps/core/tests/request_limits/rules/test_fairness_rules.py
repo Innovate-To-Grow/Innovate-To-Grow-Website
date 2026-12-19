@@ -154,7 +154,10 @@ def broken(mutate):
 
 
 INVALID = {
-    "source cap": (lambda c: c["scopes"]["cli"].update(source_cap=0), "scopes.cli.source_cap must be a whole number"),
+    "source cap": (
+        lambda c: c["scopes"]["member-read"].update(source_cap=0),
+        "scopes.member-read.source_cap must be a whole number",
+    ),
     "view source cap": (
         lambda c: c["scopes"]["view-csp-report"].update(source_cap=5),
         "scopes.view-csp-report.source_cap must be null",

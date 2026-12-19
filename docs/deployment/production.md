@@ -240,7 +240,7 @@ paces every email, SMS and inbox session. Before or with the release:
 
 This release retires the per-app admin grants (`Member.admin_apps`) and the "I2G Master" (superuser) tier: every
 active staff account becomes an **Admin** with every permission the I2G Master had (all of Site Settings and the
-credential pages, Login as Member, deleting members, admin invitations, the CLI and the AI assistant). The account
+credential pages, Login as Member, deleting members, admin invitations and the AI assistant). The account
 model is described in [System overview](../architecture/system-overview.md#how-the-admin-works) and
 [Member & Mail Tools](../cms-admin/member-and-mail-tools.md#account-types-admin-and-regular-member).
 
@@ -278,6 +278,31 @@ finished and rollback to it is no longer planned), add an `authn` migration that
 remove it, so that the database operation really drops the column. Do not combine it with this release. Until it
 ships the column holds stale grants nobody reads. Also tracked in
 [Operations → Migrations](../cms-admin/operations.md#admin-role-rollout-cleanup).
+
+### CLI Admin retirement release
+
+This release removes the `i2g-admin` CLI and its `/admin-api/` backend. `apps/cli_admin/` stays only as a
+migration-only package (see [Repository structure](../standards/repository-structure.md)).
+
+1. **Check the request-limit overrides first.** Settings validation now rejects the retired keys, so a
+   `REQUEST_RATE_LIMITS_OVERRIDES` value that still names `scopes.cli`, `scopes.view-cli-read`,
+   `scopes.view-cli-write`, `fallback.cli_prefix`, `fallback.cli`, or routes/exempts pointing at the `cli` scope stops
+   the migrate task and the new tasks from starting (the deploy aborts before the service is replaced). Remove such
+   keys from the deploy config before deploying.
+2. **Migrations.** `cli_admin.0002_retire_cli_admin` drops the CLI access-token and authorization-code tables (every
+   CLI token is revoked) and keeps `cli_admin_cliauditlog` as a read-only archive table without its foreign key to
+   members; content types are left alone. `core.0052_retire_cli_request_limits` deletes the `cli`, `view-cli-read` and
+   `view-cli-write` policy and Smart-state rows, moves any other row off the retired `cli` identity, and changes the
+   identity choices; its data step's reverse is a no-op.
+3. **Rolling window.** Old tasks keep serving until the service has rolled. During that window, deleting a member
+   through an old task fails (its cascade still reaches the dropped token table): avoid member deletions until the
+   rollout finishes. An old task may also re-create the three retired request-limit rows; new code ignores them. If
+   they reappear, delete them with
+   `DELETE FROM core_requestratelimitstate WHERE scope IN ('cli','view-cli-read','view-cli-write')` (and the same for
+   `core_requestratelimitpolicy`).
+4. **Follow-up.** Once every deployed database shows `cli_admin 0002_retire_cli_admin` applied, the compatibility
+   package can be removed from `INSTALLED_APPS` and deleted. Dropping the archive table needs an explicit
+   data-retention decision.
 
 ### GitHub feature prerequisites
 

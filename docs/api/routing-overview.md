@@ -23,7 +23,6 @@ URL organization for the Django backend, defined in `src/config/routing/urls.py`
 | `/projects/` | `apps.projects.urls` | Past project archives and the all-projects list |
 | `/assistant/` | `apps.system_intelligence.urls` | Public assistant (tool-free, read-only chat) |
 | `/mail/` | `apps.mail.urls` | Login links, subscription links, and SES delivery events |
-| `/admin-api/` | `apps.cli_admin.urls` | OAuth2 + PKCE generic CRUD for the `i2g-admin` CLI |
 | `/ckeditor5/` | CKEditor 5 | Rich text editor file uploads |
 
 ## Route groups by domain
@@ -88,15 +87,6 @@ See [Assistant and AI search limits](../integrations/limits/assistant-limits.md)
 - `/mail/unsubscribe/{token}/` — Newsletter unsubscribe page and RFC 8058 one-click target: `GET` only asks for confirmation, `POST` unsubscribes every address of the member (link valid 365 days, idempotent)
 - `/mail/resubscribe/{token}/` — `POST`-only undo of that unsubscribe (1 hour); see [Auth & Mail](auth-and-mail.md#one-click-unsubscribe-and-resubscribe)
 - `/mail/ses/events/` — Signed SES delivery-event webhook
-
-### Admin API (`/admin-api/`)
-
-Generic, denylist-gated CRUD for the `i2g-admin` terminal CLI, authenticated by a short-lived bearer token minted from the staff admin login via OAuth2 + PKCE. An active Admin account (`is_staff`) is the gate (no per-model or per-app permissions); a SimpleJWT is rejected here. See [CMS & Admin: i2g-admin CLI](../operations/cli-admin.md) for the full guide.
-
-- `/admin-api/oauth/authorize/`, `/admin-api/oauth/token/` — PKCE authorization-code flow
-- `/admin-api/whoami/`, `/admin-api/models/`, `/admin-api/models/{app}/{model}/schema/`
-- `/admin-api/records/{app}/{model}/` — list / create
-- `/admin-api/records/{app}/{model}/{pk}/` — retrieve / update / delete
 
 ## Frontend route mapping
 

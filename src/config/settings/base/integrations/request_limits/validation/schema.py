@@ -8,7 +8,7 @@ SECTIONS = ("scopes", "routes", "exempt", "tiers", "controller", "admission", "a
 # Mappings whose keys are data (route names), so an override may add entries to them.
 OPEN_SECTIONS = frozenset({"routes", "exempt"})
 TIER_ORDER = ("p0", "p1", "p2", "p3")
-IDENTITY_KINDS = ("member", "session", "cli", "ip", "destination", "global", "view")
+IDENTITY_KINDS = ("member", "session", "ip", "destination", "global", "view")
 # A per-view limit (identity "view") names the route scope it sits under; it follows that scope's Smart factor.
 VIEW_IDENTITY = "view"
 OPTIONAL_SCOPE_KEYS = ("parent", "source_cap")
@@ -64,9 +64,7 @@ SECTION_KEYS = {
         "refusal_history_minutes",
     ),
     "fallback": (
-        "cli_prefix",
         "admin_prefix",
-        "cli",
         "admin",
         "public_read",
         "public_write",
@@ -77,7 +75,6 @@ SECTION_KEYS = {
     ),
 }
 FALLBACK_SCOPES = (
-    "cli",
     "admin",
     "public_read",
     "public_write",

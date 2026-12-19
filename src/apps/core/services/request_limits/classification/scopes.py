@@ -9,9 +9,8 @@ In order, a route is:
    ``REQUEST_RATE_LIMITS_OVERRIDES`` entry can move any route, its own views' included);
 3. in the scope its view names (``rate_limit_scope = "scope"`` or ``{"GET": "scope", "*": "scope"}``);
 4. in the scope an app registered for it from ``AppConfig.ready()`` (``register_scope``; for third-party views);
-5. else in a **fallback** scope: ``cli`` under the CLI prefix, ``staff-admin`` under the admin prefix, otherwise
-   ``public-read`` / ``member-read`` for GET, HEAD and a bare OPTIONS and ``public-write`` / ``member-write`` for
-   the rest.
+5. else in a **fallback** scope: ``staff-admin`` under the admin prefix, otherwise ``public-read`` /
+   ``member-read`` for GET, HEAD and a bare OPTIONS and ``public-write`` / ``member-write`` for the rest.
 
 A scope with a priority check (``priority.register_priority_check``) is then kept only for a request a person
 started; any other is counted in the unproven scope (``fallback.unproven``).
@@ -116,8 +115,6 @@ def classify_route(view_func, view_name: str | None, method: str) -> Classificat
 
 def fallback(path: str, method: str, signed_in: bool) -> str:
     rules = section("fallback")
-    if path.startswith(rules["cli_prefix"]):
-        return rules["cli"]
     if path.startswith(rules["admin_prefix"]):
         return rules["admin"]
     if method in SAFE_METHODS or method == "OPTIONS":

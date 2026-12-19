@@ -6,10 +6,9 @@ from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 from rest_framework.test import APIClient
 
-from apps.cli_admin.services.crud import cli_update
 from apps.cms.admin.cms.page_admin.editor import build_editor_context, save_blocks_from_json
 from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage
-from apps.event.tests.helpers import make_admin
+from apps.core.services.db_tools.safe_orm import assign_model_fields, get_object, validate_write_payload
 
 
 class _Messages:
@@ -33,7 +32,6 @@ def _make_page(slug, bodies):
 class WidgetRefWriteTests(TestCase):
     def setUp(self):
         cache.clear()
-        self.actor = make_admin(email="widget-refs@example.com")
         self.page = _make_page("partners", ["A", "B", "C"])
         self.widget = CMSEmbedWidget(widget_type="blocks", page=self.page, slug="sponsors", block_sort_orders=[0])
         self.widget.full_clean()
@@ -43,15 +41,12 @@ class WidgetRefWriteTests(TestCase):
         cache.clear()
         return [block["data"]["body_html"] for block in APIClient().get("/cms/embed/sponsors/").data["blocks"]]
 
-    def _cli_update(self, changes):
-        return cli_update(
-            actor=self.actor,
-            request_ip=None,
-            app_label="cms",
-            model_name="cmsembedwidget",
-            pk=str(self.widget.pk),
-            changes=changes,
-        )
+    def _record_update(self, changes):
+        """A database write of only these fields, through the shared safe-ORM record write."""
+        widget = get_object(CMSEmbedWidget, str(self.widget.pk), for_update=True)
+        assign_model_fields(widget, validate_write_payload(CMSEmbedWidget, changes))
+        widget.full_clean()
+        widget.save()
 
     def _editor_save(self, blocks):
         messages = _Messages()
@@ -66,25 +61,25 @@ class WidgetRefWriteTests(TestCase):
         for index, body in enumerate(bodies):
             CMSBlock.objects.create(page=self.page, block_type="rich_text", sort_order=index, data={"body_html": body})
 
-    def test_a_sort_order_only_cli_write_changes_the_widget(self):
-        self._cli_update({"block_sort_orders": [2]})
+    def test_a_sort_order_only_record_write_changes_the_widget(self):
+        self._record_update({"block_sort_orders": [2]})
 
         self.widget.refresh_from_db()
         self.assertEqual(self.widget.block_sort_orders, [2])
         self.assertEqual(self.widget.block_ids, [str(CMSBlock.objects.get(page=self.page, sort_order=2).pk)])
         self.assertEqual(self._embedded(), ["C"])
 
-    def test_a_cli_write_of_another_field_keeps_the_ids(self):
+    def test_a_record_write_of_another_field_keeps_the_ids(self):
         self._editor_save([{"block_type": "rich_text", "data": {"body_html": "New"}}, *self._editor_blocks()])
 
-        self._cli_update({"admin_label": "Sponsors"})
+        self._record_update({"admin_label": "Sponsors"})
 
         self.assertEqual(self._embedded(), ["A"])
 
-    def test_a_cli_write_moving_the_widget_to_another_page_uses_the_sort_orders(self):
+    def test_a_record_write_moving_the_widget_to_another_page_uses_the_sort_orders(self):
         other = _make_page("other", ["X", "Y"])
 
-        self._cli_update({"page_id": str(other.pk), "block_sort_orders": [1]})
+        self._record_update({"page_id": str(other.pk), "block_sort_orders": [1]})
 
         self.widget.refresh_from_db()
         self.assertEqual(self.widget.block_ids, [str(CMSBlock.objects.get(page=other, sort_order=1).pk)])

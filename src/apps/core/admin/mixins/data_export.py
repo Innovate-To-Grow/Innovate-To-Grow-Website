@@ -64,7 +64,7 @@ class DataExportMixin:
         # No explicit allowlist: fall back to every concrete field, minus anything whose name looks
         # sensitive. Without this the default Member export offered — and previewed inline on the
         # column-picker page — every member's password hash alongside is_superuser and the base64
-        # profile image. SENSITIVE_FIELD_RE is the same denylist the CLI / AI data path already uses.
+        # profile image. SENSITIVE_FIELD_RE is the same denylist the AI data path already uses.
         return [
             (f.name, f.verbose_name.title())
             for f in self.model._meta.fields

@@ -54,7 +54,6 @@ class RequestTier(models.TextChoices):
 class IdentityKind(models.TextChoices):
     MEMBER = "member", "Signed-in member (never IP)"
     SESSION = "session", "Admin user"
-    CLI = "cli", "CLI token"
     IP = "ip", "Signed-in user, else client IP"
     DESTINATION = "destination", "Code destination, else member"
     GLOBAL = "global", "Everyone together"
