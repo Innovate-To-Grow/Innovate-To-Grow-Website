@@ -60,6 +60,8 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, "beside the table&#x27;s rows hold content", status_code=400)
         self.assertNotContains(response, "Back up and move the table", status_code=400)
+        self.assertContains(response, "The table can't be moved there", status_code=400)
+        self.assertContains(response, f'href="{self.url}#sheet-editor">Back to the table', status_code=400)
 
     def test_a_drop_without_a_cell_is_refused(self):
         response = self.review(move_row="")
@@ -74,7 +76,7 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         response = self.client.post(
             self.url, {"action": "confirm_move", "review_token": token, "backup_acknowledged": "on"}
         )
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(response, self.url + "#sheet-editor", fetch_redirect_response=False)
         self.move_registration_table.assert_called_once_with(
             self.event, to_row=5, to_column=3, expected_fingerprint="sheet-snapshot-1"
         )
@@ -92,7 +94,7 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         self.assertContains(response, "accept the warnings", status_code=400)
         self.move_registration_table.assert_not_called()
         response = self.client.post(self.url, {**confirm, "warnings_acknowledged": "on"})
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(response, self.url + "#sheet-editor", fetch_redirect_response=False)
         self.move_registration_table.assert_called_once()
 
     def test_a_review_for_another_operation_cannot_move_the_table(self):
@@ -112,7 +114,7 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         response = self.client.post(
             self.url, {"action": "confirm_reorder", "review_token": token, "backup_acknowledged": "on"}
         )
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(response, self.url + "#sheet-editor", fetch_redirect_response=False)
         self.reorder_registration_columns.assert_called_once_with(
             self.event, order=["last_name", "order", "first_name"], expected_fingerprint="sheet-snapshot-1"
         )

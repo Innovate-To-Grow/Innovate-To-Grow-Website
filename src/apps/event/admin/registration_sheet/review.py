@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
+from django.urls import reverse
 
 from apps.event.services import registration_sheet_sync as sync_api
 
@@ -45,13 +46,19 @@ class SheetSyncReviewMixin:
             raise ValidationError("Save a spreadsheet connection before continuing.")
         move = sync_api.review_table_move(event, to_row=to_row, to_column=to_column, config=config)
         if move["blockers"]:
-            raise ValidationError(move["blockers"])
+            return self._blocked_review(page, "move", move)
         page.review = {
             **self._sheet_sync_review(
                 request, event, config, move, "move", target=[to_row, to_column, bool(move["warnings"])]
             ),
             "move": move,
         }
+
+    @staticmethod
+    def _blocked_review(page, operation, change):
+        """Show why a move or reorder can't be made in the review card, next to where it was asked for."""
+        page.review = {"operation": operation, "move": change, "blocked": True}
+        page.status = 400
 
     def _review_column_order(self, request, event, config, page):
         """Review putting the synced table's columns in the POSTed order (field keys, comma-separated)."""
@@ -62,7 +69,7 @@ class SheetSyncReviewMixin:
             raise ValidationError("Save a spreadsheet connection before continuing.")
         reorder = sync_api.review_column_order(event, order=order, config=config)
         if reorder["blockers"]:
-            raise ValidationError(reorder["blockers"])
+            return self._blocked_review(page, "reorder", reorder)
         page.review = {
             **self._sheet_sync_review(
                 request, event, config, reorder, "reorder", target=[order, bool(reorder["warnings"])]
@@ -114,4 +121,6 @@ class SheetSyncReviewMixin:
         self.log_change(
             request, event, f"Completed registration sheet {operation} after preview and backup confirmation."
         )
-        return redirect("admin:event_event_sheet_sync", event.pk)
+        # A move or reorder was asked for in the table editor: come back to it, not to the top of the page.
+        anchor = "#sheet-editor" if operation in {"move", "reorder"} else ""
+        return redirect(reverse("admin:event_event_sheet_sync", args=[event.pk]) + anchor)

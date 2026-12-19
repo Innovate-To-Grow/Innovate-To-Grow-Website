@@ -154,3 +154,8 @@
   color: #15803d;
   font-size: .9rem;
 }
+
+/* The page opens at the review card, or back at the table editor after one, with a little room above. */
+#sheet-sync-review,#sheet-editor {
+  scroll-margin-top: 1rem;
+}

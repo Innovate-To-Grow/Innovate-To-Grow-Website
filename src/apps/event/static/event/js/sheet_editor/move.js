@@ -50,7 +50,8 @@
         var token = E.form.querySelector('input[name="csrfmiddlewaretoken"]');
         var post = E.el("form");
         post.method = "post";
-        post.action = E.form.getAttribute("action") || window.location.pathname;
+        // The review card's anchor: the page that answers opens at the review, not at the top.
+        post.action = (E.form.getAttribute("action") || window.location.pathname).split("#")[0] + "#sheet-sync-review";
         post.hidden = true;
         [["csrfmiddlewaretoken", token ? token.value : ""]].concat(pairs).forEach(function (pair) {
             var input = E.el("input");

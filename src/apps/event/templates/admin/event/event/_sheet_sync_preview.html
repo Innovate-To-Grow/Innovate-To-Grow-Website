@@ -74,7 +74,7 @@ time the card is swapped in.
         </div>
         {% endif %}
         {% if preview.requires_adoption and not preview.conflicts %}
-            <form method="post" action="{% url 'admin:event_event_sheet_sync' event.pk %}">{% csrf_token %}<p class="sheet-sync-hint">Migration uses saved settings. Save any edits below before reviewing.</p><button type="submit" name="action" value="review_adoption" class="sheet-sync-button" {% if not can_change %}disabled{% endif %}>Review legacy migration</button></form>
+            <form method="post" action="{% url 'admin:event_event_sheet_sync' event.pk %}#sheet-sync-review">{% csrf_token %}<p class="sheet-sync-hint">Migration uses saved settings. Save any edits below before reviewing.</p><button type="submit" name="action" value="review_adoption" class="sheet-sync-button" {% if not can_change %}disabled{% endif %}>Review legacy migration</button></form>
         {% endif %}
         <template data-column-options>{% for column in preview.existing_columns %}<option value="{{ column.letter|default:column.column }}">{{ column.label }}</option>{% endfor %}</template>
     {% endif %}

@@ -3,7 +3,7 @@
 
 {% block extrahead %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=7">
+    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=8">
     <script src="{% static 'event/js/event_admin/registration_sheet_sync.js' %}" defer></script>
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/event_admin/registration_sheet_sync_preview.js' %}" defer></script>
@@ -68,7 +68,12 @@
     </section>
 
     {% if review %}
-    <section class="sheet-sync-card sheet-sync-review" aria-labelledby="sync-review-heading">
+    <section id="sheet-sync-review" class="sheet-sync-card sheet-sync-review" aria-labelledby="sync-review-heading">
+        {% if review.blocked %}
+        <h2 id="sync-review-heading">{% if review.operation == 'reorder' %}The columns can't be reordered{% else %}The table can't be moved there{% endif %}</h2>
+        <ul class="sheet-sync-move-warnings" role="alert">{% for blocker in review.move.blockers %}<li>{{ blocker }}</li>{% endfor %}</ul>
+        <div class="sheet-sync-actions"><a class="sheet-sync-button" href="{{ request.path }}#sheet-editor">Back to the table</a></div>
+        {% else %}
         <h2 id="sync-review-heading">Review before continuing</h2>
         {% if review.operation == 'adoption' %}
             <p>The matched legacy rows shown in the preview will receive stable registration identifiers, and rows for deleted registrations will be marked Deleted. A backup will be created first, then managed registration data will be synchronized. Other rows and columns stay in place.</p>
@@ -94,13 +99,14 @@
                 <button type="submit" name="action" value="confirm_{{ review.operation }}" class="sheet-sync-button sheet-sync-button--primary">
                     {% if review.operation == 'adoption' %}Back up and migrate matched rows{% elif review.operation == 'move' %}Back up and move the table{% elif review.operation == 'reorder' %}Back up and reorder the columns{% elif review.operation == 'rebuild' %}Back up and rebuild in a new worksheet{% else %}Back up and create new worksheet{% endif %}
                 </button>
-                <a class="sheet-sync-button" href="{{ request.path }}">Cancel</a>
+                <a class="sheet-sync-button" href="{{ request.path }}{% if review.operation == 'move' or review.operation == 'reorder' %}#sheet-editor{% endif %}">Cancel</a>
             </div>
         </form>
+        {% endif %}
     </section>
     {% endif %}
 
-    <section class="sheet-sync-card sheet-editor" data-sheet-editor aria-labelledby="sheet-editor-heading"{% if not can_change %} data-readonly{% endif %}>
+    <section id="sheet-editor" class="sheet-sync-card sheet-editor" data-sheet-editor aria-labelledby="sheet-editor-heading"{% if not can_change %} data-readonly{% endif %}>
         <div class="sheet-sync-card-heading">
             <div>
                 <h2 id="sheet-editor-heading">Table placement</h2>
@@ -163,12 +169,12 @@
     <section class="sheet-sync-card" aria-labelledby="sync-worksheet-heading">
         <h2 id="sync-worksheet-heading">New managed worksheet</h2>
         <p>Create a separate worksheet with these saved export settings, then switch this event to it. The existing worksheet is backed up and preserved.</p>
-        <form method="post" action="{{ request.path }}">{% csrf_token %}<button type="submit" name="action" value="review_create" class="sheet-sync-button" {% if not can_change or not event.registration_sheet_id %}disabled{% endif %}>Review new worksheet</button></form>
+        <form method="post" action="{{ request.path }}#sheet-sync-review">{% csrf_token %}<button type="submit" name="action" value="review_create" class="sheet-sync-button" {% if not can_change or not event.registration_sheet_id %}disabled{% endif %}>Review new worksheet</button></form>
     </section>
     <details class="sheet-sync-card sheet-sync-advanced">
         <summary>Advanced: rebuild managed worksheet</summary>
         <p>Use this when starting fresh is preferable to resolving existing mappings. Review the current sheet first. A backup and a new managed worksheet are created; the original worksheet remains unchanged.</p>
-        <form method="post" action="{{ request.path }}">{% csrf_token %}<button type="submit" name="action" value="review_rebuild" class="sheet-sync-button" {% if not can_change or not event.registration_sheet_id %}disabled{% endif %}>Review rebuild</button></form>
+        <form method="post" action="{{ request.path }}#sheet-sync-review">{% csrf_token %}<button type="submit" name="action" value="review_rebuild" class="sheet-sync-button" {% if not can_change or not event.registration_sheet_id %}disabled{% endif %}>Review rebuild</button></form>
     </details>
 </div>
 {% endblock %}
