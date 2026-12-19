@@ -124,9 +124,9 @@ Export capabilities are checked when the export is requested, when it runs and a
 The Access page refuses a change that would leave no active Admin with `manage_access`. Editing a CMS page gives no
 access to responses: the block picker shows **View responses** only to `view_responses` holders.
 
-**Generic tools cannot reach the data.** `dynamic_forms` is in `safe_orm`'s `DENIED_READ_APP_LABELS`, so the
-`i2g-admin` CLI can neither read nor write any of its models; `authn.accountstepupgrant` is in
-`DENIED_MODEL_LABELS`. The dynamic forms admins remove `export_data` and `delete_selected`, filter every list to permitted forms,
+**Generic tools cannot reach the data.** The assistant's `safe_orm` blocks reads and writes for the
+entire `dynamic_forms` app through `DENIED_READ_APP_LABELS` and `DENIED_WRITE_APP_LABELS`. It also
+blocks `authn.accountstepupgrant` through `DENIED_MODEL_LABELS`. The dynamic forms admins remove `export_data` and `delete_selected`, filter every list to permitted forms,
 apply object-level permissions to detail, history and autocomplete URLs, and never show answers as editable JSON.
 
 **Residual authority (stated honestly).** The grants bound what an Admin can do *through the application*. They

@@ -79,7 +79,7 @@ System Intelligence action card (already on the pending proposal) name the widge
 blocks again. A save whose blocks carry no ids at all (an older export, an editor tab or AI proposal opened before
 ids existed) keeps the id of each block whose type and content are unchanged.
 
-`block_sort_orders` mirrors the current positions of the widget's blocks; every page save updates it. A CLI or AI
+`block_sort_orders` mirrors the current positions of the widget's blocks; every page save updates it. An AI-assistant
 database write that changes only `block_sort_orders` (or the page) re-selects the blocks at those positions. A widget
 none of whose ids exist any more (its page saved by pre-id code during a rolling deploy) is served by
 `block_sort_orders`, and the next page save pins it to the blocks at those positions.
@@ -120,7 +120,7 @@ Saving normalizes the block before it is stored:
 - a missing or malformed option gets its default;
 - every other key is dropped, including `preview_definition`, which only the per-block preview sends.
 
-The same normalization runs on every block writer: the page editor, the JSON import, the CLI (`full_clean`) and
+The same normalization runs on every block writer: the page editor, the JSON import and
 System Intelligence page changes.
 
 **Validation and unresolved references**

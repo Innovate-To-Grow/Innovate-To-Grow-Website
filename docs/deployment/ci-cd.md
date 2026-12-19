@@ -42,16 +42,15 @@ not depend on the Ubuntu release. The repository has no self-hosted runners
 | Area | Checks |
 |------|--------|
 | Preflight | actionlint, YAML/TOML/JSON validity, tool-version pins (`scripts/ci/tool_versions/`), CI script unit tests (`scripts/ci/tests/`), legacy viewer infrastructure, Dependabot labels |
-| Python style (`lint.yml`) | Ruff lint and format of `src/`, `cli/`, `archive/page/` and `scripts/` (pinned in `src/requirements/local.txt`), code structure (`scripts/ci/python_quality/`), app import boundaries (`scripts/ci/python_dependencies/`), Bandit with `.bandit-baseline.json` |
-| Backend | Migration drift and apply checks on PostgreSQL 16; production settings import and `manage.py check --deploy`; Django tests per app on PostgreSQL with `config.settings.environments.unit` and the per-app line **and** branch floors in `scripts/ci/coverage/backend_coverage_floors.json` (each set about one point under the measured value, so a drop fails; raise them when coverage rises); `apps.cli_admin` plus `safe_orm` at 100% coverage; Docker build with hadolint, a runtime smoke test, and Trivy (fixable CRITICAL/HIGH) |
-| CLI | `cli/` pytest with 100% line and 99% branch coverage floors |
+| Python style (`lint.yml`) | Ruff lint and format of `src/`, `archive/page/` and `scripts/` (pinned in `src/requirements/local.txt`), code structure (`scripts/ci/python_quality/`), app import boundaries (`scripts/ci/python_dependencies/`), Bandit with `.bandit-baseline.json` |
+| Backend | Migration drift and apply checks on PostgreSQL 16; production settings import and `manage.py check --deploy`; Django tests per app on PostgreSQL with `config.settings.environments.unit` and the per-app line **and** branch floors in `scripts/ci/coverage/backend_coverage_floors.json` (each set about one point under the measured value, so a drop fails; raise them when coverage rises); the shared `safe_orm` package at 100% line and branch coverage, gated in the core matrix job ("Django Test and Coverage (core)") over every test tagged `safe_orm`; Docker build with hadolint, a runtime smoke test, and Trivy (fixable CRITICAL/HIGH) |
 | Frontend | ESLint and `check:structure`, TypeScript (app and Vite config via `npm run build`; the Playwright specs, their API mocks and `playwright.config.ts` via `tsconfig.e2e.json`), Vitest with the coverage thresholds in `pages/vitest.config.ts`, production build, bundle size, built CSS/HTML checks, the required Chromium smoke test, SBOM and license allowlist |
 | End-to-end | All 10 Playwright projects, see below |
 | Security | gitleaks on the commit range, Semgrep, `npm audit`, `pip-audit` |
 | Archive | `archive/page` pytest; Docker build with hadolint, a runtime smoke test (`/healthz` and an event page), and Trivy with the archive deploy's settings (fixable CRITICAL/HIGH) |
 
 Backend jobs run Python 3.14, the minor of the production image
-(`BACKEND_PYTHON_VERSION`); lint, audit, and CLI jobs run Python 3.11
+(`BACKEND_PYTHON_VERSION`); lint and audit jobs run Python 3.11
 (`PYTHON_VERSION`). Every job that sets up Node uses 22.22.2 (`NODE_VERSION`).
 
 The frontend audit runs through `scripts/ci/dependencies/audit_npm.py`. A

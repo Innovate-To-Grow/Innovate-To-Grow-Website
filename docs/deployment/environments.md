@@ -171,7 +171,7 @@ bad value raises `ImproperlyConfigured` before any process serves a request. Ref
 | `admission` | `concurrency_limit` (`UVICORN_LIMIT_CONCURRENCY`, 20), `p0_reserved_slots` 2, `retry_after_seconds` 2 |
 | `abuse` | `strike_window_seconds` 300, `strikes_to_block` 10, `block_base_seconds` 30 doubling to `block_max_seconds` 900, `level_memory_seconds` 3,600, `proof_promotions` 3 per solved proof within `proof_memory_seconds` 600 |
 | `store` | `mode` `auto`, `shared_backends` (the Redis backends), `heartbeat_seconds` 30, `process_expiry_seconds` 90, `process_prune_seconds` 86,400, `refusal_history_minutes` 15 |
-| `fallback` | `cli_prefix` `/admin-api/`, `admin_prefix` `/admin/` and the fallback scope names, `not_found`, `unproven` |
+| `fallback` | `admin_prefix` `/admin/` and the fallback scope names, `not_found`, `unproven` |
 
 **Counter modes.** With `REDIS_URL` set, the default cache is Redis and every limit is one atomic counter shared by all
 processes and tasks (**shared** mode). Without it (production today) each Uvicorn worker counts in its own in-process
@@ -219,7 +219,7 @@ effort:
 
 - the DRF throttles whose keys the server chooses (fairness only): the
   per-member throttles on authenticated endpoints (verification sends, project
-  share and AI search, the CLI). The assistant, page-view, SMS fallback and SES
+  share and AI search). The assistant, page-view, SMS fallback and SES
   webhook throttles are **not** here, because a caller can vary their key; see
   [The `throttle` cache alias](#the-throttle-cache-alias);
 - the per-invitation attempt counter of the admin invitation page (counted only
@@ -257,7 +257,7 @@ total page-view cap:
 | `PublicAssistantActorThrottle` | `POST /assistant/chat/` | visitor token, member, or one shared legacy bucket |
 | `PhoneAuthCodeRequestThrottle` | SMS code requests, only while no SMS daily budget is configured | client address as DRF reads it: in production the `X-Forwarded-For` entry the ALB appended (`NUM_PROXIES`, see [Client IP and proxy trust](backend.md#client-ip-and-proxy-trust)); with `NUM_PROXIES` unset (local, CI) the whole, forgeable header string. A speed bump only. While it applies, enforce mode sends no SMS and observe mode is bounded only per number, so configure `sms_daily_limit` |
 | `SesEventThrottle` | `POST /mail/ses/events/` | the same client address |
-| Request-limit counters, recent 429s and abuse blocks (per-process mode) | every limited request | a hash of the scope and bucket key (member, admin user, CLI token hash or client IP); `rl:<digest>` |
+| Request-limit counters, recent 429s and abuse blocks (per-process mode) | every limited request | a hash of the scope and bucket key (member, admin user or client IP); `rl:<digest>` |
 
 While `BACKGROUND_JOBS_ENABLED` is off it also holds the one-hour marker that
 limits newsletter unsubscribe / resubscribe confirmation emails to one per
@@ -332,8 +332,8 @@ Three per-view limiters also use the client IP, each for a stated reason:
 
 Their rates are request-limit policies (`view-ses-events`, `view-ses-rejected`,
 `view-csp-report`, `view-code-send-sms-ip`), editable in the admin. Apart from these and the
-request limiter's anonymous flood ceilings above, the client IP is only recorded, never limited on: `PageView.ip_address`, the assistant log's
-`ip_hash` and the CLI audit rows. The two anonymous endpoints with no
+request limiter's anonymous flood ceilings above, the client IP is only recorded, never limited on: `PageView.ip_address` and the assistant log's
+`ip_hash`. The two anonymous endpoints with no
 IP-independent bound on request count, `POST /analytics/pageview/` and
 `POST /assistant/chat/`, get an off-campus-only rate rule at the edge
 ([WAF rate limits](../operations/waf-rate-limits.md), pattern set C).

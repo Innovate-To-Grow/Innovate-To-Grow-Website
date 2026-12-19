@@ -13,7 +13,7 @@ def _item(title, url, **extra):
 
 
 class MalformedMenuItemsTests(TestCase):
-    """Menu.items is free JSON written by the raw admin editor, the CLI or imports (no model clean on create)."""
+    """Menu.items is free JSON written by the raw admin editor, System Intelligence or imports (no model clean on create)."""
 
     def setUp(self):
         cache.clear()

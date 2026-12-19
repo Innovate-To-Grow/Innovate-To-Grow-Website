@@ -71,7 +71,7 @@ Two layers limit requests (design and runbook: [Request limits](../integrations/
 1. **The request limiter** (`RequestRateLimitMiddleware`) limits every request by **scope**, a group of endpoints
    with a priority tier: P0 critical (sign-in, verification codes a person asked for, token refresh, session check,
    check-in, the SES webhook), P1 interactive (`public-read`, `public-write`, `member-read`, `member-write`,
-   `member-send`, `staff-admin`, `cli`, `tokenized-link`, `legacy-proxy`), P2 background (`public-background`,
+   `member-send`, `staff-admin`, `tokenized-link`, `legacy-proxy`), P2 background (`public-background`,
    `telemetry`, `staff-polling`, `checkin-status`, `auth-code-unproven`) and P3 heavy (`public-heavy` for the
    unpaged `/projects/past-all/`, `ai`, `staff-bulk`, `not-found`; the paged `/projects/all/` is `public-read`). A view names its scope with
    `rate_limit_scope`; unnamed routes fall back by path, method and sign-in. Under overload Smart limit sheds P3,
@@ -93,9 +93,9 @@ A per-view throttle answers DRF's `429` (`{"detail": "Request was throttled. Exp
 with `Retry-After`; the sign-in lockout answers `code: "login_locked"`. `Retry-After` is listed in
 `CORS_EXPOSE_HEADERS`, so the cross-origin SPA can read it. Clients wait it out: the shared Axios client and the auth
 client resend an idempotent read once after `Retry-After` (plus jitter; a wait over 10 s fails at once, and a 429 on
-`/authn/refresh/` never signs the member out), the admin pollers pause for it (`admin/js/poll-backoff.js`), and the
-`i2g-admin` CLI waits and resends reads up to three times. Writes are never resent automatically. Repeated 429s from
-one caller in one scope block it for a growing, bounded time, so retrying faster only makes the wait longer.
+`/authn/refresh/` never signs the member out), and the admin pollers pause for it (`admin/js/poll-backoff.js`).
+Writes are never resent automatically. Repeated 429s from one caller in one scope block it for a growing, bounded
+time, so retrying faster only makes the wait longer.
 
 #### Keys and per-view limits
 
@@ -121,7 +121,6 @@ codes) or fixed scopes; with Smart off the manual value applies. While the reque
 | `TicketEmailResendThrottle` | `view-ticket-email-resend` | 10/hour | Member | `POST /event/my-tickets/<id>/resend-email/` |
 | `PastProjectShareRateThrottle` / `PastProjectShareUpdateRateThrottle` | `view-past-project-share` / `-update` | 10/min / 120/min | Member | Project sharing |
 | `PastProjectAISearchRateThrottle` | `view-ai-search` | 10/min | Member | `POST /projects/past-ai-search/` |
-| `CliReadThrottle` / `CliWriteThrottle` | `view-cli-read` / `view-cli-write` | 120/min / 60/min | Member | `/admin-api/` reads / writes (the token exchange has no throttle) |
 | `PublicAssistantActorThrottle` | `view-assistant-chat` | 6/min | Visitor token (signed, issued by `GET /assistant/config/`) or member | `POST /assistant/chat/` |
 | same, legacy bucket | `view-assistant-legacy` | 60/min | One shared bucket | Chat requests without a valid visitor token (older cached frontend bundles) |
 | `PageViewVisitorThrottle` | `view-pageview-visitor` | 120/min | Browser `visitor_id` (random, client-chosen) | `POST /analytics/pageview/` |

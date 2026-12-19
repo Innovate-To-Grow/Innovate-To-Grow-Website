@@ -10,7 +10,6 @@ Content management, Django admin operations, and member/mail tooling for the Inn
 - [Operations](operations.md) — Maintenance mode, data management, and operational tasks
 - [CSS contract](css-contract.md) — Classes CMS content may use, and how to change them
 - [Theme: design tokens and custom CSS](theme-and-custom-css.md) — Site-wide CSS changes without a deploy
-- [i2g-admin CLI](../operations/cli-admin.md) — Terminal CRUD over `/admin-api/` via OAuth2 + PKCE, riding the admin login
 - [Legacy event pages](legacy-event-pages-cms-html.md) — Copy-paste CMS HTML for the legacy event pages
 - [Staff handbook](../staff/README.md) — Step-by-step admin tasks for non-developer staff
 - [Dynamic forms (staff guide)](../staff/09-dynamic-forms.md) — Building forms, placing them on pages, responses, exports and per-form rights; design notes in [Dynamic Forms architecture](../architecture/dynamic-forms.md)

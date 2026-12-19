@@ -353,7 +353,7 @@ budget: they only end a stuck call, which the ALB idle timeout bounds in any cas
 | Worker | `apps/core/services/background_jobs/` (`worker.py` deferral and claim order, `gating.py`), `run_background_worker` ("Delivery-rate maintenance") |
 | Admin | `apps/mail/admin/settings/rates/` (`__init__.py`, `forms.py`, `cards.py` with `card_lines.py` and `card_placeholders.py`); templates `admin/mail/settings/delivery_rates/settings_rates.html`, `rate_card.html` |
 
-Every channel's state, policy and usage rows are on the safe-ORM denylist, so the `i2g-admin` CLI cannot read or
+Every channel's state, policy and usage rows are on the safe-ORM denylist, so the AI assistant cannot read or
 change them.
 
 ## Not built (phase 2)

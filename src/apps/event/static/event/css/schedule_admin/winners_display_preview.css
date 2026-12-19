@@ -1,5 +1,6 @@
 /* The Winners display page's buttons and preview panel, the layout on narrow screens (the preview stacks above the form)
-   and dark mode. The page's layout and form: winners_display.css. */
+   and on wide ones (the preview stays in view beside the form), and dark mode. The page's layout and form:
+   winners_display.css. */
 .winners-display-button {
   display: inline-flex;
   align-items: center;
@@ -117,6 +118,21 @@
   }
   .winners-display-preview {
     order: -1;
+  }
+}
+
+/* Side by side (from where the stacked layout above stops), the preview stays in view while the form scrolls: it sticks
+   1rem below the window's top (the admin's header scrolls away), and a preview taller than the window scrolls inside
+   its panel, so all of it stays in reach. The stable gutter keeps the panel's width the same whether it scrolls or not:
+   winners_display_frame.js scales the frame to that width, so a scrollbar that came and went would resize the frame. */
+@media (min-width: 1101px) {
+  .winners-display-preview {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 }
 
