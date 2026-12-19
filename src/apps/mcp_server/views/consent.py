@@ -32,9 +32,19 @@ class ConsentForm(forms.Form):
     access_level = forms.ChoiceField(
         label="Access level", choices=McpConnection.AccessLevel.choices, initial=McpConnection.AccessLevel.WRITE
     )
+    allow_delivery = forms.BooleanField(
+        required=False,
+        label="Allow email and SMS campaign sends and registration sheet sync (requires full access).",
+    )
     duration = forms.ChoiceField(
         label="Allow for", choices=[(key, label) for key, (label, _) in DURATIONS.items()], initial=DEFAULT_DURATION
     )
+
+    def clean(self):
+        data = super().clean()
+        if data.get("allow_delivery") and data.get("access_level") != McpConnection.AccessLevel.FULL:
+            self.add_error("allow_delivery", "Choose full access or uncheck this option.")
+        return data
 
 
 @method_decorator(never_cache, name="dispatch")

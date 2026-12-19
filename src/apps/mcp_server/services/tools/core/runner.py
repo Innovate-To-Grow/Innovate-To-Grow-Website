@@ -70,7 +70,11 @@ class _RateLimited(Exception):
 
 
 def _run(tool, ctx: ToolContext, arguments: dict, code):
-    if not ctx.connection.allows(tool.access):
+    if not tool.available_to(ctx.connection):
+        if tool.requires_delivery:
+            raise PermissionDeniedError(
+                "Reconnect with full access and enable campaign sends and registration sheet sync."
+            )
         raise PermissionDeniedError(
             f"This connection was granted '{ctx.connection.get_access_level_display()}' access, which does not cover "
             f"{tool.name}. Reconnect in the client and choose a wider access level on the I2G Admin consent page."

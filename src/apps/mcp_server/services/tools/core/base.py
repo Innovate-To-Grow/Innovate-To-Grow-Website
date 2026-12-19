@@ -41,6 +41,12 @@ class Tool:
     preview: Callable[[Any, dict], Any] | None = None
     side_effects: str = ""
     destructive: bool | None = None
+    requires_delivery: bool = False
+
+    def available_to(self, connection) -> bool:
+        if self.requires_delivery and not (connection.allow_delivery and connection.allows(FULL)):
+            return False
+        return connection.allows(self.access)
 
     @property
     def needs_confirmation(self) -> bool:

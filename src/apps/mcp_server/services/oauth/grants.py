@@ -81,7 +81,7 @@ def default_connection_name(client_name: str) -> str:
     return f"{client_name[:100]} – {timezone.localdate():%Y-%m-%d}"
 
 
-def approve(authorization, user, *, name, access_level, duration, ip=None, user_agent="") -> str:
+def approve(authorization, user, *, name, access_level, duration, allow_delivery=False, ip=None, user_agent="") -> str:
     """Create the connection an Admin just approved, log it, and return a fresh one-time authorization code."""
     with transaction.atomic():
         connection = McpConnection.objects.create(
@@ -92,6 +92,7 @@ def approve(authorization, user, *, name, access_level, duration, ip=None, user_
             redirect_uri=authorization.redirect_uri,
             resource=authorization.resource,
             access_level=access_level,
+            allow_delivery=allow_delivery and access_level == McpConnection.AccessLevel.FULL,
             expires_at=timezone.now() + DURATIONS[duration][1],
             created_ip=ip,
             user_agent=(user_agent or "")[:300],

@@ -55,7 +55,7 @@ class McpConnectionAdmin(ReadOnlyModelAdmin):
         "last_used_at",
         "created_at",
     )
-    list_filter = ("access_level", ConnectionStatusFilter)
+    list_filter = ("access_level", "allow_delivery", ConnectionStatusFilter)
     list_select_related = ("owner",)
     search_fields = ("name", "client_name", "owner__contact_emails__email_address")
     ordering = ("-created_at",)
