@@ -1,8 +1,8 @@
 /**
  * Live preview on the registration sheet-sync page. When the spreadsheet, worksheet, header row or a field's
  * include / label / column setting changes, the unsaved settings form is posted to the read-only preview view
- * (admin/registration_sheet/live_preview.py) and its answer replaces the preview card. Nothing is saved, and opening
- * the page does not contact Google: only a change does.
+ * (admin/registration_sheet/live_preview.py) and its answer replaces the preview card. Nothing is saved. A saved
+ * spreadsheet (data-auto-load) is also read once as the page opens; the server never reads Google to render the page.
  *
  * Each preview reads the spreadsheet: four Sheets API reads, six with the tab list, out of the 60 a minute that the
  * service account shares with every sync job (docs/integrations/google-sheets/operations.md). So requests wait for
@@ -142,6 +142,7 @@
         if (columnOptions && options) columnOptions.innerHTML = options.innerHTML;
         var card = panel.querySelector("[data-preview-summary]");
         setStatus(card ? "Preview: " + card.dataset.previewSummary : "", card ? card.dataset.previewState : "");
+        document.dispatchEvent(new CustomEvent("sheet-sync:preview")); // the table editor redraws from the new card
     }
 
     function revealRefresh() {
@@ -177,6 +178,14 @@
         input.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
+    // The table editor asks for a read when staff choose Load the worksheet (the page itself never contacts Google).
+    window.I2GSheetSyncPreview = {
+        load: function () {
+            force = true;
+            schedule(0);
+        },
+    };
+
     // A card the page rendered (Check connection, Preview changes) already shows the settings in the form.
     if (panel.querySelector("[data-preview-state]:not([data-preview-state=empty])")) {
         lastShown = settings();
@@ -184,4 +193,8 @@
     }
     revealRefresh();
     setStatus("The preview above follows changes to the connection, header row and columns. Nothing is saved until Save settings.", "");
+    if (panel.dataset.autoLoad && !lastShown) {
+        force = true;
+        schedule(0);
+    }
 }());

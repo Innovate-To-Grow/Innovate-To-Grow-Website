@@ -1,0 +1,189 @@
+/* The sheet-sync table editor (js/sheet_editor/): the registration table on the grid: header chips, rows, the append zone, drop targets. */
+
+/* The table */
+.sheet-editor-grid td.is-head {
+  background: #1d4ed8;
+  color: #fff;
+  font-weight: 600;
+  padding: 0;
+  overflow: visible;
+  position: relative;
+  height: 2.7rem;
+}
+
+.sheet-editor-grid td.is-head.is-locked {
+  background: #047857;
+}
+
+.sheet-editor-grid td.is-body {
+  background: #eff6ff;
+}
+
+.sheet-editor-grid td.is-synced {
+  background: #ecfdf5;
+}
+
+.sheet-editor-grid td.is-clash {
+  background: #fee2e2;
+  color: #991b1b;
+  box-shadow: inset 0 0 0 1px #f87171;
+}
+
+.sheet-editor-grid td.is-new {
+  background: #dbeafe;
+  color: #1e40af;
+  font-style: italic;
+  border-style: dashed;
+  border-color: #93c5fd;
+}
+
+.sheet-editor-grid td.is-paused {
+  background: repeating-linear-gradient(135deg,#f3f4f6 0 6px,#e5e7eb 6px 12px);
+  text-decoration: line-through;
+}
+
+.sheet-editor-grid td.is-paused small {
+  margin-left: .3rem;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.sheet-editor-append td {
+  border-bottom: 0;
+}
+
+.sheet-editor-append .sheet-editor-append-zone {
+  height: 2.4rem;
+  border: 2px dashed #60a5fa;
+  border-radius: 0 0 .4rem .4rem;
+  background: #f8fbff;
+  color: #1e40af;
+  font-weight: 500;
+  text-align: left;
+  padding: .3rem .6rem;
+  white-space: normal;
+  max-width: none;
+}
+
+.sheet-editor-gaprow td {
+  text-align: center;
+  font-style: italic;
+  color: var(--color-base-500,#6b7280);
+  background: var(--color-base-50,#f9fafb);
+}
+
+.sheet-editor-chip {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  height: 100%;
+  align-items: flex-start;
+  padding: .45rem .3rem 0;
+  cursor: default;
+}
+
+.sheet-editor-chip[draggable=true] {
+  cursor: grab;
+}
+
+.sheet-editor-chip.is-lifted {
+  opacity: .5;
+}
+
+.sheet-editor-chip-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-editor-chip small.sheet-editor-replaces {
+  position: absolute;
+  left: .3rem;
+  right: .3rem;
+  bottom: .2rem;
+  font-size: .62rem;
+  font-weight: 400;
+  opacity: .85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-editor-grip,.sheet-editor-off {
+  border: 0;
+  background: rgba(255,255,255,.18);
+  color: inherit;
+  border-radius: .25rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  line-height: 1;
+  padding: 0;
+  flex: none;
+  cursor: pointer;
+}
+
+.sheet-editor-grip {
+  cursor: move;
+  touch-action: none;
+  background: #fbbf24;
+  color: #78350f;
+  font-size: .9rem;
+}
+
+.sheet-editor-grip:focus-visible,.sheet-editor-off:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 1px;
+}
+
+.sheet-editor-off:hover {
+  background: rgba(255,255,255,.35);
+}
+
+.sheet-editor-rename {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: #111827;
+  border: 0;
+  border-radius: .2rem;
+  padding: .1rem .25rem;
+}
+
+.sheet-editor-grid td.is-dropping {
+  box-shadow: inset 3px 0 0 #fbbf24;
+}
+
+.sheet-editor-grid td.is-drop {
+  background: #fde68a;
+  box-shadow: inset 0 0 0 2px #f59e0b;
+}
+
+.sheet-editor-grid td.is-drop-bad {
+  background: #fecaca;
+  box-shadow: inset 0 0 0 2px #ef4444;
+}
+
+.is-dragging,.is-dragging * {
+  cursor: move !important;
+}
+
+/* The table's header row stays in view under the column letters while the grid scrolls, so × and the header drag
+   are always within reach. */
+.sheet-editor-grid tr.is-header-row > td {
+  position: sticky;
+  top: 1.9rem;
+  z-index: 1;
+}
+
+.sheet-editor-grid tr.is-header-row > td:not(.is-head):not(.is-paused) {
+  background: #fff;
+}
+
+.sheet-editor-grid tr.is-header-row > .sheet-editor-rownum {
+  top: 1.9rem;
+  z-index: 4;
+}
+
+.dark .sheet-editor-grid tr.is-header-row > td:not(.is-head):not(.is-paused) {
+  background: var(--color-base-900,#111827);
+}

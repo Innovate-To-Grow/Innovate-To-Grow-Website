@@ -1,6 +1,7 @@
 """The live preview end to end: the admin view, the form as the page posts it, and the real sync planning over the
 in-memory spreadsheet. It follows the unsaved worksheet field and never writes."""
 
+import json
 from unittest.mock import patch
 
 from django import forms
@@ -63,6 +64,15 @@ class LivePreviewEngineTest(PreviewCase):
         self.config.refresh_from_db()
         self.assertIsNone(self.event.registration_sheet_gid)
         self.assertEqual((self.config.header_row, self.config.column_mappings), (1, {}))
+
+    def test_preview_card_carries_the_canvas_for_the_table_editor(self):
+        response = self.client.post(self.url, self.page_form(worksheet_id=str(self.empty.id), live_tabs="0"))
+        html = response.content.decode()
+        start = html.index('<script id="sheet-sync-canvas" type="application/json">')
+        canvas = json.loads(html[html.index(">", start) + 1 : html.index("</script>", start)])
+        self.assertEqual((canvas["title"], canvas["header_row"], canvas["next_row"]), ("Empty", 1, 2))
+        self.assertEqual(canvas["fields"][0], {**canvas["fields"][0], "key": "order", "column": 1, "locked": False})
+        self.assertContains(response, "Column-by-column map")
 
     def test_partial_column_mapping_warns_that_the_other_columns_still_land_at_ae(self):
         """Order → B and Registration ID → C move the start to B, but the 11 other fields still go after the grid, at
