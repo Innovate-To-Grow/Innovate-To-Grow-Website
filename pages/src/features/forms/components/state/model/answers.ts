@@ -165,13 +165,20 @@ export function keepCompatibleAnswers(
 ): FormAnswers {
   const previousTypes = new Map(questionsOf(previousItems).map((item) => [item.id, item.type]));
   const compatible: Record<string, FormAnswerPayload> = {};
+  const verifiedFields: string[] = [];
   for (const item of questionsOf(nextItems)) {
     if (previousTypes.get(item.id) !== item.type || !(item.id in answers)) continue;
     const value = answers[item.id];
+    // An unchanged verification on the submitted response survives a refresh. Temporary codes do not.
+    if (value && typeof value === 'object' && 'verifiedValue' in value && value.verifiedValue === value.value) {
+      verifiedFields.push(item.id);
+      compatible[item.id] = value.value;
+      continue;
+    }
     compatible[item.id] = item.type === 'file_upload' && Array.isArray(value)
       ? value.filter((id) => attachedIds?.has(id)) : value;
   }
-  return decodeAnswers(nextItems, compatible, member, {keepProofs: false, keepFiles: true, editing: Boolean(attachedIds)});
+  return decodeAnswers(nextItems, compatible, member, {keepProofs: false, keepFiles: true, editing: Boolean(attachedIds), verifiedFields});
 }
 
 /**
