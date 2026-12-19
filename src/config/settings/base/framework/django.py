@@ -140,6 +140,11 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
         "OPTIONS": {"location": BASE_DIR / "private_exports"},
     },
+    # Dynamic form uploads and response exports: private, never under MEDIA_ROOT (production: the private bucket).
+    "dynamic_form_files": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": BASE_DIR / "private_form_files"},
+    },
 }
 
 # ---------------------------------------------------------------------------
