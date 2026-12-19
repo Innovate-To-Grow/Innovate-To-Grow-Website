@@ -19,6 +19,16 @@ HELPDESK_NOTHING_PURGED = {
     "tickets": 0,
 }
 HELPDESK_NOTHING_AUTOMATED = {"auto_closed": 0, "sla_breaches": 0}
+DYNAMIC_FORMS_NOTHING_CLEANED = {
+    "temporary_uploads": 0,
+    "rejected_uploads": 0,
+    "stalled_exports": 0,
+    "expired_exports": 0,
+    "export_rows": 0,
+    "export_jobs": 0,
+    "response_drafts": 0,
+    "audit_events": 0,
+}
 
 
 LOGGER_NAME = "apps.core.management.commands.run_background_worker"
@@ -51,6 +61,7 @@ MAINTENANCE_SERVICES = {
     "purge_finished_helpdesk_intake_scans": 0,
     "ensure_inbox_poll_scheduled": False,
     "purge_finished_inbox_polls": 0,
+    "run_dynamic_form_cleanup": DYNAMIC_FORMS_NOTHING_CLEANED,
 }
 
 
@@ -105,6 +116,7 @@ BATCHED_SERVICES = (
     "purge_expired_inbound_queue",
     "run_helpdesk_automation",
     "purge_expired_helpdesk",
+    "run_dynamic_form_cleanup",
 )
 
 
