@@ -10,6 +10,7 @@ from apps.core.services.db_tools.safe_orm import record_repr
 
 from ...core import FULL, Tool, ToolError, register
 from ...core.admin_request import build_admin_request, collected_messages, require_permission
+from ..bridge.exposure import exposed_actions
 from ..bridge.guard import guarded, list_arg, text_arg
 from ..bridge.lookup import MODEL_PARAM, open_admin
 from ..catalog.admin_parts import action_description
@@ -28,7 +29,7 @@ def _prepare(ctx, arguments: dict):
     name = text_arg(arguments, "action")
     if name == "delete_selected":
         raise ToolError("Use delete_record to delete records (it previews everything that goes).")
-    available = model_admin.get_actions(request)
+    available = exposed_actions(model_admin, request)
     if name not in available:
         names = ", ".join(sorted(key for key in available if key != "delete_selected")) or "none"
         raise ToolError(f"No admin action '{name}' on {model._meta.label} for you. Available: {names}.")

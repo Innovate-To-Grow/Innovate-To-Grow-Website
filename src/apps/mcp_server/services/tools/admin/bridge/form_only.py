@@ -19,6 +19,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
 from ...core import ToolError
+from .exposure import exposed_actions
 from .fields import is_name_denied
 
 # model label (lower case) → {form field name pattern: side-effect note ("" when it only edits stored data)}.
@@ -70,7 +71,7 @@ def check_form_only(model, model_admin, request, name: str) -> None:
     """ToolError for a refused form-only field, pointing at the admin actions (full access, confirmed) instead."""
     if not is_form_only_refused(model, name):
         return
-    actions = [action for action in model_admin.get_actions(request) if action != "delete_selected"]
+    actions = [action for action in exposed_actions(model_admin, request) if action != "delete_selected"]
     hint = (
         f" To do what it does, use run_admin_action with one of: {', '.join(actions)} (full access, after the "
         "user confirms)."
