@@ -33,6 +33,16 @@ class ScheduleWinnersDisplayApiTest(TestCase):
 
         self.assertEqual(display, {**WINNERS_DISPLAY_DEFAULTS, "grand": {"show": True, "style": "card"}})
 
+    def test_text_sizes_are_sent_for_every_part_with_a_bad_size_as_default(self):
+        sizes = {"heading": "large", "grand_label": "tiny", "grand_winner": 2, "track": "extra_large"}
+        CurrentProjectSchedule.objects.filter(pk=self.schedule.pk).update(winners_display={"sizes": sizes})
+
+        sent = self.get().json()["winners_display"]["sizes"]
+
+        self.assertEqual(
+            sent, {"heading": "large", "grand_label": "default", "grand_winner": "default", "track": "extra_large"}
+        )
+
     def test_changing_the_settings_changes_the_etag(self):
         first = self.get()
         self.schedule.winners_display = {"version": 1, "grand": {"style": "large"}}

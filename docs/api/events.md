@@ -170,7 +170,8 @@ Returns the selected `CurrentProjectSchedule` (or the active/default schedule wh
     "grand": { "show": true, "style": "line" },
     "award_labels": {},
     "tracks": { "show": true },
-    "custom_html": []
+    "custom_html": [],
+    "sizes": { "heading": "default", "grand_label": "default", "grand_winner": "default", "track": "default" }
   },
   "expo": {
     "title": "EXPO: POSTERS AND DEMOS",
@@ -266,6 +267,7 @@ look) fill every key the schedule has not changed, so a schedule nobody customis
 | `award_labels` | a label per class code (`{"CSE": "TriCal Software Award"}`), at most 80 characters each | `{}` |
 | `tracks.show` | show the winning team of each track | `true` |
 | `custom_html` | the admin's HTML blocks, at most 10: `{"id", "position", "html", "enabled"}` (see below) | `[]` |
+| `sizes.heading`, `sizes.grand_label`, `sizes.grand_winner`, `sizes.track` | the text size of the heading, the grand awards' labels, the grand awards' winners and the track winners: `small`, `default`, `large` or `extra_large` (see below) | `default` |
 
 `custom_html` lists the blocks of HTML the admin added to the section, each at one of six points. In the order they
 render: `before_heading`, `after_heading`, `after_grand_awards`, `between_grand_and_tracks` (after the grand awards,
@@ -278,6 +280,22 @@ and a draft such as "Congratulations to …" stays private until then; otherwise
 switched on, its `html` cleaned by the CMS rich-text sanitizer (no scripts, `style=`, `on…=` handlers or
 `javascript:` links; comments removed), and not blank once cleaned, so `enabled` is always `true` here. The SPA
 cleans the HTML once more before rendering it (`SafeHtml`).
+
+`sizes` scales each part's text by a factor the SPA owns (`TEXT_SIZE_SCALE` in
+`pages/src/routes/events/SchedulePage/winners/winnersModel.ts`): `small` 0.875, `default` 1, `large` 1.25,
+`extra_large` 1.5. The factor multiplies the size the page and the grand-award style already give that text, so it
+works with every style and on phones:
+
+| Part | Elements | Size before the factor |
+|------|----------|------------------------|
+| `heading` | the heading and the event name after it | the h2 size, `--itg-font-size-h2` (28px), on phones `--itg-font-size-h2-mobile` (28px) |
+| `grand_label` | each grand award's label | Line and Large: the size of its line; Card: `--itg-font-size-small` (14px) |
+| `grand_winner` | each grand award's winning team | Line: `--itg-font-size-body` (16px); Large: 20px, 18px up to 720px; Card: 22–26px with the width |
+| `track` | each class heading and each track's card: number, topic, winning team | 16px, the topic 14px |
+
+So a large card label is 17.5px and an extra-large Line winner 24px. A label and its winner keep their own factors (in
+Line and Large the label sits inside the winner's line and is scaled relative to it). A part at `default` is exactly
+today's look: the SPA adds nothing for it.
 
 The SPA labels a grand award with the label typed for its class in `award_labels`, else the sheet's `award`, else a
 sponsor-neutral default for the class (CAP and ENGSL "Engineering Award", CSE "Software Award", CEE "Civil &

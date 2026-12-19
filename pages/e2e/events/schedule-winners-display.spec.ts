@@ -1,11 +1,11 @@
 // /schedule's winners section in each grand-award style an event can choose on its Winners display page: at 1400px
-// and 390px the awards keep their sizes and colours and WCAG AA contrast, long names wrap inside the section, custom
-// HTML blocks show at their positions, and the admin's /_winners-preview renders the same section, alone, from a
-// posted message.
+// and 390px the awards keep their sizes and colours and WCAG AA contrast, long names wrap inside the section, the text
+// sizes scale each part on top of the style, custom HTML blocks show at their positions, and the admin's
+// /_winners-preview renders the same section, alone, from a posted message.
 import AxeBuilder from '@axe-core/playwright';
 import type {Page} from '@playwright/test';
 
-import type {GrandAwardStyle, WinnersCustomHtmlBlock} from '../../src/features/events/api';
+import type {GrandAwardStyle, WinnersCustomHtmlBlock, WinnersTextSizes} from '../../src/features/events/api';
 import {mockSchedule, schedulePayload, scheduleSection, scheduleTrack} from '../helpers';
 import {test, expect} from '../helpers/fixtures';
 
@@ -24,7 +24,9 @@ const EXAMPLE = `<div class="itg-well schedule-winners-custom-center">
     <a href="/acknowledgement">Meet our partners and sponsors</a></p>
 </div>`;
 
-function payload(style: GrandAwardStyle, customHtml: WinnersCustomHtmlBlock[] = []) {
+const DEFAULT_SIZES: WinnersTextSizes = {heading: 'default', grand_label: 'default', grand_winner: 'default', track: 'default'};
+
+function payload(style: GrandAwardStyle, customHtml: WinnersCustomHtmlBlock[] = [], sizes: Partial<WinnersTextSizes> = {}) {
   return schedulePayload({
     show_winners: true,
     grand_winners: GRAND,
@@ -36,6 +38,7 @@ function payload(style: GrandAwardStyle, customHtml: WinnersCustomHtmlBlock[] = 
       award_labels: {},
       tracks: {show: true},
       custom_html: customHtml,
+      sizes: {...DEFAULT_SIZES, ...sizes},
     },
     sections: [
       scheduleSection({
@@ -48,12 +51,19 @@ function payload(style: GrandAwardStyle, customHtml: WinnersCustomHtmlBlock[] = 
   });
 }
 
-async function openSchedule(page: Page, width: number, style: GrandAwardStyle) {
+async function openSchedule(page: Page, width: number, style: GrandAwardStyle, sizes: Partial<WinnersTextSizes> = {}) {
   await page.setViewportSize({width, height: 900});
-  await mockSchedule(page, payload(style));
+  await mockSchedule(page, payload(style, [], sizes));
   await page.goto('/schedule', {waitUntil: 'networkidle'});
   await expect(page.locator('.schedule-page-section-winners')).toHaveAttribute('data-grand-style', style);
 }
+
+/** The computed font size in px, to 0.01px, of the first element each selector finds. */
+const fontSizes = (page: Page, selectors: string[]) =>
+  page.evaluate((list) => list.map((selector) => {
+    const node = document.querySelector(selector);
+    return node ? Math.round(parseFloat(getComputedStyle(node).fontSize) * 100) / 100 : null;
+  }), selectors);
 
 /** The grand awards' team text: its size and colours, and whether any of it runs past its box or the page. */
 function grandAwards(page: Page, style: GrandAwardStyle) {
@@ -117,6 +127,31 @@ test('the card style gives CAP a cream card, CSE a navy one with gold text and o
   await expect(page.locator('.schedule-grand-winner-card.is-cap .schedule-grand-winner-label')).toHaveText(
     'TriCal Engineering Award',
   );
+});
+
+test('text sizes scale each part on top of the card style: 87.5%, 125% or 150% of its size', async ({page}) => {
+  await openSchedule(page, 1400, 'card', {heading: 'large', grand_label: 'small', grand_winner: 'extra_large', track: 'large'});
+
+  // The h2's 28px, the card label's 14px, the card name's 26px, then the track winners' 16px, 16px, 14px and 16px.
+  expect(await fontSizes(page, [
+    '.schedule-winners-title',
+    '.schedule-grand-winner-card .schedule-grand-winner-label',
+    '.schedule-grand-winner-card .schedule-grand-winner-name',
+    '.schedule-winners-group-title',
+    '.schedule-winner-track',
+    '.schedule-winner-topic',
+    '.schedule-winner-name',
+  ])).toEqual([35, 12.25, 39, 20, 20, 17.5, 20]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1400);
+});
+
+test('in the line style on a phone the award label and the winner each take their own size', async ({page}) => {
+  await openSchedule(page, 390, 'line', {heading: 'small', grand_label: 'large', grand_winner: 'small'});
+
+  // The phone h2's 28px and the line's 16px: the label is 125% of 16px although its line is 87.5% of it.
+  const label = '.schedule-grand-winner-line .schedule-grand-winner-label';
+  expect(await fontSizes(page, ['.schedule-winners-title', '.schedule-grand-winner-line', label])).toEqual([24.5, 14, 20]);
+  expect(await grandAwards(page, 'line').then((awards) => awards.filter((award) => award.overflows))).toEqual([]);
 });
 
 test('custom HTML blocks show at their positions, styled by class, within the page width', async ({page}) => {

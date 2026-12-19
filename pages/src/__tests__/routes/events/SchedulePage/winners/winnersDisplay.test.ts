@@ -6,10 +6,14 @@ import {
   WINNERS_CUSTOM_HTML_MAX_BLOCKS,
   WINNERS_CUSTOM_HTML_POSITIONS,
   WINNERS_DISPLAY_DEFAULTS,
+  WINNERS_TEXT_SIZE_TARGETS,
+  WINNERS_TEXT_SIZES,
 } from '@/features/events/api';
 
-// The design's Appendix A, cut to the keys Phase 1 ships, plus the custom HTML blocks added since: the same values the
-// backend pins (src/apps/event/tests/services/schedule_display/test_normalize.py).
+const DEFAULT_SIZES = {heading: 'default', grand_label: 'default', grand_winner: 'default', track: 'default'};
+
+// The design's Appendix A, cut to the keys Phase 1 ships, plus the custom HTML blocks and text sizes added since: the
+// same values the backend pins (src/apps/event/tests/services/schedule_display/test_normalize.py).
 const APPENDIX_A_PHASE_1 = {
   version: 1,
   heading: 'Winners!',
@@ -18,6 +22,7 @@ const APPENDIX_A_PHASE_1 = {
   award_labels: {},
   tracks: {show: true},
   custom_html: [],
+  sizes: DEFAULT_SIZES,
 };
 
 const block = (fields: Record<string, unknown> = {}) => ({
@@ -47,6 +52,7 @@ describe('winners display settings', () => {
       award_labels: {CAP: 'TriCal Engineering Award'},
       tracks: {show: false},
       custom_html: [block(), block({id: 'logos', position: 'before_heading', enabled: false})],
+      sizes: {heading: 'large', grand_label: 'small', grand_winner: 'extra_large', track: 'default'},
     };
 
     expect(resolveWinnersDisplay(raw)).toEqual(raw);
@@ -70,10 +76,36 @@ describe('winners display settings', () => {
     resolved.grand.style = 'card';
     resolved.award_labels.CAP = 'X';
     resolved.custom_html.push(block() as never);
+    resolved.sizes.heading = 'large';
 
     expect(WINNERS_DISPLAY_DEFAULTS.grand.style).toBe('line');
     expect(WINNERS_DISPLAY_DEFAULTS.award_labels).toEqual({});
     expect(WINNERS_DISPLAY_DEFAULTS.custom_html).toEqual([]);
+    expect(WINNERS_DISPLAY_DEFAULTS.sizes).toEqual(DEFAULT_SIZES);
+  });
+});
+
+describe('text sizes', () => {
+  it('names the four parts and four sizes like the backend, default everywhere by default', () => {
+    expect(WINNERS_TEXT_SIZE_TARGETS).toEqual(['heading', 'grand_label', 'grand_winner', 'track']);
+    expect(WINNERS_TEXT_SIZES).toEqual(['small', 'default', 'large', 'extra_large']);
+    expect(WINNERS_DISPLAY_DEFAULTS.sizes).toEqual(DEFAULT_SIZES);
+  });
+
+  it.each([undefined, null, [], 'large', 3, {}])('reads sizes %j as default everywhere', (sizes) => {
+    expect(resolveWinnersDisplay({sizes}).sizes).toEqual(DEFAULT_SIZES);
+  });
+
+  it.each([...WINNERS_TEXT_SIZES])('keeps %s for every part', (size) => {
+    const sizes = {heading: size, grand_label: size, grand_winner: size, track: size};
+
+    expect(resolveWinnersDisplay({sizes}).sizes).toEqual(sizes);
+  });
+
+  it('falls back to default for each invalid size only, dropping unknown parts, like the backend', () => {
+    const sizes = {heading: 'huge', grand_label: 'LARGE', grand_winner: 1.5, track: 'small', footer: 'large'};
+
+    expect(resolveWinnersDisplay({sizes}).sizes).toEqual({...DEFAULT_SIZES, track: 'small'});
   });
 });
 

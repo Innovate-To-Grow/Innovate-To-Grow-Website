@@ -10,9 +10,13 @@ from .custom_html import (
 )
 from .defaults import (
     AWARD_LABEL_MAX_LENGTH,
+    DEFAULT_TEXT_SIZE,
     GRAND_STYLE_LABELS,
     GRAND_STYLES,
     HEADING_MAX_LENGTH,
+    TEXT_SIZE_LABELS,
+    TEXT_SIZE_TARGETS,
+    TEXT_SIZES,
     WINNERS_DISPLAY_DEFAULTS,
     neutral_award_label,
 )
@@ -36,9 +40,13 @@ __all__ = [
     "CUSTOM_HTML_MAX_LENGTH",
     "CUSTOM_HTML_POSITIONS",
     "CUSTOM_HTML_POSITION_LABELS",
+    "DEFAULT_TEXT_SIZE",
     "GRAND_STYLES",
     "GRAND_STYLE_LABELS",
     "HEADING_MAX_LENGTH",
+    "TEXT_SIZES",
+    "TEXT_SIZE_LABELS",
+    "TEXT_SIZE_TARGETS",
     "WINNERS_DISPLAY_DEFAULTS",
     "award_label_sources",
     "class_label_codes",

@@ -161,7 +161,8 @@ added schedule is visible before you activate it; with several rows only the act
 
 Each schedule's **Winners display** page sets its winners section wherever the schedule appears: `/schedule` and
 every CMS page that embeds it. The change form keeps a one-line summary in its *Winners* row (for example
-"Hidden · Card style · Custom labels: CSE · 2 custom HTML blocks") and the button to the page.
+"Hidden · Card style · Custom labels: CSE · Text sizes: heading large · 2 custom HTML blocks") and the button to the
+page.
 
 - **Show winners on the site** is the reveal (it used to be on the change form). While it is off, visitors see no
   winners section and the public API sends no winners ([events API](../api/events.md#get-eventschedule)).
@@ -172,6 +173,12 @@ every CMS page that embeds it. The change form keeps a one-line summary in its *
   the name in the sheet's `Award:` row, else a neutral default. The hint under each field says which one the site
   shows.
 - **Show the track winners**.
+- **Text sizes**: one drop-down each for the **Heading** (with the event name after it), the **Grand award labels**,
+  the **Grand award winners** and the **Track winners** (each class's heading and each track's number, topic and
+  winning team): *Small*, *Default*, *Large* or *Extra large*. Each size scales its text on top of the grand-award
+  style, so it works with Line, Large and Card and on phones: Small is 87.5%, Large 125% and Extra large 150% of the
+  size that style gives it, and Default keeps the original look. A label and its winner take their own sizes, in every
+  style. The preview follows each change.
 - **Custom HTML**: up to 10 blocks of your own HTML inside the section (**Add HTML block**). Each block has a
   **Position**: *Before the heading*, *After the heading*, *After the grand awards*, *Before the track winners*,
   *After the track winners* or *At the end of the winners section* (the order they render in; blocks at the same
@@ -205,7 +212,8 @@ page comes back as submitted, says so, and saves nothing. Every other change sav
 form's type-to-confirm step, and the preview never asks. Visitors see a saved change within about 1–6 minutes (the
 CDN cache).
 The schedule stores only the settings that differ from the defaults; **Reset to defaults** puts the form back to
-the original look (it leaves Show winners and the custom HTML blocks alone) and saves nothing until Save. Opening the page needs view
+the original look, text sizes included (it leaves Show winners and the custom HTML blocks alone), and saves nothing
+until Save. Opening the page needs view
 permission on the schedule; the preview and Save need change permission (the schedule admin grants both to
 Admins only). A CMS embed block's **Winners** hidden-section preset still hides the whole section on its page.
 

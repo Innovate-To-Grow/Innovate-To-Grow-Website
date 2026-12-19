@@ -20,7 +20,16 @@ const DEFAULTS = {
   award_labels: {},
   tracks: {show: true},
   custom_html: [],
+  sizes: {heading: 'default', grand_label: 'default', grand_winner: 'default', track: 'default'},
 };
+export const SIZE_PARTS = ['heading', 'grand_label', 'grand_winner', 'track'];
+/**
+ * The Text sizes loop renders once here: its one pass is the heading's (label and errors box), and its {{ field }}
+ * holds all four drop-downs, each set to Default.
+ */
+const sizeSelects = SIZE_PARTS.map((part) => `<select name="size_${part}" id="id_size_${part}">${
+  ['small', 'default', 'large', 'extra_large'].map((size) =>
+    `<option value="${size}"${size === 'default' ? ' selected' : ''}>${size}</option>`).join('')}</select>`).join('');
 /** What a new custom HTML block starts with (the page's <template> row holds it, as Django renders the example). */
 export const EXAMPLE = '<!-- Example: a thank-you box. -->\n<div class="itg-well">Thank you!</div>\n';
 const POSITIONS = ['before_heading', 'after_heading', 'after_grand_awards', 'between_grand_and_tracks',
@@ -68,6 +77,10 @@ function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: b
     'row.sheet': 'TriCal Engineering Award',
     'row.default': 'Engineering Award',
     'row.source_text': 'From the sheet: TriCal Engineering Award',
+    field: sizeSelects,
+    'field.id_for_label': 'id_size_heading',
+    'field.label': 'Heading',
+    'field.html_name': 'size_heading',
     'reveal_confirm.saved': String(shown),
     'reveal_confirm.phrase': shown ? 'hide winners' : 'show winners',
     preview_url: previewUrl,

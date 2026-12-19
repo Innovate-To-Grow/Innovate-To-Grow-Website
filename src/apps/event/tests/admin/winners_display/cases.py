@@ -46,6 +46,10 @@ class WinnersDisplayCase(TestCase):
             "tracks_show": "on",
             "award_label_CAP": "",
             "award_label_CSE": "",
+            "size_heading": "default",
+            "size_grand_label": "default",
+            "size_grand_winner": "default",
+            "size_track": "default",
         }
         data.update(overrides)
         return {name: value for name, value in data.items() if value is not None}

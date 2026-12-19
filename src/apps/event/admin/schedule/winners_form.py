@@ -19,6 +19,8 @@ from ...services.schedule_display import (
     GRAND_STYLE_LABELS,
     GRAND_STYLES,
     HEADING_MAX_LENGTH,
+    TEXT_SIZE_LABELS,
+    TEXT_SIZE_TARGETS,
     award_label_sources,
     class_label_codes,
     compact_winners_display,
@@ -27,6 +29,7 @@ from ...services.schedule_display import (
 )
 
 LABEL_FIELD_PREFIX = "award_label_"
+SIZE_FIELD_PREFIX = "size_"  # one drop-down per part with a text size, e.g. size_heading
 BLOCK_PREFIX = "custom_html"
 BLOCK_FIELDS = ("id", "position", "enabled", "html")
 _BLOCK_FIELD = re.compile(rf"{BLOCK_PREFIX}-(\d{{1,2}})-(?:{'|'.join(BLOCK_FIELDS)})")
@@ -109,6 +112,9 @@ class WinnersDisplayForm(forms.Form):
             self.fields[LABEL_FIELD_PREFIX + code] = forms.CharField(
                 required=False, max_length=AWARD_LABEL_MAX_LENGTH, label=self._class_title(code)
             )
+        for target, (label, hint) in TEXT_SIZE_TARGETS.items():
+            field = forms.ChoiceField(choices=list(TEXT_SIZE_LABELS.items()), label=label, help_text=hint)
+            self.fields[SIZE_FIELD_PREFIX + target] = field
         self.block_indexes = self._block_indexes(len(saved["custom_html"]))
         for index in self.block_indexes:
             self.fields.update({_block_name(index, name): field for name, field in block_fields().items()})
@@ -122,6 +128,7 @@ class WinnersDisplayForm(forms.Form):
             "grand_style": display["grand"]["style"],
             "tracks_show": display["tracks"]["show"],
         }
+        values |= {SIZE_FIELD_PREFIX + target: size for target, size in display["sizes"].items()}
         for index, block in enumerate(display["custom_html"]):
             values |= {_block_name(index, name): block[name] for name in BLOCK_FIELDS}
         return values | {LABEL_FIELD_PREFIX + code: label for code, label in display["award_labels"].items()}
@@ -155,6 +162,7 @@ class WinnersDisplayForm(forms.Form):
                 "custom_html": [
                     {name: data.get(_block_name(index, name)) for name in BLOCK_FIELDS} for index in self.block_indexes
                 ],
+                "sizes": {target: data[SIZE_FIELD_PREFIX + target] for target in TEXT_SIZE_TARGETS},
             }
         )
 

@@ -1,9 +1,13 @@
-import type {
-  EventSchedulePayload,
-  ScheduleSection,
-  ScheduleTrack,
-  WinnersCustomHtmlPosition,
-  WinnersDisplay,
+import type {CSSProperties} from 'react';
+import {
+  WINNERS_TEXT_SIZE_TARGETS,
+  type EventSchedulePayload,
+  type ScheduleSection,
+  type ScheduleTrack,
+  type WinnersCustomHtmlPosition,
+  type WinnersDisplay,
+  type WinnersTextSize,
+  type WinnersTextSizes,
 } from '@/features/events/api';
 
 export type GrandWinner = EventSchedulePayload['grand_winners'][number];
@@ -52,6 +56,36 @@ export function winningSections(sections: WinnerSection[]): WinnerSection[] {
 /** The custom HTML blocks to show at `position`, in list order: switched on and not blank. */
 export const customHtmlAt = (display: WinnersDisplay, position: WinnersCustomHtmlPosition) =>
   display.custom_html.filter((block) => block.enabled && block.position === position && block.html.trim() !== '');
+
+/**
+ * What each text size multiplies its part's text by, on top of the size the grand-award style gives it: Small is
+ * 87.5%, Large 125% and Extra large 150%. scheduleWinnersSizes.css applies the factor; "default" (1) needs no rule.
+ */
+export const TEXT_SIZE_SCALE: Readonly<Record<WinnersTextSize, number>> = Object.freeze({
+  small: 0.875,
+  default: 1,
+  large: 1.25,
+  extra_large: 1.5,
+});
+
+/** A part's data-<part>-size hook on the section: its size, or none for "default", so the markup stays as it was. */
+export const textSizeHook = (size: WinnersTextSize) => (size === 'default' ? undefined : size);
+
+const scaleOf = (size: WinnersTextSize) => (size === 'default' ? undefined : TEXT_SIZE_SCALE[size]);
+
+/**
+ * The factor of each part whose size is not "default", as the custom property scheduleWinnersSizes.css reads (a part
+ * left at "default" gets none); no style at all while every part is "default".
+ */
+export function textSizeScales(sizes: WinnersTextSizes): CSSProperties | undefined {
+  if (WINNERS_TEXT_SIZE_TARGETS.every((target) => sizes[target] === 'default')) return undefined;
+  return {
+    '--winners-heading-scale': scaleOf(sizes.heading),
+    '--winners-grand-label-scale': scaleOf(sizes.grand_label),
+    '--winners-grand-winner-scale': scaleOf(sizes.grand_winner),
+    '--winners-track-scale': scaleOf(sizes.track),
+  } as CSSProperties;
+}
 
 /**
  * Whether a part the settings switch on has winners: the grand awards, or the track winners. Custom HTML never

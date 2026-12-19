@@ -18,6 +18,7 @@ from unfold.decorators import action
 from ...models import CurrentProjectSchedule
 from ...services.schedule_display import (
     CUSTOM_HTML_MAX_BLOCKS,
+    TEXT_SIZE_TARGETS,
     default_winners_display,
     describe_changes,
     display_summary,
@@ -25,7 +26,7 @@ from ...services.schedule_display import (
     preview_notes,
     winners_preview_payload,
 )
-from .winners_form import WinnersDisplayForm, custom_html_template_row
+from .winners_form import SIZE_FIELD_PREFIX, WinnersDisplayForm, custom_html_template_row
 from .winners_reveal import refusal_message, reveal_confirm_context, reveal_confirmed
 
 PAGE_TEMPLATE = "admin/event/currentprojectschedule/winners_display.html"
@@ -67,8 +68,8 @@ class WinnersDisplayAdminMixin:
         return format_html(
             '<p class="i2g-winners-summary">{}</p><a class="i2g-admin-action" href="{}">'
             '<span class="material-symbols-outlined">emoji_events</span>Winners display</a>'
-            '<p class="help">Show winners (the reveal), the heading, the grand-award style, the award labels and '
-            "custom HTML blocks, with a live preview.</p>",
+            '<p class="help">Show winners (the reveal), the heading, the grand-award style, the award labels, the text '
+            "sizes and custom HTML blocks, with a live preview.</p>",
             summary,
             reverse(PAGE_URL_NAME, args=[obj.pk]),
         )
@@ -138,6 +139,7 @@ class WinnersDisplayAdminMixin:
             "schedule": schedule,
             "form": form,
             "label_rows": form.label_rows(),
+            "size_fields": [form[SIZE_FIELD_PREFIX + target] for target in TEXT_SIZE_TARGETS],
             "custom_html_rows": form.custom_html_rows(),
             "custom_html_template": custom_html_template_row(),
             "custom_html_max": CUSTOM_HTML_MAX_BLOCKS,

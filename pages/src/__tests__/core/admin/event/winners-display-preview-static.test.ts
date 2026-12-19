@@ -1,12 +1,13 @@
 import {describe, expect, it, vi} from 'vitest';
 
-import {FRONTEND, SAVED, SCRIPTS, start, usePageHarness} from './winnersDisplayPage';
+import {flush, jsonResponse} from '../../adminStatic';
+import {FRONTEND, SAVED, SCRIPTS, SIZE_PARTS, start, usePageHarness} from './winnersDisplayPage';
 
 /**
  * The Winners display page's preview frame: the site's /_winners-preview at FRONTEND_URL with a fresh nonce, the
  * checks on its messages, the status line that calls the preview current only once the latest render is confirmed,
- * the fallback for a frame whose announcement went elsewhere, the "unavailable" notice, the busy line, the device
- * widths, and a page an admin can only view.
+ * the fallback for a frame whose announcement went elsewhere, the "unavailable" notice, the busy line, a text size
+ * previewed, the device widths, and a page an admin can only view.
  */
 describe('Winners display preview frame', () => {
   const page = usePageHarness();
@@ -104,6 +105,24 @@ describe('Winners display preview frame', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(page.fetch()).not.toHaveBeenCalled();
     expect(status.textContent).toBe('Preview: the saved settings.');
+  });
+
+  it('previews a text size soon after it is chosen and shows its errors beside its drop-down', async () => {
+    const {fromFrame, ackLatest, input} = start();
+    fromFrame({type: 'schedule-winners-preview-ready'});
+    ackLatest();
+    page.fetch().mockResolvedValue(jsonResponse(400, {errors: {size_heading: ['Select a valid choice.']}}));
+
+    input('size_heading').value = 'large';
+    input('size_heading').dispatchEvent(new Event('change', {bubbles: true}));
+    await vi.advanceTimersByTimeAsync(100);
+    await flush();
+
+    expect(page.fetch()).toHaveBeenCalledTimes(1);
+    const sent = page.fetch().mock.calls[0][1].body as FormData;
+    expect(SIZE_PARTS.map((part) => sent.get(`size_${part}`))).toEqual(['large', 'default', 'default', 'default']);
+    expect(document.querySelector('[data-field-errors="size_heading"]')?.textContent).toBe('Select a valid choice.');
+    expect(input('size_heading').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('sizes the frame to the chosen device', () => {

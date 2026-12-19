@@ -1,8 +1,8 @@
 /**
  * How a schedule's winners section looks: `winners_display` in GET /api/event/schedule/, set on the schedule's
  * Winners display page in the admin. The backend always sends the complete, normalized object; the fallback here only
- * covers an older backend that sends none, and it is today's look. Keep WINNERS_DISPLAY_DEFAULTS in step with the
- * backend's (src/apps/event/services/schedule_display/defaults.py): a test on each side pins them.
+ * covers an older backend that sends none (or no `sizes`), and it is today's look. Keep WINNERS_DISPLAY_DEFAULTS in
+ * step with the backend's (src/apps/event/services/schedule_display/defaults.py): a test on each side pins them.
  */
 
 export type GrandAwardStyle = 'line' | 'large' | 'card';
@@ -46,6 +46,26 @@ export interface WinnersCustomHtmlBlock {
   enabled: boolean;
 }
 
+/**
+ * A part's text size. Each scales the size the grand-award style gives that text (the factors: TEXT_SIZE_SCALE in
+ * routes/events/SchedulePage/winners/winnersModel.ts); "default" leaves it as the style draws it.
+ */
+export type WinnersTextSize = 'small' | 'default' | 'large' | 'extra_large';
+
+export const WINNERS_TEXT_SIZES: readonly WinnersTextSize[] = ['small', 'default', 'large', 'extra_large'];
+
+/** The parts with a text size: the heading, the grand awards' labels and winners, and the track winners. */
+export type WinnersTextSizeTarget = 'heading' | 'grand_label' | 'grand_winner' | 'track';
+
+export const WINNERS_TEXT_SIZE_TARGETS: readonly WinnersTextSizeTarget[] = [
+  'heading',
+  'grand_label',
+  'grand_winner',
+  'track',
+];
+
+export type WinnersTextSizes = Record<WinnersTextSizeTarget, WinnersTextSize>;
+
 export interface WinnersDisplay {
   version: number;
   /** The heading's emphasised part; blank on the admin page means "Winners!". */
@@ -58,6 +78,8 @@ export interface WinnersDisplay {
   tracks: {show: boolean};
   /** Custom HTML blocks in list order, which is their order at a shared position. */
   custom_html: WinnersCustomHtmlBlock[];
+  /** A text size per part; "default" everywhere is the original look. */
+  sizes: WinnersTextSizes;
 }
 
 export const WINNERS_DISPLAY_DEFAULTS: Readonly<WinnersDisplay> = Object.freeze({
@@ -68,6 +90,12 @@ export const WINNERS_DISPLAY_DEFAULTS: Readonly<WinnersDisplay> = Object.freeze(
   award_labels: Object.freeze({}) as Record<string, string>,
   tracks: Object.freeze({show: true}),
   custom_html: Object.freeze([]) as unknown as WinnersCustomHtmlBlock[],
+  sizes: Object.freeze<WinnersTextSizes>({
+    heading: 'default',
+    grand_label: 'default',
+    grand_winner: 'default',
+    track: 'default',
+  }),
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -107,6 +135,22 @@ function customHtml(value: unknown): WinnersCustomHtmlBlock[] {
   return blocks;
 }
 
+const isTextSize = (value: unknown): value is WinnersTextSize =>
+  typeof value === 'string' && (WINNERS_TEXT_SIZES as readonly string[]).includes(value);
+
+const textSize = (value: unknown): WinnersTextSize => (isTextSize(value) ? value : 'default');
+
+/** Each part's size: a known size as sent, else "default", as in the backend. */
+function textSizes(value: unknown): WinnersTextSizes {
+  const source = isRecord(value) ? value : {};
+  return {
+    heading: textSize(source.heading),
+    grand_label: textSize(source.grand_label),
+    grand_winner: textSize(source.grand_winner),
+    track: textSize(source.track),
+  };
+}
+
 /** The settings to render: each valid value of `raw`, and today's look for anything missing, unknown or invalid. */
 export function resolveWinnersDisplay(raw: unknown): WinnersDisplay {
   const source = isRecord(raw) ? raw : {};
@@ -124,5 +168,6 @@ export function resolveWinnersDisplay(raw: unknown): WinnersDisplay {
     award_labels: awardLabels(source.award_labels),
     tracks: {show: flag(tracks.show, WINNERS_DISPLAY_DEFAULTS.tracks.show)},
     custom_html: customHtml(source.custom_html),
+    sizes: textSizes(source.sizes),
   };
 }

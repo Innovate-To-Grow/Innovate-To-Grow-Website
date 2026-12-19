@@ -1,0 +1,70 @@
+@layer itg.components {
+/* Text sizes (Winners display page → Text sizes). WinnersSection marks each part whose size is not Default with
+   data-<part>-size on the section and sets that part's factor, --winners-<part>-scale: 0.875 (small), 1.25 (large)
+   or 1.5 (extra_large), from TEXT_SIZE_SCALE in winners/winnersModel.ts. Each rule below multiplies the size the
+   page and the chosen grand-award style give the text, so a size works on top of Line, Large and Card, and a part
+   left at Default matches no rule here: it renders exactly as before. The base sizes repeat those of
+   scheduleWinners.css, scheduleWinnersGrand.css, scheduleSections.css and the global .itg-section-title
+   (styles/contract/global/page.css, phones.css); keep them in step. Fixed line heights become the same ratios, so
+   scaled lines keep their spacing. */
+
+/* ---- Heading: the h2 size, on phones the h2-mobile size. Its line height is already a ratio. ---- */
+.schedule-page-section-winners[data-heading-size] .schedule-winners-title {
+  font-size: calc(var(--itg-font-size-h2) * var(--winners-heading-scale, 1));
+}
+
+@media (max-width: 768px) {
+  .schedule-page-section-winners[data-heading-size] .schedule-winners-title {
+    font-size: calc(var(--itg-font-size-h2-mobile) * var(--winners-heading-scale, 1));
+  }
+}
+
+/* ---- Grand awards, Line and Large: one line per award, the label first. The line's own text is the winner. The
+   label sits inside it, so its size is relative to the line's: it takes its own factor and undoes the winner's, and
+   each setting changes only its own part. ---- */
+.schedule-page-section-winners[data-grand-winner-size] .schedule-grand-winner-line {
+  font-size: calc(var(--itg-font-size-body) * var(--winners-grand-winner-scale, 1));
+}
+
+.schedule-page-section-winners[data-grand-style='large'][data-grand-winner-size] .schedule-grand-winner-line {
+  font-size: calc(1.25rem * var(--winners-grand-winner-scale, 1));
+}
+
+@media (max-width: 720px) {
+  .schedule-page-section-winners[data-grand-style='large'][data-grand-winner-size] .schedule-grand-winner-line {
+    font-size: calc(1.125rem * var(--winners-grand-winner-scale, 1));
+  }
+}
+
+.schedule-page-section-winners:is([data-grand-label-size], [data-grand-winner-size])
+  .schedule-grand-winner-line .schedule-grand-winner-label {
+  font-size: calc(1em * var(--winners-grand-label-scale, 1) / var(--winners-grand-winner-scale, 1));
+}
+
+/* Line's 24px line height as its ratio (Large's is a ratio already); the label takes the ratio too. */
+.schedule-page-section-winners[data-grand-style='line']:is([data-grand-label-size], [data-grand-winner-size])
+  .schedule-grand-winner-line {
+  line-height: 1.5;
+}
+
+/* ---- Grand awards, Card: the label above the winner, each its own paragraph with a ratio line height. ---- */
+.schedule-page-section-winners[data-grand-label-size] .schedule-grand-winner-card .schedule-grand-winner-label {
+  font-size: calc(var(--itg-font-size-small) * var(--winners-grand-label-scale, 1));
+}
+
+.schedule-page-section-winners[data-grand-winner-size] .schedule-grand-winner-card .schedule-grand-winner-name {
+  font-size: calc(clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem) * var(--winners-grand-winner-scale, 1));
+}
+
+/* ---- Track winners: each class's heading and each track's card (its number, topic and winning team). ---- */
+.schedule-page-section-winners[data-track-size]
+  :is(.schedule-winners-group-title, .schedule-winner-track, .schedule-winner-name) {
+  font-size: calc(var(--itg-font-size-body) * var(--winners-track-scale, 1));
+  line-height: 1.5;
+}
+
+.schedule-page-section-winners[data-track-size] .schedule-winner-topic {
+  font-size: calc(var(--itg-font-size-small) * var(--winners-track-scale, 1));
+  line-height: 1.5;
+}
+}

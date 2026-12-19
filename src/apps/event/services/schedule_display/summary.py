@@ -4,7 +4,7 @@ written to the admin log when the Winners display page saves."""
 from __future__ import annotations
 
 from .custom_html import CUSTOM_HTML_POSITION_LABELS
-from .defaults import GRAND_STYLE_LABELS
+from .defaults import DEFAULT_TEXT_SIZE, GRAND_STYLE_LABELS, TEXT_SIZE_LABELS, TEXT_SIZE_TARGETS
 from .labels import ordered_class_codes, sheet_award_labels
 
 
@@ -16,6 +16,20 @@ def _shown(value: bool) -> str:
     return "shown" if value else "hidden"
 
 
+def _size(size: str) -> str:
+    return TEXT_SIZE_LABELS[size].lower()
+
+
+def _sizes_summary(sizes: dict) -> list[str]:
+    """E.g. "Text sizes: heading large, track winners small"; nothing while every part has the default size."""
+    changed = [
+        f"{TEXT_SIZE_TARGETS[target][0].lower()} {_size(size)}"
+        for target, size in sizes.items()
+        if size != DEFAULT_TEXT_SIZE
+    ]
+    return ["Text sizes: " + ", ".join(changed)] if changed else []
+
+
 def _custom_html_summary(blocks: list[dict]) -> list[str]:
     if not blocks:
         return []
@@ -25,7 +39,7 @@ def _custom_html_summary(blocks: list[dict]) -> list[str]:
 
 
 def display_summary(show_winners: bool, display: dict, grand_winners) -> str:
-    """E.g. "Shown · Card style · Labels from the sheet · 2 custom HTML blocks"."""
+    """E.g. "Shown · Card style · Labels from the sheet · Text sizes: heading large · 2 custom HTML blocks"."""
     parts = ["Shown" if show_winners else "Hidden"]
     grand, tracks = display["grand"], display["tracks"]
     parts.append(f"{GRAND_STYLE_LABELS[grand['style']]} style" if grand["show"] else "Grand awards hidden")
@@ -39,7 +53,7 @@ def display_summary(show_winners: bool, display: dict, grand_winners) -> str:
         parts.append("Labels from the sheet")
     elif grand_winners:
         parts.append("Default labels")
-    return " · ".join(parts + _custom_html_summary(display["custom_html"]))
+    return " · ".join(parts + _sizes_summary(display["sizes"]) + _custom_html_summary(display["custom_html"]))
 
 
 def _setting_changes(before: dict, after: dict) -> list[str]:
@@ -60,6 +74,16 @@ def _label_changes(before: dict, after: dict) -> list[str]:
         f"{code} label: {old.get(code, '')!r} → {new.get(code, '')!r}"
         for code in codes
         if old.get(code, "") != new.get(code, "")
+    ]
+
+
+def _size_changes(before: dict, after: dict) -> list[str]:
+    """E.g. "Heading text size: default → large"."""
+    old, new = before["sizes"], after["sizes"]
+    return [
+        f"{name} text size: {_size(old[target])} → {_size(new[target])}"
+        for target, (name, _hint) in TEXT_SIZE_TARGETS.items()
+        if old[target] != new[target]
     ]
 
 
@@ -95,5 +119,5 @@ def _custom_html_changes(before: dict, after: dict) -> list[str]:
 def describe_changes(before_shown: bool, before: dict, after_shown: bool, after: dict) -> list[str]:
     """One entry per changed setting, e.g. "Grand-award style: line → card"; empty when nothing changed."""
     changes = [f"Show winners: {_on_off(before_shown)} → {_on_off(after_shown)}"] if before_shown != after_shown else []
-    changes += _setting_changes(before, after) + _label_changes(before, after)
+    changes += _setting_changes(before, after) + _label_changes(before, after) + _size_changes(before, after)
     return changes + _custom_html_changes(before, after)

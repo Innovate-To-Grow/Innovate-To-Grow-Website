@@ -67,6 +67,8 @@ can target it without depending on the rest of the page:
 | `data-schedule-id="<uuid>"` | the section: the schedule it shows, to style one event only |
 | `data-grand-style="line"`, `"large"` or `"card"` | the section: the grand-award style |
 | `data-tracks-layout="grid"` | the section: the track winners' layout (only `grid` so far) |
+| `data-heading-size`, `data-grand-label-size`, `data-grand-winner-size`, `data-track-size`: `"small"`, `"large"` or `"extra_large"` | the section, for each part whose text size is not Default (none at all by default) |
+| `--winners-heading-scale`, `--winners-grand-label-scale`, `--winners-grand-winner-scale`, `--winners-track-scale` | the section's `style`, for the same parts: the factor, `0.875`, `1.25` or `1.5` |
 | `.schedule-winners-title-emphasis`, `.schedule-winners-title-event` | the heading, and the event name after it |
 | `.schedule-grand-winners`, `data-embed-section="schedule-winners-grand"` | the grand awards |
 | `.schedule-grand-winner-line` (Line and Large) or `.schedule-grand-winner-card` (Card), with `.is-<class code>` (`.is-cap`, `.is-cse`, …) | one grand award |
@@ -78,13 +80,15 @@ can target it without depending on the rest of the page:
 | `.schedule-winners-custom-center` | a class a custom HTML block may use to center its text (the example does) |
 
 Use the settings before CSS: whether winners show, the heading, the grand-award style, the award labels, what is
-shown and the custom HTML blocks are set per event on its **Winners display** page, with a preview
+shown, the text sizes and the custom HTML blocks are set per event on its **Winners display** page, with a preview
 ([Django admin](django-admin.md#winners-display)). Custom CSS written for the Line look can clash with Large or
-Card: scope it to its style, or remove it before choosing another one. For example:
+Card: scope it to its style, or remove it before choosing another one. Custom CSS is in a later layer than the text
+sizes, so a `font-size` it sets on the section's text wins over the page's **Text sizes**; multiply it by the part's
+factor, as below, and both apply. For example:
 
 ```css
-/* Line only, so Large and Card keep their own look */
-[data-grand-style="line"] .schedule-grand-winner-line { font-size: 1.125rem; }
+/* Line only, so Large and Card keep their own look; the Grand award winners text size still applies */
+[data-grand-style="line"] .schedule-grand-winner-line { font-size: calc(1.125rem * var(--winners-grand-winner-scale, 1)); }
 
 /* One event only */
 [data-schedule-id="<uuid>"] .schedule-grand-winners { margin-bottom: 2rem; }

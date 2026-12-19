@@ -6,9 +6,10 @@
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_preview.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_custom_html.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_sizes.css' %}?v=1">
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/schedule_admin/winners_display_frame.js' %}?v=1" defer></script>
-    <script src="{% static 'event/js/schedule_admin/winners_display_form.js' %}?v=2" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_form.js' %}?v=3" defer></script>
     <script src="{% static 'event/js/schedule_admin/winners_display_custom_html.js' %}?v=1" defer></script>
     <script src="{% static 'event/js/schedule_admin/winners_display_preview.js' %}?v=1" defer></script>
 {% endblock %}
@@ -94,6 +95,21 @@
                     <h2 id="winners-tracks-heading">Track winners</h2>
                     <div class="winners-display-check">{{ form.tracks_show }}<label for="{{ form.tracks_show.id_for_label }}">{{ form.tracks_show.label }}</label></div>
                     <p class="winners-display-hint">The winning team of each track, grouped by class, as on the schedule page.</p>
+                </section>
+
+                <section class="winners-display-card" aria-labelledby="winners-sizes-heading" data-text-sizes>
+                    <h2 id="winners-sizes-heading">Text sizes</h2>
+                    <p class="winners-display-hint">Each size scales its text on top of the grand-award style: Small is 87.5%, Large 125% and Extra large 150% of the size that style gives it. Default keeps the original look.</p>
+                    <div class="winners-display-sizes">
+                        {% for field in size_fields %}
+                            <div class="winners-display-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                <div data-field-errors="{{ field.html_name }}">{{ field.errors }}</div>
+                                <p class="winners-display-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+                            </div>
+                        {% endfor %}
+                    </div>
                 </section>
 
 {% include "admin/event/currentprojectschedule/_winners_custom_html.html" %}

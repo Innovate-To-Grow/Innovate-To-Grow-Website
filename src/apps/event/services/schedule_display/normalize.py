@@ -21,8 +21,11 @@ from .defaults import (
     AWARD_LABEL_MAX_LENGTH,
     CLASS_CODE_MAX_LENGTH,
     DEFAULT_HEADING,
+    DEFAULT_TEXT_SIZE,
     GRAND_STYLES,
     HEADING_MAX_LENGTH,
+    TEXT_SIZE_TARGETS,
+    TEXT_SIZES,
     WINNERS_DISPLAY_DEFAULTS,
     WINNERS_DISPLAY_VERSION,
 )
@@ -59,6 +62,12 @@ def normalize_award_labels(value: Any) -> dict[str, str]:
     return labels
 
 
+def normalize_text_sizes(value: Any) -> dict[str, str]:
+    """A size for each part that has one: the stored size if it is one of ``TEXT_SIZES``, else ``default``."""
+    sizes = _mapping(value)
+    return {target: _choice(sizes.get(target), TEXT_SIZES, DEFAULT_TEXT_SIZE) for target in TEXT_SIZE_TARGETS}
+
+
 def normalize_winners_display(raw: Any) -> dict:
     """The complete, valid settings for a stored value (``{}``, ``None`` and junk give the defaults)."""
     data = _mapping(raw)
@@ -75,6 +84,7 @@ def normalize_winners_display(raw: Any) -> dict:
         "award_labels": normalize_award_labels(data.get("award_labels")),
         "tracks": {"show": _flag(tracks.get("show"), defaults["tracks"]["show"])},
         "custom_html": normalize_custom_html(data.get("custom_html")),
+        "sizes": normalize_text_sizes(data.get("sizes")),
     }
 
 

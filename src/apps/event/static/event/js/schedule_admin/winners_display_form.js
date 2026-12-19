@@ -9,6 +9,7 @@
     "use strict";
 
     var LABEL_PREFIX = "award_label_";
+    var SIZE_PREFIX = "size_"; // a text size's drop-down, e.g. size_heading (winners_form.py SIZE_FIELD_PREFIX)
     var REVEAL_CONFIRM = "reveal_confirm"; // the typed phrase: for Save only, never a setting or a preview change
     var EDIT_EVENT = "i2g-winners-display-edit"; // a custom HTML block added, removed or moved: no "input" event
 
@@ -62,8 +63,8 @@
     }
 
     /**
-     * Fills the display settings from ``defaults``; nothing is saved. Show winners (the reveal) and the custom HTML
-     * blocks, which only their own Remove buttons take away, are left alone.
+     * Fills the display settings from ``defaults``, text sizes included; nothing is saved. Show winners (the reveal)
+     * and the custom HTML blocks, which only their own Remove buttons take away, are left alone.
      */
     function resetToDefaults(form, defaults) {
         form.elements.namedItem("heading").value = defaults.heading;
@@ -76,6 +77,10 @@
         form.querySelectorAll("input[name^=" + LABEL_PREFIX + "]").forEach(function (input) {
             input.value = "";
             updateLabelHint(input);
+        });
+        form.querySelectorAll("select[name^=" + SIZE_PREFIX + "]").forEach(function (select) {
+            var size = (defaults.sizes || {})[select.name.slice(SIZE_PREFIX.length)];
+            if (size) select.value = size;
         });
     }
 
