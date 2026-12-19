@@ -69,7 +69,13 @@ route redirects so editors are never navigated away from preview mode. At the
 edge, the same active mappings are published as HTTP 301 rules when Amplify
 synchronization is configured.
 
-**Block types:** `hero`, `text`, `image`, `cta`, `cards`, `testimonials`, and others. Each type has a JSON schema defining its `data` structure, validated by `validate_block_data()`.
+**Block types:** `hero`, `text`, `image`, `cta`, `cards`, `testimonials`, `dynamic_form`, and others. Each type has a JSON schema defining its `data` structure, validated by `validate_block_data()`.
+
+A `dynamic_form` block's `data` is only `{form_slug, show_title, show_description, width, show_progress}`. The page
+payload never contains the form's questions, status, responses or settings: the SPA fetches those from
+[`GET /dynamic-forms/<slug>/`](dynamic-forms.md#form-definition), so publishing or closing a form needs no page cache
+flush. `/forms/<slug>` is reserved for each form's standalone page. See
+[Dynamic Form blocks](../cms-admin/content-management.md#dynamic-form-blocks).
 
 **Frontend rendering:** The catch-all route (`*`) in the React router renders `CMSPageComponent`, which fetches the page by the current URL path and renders each block by type.
 

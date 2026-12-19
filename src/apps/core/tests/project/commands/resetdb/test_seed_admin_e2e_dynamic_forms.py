@@ -49,7 +49,7 @@ class SeedAdminE2EDynamicFormTests(TestCase):
         )
         self.assertTrue(version.schema["items"][0]["required"])
         self.assertEqual(version.schema["items"][4]["config"]["allowed_types"], ["pdf", "docx"])
-        self.assertEqual(version.schema["items"][4]["config"]["max_files"], 1)
+        self.assertEqual(version.schema["items"][4]["config"]["max_files"], 2)
         self.assertEqual(version.settings["confirmation"]["message"], E2E_CONFIRMATION)
         self.assertEqual(form_capabilities(self.admin(), form), frozenset(CAPABILITIES))
 
