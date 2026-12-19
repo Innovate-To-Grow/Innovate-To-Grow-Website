@@ -56,7 +56,7 @@ class BaseModelAdmin(ConfirmOnSaveMixin, DataExportMixin, TimestampedAdminMixin,
 
         Django allows a query-string lookup on any local field, so the result count would answer guesses about a
         stored secret one character at a time, and the guesses would land in the access log. The names follow the
-        same rule as the confirmation diff and the CLI denylist (``SENSITIVE_FIELD_RE``).
+        same rule as the confirmation diff and the safe-ORM denylist (``SENSITIVE_FIELD_RE``).
         """
         if SENSITIVE_FIELD_RE.search(str(lookup).split(LOOKUP_SEP, 1)[0]):
             return False

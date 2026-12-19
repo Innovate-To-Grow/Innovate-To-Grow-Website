@@ -1,5 +1,5 @@
 """Telemetry pieces on their own: classification, text bounds, notes, access-check probes, retention, and the
-safe-ORM denylist that keeps the telemetry away from the CLI and the assistant."""
+safe-ORM denylist that keeps the telemetry away from the assistant."""
 
 from datetime import timedelta
 
@@ -183,7 +183,7 @@ class RetentionTests(TestCase):
 
 
 class SafeOrmDenylistTests(SimpleTestCase):
-    def test_the_assistant_and_the_cli_can_neither_read_nor_write_the_telemetry(self):
+    def test_the_assistant_can_neither_read_nor_write_the_telemetry(self):
         for model in (OutboundEmail, OutboundEmailAttempt, EmailBounce, EmailMonitorState, EmailDeliveryTraceState):
             with self.subTest(model=model.__name__):
                 self.assertIn(model._meta.label_lower, DENIED_MODEL_LABELS)

@@ -8,7 +8,6 @@ on:
     branches: [main]
     paths:
       - "src/**"
-      - "cli/**"
       - "pages/**"
       - "aws/**"
       - "scripts/**"
@@ -56,8 +55,6 @@ env:
   NODE_VERSION: "22.22.2"
   DJANGO_SETTINGS_MODULE: config.settings.environments.test
   COVERAGE_VERSION: "7.16.1"
-  CLI_COVERAGE_LINES: "100"
-  CLI_COVERAGE_BRANCHES: "99"
   # Cache transport failures must fall back to dependency installation promptly.
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
   # npm only retries registry reads on network/5xx errors; keep the extra
@@ -136,7 +133,6 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
-      cli: ${{ steps.filter.outputs.cli }}
       archive: ${{ steps.filter.outputs.archive }}
     steps:
       - name: Checkout code
@@ -165,7 +161,6 @@ jobs:
             {
               echo "backend=true"
               echo "frontend=true"
-              echo "cli=true"
               echo "archive=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
@@ -356,7 +351,9 @@ jobs:
       matrix:
         # Every app on every event (PR/push parity). MatrixParityTests in
         # scripts/ci/tests/workflow/test_ci_workflow_invariants.py keeps this list equal
-        # to src/apps/* and scripts/ci/coverage/backend_coverage_floors.json.
+        # to src/apps/* and scripts/ci/coverage/backend_coverage_floors.json. cli_admin is the
+        # migration-only compatibility package left behind by the retired i2g-admin CLI; its job
+        # tests the retirement migration. The safe_orm 100% gate runs on the core entry.
         app: [authn, core, system_intelligence, cms, event, projects, mail, helpdesk, dynamic_forms, cli_admin]
     services:
       postgres:
@@ -434,12 +431,12 @@ jobs:
         env:
           APP_UNDER_TEST: ${{ matrix.app }}
 
-      # apps.cli_admin and the shared safe_orm service are held at 100%. Nothing here names a
+      # The shared safe_orm service (it lives in apps.core) is held at 100%. Nothing here names a
       # path: the safe_orm package is found by its directory name (exactly one, outside tests/),
       # and its own tests are the test classes tagged "safe_orm" (django.test.tag), wherever
       # they live. No package, more than one, or no tagged test fails this step.
-      - name: Enforce coverage for cli_admin and safe_orm
-        if: ${{ matrix.app == 'cli_admin' }}
+      - name: Enforce 100% coverage for the shared safe_orm service
+        if: ${{ matrix.app == 'core' }}
         run: |
           set -o pipefail
           safe_orm="$(.venv/bin/python - <<'PY'
@@ -453,31 +450,26 @@ jobs:
           )"
           echo "safe_orm package: $safe_orm"
           .venv/bin/coverage erase
-          .venv/bin/coverage run --parallel-mode \
-            --source="apps.cli_admin,$safe_orm" \
-            --omit="*/migrations/*,*/tests/*" \
-            manage.py test apps.cli_admin
-          .venv/bin/coverage run --parallel-mode \
-            --source="apps.cli_admin,$safe_orm" \
+          .venv/bin/coverage run --branch \
+            --source="$safe_orm" \
             --omit="*/migrations/*,*/tests/*" \
             manage.py test apps --tag safe_orm 2>&1 | tee safe-orm-tests.log
           if ! grep -Eq '^Ran [1-9][0-9]* tests? in' safe-orm-tests.log; then
             echo '::error::No test tagged "safe_orm" ran: tag safe_orm test classes with @tag("safe_orm").'
             exit 1
           fi
-          .venv/bin/coverage combine
-          .venv/bin/coverage json --pretty-print -o coverage-cli-admin-safe-orm.json
+          .venv/bin/coverage json --pretty-print -o coverage-safe-orm.json
           .venv/bin/python - <<'PY'
           import json
           import os
 
-          with open("coverage-cli-admin-safe-orm.json", encoding="utf-8") as fh:
+          with open("coverage-safe-orm.json", encoding="utf-8") as fh:
               totals = json.load(fh)["totals"]
 
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
               with open(summary, "a", encoding="utf-8") as fh:
-                  fh.write("## CLI admin coverage\n\n")
+                  fh.write("## safe_orm coverage\n\n")
                   fh.write("| Metric | Covered | Total | Percent |\n")
                   fh.write("|---|---:|---:|---:|\n")
                   fh.write(
@@ -493,12 +485,12 @@ jobs:
           PY
           .venv/bin/coverage report -m --fail-under=100
 
-      - name: Upload CLI admin coverage
-        if: ${{ always() && matrix.app == 'cli_admin' }}
+      - name: Upload safe_orm coverage
+        if: ${{ always() && matrix.app == 'core' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cli-admin-safe-orm-coverage
-          path: src/coverage-cli-admin-safe-orm.json
+          name: safe-orm-coverage
+          path: src/coverage-safe-orm.json
           if-no-files-found: warn
 
       - name: Upload backend coverage
@@ -508,69 +500,6 @@ jobs:
           name: backend-coverage-${{ matrix.app }}
           path: src/coverage-${{ matrix.app }}.json
           if-no-files-found: warn
-
-  cli-coverage:
-    name: CLI Test and Coverage
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs: [preflight, changes]
-    if: ${{ needs.changes.outputs.cli == 'true' }}
-    defaults:
-      run:
-        working-directory: cli
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: Install uv
-        run: python -m pip install "uv==0.9.26"
-
-      - name: Install locked CLI test dependencies
-        run: uv sync --frozen --extra test
-
-      - name: Run CLI tests with branch coverage
-        run: |
-          uv run pytest \
-            --cov=i2g_admin \
-            --cov-branch \
-            --cov-report=term-missing \
-            --cov-report=json:coverage-cli.json
-          uv run python ../scripts/ci/coverage/check_coverage_totals.py coverage-cli.json \
-            --line-floor "${CLI_COVERAGE_LINES}" \
-            --branch-floor "${CLI_COVERAGE_BRANCHES}"
-
-      - name: Upload CLI coverage
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cli-coverage
-          path: cli/coverage-cli.json
-          if-no-files-found: warn
-
-  cli-required-result:
-    name: CLI Required Result
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs:
-      - cli-coverage
-    if: ${{ always() }}
-    steps:
-      - name: Checkout CI scripts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: scripts/ci
-
-      - name: Summarize CLI checks
-        env:
-          NEEDS_CONTEXT: ${{ toJson(needs) }}
-        run: >-
-          python scripts/ci/workflow/check_required_results.py
-          --passed-message "CLI checks passed or were not required for this run."
 
   frontend-static:
     name: Frontend Lint, Build and Static Checks
@@ -1870,7 +1799,6 @@ jobs:
       - security-required-result
       - deploy-artifact-result
       - archive-required-result
-      - cli-required-result
     if: ${{ always() }}
     steps:
       - name: Checkout CI scripts

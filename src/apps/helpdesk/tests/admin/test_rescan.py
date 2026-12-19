@@ -134,7 +134,7 @@ class DecouplingTests(IntakeAdminTestCase):
 
 
 class SettingsAndPrivacyTests(IntakeAdminTestCase):
-    def test_every_helpdesk_model_is_out_of_reach_of_the_ai_assistant_and_the_cli(self):
+    def test_every_helpdesk_model_is_out_of_reach_of_the_ai_assistant(self):
         from django.apps import apps
 
         labels = {model._meta.label_lower for model in apps.get_app_config("helpdesk").get_models()}
