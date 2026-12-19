@@ -12,7 +12,7 @@
             return field.column;
         }).filter(Boolean);
         if (state.managed) {
-            add("This tab is already synced, so the table stays where it is. To move a column, move it in Google Sheets: the sync follows it. Fields you turn on are added at the right.", "info");
+            add.apply(null, E.moveNote());
         } else if (cols.length) {
             add("Header in row " + state.headerRow + ", columns " + E.span(Math.min.apply(null, cols), Math.max.apply(null, cols)) + (state.explicit ? "." : ", placed automatically. Drag ⠿ to choose a place."));
         }

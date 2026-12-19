@@ -108,7 +108,9 @@ class RegistrationSheetSyncAdminMixin(SheetSyncLivePreviewMixin, SheetSyncReview
                 )
             page.review = self._sheet_sync_review(request, event, config, page.preview, operation)
             return None
-        if action in {"confirm_adoption", "confirm_create", "confirm_rebuild"}:
+        if action == "review_move":
+            return self._review_table_move(request, event, config, page)
+        if action in {"confirm_adoption", "confirm_create", "confirm_rebuild", "confirm_move"}:
             return self._confirm_sheet_sync_review(request, event, config, action.removeprefix("confirm_"))
         raise ValidationError("Choose a valid sync action.")
 

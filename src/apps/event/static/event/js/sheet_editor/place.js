@@ -120,6 +120,7 @@
     };
 
     E.dropTarget = function (cell) {
+        if (E.canvas.managed) return E.moveTarget(cell);
         var state = E.model();
         var row = parseInt(cell.dataset.r, 10);
         var column = parseInt(cell.dataset.c, 10);

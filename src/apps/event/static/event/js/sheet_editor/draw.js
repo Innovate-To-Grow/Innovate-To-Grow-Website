@@ -6,11 +6,13 @@
     E.chip = function (field, state, first) {
         var box = E.el("div", "sheet-editor-chip");
         var movable = !E.readonly && !state.managed;
-        if (first && movable) {
+        if (first && (movable || (state.managed && E.canMove()))) {
             var grip = E.el("button", "sheet-editor-grip", "⠿");
             grip.type = "button";
             grip.dataset.grip = "";
-            grip.title = "Drag to move the table. Arrow keys move it one cell.";
+            grip.title = state.managed
+                ? "Drag to move the synced table; you review the move first. Arrow keys move it one cell."
+                : "Drag to move the table. Arrow keys move it one cell.";
             grip.setAttribute("aria-label", "Move the table, now at " + E.letter(state.start) + state.headerRow);
             box.appendChild(grip);
         }

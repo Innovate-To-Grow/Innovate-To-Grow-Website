@@ -27,7 +27,8 @@
         var target = E.drag.target;
         E.drag = null;
         E.body.classList.remove("is-dragging");
-        if (commit && target) E.place(target.row, target.column);
+        if (commit && target && E.canvas.managed) E.requestMove(target.row, target.column);
+        else if (commit && target) E.place(target.row, target.column);
         else E.render();
     };
 
@@ -50,6 +51,7 @@
             event.preventDefault();
             var state = E.model();
             E.reveal = true;
+            if (state.managed) return E.requestMove(state.headerRow + move[0], E.canvas.table.first_column + move[1]);
             E.place(Math.max(1, state.headerRow + move[0]), Math.max(1, state.start + move[1]));
             return;
         }

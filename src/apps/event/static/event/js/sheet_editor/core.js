@@ -9,11 +9,13 @@
  * saved until Save settings.
  *
  * Once the tab is managed, the sync follows its columns wherever they are moved in Google Sheets, and mappings no
- * longer apply (worksheet/columns.py), so the table is drawn where it is and cannot be dragged; fields can still be
- * turned on or off. The editor never reads the spreadsheet itself: the preview card brings the canvas.
+ * longer apply (worksheet/columns.py), so the settings no longer place the table: dragging it opens a review that
+ * moves it on the worksheet (move.js), and fields can still be turned on or off. The editor never reads the
+ * spreadsheet itself: the preview card brings the canvas.
  *
- * The editor is split into five scripts loaded in order (sheet_sync.html): core (state, helpers, the field model),
- * place (what an edit does to the form), draw (the grid), panel (notes, tray, render) and events (input, startup).
+ * The editor is split into six scripts loaded in order (sheet_sync.html): core (state, helpers, the field model),
+ * place (what an edit does to the form), move (moving a synced table), draw (the grid), panel (notes, tray, render)
+ * and events (input, startup).
  * They share window.I2GSheetEditor.
  */
 window.I2GSheetEditor = (function () {
@@ -34,6 +36,7 @@ window.I2GSheetEditor = (function () {
         order: null, // the table's field keys, left to right, as staff arranged them
         renaming: null,
         reveal: true, // scroll to the table at the next draw
+        moving: null, // the cell a synced table is being moved to, while its review opens (move.js)
     };
 
     E.letter = function (column) {

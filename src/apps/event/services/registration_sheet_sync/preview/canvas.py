@@ -1,8 +1,9 @@
 """The table editor's picture of the selected tab: the first rows of what the tab holds, the column each registration
-field is planned for, the row new registrations start at, and whether the table can still be placed. The sheet-sync
+field is planned for, the row new registrations start at, and whether the table can still be placed, or, once synced, moved. The sheet-sync
 page's editor (static/event/js/sheet_editor/) draws it as a grid and lets staff drag the table to a place, which
 fills in the header row and each field's Sheet column; nothing here is written."""
 
+from ..move.plan import table_for_editor
 from ..worksheet.snapshot import next_free_row
 
 ROWS = 50  # Rows of the tab drawn with their values; the rest are summed up as one row.
@@ -55,4 +56,5 @@ def sheet_canvas(snapshot, plan, header_row, fields):
         "columns": drawn,
         "fields": described,
         "conflicts": plan.conflicts,
+        "table": table_for_editor(snapshot, plan, header_row),
     }

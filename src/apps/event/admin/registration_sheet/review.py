@@ -1,4 +1,5 @@
-"""The review step of a registration sheet sync: the signed token a review page carries, and its confirmation."""
+"""The review step of a registration sheet sync: the signed token a review page carries, and its confirmation. Moving
+a synced table (``review_move``) is reviewed the same way."""
 
 from django.contrib import messages
 from django.core import signing
@@ -17,7 +18,7 @@ class SheetSyncReviewMixin:
     """The review helpers of ``RegistrationSheetSyncAdminMixin``."""
 
     @staticmethod
-    def _sheet_sync_review(request, event, config, preview, operation):
+    def _sheet_sync_review(request, event, config, preview, operation, target=None):
         return {
             "operation": operation,
             "token": signing.dumps(
@@ -27,9 +28,27 @@ class SheetSyncReviewMixin:
                     "operation": operation,
                     "config": configuration_fingerprint(event, config),
                     "fingerprint": preview["fingerprint"],
+                    "target": target,
                 },
                 salt=REVIEW_SALT,
             ),
+        }
+
+    def _review_table_move(self, request, event, config, page):
+        """Review moving the synced table so its header starts at the POSTed row and column; a refused move shows
+        why instead of a confirmation."""
+        try:
+            to_row, to_column = int(request.POST.get("move_row", "")), int(request.POST.get("move_column", ""))
+        except ValueError as exc:
+            raise ValidationError("Choose the cell the table should start at.") from exc
+        if not event.registration_sheet_id:
+            raise ValidationError("Save a spreadsheet connection before continuing.")
+        move = sync_api.review_table_move(event, to_row=to_row, to_column=to_column, config=config)
+        if move["blockers"]:
+            raise ValidationError(move["blockers"])
+        page.review = {
+            **self._sheet_sync_review(request, event, config, move, "move", target=[to_row, to_column]),
+            "move": move,
         }
 
     def _confirm_sheet_sync_review(self, request, event, config, operation):
@@ -47,7 +66,15 @@ class SheetSyncReviewMixin:
         }
         if any(review.get(key) != value for key, value in expected.items()):
             raise ValidationError("The saved settings or review have changed. Preview the operation again.")
-        if operation == "adoption":
+        if operation == "move":
+            to_row, to_column = review["target"]
+            moved_to = sync_api.move_registration_table(
+                event, to_row=to_row, to_column=to_column, expected_fingerprint=review["fingerprint"]
+            )
+            messages.success(
+                request, f"Backup completed and the table moved to {moved_to}. The header row is now {to_row}."
+            )
+        elif operation == "adoption":
             count = sync_api.sync_registrations_to_sheet(
                 event, adopt_legacy=True, expected_fingerprint=review["fingerprint"]
             )

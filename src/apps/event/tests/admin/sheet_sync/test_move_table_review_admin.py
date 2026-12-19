@@ -1,0 +1,73 @@
+"""Moving a synced table from the sheet-sync page: the editor's drop opens a review, and only a confirmed review
+with the backup acknowledged moves the table."""
+
+from unittest.mock import patch
+
+from apps.event.services import registration_sheet_sync as sync_api
+
+from .test_registration_sheet_sync_admin import _RegistrationSheetSyncAdminCase
+
+MOVE = {
+    "source": "A1:M2",
+    "target": "C5:O6",
+    "to_row": 5,
+    "to_column": 3,
+    "blockers": [],
+    "fingerprint": "sheet-snapshot-1",
+}
+
+
+class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
+    def setUp(self):
+        super().setUp()
+        self.config()
+        for name, value in (("review_table_move", MOVE), ("move_registration_table", "C5:O6")):
+            mock = patch.object(sync_api, name, return_value=value)
+            setattr(self, name, mock.start())
+            self.addCleanup(mock.stop)
+
+    def review(self, **data):
+        return self.client.post(self.url, {"action": "review_move", "move_row": "5", "move_column": "3", **data})
+
+    def test_a_drop_opens_the_move_review(self):
+        response = self.review()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Back up and move the table")
+        self.assertContains(response, "<strong>A1:M2</strong> to <strong>C5:O6</strong>", html=False)
+        self.review_table_move.assert_called_once()
+        kwargs = self.review_table_move.call_args.kwargs
+        self.assertEqual((kwargs["to_row"], kwargs["to_column"]), (5, 3))
+        self.move_registration_table.assert_not_called()
+
+    def test_a_refused_move_shows_why_and_offers_no_confirmation(self):
+        self.review_table_move.return_value = {**MOVE, "blockers": ["N1, N2 beside the table's rows hold content."]}
+        response = self.review()
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "beside the table&#x27;s rows hold content", status_code=400)
+        self.assertNotContains(response, "Back up and move the table", status_code=400)
+
+    def test_a_drop_without_a_cell_is_refused(self):
+        response = self.review(move_row="")
+        self.assertContains(response, "Choose the cell the table should start at.", status_code=400)
+        self.review_table_move.assert_not_called()
+
+    def test_confirming_moves_the_reviewed_table(self):
+        token = self.review().context["review"]["token"]
+        response = self.client.post(self.url, {"action": "confirm_move", "review_token": token})
+        self.assertEqual(response.status_code, 400)
+        self.move_registration_table.assert_not_called()
+        response = self.client.post(
+            self.url, {"action": "confirm_move", "review_token": token, "backup_acknowledged": "on"}
+        )
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.move_registration_table.assert_called_once_with(
+            self.event, to_row=5, to_column=3, expected_fingerprint="sheet-snapshot-1"
+        )
+
+    def test_a_review_for_another_operation_cannot_move_the_table(self):
+        token = self.review_token("create")
+        response = self.client.post(
+            self.url, {"action": "confirm_move", "review_token": token, "backup_acknowledged": "on"}
+        )
+        self.assertContains(response, "review have changed", status_code=400)
+        self.move_registration_table.assert_not_called()
