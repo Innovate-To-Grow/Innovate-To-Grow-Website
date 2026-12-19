@@ -120,6 +120,26 @@ describe('live preview', () => {
 });
 
 describe('preview inputs', () => {
+  it('uses the unsaved settings controls ahead of the hidden draft', () => {
+    const b = mountBuilder({settings: {max_total_upload_mb: 50, confirmation: {type: 'message'}, allow_save_resume: true}});
+    document.querySelector('[data-df-panel="settings"]')!.insertAdjacentHTML('beforeend', [
+      '<input type="number" name="max_total_upload_mb" id="id_max_total_upload_mb" value="50">',
+      '<input type="number" id="id_edit_window_hours" value="12">',
+      '<select id="id_confirmation_type"><option value="redirect">Redirect</option></select>',
+      '<input type="checkbox" id="id_allow_save_resume"><input type="checkbox" id="id_allow_response_editing" checked>',
+      '<input id="id_limit_mode" value="one_per_email"><input id="id_limit_field_id" value="q_mail">',
+      '<input id="id_allowed_email_domains" value="@Example.org, EXAMPLE.org school.edu">',
+    ].join(''));
+    typeInto(document.getElementById('id_max_total_upload_mb') as HTMLInputElement, '1');
+    const {post} = readyPreview(b);
+    expect(post.mock.calls[0][0]).toMatchObject({block: {data: {preview_definition: {
+      access: {allowed_email_domains: ['example.org', 'school.edu']},
+      settings: {max_total_upload_mb: 1, edit_window_hours: 12, confirmation_type: 'redirect',
+        allow_save_resume: false, allow_response_editing: true, submission_limit_mode: 'one_per_email',
+        submission_limit_field_id: 'q_mail'},
+    }}}});
+  });
+
   it('frames only an http(s) frontend and always posts a slug the block accepts', () => {
     const b = mountBuilder({preview: {frontendUrl: 'javascript:alert(1)//', formSlug: ''}});
     openPreview();

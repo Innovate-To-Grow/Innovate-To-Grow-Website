@@ -78,6 +78,14 @@ class IdReuseTests(SchemaAssertions, SimpleTestCase):
         errors = self.schema_errors([question("number", item_id="q_title")], previous_items=previous)
         self.assertIn("different kind of question", errors["q_title"][0])
 
+    def test_yes_no_and_consent_cannot_share_a_published_id(self):
+        consent = question("consent", config={"statement": "Share my answers."})
+        binary = question("yes_no")
+        for old, new in ((binary, consent), (consent, binary)):
+            with self.subTest(type=new["type"]):
+                errors = self.schema_errors([new], previous_items=[old])
+                self.assertIn("different kind of question", errors["q_test"][0])
+
     def test_layout_ids_are_not_reused_for_questions(self):
         previous = [layout("heading", item_id="q_head")]
         errors = self.schema_errors([question(item_id="q_head")], previous_items=previous)

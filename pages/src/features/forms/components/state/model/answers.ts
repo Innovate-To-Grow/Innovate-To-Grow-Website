@@ -62,7 +62,11 @@ export function initialAnswers(items: FormItem[], member: FormMemberContext | nu
 export interface DecodeOptions {
   /** Keep verification proofs (challenge id / token): only for answers of the same form version. */
   keepProofs: boolean;
-  /** Keep upload ids: only for answers of the same form version. */
+  /** Consent is meaningful only on the exact version the respondent saw. */
+  keepConsent?: boolean;
+  editing?: boolean;
+  verifiedFields?: string[];
+  /** Previously attached files can be reused across versions. Temporary uploads cannot. */
   keepFiles: boolean;
 }
 
@@ -91,7 +95,7 @@ const DECODERS: Partial<Record<FormQuestionItem['type'], Decoder>> = {
   checkboxes: (item, raw) => (Array.isArray(raw) ? raw.filter((id) => hasOption(item, id)) : undefined),
   full_name: (_, raw) => (isRecord(raw) ? {first: text(raw.first), middle: text(raw.middle), last: text(raw.last)} : undefined),
   yes_no: decodeBool,
-  consent: decodeBool,
+  consent: (item, raw, options) => options.keepConsent ? decodeBool(item, raw, options) : undefined,
   rating: decodeScale,
   linear_scale: decodeScale,
   number: (_, raw) => (typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw : undefined),
@@ -121,7 +125,12 @@ export function decodeValue(
     if (contactId === null) return {contact_id: null};
     return ownsContact(item, member, contactId) ? {contact_id: contactId} : undefined;
   }
-  if (needsVerification(item)) return decodeVerified(raw, options.keepProofs);
+  if (needsVerification(item)) {
+    if (options.editing && typeof raw === 'string' && options.verifiedFields?.includes(item.id)) {
+      return {value: raw, verifiedValue: raw};
+    }
+    return decodeVerified(raw, options.keepProofs);
+  }
   return decodeTyped(item, raw, options);
 }
 
@@ -136,39 +145,46 @@ export function decodeAnswers(
   for (const item of questionsOf(items)) {
     const decoded = decodeValue(item, payload[item.id], member, options);
     if (decoded !== undefined) answers[item.id] = decoded;
+    else if (isMemberProfile(item) && (item.type === 'email' || item.type === 'phone') && (options.editing || item.id in payload)) {
+      answers[item.id] = {contact_id: null};
+    }
   }
   return answers;
 }
 
 /**
  * After the form changed under the visitor: keep each answer whose question still exists with the same id
- * and type (choices it no longer offers dropped). Proofs and uploads belong to the old version and are dropped.
+ * and type (choices it no longer offers dropped). Drop temporary uploads, consent and version-bound proofs.
  */
 export function keepCompatibleAnswers(
   previousItems: FormItem[],
   nextItems: FormItem[],
   answers: FormAnswers,
   member: FormMemberContext | null,
+  attachedIds?: Set<string>,
 ): FormAnswers {
   const previousTypes = new Map(questionsOf(previousItems).map((item) => [item.id, item.type]));
   const compatible: Record<string, FormAnswerPayload> = {};
   for (const item of questionsOf(nextItems)) {
-    if (previousTypes.get(item.id) === item.type && item.id in answers) compatible[item.id] = answers[item.id];
+    if (previousTypes.get(item.id) !== item.type || !(item.id in answers)) continue;
+    const value = answers[item.id];
+    compatible[item.id] = item.type === 'file_upload' && Array.isArray(value)
+      ? value.filter((id) => attachedIds?.has(id)) : value;
   }
-  return decodeAnswers(nextItems, compatible, member, {keepProofs: false, keepFiles: false});
+  return decodeAnswers(nextItems, compatible, member, {keepProofs: false, keepFiles: true, editing: Boolean(attachedIds)});
 }
 
 /**
  * Labels of the questions `keepCompatibleAnswers` kept but emptied of version-bound work: files chosen (uploaded
  * or not) and contacts already verified. The visitor is told to add those files and verify those contacts again.
  */
-export function clearedByUpdate(previousItems: FormItem[], nextItems: FormItem[], answers: FormAnswers): string[] {
+export function clearedByUpdate(previousItems: FormItem[], nextItems: FormItem[], answers: FormAnswers, attachedIds?: Set<string>): string[] {
   const previous = new Map(questionsOf(previousItems).map((item) => [item.id, item]));
   return questionsOf(nextItems).flatMap((item) => {
     const before = previous.get(item.id);
     if (!before || before.type !== item.type) return [];
     const raw = answers[item.id];
-    const hadFiles = item.type === 'file_upload' && Array.isArray(raw) && raw.length > 0;
+    const hadFiles = item.type === 'file_upload' && Array.isArray(raw) && raw.some((id) => !attachedIds?.has(id));
     const hadProof = (needsVerification(item) || needsFreshContactProof(item))
       && isRecord(raw) && Boolean(raw.challenge_id || raw.verification_token);
     return hadFiles || hadProof ? [item.label.trim() || 'Untitled question'] : [];

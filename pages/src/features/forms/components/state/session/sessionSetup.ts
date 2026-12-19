@@ -48,7 +48,9 @@ export function initSession(setup: SessionSetup): FormState {
     if (stashed) return createFormState(decodeAnswers(definition.items, stashed, member, FRESH), key, 'restored');
   }
   if (!preview && definition.settings.allow_save_resume && member?.draft) {
-    return createFormState(decodeAnswers(definition.items, member.draft.answers, member, FRESH), key, 'draft_restored');
+    const keepConsent = member.draft.version_id === definition.version.id;
+    const answers = decodeAnswers(definition.items, member.draft.answers, member, {...FRESH, keepConsent});
+    return createFormState(answers, key, 'draft_restored');
   }
   return createFormState(initialAnswers(definition.items, member), key, null);
 }

@@ -9,6 +9,7 @@ from apps.dynamic_forms.services.cms_link.placements import (
     referencing_pages_by_slug,
     resolve_placement,
 )
+from apps.dynamic_forms.services.lifecycle import publish
 from apps.dynamic_forms.tests.helpers import make_form, make_page, place_form
 
 
@@ -82,6 +83,14 @@ class ResolvePlacementTests(TestCase):
         self.assertEqual(placement.title, self.form.title)
         self.form.allow_standalone_page = False
         self.assertIsNone(resolve_placement(self.form, {"kind": "standalone"}))
+
+    def test_standalone_snapshots_the_published_title_during_a_draft_rename(self):
+        publish(self.form, actor=None, expected_revision=self.form.draft_revision)
+        self.form.title = "Not published"
+        self.form.save(update_fields=["title"])
+        self.form.refresh_from_db()
+        self.assertEqual(resolve_placement(self.form, {"kind": "standalone"}).title, "Project Proposal")
+        self.assertEqual(self.resolve(route="/apply", sort_order=2).title, "Apply")
 
     def test_unknown_sources_do_not_resolve(self):
         for source in (None, "page", [], {}, {"kind": "widget"}):

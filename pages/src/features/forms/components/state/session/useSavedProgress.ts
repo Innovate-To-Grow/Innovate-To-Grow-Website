@@ -55,13 +55,16 @@ export function useSavedProgress(setup: SessionSetup, state: FormState, dispatch
     try {
       const response = await fetchOwnResponse(slug, responseId);
       const sameVersion = response.version?.id === definition.version.id;
-      if (sameVersion) rememberKeptFiles(response.files);
+      rememberKeptFiles(response.files);
       const answers = decodeAnswers(definition.items, response.answers ?? {}, member, {
         keepProofs: false,
-        keepFiles: sameVersion,
+        keepFiles: true,
+        keepConsent: sameVersion,
+        editing: true,
+        verifiedFields: response.verified_fields,
       });
       setStatus(IDLE);
-      dispatch({type: 'load_answers', answers, notice: 'editing', editingResponseId: response.id});
+      dispatch({type: 'load_answers', answers, notice: 'editing', editingResponseId: response.id, attachedFiles: response.files});
     } catch (error: unknown) {
       setStatus(progressError(error, 'This response can no longer be edited.'));
     }

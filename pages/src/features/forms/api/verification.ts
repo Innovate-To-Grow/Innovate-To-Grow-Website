@@ -1,5 +1,6 @@
 import {authApi, withVerifiedSend} from '@/features/auth';
 import {formPath} from './definition';
+import {ensureFormSession} from './session';
 
 // The code endpoints read a valid Bearer token but treat an expired one as a guest (soft JWT), and a proof is bound
 // to whoever asked for it. Refreshing first keeps a signed-in member's send, check and submission the same person.
@@ -40,6 +41,7 @@ export interface VerifyFormCodeResult {
  * the proof is bound to this form, version, question and visitor, and only counts for this form's submission.
  */
 export async function sendFormCode(slug: string, input: SendFormCodeInput): Promise<SendFormCodeResult> {
+  await ensureFormSession(slug);
   return withVerifiedSend({
     operation: input.kind === 'phone' ? 'dynamic_form.send_phone_code' : 'dynamic_form.send_email_code',
     destinationKind: input.kind,

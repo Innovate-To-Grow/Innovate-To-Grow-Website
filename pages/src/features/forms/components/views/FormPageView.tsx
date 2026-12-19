@@ -26,6 +26,11 @@ export const FormPageView = ({session, setup, prefix, showProgress, sectionLevel
   const {state, pages, page, errors, progress} = session;
   const current = pages[page] ?? [];
   const multiPage = pages.length > 1;
+  const fileQuestions = new Set(setup.definition.items.filter((item) => item.type === 'file_upload').map((item) => item.id));
+  const removed = Object.entries(state.attachedFiles ?? {}).flatMap(([id, files]) => fileQuestions.has(id) ? [] : files);
+  const [approved, setApproved] = useState<string | null>(null);
+  const removalKey = JSON.stringify([state.editingResponseId, setup.definition.version.id, removed.map((file) => file.upload_id)]);
+  const needsApproval = removed.length > 0 && approved !== removalKey;
   // A sent code replaces this question's previous warning. Submission still requires a verified proof.
   const [codeEntries, setCodeEntries] = useState<Map<string, 'entering' | 'remind'>>(() => new Map());
   const onCodeEntry = useCallback((id: string, open: boolean) => {
@@ -51,7 +56,7 @@ export const FormPageView = ({session, setup, prefix, showProgress, sectionLevel
         if (codeEntries.size) setCodeEntries(new Map([...codeEntries.keys()].map((id) => [id, 'remind'])));
         // Enter in a field on an earlier page moves on; only the last page submits.
         if (page < pages.length - 1) session.next();
-        else session.submit();
+        else if (!needsApproval) session.submit();
       }}
     >
       {state.notice ? (
@@ -107,7 +112,18 @@ export const FormPageView = ({session, setup, prefix, showProgress, sectionLevel
           {state.submitError}
         </p>
       ) : null}
+      {removed.length && page === pages.length - 1 ? (
+        <div className="itg-notice">
+          <p>The form no longer accepts these attachments.</p>
+          <ul>{removed.map((file) => <li key={file.upload_id}>{file.name}</li>)}</ul>
+          <label>
+            <input type="checkbox" checked={!needsApproval} onChange={(event) => setApproved(event.target.checked ? removalKey : null)} />
+            I agree to remove these files from my response when I update it.
+          </label>
+        </div>
+      ) : null}
       <PageControls
+        needsApproval={needsApproval}
         page={page}
         total={pages.length}
         submitting={state.phase === 'submitting'}
