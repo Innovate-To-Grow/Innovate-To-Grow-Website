@@ -141,7 +141,7 @@ class CMSPage(ProjectControlModel):
 
     def save(self, *args, **kwargs):
         # Django does not call full_clean() from save().  Supported CMS writers
-        # (Admin ModelForm, JSON import, CLI CRUD, and System Intelligence)
+        # (Admin ModelForm, JSON import, and System Intelligence)
         # validate explicitly; direct ORM writes remain available to migrations
         # and tests that need to inspect legacy collision state.
         update_fields = kwargs.get("update_fields")

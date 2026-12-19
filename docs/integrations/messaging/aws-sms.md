@@ -200,7 +200,7 @@ and slides (`segno`, error level M, 4-module quiet zone).
 | `SMS_POLICY` | settings | 16-byte tokens, 14-day maximum validity, 100 per page × 50 pages, 10 s per AWS call |
 
 The opt-out list, its sync state, the SMS settings, SMS links, their revocations and ticket texts are denied to
-`safe_orm` (the assistant and `/admin-api/`): they change only through these pages and the senders.
+`safe_orm` (the AI assistant): they change only through these pages and the senders.
 
 ## Not included
 

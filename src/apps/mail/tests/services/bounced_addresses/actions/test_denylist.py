@@ -1,5 +1,5 @@
-"""The Bounced addresses tables are out of reach of the assistant and the /admin-api/ CLI (the shared safe_orm layer),
-so a suppression can only be set or lifted on the page, under its guards."""
+"""The Bounced addresses tables are out of reach of the assistant (the shared safe_orm layer), so a suppression can only
+be set or lifted on the page, under its guards."""
 
 from django.test import SimpleTestCase
 

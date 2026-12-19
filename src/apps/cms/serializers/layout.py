@@ -25,7 +25,7 @@ class MenuSerializer(serializers.ModelSerializer):
     def _process_items(self, items):
         """Recursively process menu items, dropping entries that are not menu-item objects.
 
-        ``Menu.items`` is free JSON (raw admin editor, CLI, imports); one malformed entry must not take the
+        ``Menu.items`` is free JSON (raw admin editor, System Intelligence, imports); one malformed entry must not take the
         whole site's navigation down with a 500.
         """
         processed = []

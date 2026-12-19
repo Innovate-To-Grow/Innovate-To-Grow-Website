@@ -16,7 +16,6 @@ from apps.cms.services.routing.route_validation import (
 RESERVED_ROUTE_PREFIXES = (
     "/api",
     "/admin",
-    "/admin-api",
     "/static",
     "/media",
     "/assets",
