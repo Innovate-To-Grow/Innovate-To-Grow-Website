@@ -1,5 +1,6 @@
 """Unfold sidebar navigation. Its request-dependent visibility callbacks are in ``visibility``."""
 
+from .mcp_server import MCP_SIDEBAR_ITEM
 from .system_intelligence import SYSTEM_INTELLIGENCE_SECTION
 from .visibility import (
     _SENDING_METHOD_PATH,
@@ -118,6 +119,7 @@ SIDEBAR = {
                     "active": _is_service_credentials,
                 },
                 {"title": "Request Limits", "link": "/admin/core/request-limits/", "permission": _is_admin},
+                MCP_SIDEBAR_ITEM,
                 {
                     "title": "Legacy Viewer",
                     "link": "/admin/legacy-view/",

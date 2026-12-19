@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {# same-origin, not no-referrer: Chrome sends "Origin: null" on a POST from a no-referrer page, and Django's CSRF check refuses it. #}
+    <meta name="referrer" content="same-origin">
+    <title>I2G Admin: connect {{ authorization.client_name }}</title>
+    <style nonce="{{ request.csp_nonce }}">
+        body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+        dt { font-weight: 600; margin-top: .5rem; }
+        dd { margin-left: 0; }
+        label { display: block; font-weight: 600; margin-top: 1rem; }
+        input, select { width: 100%; padding: .4rem; margin-top: .25rem; box-sizing: border-box; }
+        .note { background: #fef3c7; padding: .75rem; border-radius: .375rem; }
+        .errors { color: #b91c1c; }
+        .actions { display: flex; gap: .75rem; margin-top: 1.5rem; }
+        button { padding: .5rem 1.25rem; font-size: 1rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Connect {{ authorization.client_name }} to I2G Admin?</h1>
+        <dl>
+            <dt>Client</dt>
+            <dd>{{ authorization.client_name }} (identified by {{ client_host }})</dd>
+            <dt>Sends you back to</dt>
+            <dd>{{ redirect_host }}</dd>
+            <dt>Acts as</dt>
+            <dd>{{ admin_email }}</dd>
+        </dl>
+        <p class="note">
+            If you approve, {{ authorization.client_name }} will act in I2G Admin as you ({{ admin_email }}), with your
+            permissions narrowed to the access level below, until the period you choose ends or someone revokes it in
+            Site Settings &rarr; MCP Connections. The call log shows what the client did and which changes
+            you can undo. Some actions have effects you cannot reverse.
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="errors">{{ form.non_field_errors }}</div>{% endif %}
+            {% for field in form %}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
+            {% endfor %}
+            <div class="actions">
+                <button type="submit" name="decision" value="approve">Approve</button>
+                <button type="submit" name="decision" value="deny" formnovalidate>Deny</button>
+            </div>
+        </form>
+    </main>
+</body>
+</html>

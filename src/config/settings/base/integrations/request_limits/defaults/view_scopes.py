@@ -52,6 +52,17 @@ P1_VIEW_SCOPES = {
         HOUR,
         "New. Per member: resending a ticket email (each builds the barcode and calendar file and sends a mail).",
     ),
+    "view-mcp-read": _view(
+        "MCP read tool calls, per connection", "p1", "mcp", 120, MINUTE, "New. Per MCP connection (read tools)."
+    ),
+    "view-mcp-write": _view(
+        "MCP write tool calls, per connection",
+        "p1",
+        "mcp",
+        30,
+        MINUTE,
+        "New. Per MCP connection (write and destructive tools).",
+    ),
 }
 
 P2_VIEW_SCOPES = {

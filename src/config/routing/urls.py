@@ -74,6 +74,8 @@ urlpatterns = [
     path("analytics/", include("apps.cms.urls.analytics")),
     # mail (magic login links)
     path("mail/", include("apps.mail.urls")),
+    # remote MCP server for AI clients (OAuth 2.1 + /mcp, /.well-known/oauth-*) acting as an approving Admin
+    path("", include("apps.mcp_server.urls")),
     # public, visitor-facing AI assistant (tool-free, read-only)
     path("assistant/", include("apps.system_intelligence.urls")),
     # private, CloudFront-gated read-only gateway to the retired Flask site

@@ -69,6 +69,16 @@ class RouteCoverageTests(SimpleTestCase):
         self.assertGreater(len(self.routes), 600)
         self.assertTrue(any(route.startswith("admin/") for route, _name, _view in self.routes))
         self.assertFalse(any(route.startswith("admin-api/") for route, _name, _view in self.routes))
+        self.assertIn("mcp", {route for route, _name, _view in self.routes})
+
+    def test_mcp_and_oauth_routes_never_share_a_campus_ip_bucket(self):
+        spec = settings.REQUEST_RATE_LIMITS["scopes"]["mcp"]
+        self.assertEqual(spec["identity"], "destination")
+        for route, name, view in self.routes:
+            if name.startswith("mcp_server:"):
+                for method in ("GET", "POST"):
+                    with self.subTest(route=route, method=method):
+                        self.assertEqual(classify_route(view, name, method).scope, "mcp")
 
     def test_every_route_has_a_scope_or_a_reasoned_exemption(self):
         problems = []
@@ -165,8 +175,12 @@ class RouteCoverageTests(SimpleTestCase):
             if spec["identity"] in ("ip", "view"):
                 continue
             with self.subTest(scope=name):
-                self.assertTrue(spec["global_cap"] or spec.get("source_cap"))
-                self.assertIsNotNone(spec.get("source_cap"))
+                if name == "mcp":
+                    # Connector clients can share egress. Bound anonymous calls by the MCP aggregate alone.
+                    self.assertGreater(spec["global_cap"], 0)
+                    self.assertIsNone(spec["source_cap"])
+                else:
+                    self.assertIsNotNone(spec.get("source_cap"))
 
     def test_heavy_and_ai_routes_are_p3(self):
         by_name = {name: view for _route, name, view in self.routes}

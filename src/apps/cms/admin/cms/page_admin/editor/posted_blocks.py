@@ -7,9 +7,7 @@ host, widget or schedule may have been retired since it was saved) while the adm
 
 import json
 
-from django.core.exceptions import ValidationError
-
-from apps.cms.models import validate_block_data
+from apps.cms.services.pages.blocks import validate_block_entries
 
 
 def parse_posted_blocks(raw):
@@ -30,20 +28,6 @@ def posted_blocks(request):
     return parse_posted_blocks(request.POST.get("blocks_json", ""))
 
 
-def block_error(index, block_data):
-    """Why the block at ``index`` cannot be stored, or None when it is valid."""
-    if not isinstance(block_data, dict):
-        return f"Block #{index + 1}: invalid format."
-    block_type = block_data.get("block_type", "")
-    try:
-        validate_block_data(block_type, block_data.get("data", {}))
-    except ValidationError as exc:
-        return f"Block #{index + 1} ({block_type}): {exc.messages[0] if exc.messages else 'Validation error.'}"
-    except (TypeError, AttributeError, KeyError):
-        return f"Block #{index + 1} ({block_type}): Invalid block data format."
-    return None
-
-
 def posted_block_errors(raw):
     """The errors that refuse a save of the posted blocks_json; [] when it is absent or every block is valid."""
     if not raw:
@@ -52,9 +36,7 @@ def posted_block_errors(raw):
         blocks = json.loads(raw)
     except ValueError:
         return ["Invalid blocks JSON: could not parse input."]
-    if not isinstance(blocks, list):
-        return ["Invalid blocks data: expected a JSON array."]
-    return [error for index, block in enumerate(blocks) if (error := block_error(index, block)) is not None]
+    return validate_block_entries(blocks)
 
 
 class PostedBlocksFormMixin:

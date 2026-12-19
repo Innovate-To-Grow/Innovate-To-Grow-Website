@@ -1,0 +1,71 @@
+"""What a running tool knows: who it acts as, through which connection, and where it records what it changed."""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from apps.mcp_server.models import McpCallLog, McpChange
+
+from ...audit.policies import rollback_notes
+from ...audit.snapshots import serialize_rows
+
+
+@dataclass
+class PendingChange:
+    operation: str
+    model_label: str
+    object_pk: str
+    object_repr: str
+    before: list
+
+
+@dataclass
+class ToolContext:
+    """``user`` is the connection's owner (an active Admin, re-checked on every request); ``request`` is the real
+    HTTP request to ``/mcp`` (its IP and host); ``call`` is this call's audit row."""
+
+    connection: Any
+    user: Any
+    request: Any
+    call: McpCallLog
+    side_effects: list[str] = field(default_factory=list)
+    partial: bool = False
+    _changes: int = 0
+
+    @property
+    def client_ip(self) -> str | None:
+        return getattr(self.call, "request_ip", None)
+
+    def begin_change(self, operation: str, model_label: str, rows, *, object_pk="", object_repr="") -> PendingChange:
+        """Snapshot ``rows`` (model instances: the object and what changes with it) before a write. A write the
+        rollback cannot fully undo (``policies.rollback_notes``) makes the call partial, with the reason noted."""
+        before = serialize_rows(rows)
+        for note in rollback_notes(rows):
+            self.mark_partial()
+            if note not in self.side_effects:
+                self.note_side_effect(note)
+        return PendingChange(operation, model_label, str(object_pk or ""), str(object_repr or "")[:300], before)
+
+    def finish_change(self, pending: PendingChange, rows, *, object_pk=None, object_repr=None) -> McpChange:
+        """Snapshot ``rows`` after the write and store the change (inside the call's transaction)."""
+        self._changes += 1
+        return McpChange.objects.create(
+            call=self.call,
+            operation=pending.operation,
+            model_label=pending.model_label,
+            object_pk=str(object_pk if object_pk is not None else pending.object_pk)[:255],
+            object_repr=str(object_repr if object_repr is not None else pending.object_repr)[:300],
+            before=pending.before,
+            after=serialize_rows(rows),
+        )
+
+    def note_side_effect(self, text: str) -> None:
+        """Record an effect outside the database (an email sent, a Sheet written): the call cannot be fully undone."""
+        self.side_effects.append(text)
+
+    def mark_partial(self) -> None:
+        """A rollback of this call restores the recorded rows only (an admin action may have done more)."""
+        self.partial = True
+
+    @property
+    def changed(self) -> bool:
+        return self._changes > 0

@@ -129,7 +129,9 @@ class _GuardedHTTPConnection(http.client.HTTPConnection):
             self._tunnel()
 
 
-class _GuardedHTTPSConnection(http.client.HTTPSConnection):
+class GuardedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS with public IP pinning, also used directly for single-hop MCP metadata requests."""
+
     def connect(self):
         sock = _guarded_create_connection(self.host, self.port, self.timeout, self.source_address)
         if self._tunnel_host:
@@ -149,7 +151,7 @@ class _GuardedHTTPHandler(urllib.request.HTTPHandler):
 
 class _GuardedHTTPSHandler(urllib.request.HTTPSHandler):
     def https_open(self, req):
-        return self.do_open(_GuardedHTTPSConnection, req, context=self._context)
+        return self.do_open(GuardedHTTPSConnection, req, context=self._context)
 
 
 class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):

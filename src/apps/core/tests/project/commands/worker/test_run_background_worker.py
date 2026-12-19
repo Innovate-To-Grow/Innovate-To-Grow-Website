@@ -19,6 +19,7 @@ HELPDESK_NOTHING_PURGED = {
     "tickets": 0,
 }
 HELPDESK_NOTHING_AUTOMATED = {"auto_closed": 0, "sla_breaches": 0}
+MCP_NOTHING_PURGED = {"requests": 0, "codes": 0, "access_tokens": 0, "refresh_tokens": 0, "confirmations": 0}
 
 
 LOGGER_NAME = "apps.core.management.commands.run_background_worker"
@@ -51,6 +52,7 @@ MAINTENANCE_SERVICES = {
     "purge_finished_helpdesk_intake_scans": 0,
     "ensure_inbox_poll_scheduled": False,
     "purge_finished_inbox_polls": 0,
+    "purge_expired_mcp_records": MCP_NOTHING_PURGED,
 }
 
 
@@ -105,6 +107,7 @@ BATCHED_SERVICES = (
     "purge_expired_inbound_queue",
     "run_helpdesk_automation",
     "purge_expired_helpdesk",
+    "purge_expired_mcp_records",
 )
 
 
