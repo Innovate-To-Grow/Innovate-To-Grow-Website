@@ -8,6 +8,7 @@ from .contact import ContactEmail, ContactPhone
 from .member_sheet_sync import MemberSheetSyncConfig, MemberSheetSyncLog
 from .members import AdminInvitation, Member, MemberImportBatch, MemberImportRow
 from .security import (
+    AccountStepUpGrant,
     EmailAuthChallenge,
     ImpersonationToken,
     LoginFailureWindow,
@@ -29,6 +30,7 @@ __all__ = [
     "ContactEmail",
     "ContactPhone",
     # Security
+    "AccountStepUpGrant",
     "EmailAuthChallenge",
     "ImpersonationToken",
     "LoginFailureWindow",

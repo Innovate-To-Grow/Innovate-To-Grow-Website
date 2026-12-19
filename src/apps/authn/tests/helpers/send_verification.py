@@ -16,6 +16,7 @@ from apps.authn.services.send_verification.rules.constants import (
     FIELD_CHALLENGE_ID,
     FIELD_PAYLOAD,
     FIELD_REQUEST_ID,
+    OP_ACCOUNT_UPDATE_REQUEST_CODE,
     OP_ADMIN_LOGIN_REMEMBERED_CODE,
     OP_ADMIN_LOGIN_REQUEST_CODE,
     OP_ADMIN_LOGIN_RESEND,
@@ -24,6 +25,8 @@ from apps.authn.services.send_verification.rules.constants import (
     OP_CONTACT_EMAIL_REQUEST_VERIFICATION,
     OP_CONTACT_PHONE_REQUEST_VERIFICATION,
     OP_DELETE_ACCOUNT_REQUEST_CODE,
+    OP_DYNAMIC_FORM_SEND_EMAIL_CODE,
+    OP_DYNAMIC_FORM_SEND_PHONE_CODE,
     OP_EMAIL_AUTH_REQUEST_CODE,
     OP_EVENT_SEND_PHONE_CODE,
     OP_EVENT_SEND_SECONDARY_EMAIL_CODE,
@@ -37,50 +40,50 @@ from apps.authn.services.send_verification.rules.constants import (
 CHALLENGE_PATH = "/authn/send-verification/challenge/"
 _CONTACT_EMAIL_VERIFY = re.compile(r"^/authn/contact-emails/([^/]+)/request-verification/?$")
 _CONTACT_PHONE_VERIFY = re.compile(r"^/authn/contact-phones/([^/]+)/request-verification/?$")
+_DYNAMIC_FORM_SEND = re.compile(r"^/dynamic-forms/[^/]+/verification/send/?$")
+# Sending routes whose operation follows from the path alone (trailing slash stripped).
+_PATH_OPERATIONS = {
+    "/authn/email-auth/request-code": OP_EMAIL_AUTH_REQUEST_CODE,
+    "/authn/phone-auth/request-code": OP_PHONE_AUTH_REQUEST_CODE,
+    "/authn/login/request-code": OP_LOGIN_REQUEST_CODE,
+    "/authn/register": OP_REGISTER,
+    "/authn/register/resend-code": OP_REGISTER_RESEND_CODE,
+    "/authn/password-reset/request-code": OP_PASSWORD_RESET_REQUEST_CODE,
+    "/authn/change-password/request-code": OP_CHANGE_PASSWORD_REQUEST_CODE,
+    "/authn/delete-account/request-code": OP_DELETE_ACCOUNT_REQUEST_CODE,
+    "/authn/contact-emails": OP_CONTACT_EMAIL_CREATE,
+    "/authn/profile/step-up/request-code": OP_ACCOUNT_UPDATE_REQUEST_CODE,
+    "/event/send-phone-code": OP_EVENT_SEND_PHONE_CODE,
+    "/event/send-secondary-email-code": OP_EVENT_SEND_SECONDARY_EMAIL_CODE,
+}
+
+
+def _admin_login_operation(data: dict) -> str | None:
+    action = str(data.get("action") or "")
+    if action == "remembered_code":
+        return OP_ADMIN_LOGIN_REMEMBERED_CODE
+    if action == "resend":
+        return OP_ADMIN_LOGIN_RESEND
+    if data.get("mode") == "password" or data.get("code"):
+        return None
+    if data.get("email") or action == "":
+        return OP_ADMIN_LOGIN_REQUEST_CODE
+    return None
 
 
 def _operation_for(path: str, data: dict) -> str | None:
     path = str(path).split("?", 1)[0]
-    if path.rstrip("/") == "/authn/email-auth/request-code":
-        return OP_EMAIL_AUTH_REQUEST_CODE
-    if path.rstrip("/") == "/authn/phone-auth/request-code":
-        return OP_PHONE_AUTH_REQUEST_CODE
-    if path.rstrip("/") == "/authn/login/request-code":
-        return OP_LOGIN_REQUEST_CODE
-    if path.rstrip("/") == "/authn/register":
-        return OP_REGISTER
-    if path.rstrip("/") == "/authn/register/resend-code":
-        return OP_REGISTER_RESEND_CODE
-    if path.rstrip("/") == "/authn/password-reset/request-code":
-        return OP_PASSWORD_RESET_REQUEST_CODE
-    if path.rstrip("/") == "/authn/change-password/request-code":
-        return OP_CHANGE_PASSWORD_REQUEST_CODE
-    if path.rstrip("/") == "/authn/delete-account/request-code":
-        return OP_DELETE_ACCOUNT_REQUEST_CODE
-    if path.rstrip("/") == "/authn/contact-emails":
-        return OP_CONTACT_EMAIL_CREATE
-    if path.rstrip("/") == "/event/send-phone-code":
-        return OP_EVENT_SEND_PHONE_CODE
-    if path.rstrip("/") == "/event/send-secondary-email-code":
-        return OP_EVENT_SEND_SECONDARY_EMAIL_CODE
     if path.rstrip("/") == "/admin/login":
-        action = str(data.get("action") or "")
-        if action == "remembered_code":
-            return OP_ADMIN_LOGIN_REMEMBERED_CODE
-        if action == "resend":
-            return OP_ADMIN_LOGIN_RESEND
-        if data.get("mode") == "password" or data.get("code"):
-            return None
-        if data.get("email") or action == "":
-            return OP_ADMIN_LOGIN_REQUEST_CODE
-        return None
-    match = _CONTACT_EMAIL_VERIFY.match(path)
-    if match:
+        return _admin_login_operation(data)
+    if _DYNAMIC_FORM_SEND.match(path):
+        # The form field decides the channel server-side; an email address names the email operation.
+        is_email = data.get("kind") == "email" or "@" in str(data.get("destination") or "")
+        return OP_DYNAMIC_FORM_SEND_EMAIL_CODE if is_email else OP_DYNAMIC_FORM_SEND_PHONE_CODE
+    if _CONTACT_EMAIL_VERIFY.match(path):
         return OP_CONTACT_EMAIL_REQUEST_VERIFICATION
-    match = _CONTACT_PHONE_VERIFY.match(path)
-    if match:
+    if _CONTACT_PHONE_VERIFY.match(path):
         return OP_CONTACT_PHONE_REQUEST_VERIFICATION
-    return None
+    return _PATH_OPERATIONS.get(path.rstrip("/"))
 
 
 def mint_send_verification(client: APIClient, operation: str, data: dict | None = None) -> dict:

@@ -72,6 +72,9 @@ describe('withVerifiedSend', () => {
     ['contact_phone.request_verification', 'member'],
     ['event.send_phone_code', 'member'],
     ['event.send_secondary_email_code', 'member'],
+    ['account_update.request_code', 'member'],
+    ['dynamic_form.send_email_code', 'anonymous'],
+    ['dynamic_form.send_phone_code', 'anonymous'],
   ];
 
   describe.each(OPERATIONS)('%s (%s operation)', (operation, kind) => {

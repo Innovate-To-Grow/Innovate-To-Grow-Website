@@ -34,6 +34,7 @@
             data.aspect_ratio = '';
             data.hidden_sections = [];
         }
+        if (blockType === 'dynamic_form') Object.assign(data, { show_title: true, show_description: true, width: 'standard', show_progress: true });
         return data;
     }
 
