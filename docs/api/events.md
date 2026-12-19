@@ -272,19 +272,21 @@ render: `before_heading`, `after_heading`, `after_grand_awards`, `between_grand_
 before the track winners), `after_track_winners`, `end_of_section`. Blocks at the same point render in list order. Each
 point has a fixed place in the section, so a point beside a hidden part (grand awards or track winners switched off, or
 none synced yet) stays where it is: its blocks keep their order among themselves and around the parts that are shown,
-and nothing moves elsewhere. The response holds only what visitors may see: the switched-on blocks, their `html`
-cleaned by the CMS rich-text sanitizer (no scripts, `style=`, `on…=` handlers or `javascript:` links; comments
-removed), leaving out each block that is blank once cleaned, so `enabled` is always `true` here. The SPA cleans the
-HTML once more before rendering it (`SafeHtml`). Blocks never make the section appear on their own; the rule below
-still decides.
+and nothing moves elsewhere. The response holds only what visitors see. Blocks are sent only while the SPA shows the
+section (`show_winners` on and something to show, the rule below), so they never make the section appear on their own
+and a draft such as "Congratulations to …" stays private until then; otherwise `custom_html` is `[]`. A sent block is
+switched on, its `html` cleaned by the CMS rich-text sanitizer (no scripts, `style=`, `on…=` handlers or
+`javascript:` links; comments removed), and not blank once cleaned, so `enabled` is always `true` here. The SPA
+cleans the HTML once more before rendering it (`SafeHtml`).
 
 The SPA labels a grand award with the label typed for its class in `award_labels`, else the sheet's `award`, else a
 sponsor-neutral default for the class (CAP and ENGSL "Engineering Award", CSE "Software Award", CEE "Civil &
 Environmental Award", else "Grand Award"). It shows the winners section only when `show_winners` is on and the
 section has something to show: grand awards that are shown and exist, or track winners that are shown and exist. The
 schedule row stores only the values that differ from the defaults, and the server drops unknown keys and replaces an
-invalid value with its default (an invalid custom HTML block, such as one with an unknown position, is dropped), so an older frontend and a newer backend read each other's settings safely. The
-response's `ETag` comes from its content, so a changed setting changes it.
+invalid value with its default, so an older frontend and a newer backend read each other's settings safely. An
+invalid custom HTML block (one with an unknown position, say) is dropped, and a block whose `enabled` is set to
+anything but `true` is off. The response's `ETag` comes from its content, so a changed setting changes it.
 
 `expo` and `awards` come from the schedule's `EventAgendaItem` rows, which editors maintain in the schedule's admin change form (a sync only seeds them on a schedule's first run). Each table's `location` is the location of its first item, and a table with no items is not rendered by the SPA.
 

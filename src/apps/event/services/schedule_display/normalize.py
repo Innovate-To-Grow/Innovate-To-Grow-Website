@@ -4,7 +4,8 @@ Whatever is stored (an admin save, a hand edit, an older or newer release), ``no
 complete settings: unknown keys are dropped and a value of the wrong type or outside its choices falls back to that
 key's default, so a bad write can never break the public schedule API. ``compact_winners_display`` is what is stored:
 only the values that differ from the defaults, or ``{}`` when none does. ``published_winners_display`` is what the site
-gets: the same settings with the custom HTML sanitized, or none of it.
+gets: the same settings with the custom HTML sanitized, or none of it; ``public_winners_display`` sends the custom HTML
+to visitors only while they see the winners section.
 """
 
 from __future__ import annotations
@@ -79,10 +80,24 @@ def normalize_winners_display(raw: Any) -> dict:
 
 def published_winners_display(raw: Any, *, with_custom_html: bool) -> dict:
     """The settings as the site gets them: the custom HTML blocks that are switched on and not blank, sanitized; none at
-    all without ``with_custom_html`` (the public API while Show winners is off: hidden content never leaves)."""
+    all without ``with_custom_html`` (hidden content never leaves)."""
     display = normalize_winners_display(raw)
     display["custom_html"] = publish_custom_html(display["custom_html"]) if with_custom_html else []
     return display
+
+
+def has_winners_to_show(display: dict, grand_winners: list, sections: list[dict]) -> bool:
+    """Whether a part the settings switch on has winners: the grand awards, or a track winner (``sections`` as in the
+    schedule payload). The SPA's hasWinnersToShow; the section shows only then, and custom HTML never counts."""
+    has_tracks = any(track["winner"] for section in sections for track in section["tracks"])
+    return (display["grand"]["show"] and bool(grand_winners)) or (display["tracks"]["show"] and has_tracks)
+
+
+def public_winners_display(raw: Any, *, show_winners: bool, grand_winners: list, sections: list[dict]) -> dict:
+    """What the public schedule API sends. The custom HTML belongs to the winners section, so it leaves only while
+    visitors see the section (Show winners on, and winners to show): a draft "Congratulations to …" stays private."""
+    shown = show_winners and has_winners_to_show(normalize_winners_display(raw), grand_winners, sections)
+    return published_winners_display(raw, with_custom_html=shown)
 
 
 def default_winners_display() -> dict:

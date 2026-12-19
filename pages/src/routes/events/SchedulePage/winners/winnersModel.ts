@@ -55,7 +55,8 @@ export const customHtmlAt = (display: WinnersDisplay, position: WinnersCustomHtm
 
 /**
  * Whether a part the settings switch on has winners: the grand awards, or the track winners. Custom HTML never
- * counts: it shows only inside a section that has winners to show.
+ * counts: it shows only inside a section that has winners to show. Mirrored by has_winners_to_show in
+ * src/apps/event/services/schedule_display/normalize.py, which keeps the custom HTML out of the API until then.
  */
 export function hasWinnersToShow(data: WinnersData, sections: WinnerSection[], display: WinnersDisplay): boolean {
   const grand = display.grand.show && (data.grand_winners ?? []).length > 0;

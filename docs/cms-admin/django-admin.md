@@ -182,12 +182,13 @@ every CMS page that embeds it. The change form keeps a one-line summary in its *
 
 Custom HTML is stored as typed (comments included) and cleaned every time the site or the preview sends it, by the
 same sanitizer as CMS rich text: headings, paragraphs, lists, links, images, tables, `class="…"` and iframes from a
-host listed under **CMS Embed Allowed Hosts** stay; scripts, `style="…"`, `on…=` attributes and `javascript:` links are left out, so style
-a block with the site's classes or with Site Settings custom CSS. The notes under the preview name what the site leaves
-out of each block, and a block that is empty once cleaned is not shown. A position beside a part that is hidden
+host listed under **CMS Embed Allowed Hosts** stay; scripts, `style="…"`, `on…=` attributes and `javascript:` links
+are left out, so style a block with the site's classes or with Site Settings custom CSS. The notes under the preview
+name what the site leaves out of each block, and a block that is empty once cleaned is not shown. A position beside a part that is hidden
 (grand awards or track winners switched off, or none synced yet) keeps its place, so the blocks keep their order
-around the parts that are shown. Blocks show only inside a winners section that has winners to show, and while Show
-winners is off the public API sends none of them.
+around the parts that are shown. Blocks show only inside a winners section that visitors see (Show winners on and
+winners to show), and until then the public API sends none of them, so a congratulations block can be drafted ahead
+of the reveal.
 
 The preview beside the form is the site's own winners section (the frontend's `/_winners-preview`, framed at
 `FRONTEND_URL`) with the unsaved settings, at desktop, tablet or phone width. Each change has the server check the

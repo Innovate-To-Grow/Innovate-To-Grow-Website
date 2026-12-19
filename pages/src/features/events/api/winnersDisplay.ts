@@ -91,7 +91,10 @@ function awardLabels(value: unknown): Record<string, string> {
 const isCustomHtmlPosition = (value: unknown): value is WinnersCustomHtmlPosition =>
   typeof value === 'string' && (WINNERS_CUSTOM_HTML_POSITIONS as readonly string[]).includes(value);
 
-/** The valid blocks, the first ten: an object with a known position and text HTML; on unless `enabled` is false. */
+/**
+ * The valid blocks, the first ten: an object with a known position and text HTML. A block is on when `enabled` is
+ * missing or true and off for any other value, as in the backend, so a switched-off block never shows by mistake.
+ */
 function customHtml(value: unknown): WinnersCustomHtmlBlock[] {
   if (!Array.isArray(value)) return [];
   const blocks: WinnersCustomHtmlBlock[] = [];
@@ -99,7 +102,7 @@ function customHtml(value: unknown): WinnersCustomHtmlBlock[] {
     if (blocks.length === WINNERS_CUSTOM_HTML_MAX_BLOCKS) break;
     if (!isRecord(item) || !isCustomHtmlPosition(item.position) || typeof item.html !== 'string') continue;
     const id = typeof item.id === 'string' && item.id ? item.id : `block-${blocks.length + 1}`;
-    blocks.push({id, position: item.position, html: item.html, enabled: flag(item.enabled, true)});
+    blocks.push({id, position: item.position, html: item.html, enabled: (item.enabled ?? true) === true});
   }
   return blocks;
 }

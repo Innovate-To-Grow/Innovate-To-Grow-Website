@@ -1,5 +1,7 @@
 """Custom HTML blocks: the normalizer every reader uses, the sanitizer on the way out, and the admin's notes."""
 
+from unittest.mock import patch
+
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 
@@ -11,6 +13,7 @@ from apps.event.services.schedule_display import (
     published_winners_display,
 )
 from apps.event.services.schedule_display.custom_html import (
+    _Markup,
     custom_html_notes,
     normalize_custom_html,
     publish_custom_html,
@@ -57,10 +60,13 @@ class NormalizeCustomHtmlTest(SimpleTestCase):
 
         self.assertEqual([item["id"] for item in normalize_custom_html(raw)], ["kept"])
 
-    def test_enabled_other_than_true_or_false_means_on(self):
-        raw = [block(id="a", enabled=False), block(id="b", enabled="no"), {"position": "after_heading", "html": ""}]
+    def test_a_block_is_on_when_enabled_is_missing_or_true_and_off_otherwise(self):
+        raw = [block(id=str(value), enabled=value) for value in (True, False, "false", 0, "true", None)]
+        raw.append({"position": "after_heading", "html": ""})
 
-        self.assertEqual([item["enabled"] for item in normalize_custom_html(raw)], [False, True, True])
+        enabled = [item["enabled"] for item in normalize_custom_html(raw)]
+
+        self.assertEqual(enabled, [True, False, False, False, False, True, True])
 
     def test_html_keeps_its_comments_gets_newline_line_breaks_and_is_cut_to_20000(self):
         typed = "<!-- note -->\r\n<p>One</p>\r<p>Two</p>"
@@ -162,6 +168,13 @@ class CustomHtmlNotesTest(TestCase):
         raw = '<p style="x" onclick="y">A</p><script>z()</script><a href="javascript:z()">B</a><p style="w">C</p>'
 
         self.assertEqual(removed_markup(raw, sanitize_custom_html(raw)), ["style=", "onclick=", "<script>", "href="])
+
+    def test_markup_the_parser_gives_up_on_gives_no_note_instead_of_an_error(self):
+        raw = '<p onclick="x()">A</p><![x[ B'
+
+        self.assertIsInstance(removed_markup(raw, sanitize_custom_html(raw)), list)
+        with patch.object(_Markup, "feed", side_effect=AssertionError("unknown status keyword in marked section")):
+            self.assertEqual(removed_markup(raw, "<p>A</p>"), [])
 
     def test_notes_say_what_the_site_leaves_out_and_which_blocks_are_empty(self):
         blocks = normalize_custom_html(

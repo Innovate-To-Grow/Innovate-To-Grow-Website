@@ -103,10 +103,13 @@ describe('custom HTML blocks', () => {
     expect(resolved.custom_html.map((item) => item.id)).toEqual(['c', 'd']);
   });
 
-  it('reads a missing id and a non-true/false enabled as defaults', () => {
-    const resolved = resolveWinnersDisplay({custom_html: [{position: 'after_heading', html: '<p>Hi</p>', enabled: 'no'}]});
+  it('names a block without an id, and shows it when enabled is missing or true only, like the backend', () => {
+    const resolved = resolveWinnersDisplay({custom_html: [{position: 'after_heading', html: '<p>Hi</p>'}]});
+    const flags = [true, false, 'false', 0, 'true', null, undefined].map((enabled) => block({enabled}));
+    const enabled = resolveWinnersDisplay({custom_html: flags}).custom_html.map((item) => item.enabled);
 
     expect(resolved.custom_html).toEqual([{id: 'block-1', position: 'after_heading', html: '<p>Hi</p>', enabled: true}]);
+    expect(enabled).toEqual([true, false, false, false, false, true, true]);
   });
 
   it('keeps at most ten blocks, as the backend does', () => {

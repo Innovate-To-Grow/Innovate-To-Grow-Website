@@ -6,7 +6,7 @@ part that is hidden (the grand awards, say) stays where it is, so the blocks kee
 around the parts that are shown. Blocks never make the section appear on their own: it shows only with winners.
 
 The HTML is stored as the admin typed it, comments included, and sanitized on its way out: the public schedule API (only
-while Show winners is on) and the live preview send just the switched-on blocks, cleaned by the CMS's rich-text
+while visitors see the section) and the live preview send just the switched-on blocks, cleaned by the CMS's rich-text
 sanitizer (its tags and attributes: no scripts, no ``style=``, no ``on…=`` handlers, no ``javascript:`` links), and
 leave out a block that is blank once cleaned. The SPA cleans the HTML again (``SafeHtml``, DOMPurify), as for CMS HTML.
 """
@@ -61,7 +61,7 @@ def _block(item: Any) -> dict | None:
         "id": item.get("id"),
         "position": position,
         "html": normalize_newlines(html)[:CUSTOM_HTML_MAX_LENGTH],
-        "enabled": enabled if isinstance(enabled, bool) else True,
+        "enabled": enabled is None or enabled is True,  # a switched-off block never shows by mistake
     }
 
 
@@ -84,7 +84,7 @@ def _with_unique_ids(blocks: list[dict]) -> list[dict]:
 def normalize_custom_html(value: Any) -> list[dict]:
     """The valid blocks of a stored list, the first ``CUSTOM_HTML_MAX_BLOCKS`` of them. A block that is not an object, or
     whose position is unknown or whose HTML is not text, is dropped; HTML is cut to ``CUSTOM_HTML_MAX_LENGTH`` with
-    ``\\n`` line breaks; ``enabled`` other than true/false means on."""
+    ``\\n`` line breaks; a block is on when ``enabled`` is missing or true, and off for any other value."""
     blocks = (_block(item) for item in (value if isinstance(value, list) else []))
     return _with_unique_ids(list(itertools.islice(filter(None, blocks), CUSTOM_HTML_MAX_BLOCKS)))
 
@@ -123,8 +123,13 @@ class _Markup(HTMLParser):
 
 
 def removed_markup(raw: str, cleaned: str) -> list[str]:
-    """The tags and attributes of ``raw`` that the sanitizer left out of ``cleaned``, e.g. ``["<script>", "onclick="]``."""
-    return list(_Markup(raw).found - _Markup(cleaned).found)
+    """The tags and attributes of ``raw`` that the sanitizer left out of ``cleaned``, e.g. ``["<script>", "onclick="]``.
+    None when Python's parser gives up on the markup (older versions raise on input such as ``<![x[``): the notes are
+    advice, and must never break the page."""
+    try:
+        return list(_Markup(raw).found - _Markup(cleaned).found)
+    except AssertionError:
+        return []
 
 
 def custom_html_notes(blocks: list[dict], published: list[dict]) -> list[dict]:

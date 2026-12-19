@@ -9,7 +9,7 @@ from django.utils.formats import date_format
 
 from .custom_html import custom_html_notes
 from .labels import award_label_sources, label_class_codes
-from .normalize import normalize_winners_display, published_winners_display
+from .normalize import has_winners_to_show, normalize_winners_display, published_winners_display
 
 
 def _track(track) -> dict:
@@ -55,7 +55,7 @@ def _visibility_notes(payload: dict) -> list[dict]:
     display = payload["winners_display"]
     has_grand = bool(payload["grand_winners"])
     has_tracks = any(track["winner"] for section in payload["sections"] for track in section["tracks"])
-    shows_winners = (display["grand"]["show"] and has_grand) or (display["tracks"]["show"] and has_tracks)
+    shows_winners = has_winners_to_show(display, payload["grand_winners"], payload["sections"])
     notes = []
     if not payload["show_winners"]:
         notes.append({"level": "warning", "text": "Show winners is off: visitors see no winners section."})

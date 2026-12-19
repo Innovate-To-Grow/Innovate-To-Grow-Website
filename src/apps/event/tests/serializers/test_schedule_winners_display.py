@@ -4,7 +4,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from apps.event.models import CurrentProjectSchedule
+from apps.event.models import CurrentProjectSchedule, EventScheduleTrack
 from apps.event.serializers import build_schedule_payload
 from apps.event.services.schedule_display import WINNERS_DISPLAY_DEFAULTS
 from apps.event.tests.helpers.schedules import GRAND_WINNERS, make_winners_schedule
@@ -65,7 +65,7 @@ class ScheduleWinnersDisplayApiTest(TestCase):
 
 class WinnersStayPrivateUntilTheRevealTest(TestCase):
     """Phase 1b: while Show winners is off, the public payload carries no winner and no custom HTML at all (the admin
-    preview still does)."""
+    preview still does). The custom HTML also waits until the section has winners to show, as visitors see it."""
 
     def setUp(self):
         cache.clear()
@@ -91,6 +91,26 @@ class WinnersStayPrivateUntilTheRevealTest(TestCase):
 
         self.assertEqual(payload["winners_display"]["custom_html"], [])
         self.assertNotIn("Congratulations", str(payload))
+
+    def test_custom_html_also_waits_until_the_section_has_winners_to_show(self):
+        def schedule(name, grand_winners=GRAND_WINNERS, **settings):
+            thanks = {"id": "thanks", "position": "end_of_section", "html": "<p>Bravo</p>"}
+            display = {**settings, "custom_html": [thanks]}
+            return make_winners_schedule(
+                name=name, show_winners=True, grand_winners=grand_winners, winners_display=display
+            )
+
+        unsynced = schedule("Unsynced", grand_winners=[])
+        EventScheduleTrack.objects.filter(section__config=unsynced).update(winner="")
+        cases = [
+            (unsynced, []),
+            (schedule("Both parts hidden", grand={"show": False}, tracks={"show": False}), []),
+            (schedule("Track winners shown", grand={"show": False}), ["<p>Bravo</p>"]),
+        ]
+        for config, sent in cases:
+            with self.subTest(config.name):
+                custom_html = build_schedule_payload(config)["winners_display"]["custom_html"]
+                self.assertEqual([block["html"] for block in custom_html], sent)
 
     def test_shown_winners_are_all_sent(self):
         payload = self.payload(show_winners=True)

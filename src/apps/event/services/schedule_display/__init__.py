@@ -20,7 +20,9 @@ from .labels import award_label_sources, describe_label_source
 from .normalize import (
     compact_winners_display,
     default_winners_display,
+    has_winners_to_show,
     normalize_winners_display,
+    public_winners_display,
     published_winners_display,
 )
 from .preview import class_label_codes, preview_notes, winners_preview_payload
@@ -45,9 +47,11 @@ __all__ = [
     "describe_changes",
     "describe_label_source",
     "display_summary",
+    "has_winners_to_show",
     "neutral_award_label",
     "normalize_winners_display",
     "preview_notes",
+    "public_winners_display",
     "published_winners_display",
     "winners_preview_payload",
 ]
