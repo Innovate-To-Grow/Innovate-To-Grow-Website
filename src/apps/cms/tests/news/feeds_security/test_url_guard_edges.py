@@ -120,7 +120,7 @@ class PinnedConnectionClassTests(SimpleTestCase):
         for tunnel_host, expected in ((None, "example.com"), ("upstream.example", "upstream.example")):
             with self.subTest(tunnel_host=tunnel_host):
                 context = MagicMock()
-                connection = url_guard._GuardedHTTPSConnection("example.com", 443, timeout=3, context=context)
+                connection = url_guard.GuardedHTTPSConnection("example.com", 443, timeout=3, context=context)
                 if tunnel_host:
                     connection.set_tunnel(tunnel_host, 443)
                 raw = MagicMock()
@@ -138,7 +138,7 @@ class PinnedConnectionClassTests(SimpleTestCase):
             self.assertEqual(url_guard._GuardedHTTPHandler().http_open(request), "opened")
             self.assertEqual(url_guard._GuardedHTTPSHandler().https_open(request), "opened")
         self.assertIs(do_open.call_args_list[0].args[0], url_guard._GuardedHTTPConnection)
-        self.assertIs(do_open.call_args_list[1].args[0], url_guard._GuardedHTTPSConnection)
+        self.assertIs(do_open.call_args_list[1].args[0], url_guard.GuardedHTTPSConnection)
 
 
 class ReadBoundedResponseTests(SimpleTestCase):

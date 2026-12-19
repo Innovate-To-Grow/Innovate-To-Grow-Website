@@ -60,8 +60,10 @@ URL on an allowed vendor host (`claude.ai`, `chatgpt.com`; `MCP_OAUTH_CLIENT_HOS
 served there names the client and its redirect URIs. The document is fetched through the SSRF guard (public
 addresses only, no redirects, 5 seconds, 64 KB) and cached for ten minutes. There is **no dynamic client
 registration**, so the host allowlist decides which clients may ask an Admin for a grant at all. A `client_id` with a
-query string or a `%` in its path is refused, and every redirect URI the document lists must be https on the
-`client_id`'s own host or an http loopback address (native clients such as Claude Code).
+query, fragment, credentials, encoded path, empty path segment or dot segment is refused. The server chooses
+the host from its allowlist and requests only the validated path over HTTPS on port 443. It rejects a redirect
+before contacting its target. Each callback must use HTTPS on that same host or HTTP on a loopback address
+for native clients such as Claude Code.
 
 **Consent.** The Admin signs in to I2G Admin (the normal admin login, with its own protections) and sees the client's
 name and redirect host. They choose:

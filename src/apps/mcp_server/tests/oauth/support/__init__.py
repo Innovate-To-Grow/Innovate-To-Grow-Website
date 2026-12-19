@@ -29,8 +29,8 @@ CODE_DOCUMENT = {
 DOCUMENTS = {CLAUDE_CIMD: CLAUDE_DOCUMENT, CODE_CIMD: CODE_DOCUMENT}
 
 
-def fake_fetch(url):
-    return DOCUMENTS[url]
+def fake_fetch(host, path):
+    return DOCUMENTS[f"https://{host}{path}"]
 
 
 def patch_fetch():

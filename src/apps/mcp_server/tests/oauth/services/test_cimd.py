@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
@@ -41,7 +42,8 @@ class ClientIdTests(SimpleTestCase):
             "https://chatgpt.com/oauth/abc123/client.json",
             "https://claude.ai:443/oauth/mcp-oauth-client-metadata",
         ):
-            self.assertEqual(cimd.validate_client_id(client_id), client_id)
+            parts = urlsplit(client_id)
+            self.assertEqual(cimd.validate_client_id(client_id), (parts.hostname, parts.path))
 
     def test_bad_client_ids_are_refused(self):
         for client_id in (
@@ -62,6 +64,11 @@ class ClientIdTests(SimpleTestCase):
             "https://claude.ai/oauth/x?",
             "https://claude.ai/oauth/%2e%2e/x",
             "https://claude.ai/oauth/a%2Fb",
+            "https://claude.ai//example.com/client.json",
+            "https://claude.ai/oauth/\\client.json",
+            "https://claude.ai/oauth/cli\nent.json",
+            "https://[invalid/client.json",
+            "https://@claude.ai/client.json",
         ):
             with self.subTest(client_id=client_id), self.assertRaises(UntrustedRequestError):
                 cimd.validate_client_id(client_id)
@@ -139,7 +146,7 @@ class LoadClientTests(SimpleTestCase):
         with patch.object(cimd, "fetch_document", return_value=CLAUDE_DOCUMENT) as fetch:
             first = cimd.load_client(CLAUDE_CIMD)
             second = cimd.load_client(CLAUDE_CIMD)
-        self.assertEqual(fetch.call_count, 1)
+        fetch.assert_called_once_with("claude.ai", "/oauth/mcp-oauth-client-metadata")
         self.assertEqual(first, second)
         self.assertEqual(first.host, "claude.ai")
         self.assertEqual(first.redirect_uris, ("https://claude.ai/api/mcp/auth_callback",))

@@ -14,13 +14,15 @@ minutes, so a burst of authorizations does not refetch them.
 import hashlib
 import http.client
 import json
+import re
+from contextlib import closing
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.cache import cache
 
-from apps.cms.services.news.url_guard import read_bounded_response, safe_urlopen
+from apps.cms.services.news.url_guard import GuardedHTTPSConnection, read_bounded_response
 
 from .errors import UntrustedRequestError
 from .redirects import is_loopback
@@ -54,49 +56,50 @@ def client_hosts() -> frozenset[str]:
     return frozenset(host.lower() for host in configured)
 
 
-def validate_client_id(client_id: str) -> str:
-    """Return ``client_id`` when it is a metadata-document URL we may fetch, else raise ``UntrustedRequestError``."""
+def validate_client_id(client_id: str) -> tuple[str, str]:
+    """Select a configured server and a separate origin-form path for one HTTPS request."""
     if not client_id or len(client_id) > MAX_URL_LENGTH:
         raise UntrustedRequestError("The client_id is missing or too long.")
-    parts = urlsplit(client_id)
-    if parts.scheme != "https" or "#" in client_id or "?" in client_id or parts.username or parts.password:
-        raise UntrustedRequestError("The client_id must be an https URL without credentials, a query or a fragment.")
-    try:
-        port = parts.port
-    except ValueError:
-        port = -1
-    if port not in (None, 443) or (parts.hostname or "") not in client_hosts():
+    match = re.fullmatch(r"https://([a-z0-9.-]+)(?::443)?(/[a-z0-9._~!$&'()*+,;=:@/-]+)", client_id, re.ASCII | re.I)
+    if not match:
+        raise UntrustedRequestError(
+            "The client_id must be an https metadata URL without credentials, query or fragment."
+        )
+    hostname, path = match.groups()
+    # Never connect to a host supplied by the request. Select it from the deployment's allowlist.
+    host = next((allowed for allowed in client_hosts() if allowed == hostname.lower()), None)
+    if host is None:
         raise UntrustedRequestError("This client is not allowed to connect to I2G Admin.")
-    segments = parts.path.split("/")
-    if not parts.path.strip("/") or "." in segments or ".." in segments or "%" in parts.path:
+    if any(segment in ("", ".", "..") for segment in path[1:].split("/")):
         raise UntrustedRequestError("The client_id must name a metadata document path.")
-    return client_id
+    return host, path
 
 
 def load_client(client_id: str) -> OAuthClient:
     """The validated client behind ``client_id``, from the cache or a fresh fetch of its metadata document."""
-    validate_client_id(client_id)
+    host, path = validate_client_id(client_id)
     key = CACHE_PREFIX + hashlib.sha256(client_id.encode("utf-8")).hexdigest()
     cached = cache.get(key)
     if isinstance(cached, dict):
         return _client(cached)
-    record = parse_document(client_id, fetch_document(client_id))
+    record = parse_document(client_id, fetch_document(host, path))
     cache.set(key, record, CACHE_SECONDS)
     return _client(record)
 
 
-def fetch_document(url: str):
-    """The decoded JSON at ``url``; any network, redirect, size or JSON problem is an ``UntrustedRequestError``."""
+def fetch_document(host: str, path: str):
+    """Fetch only from the selected HTTPS origin. Reject redirects before making another request."""
+    headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
     try:
-        with safe_urlopen(
-            url, timeout=FETCH_TIMEOUT_SECONDS, headers={"Accept": "application/json", "User-Agent": USER_AGENT}
-        ) as response:
-            if response.geturl() != url:
-                raise UntrustedRequestError("The client metadata document redirected elsewhere.")
-            body = read_bounded_response(response, max_bytes=MAX_DOCUMENT_BYTES, label="Client metadata")
+        with closing(GuardedHTTPSConnection(host, 443, timeout=FETCH_TIMEOUT_SECONDS)) as connection:
+            connection.request("GET", path, headers=headers)
+            with connection.getresponse() as response:
+                if 300 <= response.status < 400:
+                    raise UntrustedRequestError("The client metadata document redirected elsewhere.")
+                if response.status != 200:
+                    raise UntrustedRequestError("The client metadata document could not be fetched.")
+                body = read_bounded_response(response, max_bytes=MAX_DOCUMENT_BYTES, label="Client metadata")
         return json.loads(body)
-    except UntrustedRequestError:
-        raise
     except (OSError, ValueError, http.client.HTTPException) as exc:
         raise UntrustedRequestError("The client metadata document could not be fetched.") from exc
 
