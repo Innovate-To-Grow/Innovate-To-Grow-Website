@@ -13,6 +13,8 @@
 #     (manage.py seed_admin_e2e --yes)
 #   * `runserver --insecure` — serves the admin/Unfold statics that DEBUG=False
 #     would otherwise 404
+#   * FRONTEND_URL and VITE_API_BASE_URL pointing at :4173 / :8000, so admin
+#     live previews frame the preview server and the SPA build trusts the admin
 #
 # This script points config.settings.environments.test at a throwaway SQLite DB under src/
 # (gitignored) so your dev database is untouched, and avoids the PostgreSQL
@@ -75,7 +77,12 @@ backend_env=(
   "DB_ENGINE=django.db.backends.sqlite3"
   "DB_NAME=$E2E_DB"
   "ADMIN_REQUIRE_CONFIRMATION=true"
+  # The admin's live previews (CMS blocks, the Dynamic Form builder) frame the preview server, as CI does.
+  "FRONTEND_URL=http://127.0.0.1:4173"
 )
+
+# Build the SPA the way CI does: it calls the backend directly and trusts the admin origin as a preview parent.
+export VITE_API_BASE_URL="${VITE_API_BASE_URL:-$BACKEND_URL}"
 
 if [[ "$FRESH" == 1 ]]; then
   echo "==> Removing $E2E_DB"
