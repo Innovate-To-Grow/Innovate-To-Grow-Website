@@ -17,6 +17,15 @@ def schedule_admin():
     return admin.site._registry[CurrentProjectSchedule]
 
 
+def block_data(index, html="<p>Thank you!</p>", position="end_of_section", enabled=True, block_id=""):
+    """One custom HTML block as the page's form sends it: ``custom_html-<index>-…`` (no ``enabled`` when unticked)."""
+    data = {f"custom_html-{index}-id": block_id, f"custom_html-{index}-position": position}
+    data[f"custom_html-{index}-html"] = html
+    if enabled:
+        data[f"custom_html-{index}-enabled"] = "on"
+    return data
+
+
 class WinnersDisplayCase(TestCase):
     def setUp(self):
         cache.clear()
@@ -37,6 +46,10 @@ class WinnersDisplayCase(TestCase):
             "tracks_show": "on",
             "award_label_CAP": "",
             "award_label_CSE": "",
+            "size_heading": "default",
+            "size_grand_label": "default",
+            "size_grand_winner": "default",
+            "size_track": "default",
         }
         data.update(overrides)
         return {name: value for name, value in data.items() if value is not None}

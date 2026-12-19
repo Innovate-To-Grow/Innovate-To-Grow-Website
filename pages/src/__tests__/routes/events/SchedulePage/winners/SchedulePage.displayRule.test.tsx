@@ -66,6 +66,17 @@ describe('SchedulePage winners display rule', () => {
     expect(winnersShown(payload(settings(grandOnly)))).toBe(false);
   });
 
+  it('shows custom HTML only inside a section that has winners to show', () => {
+    const thanks = [{id: 'thanks', position: 'end_of_section', html: '<p>Thanks to our judges</p>', enabled: true}];
+    const noWinners = {grand_winners: [], winners_display: {version: 1, custom_html: thanks}};
+    expect(winnersShown(payload(settings(noWinners), ''))).toBe(false);
+    expect(document.body).not.toHaveTextContent('Thanks to our judges');
+    cleanup();
+
+    expect(winnersShown(payload(settings({winners_display: {version: 1, custom_html: thanks}})))).toBe(true);
+    expect(document.querySelector('.schedule-winners-custom-block')).toHaveTextContent('Thanks to our judges');
+  });
+
   it('applies the schedule\'s settings', () => {
     const champions = {winners_display: {version: 1, heading: 'Champions', grand: {show: true, style: 'card'}}};
 

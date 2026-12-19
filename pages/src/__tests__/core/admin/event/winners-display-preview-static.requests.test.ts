@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 
 import {flush, jsonResponse} from '../../adminStatic';
-import {PREVIEW_URL, SAVED, sentHeading, start, usePageHarness} from './winnersDisplayPage';
+import {PREVIEW_URL, SAVED, SIZE_PARTS, sentHeading, start, usePageHarness} from './winnersDisplayPage';
 
 /**
  * The Winners display page's preview requests and form: typing waits, one request at a time with the newest settings
@@ -128,6 +128,8 @@ describe('Winners display preview requests', () => {
     type('heading', 'Champions');
     (form.querySelector('input[value="card"]') as HTMLInputElement).checked = true;
     type('award_label_CAP', 'Typed');
+    input('size_heading').value = 'large';
+    input('size_track').value = 'extra_large';
     expect(document.querySelector('[data-label-source]')?.textContent).toBe(
       'Typed here: Typed (the sheet says TriCal Engineering Award)',
     );
@@ -137,6 +139,7 @@ describe('Winners display preview requests', () => {
     expect(input('heading').value).toBe('Winners!');
     expect((form.querySelector('input[value="line"]') as HTMLInputElement).checked).toBe(true);
     expect(input('award_label_CAP').value).toBe('');
+    expect(SIZE_PARTS.map((part) => input(`size_${part}`).value)).toEqual(['default', 'default', 'default', 'default']);
     expect(input('show_winners').checked).toBe(true);
     expect(document.querySelector('[data-label-source]')?.textContent).toBe('From the sheet: TriCal Engineering Award');
     await vi.advanceTimersByTimeAsync(0);

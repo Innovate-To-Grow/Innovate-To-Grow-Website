@@ -161,7 +161,8 @@ added schedule is visible before you activate it; with several rows only the act
 
 Each schedule's **Winners display** page sets its winners section wherever the schedule appears: `/schedule` and
 every CMS page that embeds it. The change form keeps a one-line summary in its *Winners* row (for example
-"Hidden · Card style · Custom labels: CSE") and the button to the page.
+"Hidden · Card style · Custom labels: CSE · Text sizes: heading large · 2 custom HTML blocks") and the button to the
+page.
 
 - **Show winners on the site** is the reveal (it used to be on the change form). While it is off, visitors see no
   winners section and the public API sends no winners ([events API](../api/events.md#get-eventschedule)).
@@ -172,6 +173,56 @@ every CMS page that embeds it. The change form keeps a one-line summary in its *
   the name in the sheet's `Award:` row, else a neutral default. The hint under each field says which one the site
   shows.
 - **Show the track winners**.
+- **Text sizes**: one drop-down each for the **Heading** (with the event name after it), the **Grand award labels**,
+  the **Grand award winners** and the **Track winners** (each class's heading and each track's number, topic and
+  winning team): *Small*, *Default*, *Large* or *Extra large*. Each size scales its text on top of the grand-award
+  style, so it works with Line, Large and Card and on phones: Small is 87.5%, Large 125% and Extra large 150% of the
+  size that style gives it, and Default keeps the original look. A label and its winner take their own sizes, in every
+  style. The preview follows each change.
+- **Custom HTML**: up to 10 blocks of your own HTML inside the section (**Add HTML block**). Each block has a
+  **Position**: *Before the heading*, *After the heading*, *After the grand awards*, *Before the track winners*,
+  *After the track winners* or *At the end of the winners section* (the order they render in; blocks at the same
+  position keep their order on the page; **Move up** and **Move down** change it). **Show this block** switches it off
+  without losing it, and **Remove** deletes it. A new block starts with a commented example, a thank-you box with a
+  link that uses the site's `itg-well` style and the event's name, ready to edit. Up to 20,000 characters per block.
+  Above each HTML box:
+  - **Start from an example** puts a ready-made block in the box: *Big congratulations banner* (white on navy),
+    *Winner spotlight card* (the first grand award's name and project on a card) or *Sponsor thank-you line*. It asks
+    first when the box holds HTML of your own.
+  - **Insert synced info** has a button for each piece of synced info, showing its value now, for example
+    "Winner 1 — CAP-202: Once Upon a Spine" (the track winners are folded away under *Track winners*). A button adds
+    a short code such as `{{winner 1}}` where the cursor is in the box, or at the end if you have not clicked in it.
+
+  The site shows each code's value in its place, so a block stays right after the next sync. The table under the
+  blocks (**Synced info you can insert, and what it shows now**) lists every code with its value for this event:
+
+  | Code | Shows |
+  |------|-------|
+  | `{{event_name}}` | the event's name |
+  | `{{heading}}` | the section's heading |
+  | `{{winner N}}` | grand award N's winning team and project, as the section shows it (N counts the grand awards in the order the section lists them) |
+  | `{{winner N name}}` | only the project's name, the part after the team number and colon ("Once Upon a Spine" for "CAP-202: Once Upon a Spine"); a winner with no team number in front shows whole |
+  | `{{award N}}` | grand award N's name as the section shows it: typed on this page, else the sheet's, else the default |
+  | `{{track winner N}}` | the winning team and project of track winner N (N counts the track winners as the section shows them, class by class) |
+  | `{{track N}}` | that winner's track as its card shows it, "Track" and the track's number ("Track 3") |
+  | `{{track N topic}}` | that winner's track topic |
+
+  Capitals, spaces, underscores and hyphens make no difference: `{{Winner 1}}`, `{{winner_1}}` and `{{winner1}}` are
+  the same. The values come from the winners whether or not their part of the section is shown. A code that matches
+  nothing (a typo, or `{{winner 9}}` with fewer grand awards) shows nothing on the site; the preview says which codes
+  match nothing, above the section, and visitors never see that warning.
+
+Custom HTML is stored as typed (comments included) and cleaned every time the site or the preview sends it, by the
+same sanitizer as CMS rich text: headings, paragraphs, lists, links, images, tables, `class="…"` and iframes from a
+host listed under **CMS Embed Allowed Hosts** stay; scripts, `style="…"`, `on…=` attributes and `javascript:` links
+are left out, so style a block with the site's classes or with Site Settings custom CSS. The notes under the preview
+name what the site leaves out of each block, and a block that is empty once cleaned is not shown. The values of the
+codes go in as plain text after this cleaning, and the site cleans the result once more, so a winner's name can't add
+markup or a link of its own. A position beside a part that is hidden
+(grand awards or track winners switched off, or none synced yet) keeps its place, so the blocks keep their order
+around the parts that are shown. Blocks show only inside a winners section that visitors see (Show winners on and
+winners to show), and until then the public API sends none of them, so a congratulations block can be drafted ahead
+of the reveal.
 
 The preview beside the form is the site's own winners section (the frontend's `/_winners-preview`, framed at
 `FRONTEND_URL`) with the unsaved settings, at desktop, tablet or phone width. Each change has the server check the
@@ -188,7 +239,8 @@ page comes back as submitted, says so, and saves nothing. Every other change sav
 form's type-to-confirm step, and the preview never asks. Visitors see a saved change within about 1–6 minutes (the
 CDN cache).
 The schedule stores only the settings that differ from the defaults; **Reset to defaults** puts the form back to
-the original look (it leaves Show winners alone) and saves nothing until Save. Opening the page needs view
+the original look, text sizes included (it leaves Show winners and the custom HTML blocks alone), and saves nothing
+until Save. Opening the page needs view
 permission on the schedule; the preview and Save need change permission (the schedule admin grants both to
 Admins only). A CMS embed block's **Winners** hidden-section preset still hides the whole section on its page.
 

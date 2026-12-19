@@ -36,6 +36,18 @@ class WinnersDisplayPreviewTest(WinnersDisplayCase):
         self.assertIn("CSE label: typed here (Software Prize).", notes)
         self.assertIn("Show winners is off: visitors see no winners section.", notes)
 
+    def test_unsaved_text_sizes_come_back_for_every_part(self):
+        response = self.client.post(
+            self.preview_url, self.form_data(size_heading="large", size_grand_label="small", size_track="extra_large")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["payload"]["winners_display"]["sizes"],
+            {"heading": "large", "grand_label": "small", "grand_winner": "default", "track": "extra_large"},
+        )
+        self.assertEqual(self.reload().winners_display, {})
+
     @override_settings(REQUEST_RATE_LIMITS_ENABLED=False)
     def test_nothing_is_written_logged_or_synced(self):
         before = self.reload()
@@ -81,12 +93,13 @@ class WinnersDisplayPreviewTest(WinnersDisplayCase):
         self.assertIn("no-store", response["Cache-Control"])
 
     def test_invalid_settings_answer_400_with_the_field_errors(self):
-        response = self.client.post(self.preview_url, self.form_data(heading="H" * 61, grand_style="hero"))
+        data = self.form_data(heading="H" * 61, grand_style="hero", size_grand_winner="giant")
+        response = self.client.post(self.preview_url, data)
 
         self.assertEqual(response.status_code, 400)
         errors = response.json()["errors"]
         self.assertEqual(errors["heading"], ["Ensure this value has at most 60 characters (it has 61)."])
-        self.assertIn("grand_style", errors)
+        self.assertEqual(set(errors), {"heading", "grand_style", "size_grand_winner"})
 
     def test_post_only(self):
         self.assertEqual(self.client.get(self.preview_url).status_code, 405)

@@ -34,6 +34,8 @@ class WinnersDisplayPageTest(WinnersDisplayCase):
             "admin/js/poll-backoff.js",
             "schedule_admin/winners_display_frame.js",
             "schedule_admin/winners_display_form.js",
+            "schedule_admin/winners_display_custom_html.js",
+            "schedule_admin/winners_display_placeholders.js",
             "schedule_admin/winners_display_preview.js",
         ]
         self.assertEqual(sorted(order, key=html.index), order)
@@ -50,6 +52,21 @@ class WinnersDisplayPageTest(WinnersDisplayCase):
         self.assertIn("Show winners is off: visitors see no winners section.", [n["text"] for n in saved["notes"]])
         defaults = json.loads(_json_script(response, "winners-display-defaults"))
         self.assertEqual(defaults["grand"], {"show": True, "style": "line"})
+        self.assertEqual(set(defaults["sizes"].values()), {"default"})
+
+    def test_text_sizes_group_has_a_labelled_drop_down_per_part_set_to_the_saved_size(self):
+        self.schedule.winners_display = {"version": 1, "sizes": {"grand_winner": "extra_large"}}
+        self.schedule.save()
+
+        response = self.client.get(self.page_url)
+
+        self.assertContains(response, '<h2 id="winners-sizes-heading">Text sizes</h2>', html=True)
+        for name, label in [("heading", "Heading"), ("grand_label", "Grand award labels"), ("track", "Track winners")]:
+            self.assertContains(response, f'<label for="id_size_{name}">{label}</label>', html=True)
+            self.assertContains(response, f'id="id_size_{name}_helptext"')
+        self.assertContains(response, 'name="size_grand_winner"', count=1)
+        self.assertContains(response, '<option value="extra_large" selected>Extra large</option>', html=True, count=1)
+        self.assertContains(response, '<option value="default" selected>Default</option>', html=True, count=3)
 
     def test_view_only_admins_see_the_saved_settings_but_cannot_change_them(self):
         with patch.object(type(schedule_admin()), "has_change_permission", return_value=False):

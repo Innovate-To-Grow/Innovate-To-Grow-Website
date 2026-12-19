@@ -149,11 +149,14 @@ app. Apps plug in instead:
   service-config checks) are composition roots and may import any app.
 
 **Exceptions** are listed individually in the TOML file as `from` (an fnmatch pattern of the importing
-module), `to` (a module prefix), and a `reason`. There are six today. Five are lazily imported admin or
+module), `to` (a module prefix), and a `reason`. There are eight today. Five are lazily imported admin or
 ticket helpers whose target cannot move without changing a Django app label. The sixth is the projects app's one
 gateway to current-semester projects: `projects.services.catalog.current_project_links` reads event `CurrentProject`s through
 `event.services.current_projects` (lazily, inside its lookups) for `/projects/<id>/`, `/projects/all/`, shares and AI
-search, so no other projects module imports `event`. **Known import cycles** would
+search, so no other projects module imports `event`. The seventh lets the CMS sponsor wall's "Scan projects" button
+read published past projects. The eighth sends the winners section's custom HTML
+(`event.services.schedule_display.custom_html`) through the CMS's HTML sanitizer, lazily inside the call, so the site
+keeps one sanitizer and one allowlist. **Known import cycles** would
 be listed with their member modules and a reason; there are none. (The last two, in `mail.admin.campaign`
 and `mail.admin.inbox`, came from views patching services through their own package `__init__`; the
 views now import a leaf `services.py` module instead.) An entry that no longer matches anything fails the
@@ -235,7 +238,7 @@ change the owners explicitly approved; it is empty.
 
 | Where | Finding | Reason |
 |---|---|---|
-| `python_dependencies.toml` | 6 boundary exceptions, no cycles | See the `reason` of each entry. |
+| `python_dependencies.toml` | 8 boundary exceptions, no cycles | See the `reason` of each entry. |
 
 ESLint has no `eslint-disable` exception for a quality rule. The frontend has no directory exception and
 no known cycle.

@@ -169,7 +169,9 @@ Returns the selected `CurrentProjectSchedule` (or the active/default schedule wh
     "show_event_name": true,
     "grand": { "show": true, "style": "line" },
     "award_labels": {},
-    "tracks": { "show": true }
+    "tracks": { "show": true },
+    "custom_html": [],
+    "sizes": { "heading": "default", "grand_label": "default", "grand_winner": "default", "track": "default" }
   },
   "expo": {
     "title": "EXPO: POSTERS AND DEMOS",
@@ -245,8 +247,8 @@ Returns the selected `CurrentProjectSchedule` (or the active/default schedule wh
 
 `show_winners` is the schedule's **Show winners** setting (the reveal), set on its **Winners display** admin page
 (see [Django admin](../cms-admin/django-admin.md#winners-display)). While it is off the response carries no winners at
-all: `grand_winners` is `[]` and every track's `winner` is `""`, so nobody can read them from the API before the
-reveal. Once it is on, `grand_winners` lists the grand awards the last sync read from the sheet's `Award:` rows, as
+all: `grand_winners` is `[]`, every track's `winner` is `""` and `winners_display.custom_html` is `[]`, so nobody can
+read them (or a congratulations block naming them) from the API before the reveal. Once it is on, `grand_winners` lists the grand awards the last sync read from the sheet's `Award:` rows, as
 `{"section": "CAP", "winner": "CAP-202: Once Upon a Spine", "award": "TriCal Engineering Award"}`, and each track's
 `winner` is its winning team. `award` is the award's name from the sheet
 (see [the sheet structure](../integrations/google-sheets/data-flow.md#sheet-structure)); it is an empty string when
@@ -264,14 +266,56 @@ look) fill every key the schedule has not changed, so a schedule nobody customis
 | `grand.style` | `line` (one line per award), `large` (bigger text with a rule in the class colour), `card` (a card per award) | `line` |
 | `award_labels` | a label per class code (`{"CSE": "TriCal Software Award"}`), at most 80 characters each | `{}` |
 | `tracks.show` | show the winning team of each track | `true` |
+| `custom_html` | the admin's HTML blocks, at most 10: `{"id", "position", "html", "enabled"}` (see below) | `[]` |
+| `sizes.heading`, `sizes.grand_label`, `sizes.grand_winner`, `sizes.track` | the text size of the heading, the grand awards' labels, the grand awards' winners and the track winners: `small`, `default`, `large` or `extra_large` (see below) | `default` |
+
+`custom_html` lists the blocks of HTML the admin added to the section, each at one of six points. In the order they
+render: `before_heading`, `after_heading`, `after_grand_awards`, `between_grand_and_tracks` (after the grand awards,
+before the track winners), `after_track_winners`, `end_of_section`. Blocks at the same point render in list order. Each
+point has a fixed place in the section, so a point beside a hidden part (grand awards or track winners switched off, or
+none synced yet) stays where it is: its blocks keep their order among themselves and around the parts that are shown,
+and nothing moves elsewhere. The response holds only what visitors see. Blocks are sent only while the SPA shows the
+section (`show_winners` on and something to show, the rule below), so they never make the section appear on their own
+and a draft such as "Congratulations to …" stays private until then; otherwise `custom_html` is `[]`. A sent block is
+switched on, its `html` cleaned by the CMS rich-text sanitizer (no scripts, `style=`, `on…=` handlers or
+`javascript:` links; comments removed), and not blank once cleaned, so `enabled` is always `true` here. The SPA
+cleans the HTML once more before rendering it (`SafeHtml`).
+
+A block's `html` may name synced info in double curly brackets, which the API sends as typed: `{{event_name}}`,
+`{{heading}}`, `{{winner N}}`, `{{winner N name}}`, `{{award N}}`, `{{track winner N}}`, `{{track N}}` and
+`{{track N topic}}` ([the list and what each shows](../cms-admin/django-admin.md#winners-display)). The SPA fills them
+in when it renders the section, from the same payload (`winnersPlaceholders.ts` in
+`pages/src/routes/events/SchedulePage/winners/`), so the site and the admin's preview always agree. Reading is
+forgiving (case, spaces, underscores, hyphens and leading zeros are ignored), a word with `{`, `}`, `<`, `>` or quotes
+in it, or longer than 60 characters, is not a code, and each value goes in HTML-escaped, so it stays text even inside
+an attribute, before `SafeHtml` cleans the result. A code that matches nothing renders as nothing; only the admin's
+preview lists those codes. N counts the grand awards in `grand_winners` order, and the tracks with a `winner` class by
+class in the page's class order.
+
+`sizes` scales each part's text by a factor the SPA owns (`TEXT_SIZE_SCALE` in
+`pages/src/routes/events/SchedulePage/winners/winnersModel.ts`): `small` 0.875, `default` 1, `large` 1.25,
+`extra_large` 1.5. The factor multiplies the size the page and the grand-award style already give that text, so it
+works with every style and on phones:
+
+| Part | Elements | Size before the factor |
+|------|----------|------------------------|
+| `heading` | the heading and the event name after it | the h2 size, `--itg-font-size-h2` (28px), on phones `--itg-font-size-h2-mobile` (28px) |
+| `grand_label` | each grand award's label | Line and Large: the size of its line; Card: `--itg-font-size-small` (14px) |
+| `grand_winner` | each grand award's winning team | Line: `--itg-font-size-body` (16px); Large: 20px, 18px up to 720px; Card: 22–26px with the width |
+| `track` | each class heading and each track's card: number, topic, winning team | 16px, the topic 14px |
+
+So a large card label is 17.5px and an extra-large Line winner 24px. A label and its winner keep their own factors (in
+Line and Large the label sits inside the winner's line and is scaled relative to it). A part at `default` is exactly
+today's look: the SPA adds nothing for it.
 
 The SPA labels a grand award with the label typed for its class in `award_labels`, else the sheet's `award`, else a
 sponsor-neutral default for the class (CAP and ENGSL "Engineering Award", CSE "Software Award", CEE "Civil &
 Environmental Award", else "Grand Award"). It shows the winners section only when `show_winners` is on and the
 section has something to show: grand awards that are shown and exist, or track winners that are shown and exist. The
 schedule row stores only the values that differ from the defaults, and the server drops unknown keys and replaces an
-invalid value with its default, so an older frontend and a newer backend read each other's settings safely. The
-response's `ETag` comes from its content, so a changed setting changes it.
+invalid value with its default, so an older frontend and a newer backend read each other's settings safely. An
+invalid custom HTML block (one with an unknown position, say) is dropped, and a block whose `enabled` is set to
+anything but `true` is off. The response's `ETag` comes from its content, so a changed setting changes it.
 
 `expo` and `awards` come from the schedule's `EventAgendaItem` rows, which editors maintain in the schedule's admin change form (a sync only seeds them on a schedule's first run). Each table's `location` is the location of its first item, and a table with no items is not rendered by the SPA.
 

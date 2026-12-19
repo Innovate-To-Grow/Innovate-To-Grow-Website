@@ -16,11 +16,23 @@ import {orderSections} from '../schedule/scheduleModel';
 import {parseWinnersPreviewMessage, type WinnersPreviewMessage} from './previewMessage';
 import {WinnersSection} from './WinnersSection';
 import {hiddenSectionReasons} from './winnersModel';
+import {placeholderValues, unmatchedPlaceholders} from './winnersPlaceholders';
+
+/** Synced info in the custom HTML that matches nothing: the site just leaves it out, so only the preview says so. */
+const UnmatchedPlaceholders = ({words}: {words: string[]}) => (
+  <div className="schedule-winners-preview-banner" data-preview-warning="unmatched-placeholders">
+    <p className="schedule-winners-preview-banner-title">
+      Some synced info in your custom HTML matches nothing, so visitors see nothing in its place:
+    </p>
+    <p>{words.join(', ')}</p>
+    <p>Check the spelling and the number, or add it with the Insert synced info buttons above the HTML box.</p>
+  </div>
+);
 
 /**
  * The admin's Winners display preview: the real winners section, styled by the bundle and the saved theme, rendering
- * the schedule's winners with the unsaved settings the admin page posts. Same trust rules as /_footer-preview
- * (lib/preview). It fetches nothing itself.
+ * the schedule's winners with the unsaved settings the admin page posts, above a warning for synced info that matches
+ * nothing. Same trust rules as /_footer-preview (lib/preview). It fetches nothing itself.
  *
  *   iframe URL: /_winners-preview?nonce=<per-iframe random value>
  *   parent → iframe: { type: 'schedule-winners-preview', nonce, seq, payload, context }
@@ -75,7 +87,8 @@ export const WinnersPreviewPage = () => {
     const {payload} = message;
     const display = resolveWinnersDisplay(payload.winners_display);
     const sections = orderSections(payload.sections);
-    return {payload, display, sections, reasons: hiddenSectionReasons(payload, sections, display)};
+    const unmatched = unmatchedPlaceholders(display, placeholderValues(payload, sections, display));
+    return {payload, display, sections, unmatched, reasons: hiddenSectionReasons(payload, sections, display)};
   }, [message]);
 
   return (
@@ -90,6 +103,7 @@ export const WinnersPreviewPage = () => {
               ))}
             </div>
           )}
+          {view.unmatched.length > 0 && <UnmatchedPlaceholders words={view.unmatched} />}
           <WinnersSection data={view.payload} sections={view.sections} display={view.display} />
         </>
       ) : (

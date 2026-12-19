@@ -6,11 +6,12 @@ from apps.event.services.schedule_display import (
     WINNERS_DISPLAY_DEFAULTS,
     compact_winners_display,
     default_winners_display,
+    has_winners_to_show,
     normalize_winners_display,
 )
 
-# The design's Appendix A, cut to the keys Phase 1 ships. The SPA pins the same values
-# (pages/src/__tests__/routes/events/SchedulePage/winners/winnersDisplay.test.ts).
+# The design's Appendix A, cut to the keys Phase 1 ships, plus the custom HTML blocks and text sizes added since. The
+# SPA pins the same values (pages/src/__tests__/routes/events/SchedulePage/winners/winnersDisplay.test.ts).
 APPENDIX_A_PHASE_1 = {
     "version": 1,
     "heading": "Winners!",
@@ -18,6 +19,8 @@ APPENDIX_A_PHASE_1 = {
     "grand": {"show": True, "style": "line"},
     "award_labels": {},
     "tracks": {"show": True},
+    "custom_html": [],
+    "sizes": {"heading": "default", "grand_label": "default", "grand_winner": "default", "track": "default"},
 }
 
 
@@ -46,6 +49,8 @@ class NormalizeWinnersDisplayTest(SimpleTestCase):
             "grand": {"show": True, "style": "card"},
             "award_labels": {"CAP": "TriCal Engineering Award"},
             "tracks": {"show": False},
+            "custom_html": [{"id": "thanks", "position": "after_heading", "html": "<p>Thanks!</p>", "enabled": False}],
+            "sizes": {"heading": "large", "grand_label": "small", "grand_winner": "extra_large", "track": "default"},
         }
 
         self.assertEqual(normalize_winners_display(raw), raw)
@@ -103,6 +108,26 @@ class NormalizeWinnersDisplayTest(SimpleTestCase):
         )
 
 
+class HasWinnersToShowTest(SimpleTestCase):
+    """The rule the SPA's hasWinnersToShow mirrors: the section shows only when a part switched on has winners."""
+
+    def test_a_part_switched_on_needs_winners(self):
+        grand = [{"section": "CAP", "winner": "CAP-202: Once Upon a Spine", "award": ""}]
+        won, open_tracks = [{"tracks": [{"winner": ""}, {"winner": "CAP-203"}]}], [{"tracks": [{"winner": ""}]}]
+        cases = [
+            ({}, grand, open_tracks, True),
+            ({}, [], won, True),
+            ({}, [], open_tracks, False),
+            ({"grand": {"show": False}}, grand, open_tracks, False),
+            ({"grand": {"show": False}}, grand, won, True),
+            ({"tracks": {"show": False}}, [], won, False),
+        ]
+        for settings, grand_winners, sections, expected in cases:
+            with self.subTest(settings=settings, grand_winners=grand_winners, sections=sections):
+                display = normalize_winners_display(settings)
+                self.assertIs(has_winners_to_show(display, grand_winners, sections), expected)
+
+
 class CompactWinnersDisplayTest(SimpleTestCase):
     def test_defaults_store_nothing(self):
         self.assertEqual(compact_winners_display(APPENDIX_A_PHASE_1), {})
@@ -120,6 +145,8 @@ class CompactWinnersDisplayTest(SimpleTestCase):
             "grand": {"show": False, "style": "large"},
             "award_labels": {"CAP": "TriCal Engineering Award"},
             "tracks": {"show": False},
+            "custom_html": [{"id": "thanks", "position": "end_of_section", "html": "<p>Thanks!</p>", "enabled": True}],
+            "sizes": {"heading": "small", "grand_label": "large", "grand_winner": "large", "track": "extra_large"},
         }
 
         self.assertEqual(compact_winners_display(display), {"version": 1, **display})

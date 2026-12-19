@@ -111,6 +111,54 @@ describe('WinnersPreviewPage', () => {
     expect(screen.getByText('CAP-202: Once Upon a Spine')).toBeInTheDocument();
   });
 
+  it('renders the custom HTML blocks being edited at their positions, even while visitors would not see them', async () => {
+    const blocks = [
+      {id: 'end', position: 'end_of_section', html: '<p>Thanks to our judges</p>', enabled: true},
+      {id: 'top', position: 'before_heading', html: '<p class="itg-well">Congratulations!</p>', enabled: true},
+    ];
+    const winnersDisplay = {...PAYLOAD.winners_display, custom_html: blocks};
+    render(<WinnersPreviewPage />);
+
+    post(message({payload: {...PAYLOAD, show_winners: false, winners_display: winnersDisplay}}));
+
+    expect(await screen.findByText('Congratulations!')).toHaveClass('itg-well');
+    const section = document.querySelector('.schedule-page-section-winners') as HTMLElement;
+    expect(section.firstElementChild).toHaveAttribute('data-custom-html-position', 'before_heading');
+    expect(section.lastElementChild).toHaveTextContent('Thanks to our judges');
+    expect(screen.getByText(/Preview only/)).toBeInTheDocument();
+  });
+
+  it('applies the text sizes being edited and follows each newer message, on top of the chosen style', async () => {
+    const sized = (seq: number, sizes: Record<string, string>) =>
+      message({seq, payload: {...PAYLOAD, winners_display: {...PAYLOAD.winners_display, sizes}}});
+    const section = () => document.querySelector('.schedule-page-section-winners') as HTMLElement;
+    const scale = (property: string) => section().style.getPropertyValue(property);
+    render(<WinnersPreviewPage />);
+
+    post(sized(1, {heading: 'large', track: 'small'}));
+
+    await screen.findByText('CAP-202: Once Upon a Spine');
+    expect(section().dataset).toMatchObject({grandStyle: 'card', headingSize: 'large', trackSize: 'small'});
+    expect([scale('--winners-heading-scale'), scale('--winners-track-scale')]).toEqual(['1.25', '0.875']);
+
+    post(sized(2, {grand_winner: 'extra_large'}));
+
+    await waitFor(() => expect(section().dataset.grandWinnerSize).toBe('extra_large'));
+    expect(section().dataset.headingSize).toBeUndefined();
+    expect(section().dataset.trackSize).toBeUndefined();
+    expect([scale('--winners-heading-scale'), scale('--winners-grand-winner-scale')]).toEqual(['', '1.5']);
+
+    post(sized(3, {}));
+
+    await waitFor(() => expect(section().dataset.grandWinnerSize).toBeUndefined());
+    expect(scale('--winners-grand-winner-scale')).toBe('');
+    const acks = () =>
+      postMessageSpy.mock.calls
+        .filter(([data]) => data.type === 'schedule-winners-preview-rendered')
+        .map(([data]) => data.seq);
+    await waitFor(() => expect(acks()).toEqual([1, 2, 3]));
+  });
+
   it('reports the height of its content, so the frame can also shrink', async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({bottom: 321} as DOMRect);
     render(<WinnersPreviewPage />);

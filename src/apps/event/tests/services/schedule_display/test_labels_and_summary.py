@@ -95,6 +95,13 @@ class DisplaySummaryTest(SimpleTestCase):
             display_summary(True, defaults, [{"section": "CAP", "winner": "W"}]), "Shown · Line style · Default labels"
         )
 
+    def test_custom_html_blocks_are_counted(self):
+        one = normalize_winners_display({"custom_html": [_block("a")]})
+        three = normalize_winners_display({"custom_html": [_block("a"), _block("b", enabled=False), _block("c")]})
+
+        self.assertEqual(display_summary(False, one, []), "Hidden · Line style · 1 custom HTML block")
+        self.assertEqual(display_summary(False, three, []), "Hidden · Line style · 3 custom HTML blocks (1 off)")
+
 
 class DescribeChangesTest(SimpleTestCase):
     def test_nothing_changed(self):
@@ -126,3 +133,39 @@ class DescribeChangesTest(SimpleTestCase):
                 "CAP label: '' → 'TriCal Engineering Award'",
             ],
         )
+
+    def test_custom_html_changes_are_matched_by_block_id(self):
+        before = normalize_winners_display(
+            {"custom_html": [_block("keep"), _block("edit"), _block("gone", position="after_heading"), _block("move")]}
+        )
+        after = normalize_winners_display(
+            {
+                "custom_html": [
+                    _block("move", position="before_heading", enabled=False),
+                    _block("keep"),
+                    _block("edit", html="<p>New words</p>"),
+                    _block("new", position="after_track_winners"),
+                ]
+            }
+        )
+
+        self.assertEqual(
+            describe_changes(True, before, True, after),
+            [
+                "Custom HTML block 1 moved: at the end of the winners section → before the heading",
+                "Custom HTML block 1: on → off",
+                "Custom HTML block 3 HTML edited",
+                "Custom HTML block 4 added (after the track winners)",
+                "Custom HTML block removed (after the heading)",
+                "Custom HTML blocks put in another order",
+            ],
+        )
+
+    def test_same_blocks_in_the_same_order_are_no_change(self):
+        display = normalize_winners_display({"custom_html": [_block("a"), _block("b")]})
+
+        self.assertEqual(describe_changes(False, display, False, normalize_winners_display(display)), [])
+
+
+def _block(block_id, html="<p>Thanks</p>", position="end_of_section", enabled=True):
+    return {"id": block_id, "position": position, "html": html, "enabled": enabled}

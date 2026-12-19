@@ -1,6 +1,7 @@
 @layer itg.components {
 /* The admin's Winners display preview (/_winners-preview, WinnersPreviewPage.tsx): the winners section alone at the
-   width the admin picked, with the page's side gutters, under a banner when visitors would not see it. */
+   width the admin picked, with the page's side gutters, under a banner when visitors would not see it and one when
+   synced info in the custom HTML matches nothing. */
 .schedule-winners-preview {
   margin: 0;
   padding: 16px var(--itg-page-gutter, 1.5rem) 24px;
@@ -19,6 +20,10 @@
   color: var(--itg-color-text);
   font-size: var(--itg-font-size-small);
   line-height: 1.5;
+}
+
+.schedule-winners-preview-banner + .schedule-winners-preview-banner {
+  margin-top: 8px;
 }
 
 .schedule-winners-preview-banner p {
