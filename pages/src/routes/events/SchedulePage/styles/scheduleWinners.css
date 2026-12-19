@@ -102,4 +102,46 @@
   line-height: 24px;
   overflow-wrap: anywhere;
 }
+
+/* Custom HTML blocks (Winners display page → Custom HTML): the admin's own markup at one of six points, sanitized
+   (no style="…"), so it is styled by class: the design system's (itg-well, …) and this centring hook. */
+.schedule-winners-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.schedule-winners-custom-block {
+  min-width: 0;
+  color: var(--itg-color-text);
+  overflow-wrap: anywhere;
+}
+
+.schedule-winners-custom-block > :first-child {
+  margin-top: 0;
+}
+
+.schedule-winners-custom-block > :last-child {
+  margin-bottom: 0;
+}
+
+.schedule-winners-custom-block img,
+.schedule-winners-custom-block iframe {
+  max-width: 100%;
+}
+
+.schedule-winners-custom-block img {
+  height: auto;
+}
+
+.schedule-winners-custom-block table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.schedule-winners-custom-center {
+  text-align: center;
+}
 }

@@ -9,8 +9,8 @@ from apps.event.services.schedule_display import (
     normalize_winners_display,
 )
 
-# The design's Appendix A, cut to the keys Phase 1 ships. The SPA pins the same values
-# (pages/src/__tests__/routes/events/SchedulePage/winners/winnersDisplay.test.ts).
+# The design's Appendix A, cut to the keys Phase 1 ships, plus the custom HTML blocks added since. The SPA pins the
+# same values (pages/src/__tests__/routes/events/SchedulePage/winners/winnersDisplay.test.ts).
 APPENDIX_A_PHASE_1 = {
     "version": 1,
     "heading": "Winners!",
@@ -18,6 +18,7 @@ APPENDIX_A_PHASE_1 = {
     "grand": {"show": True, "style": "line"},
     "award_labels": {},
     "tracks": {"show": True},
+    "custom_html": [],
 }
 
 
@@ -46,6 +47,7 @@ class NormalizeWinnersDisplayTest(SimpleTestCase):
             "grand": {"show": True, "style": "card"},
             "award_labels": {"CAP": "TriCal Engineering Award"},
             "tracks": {"show": False},
+            "custom_html": [{"id": "thanks", "position": "after_heading", "html": "<p>Thanks!</p>", "enabled": False}],
         }
 
         self.assertEqual(normalize_winners_display(raw), raw)
@@ -120,6 +122,7 @@ class CompactWinnersDisplayTest(SimpleTestCase):
             "grand": {"show": False, "style": "large"},
             "award_labels": {"CAP": "TriCal Engineering Award"},
             "tracks": {"show": False},
+            "custom_html": [{"id": "thanks", "position": "end_of_section", "html": "<p>Thanks!</p>", "enabled": True}],
         }
 
         self.assertEqual(compact_winners_display(display), {"version": 1, **display})

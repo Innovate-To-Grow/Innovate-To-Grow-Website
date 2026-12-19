@@ -70,6 +70,11 @@ to = "apps.mail.models"
 reason = "The registration admin's 'send login link' action records the mail LoginLinkToken it issues; imported lazily inside the action."
 
 [[exceptions]]
+from = "apps.event.services.schedule_display.custom_html"
+to = "apps.cms.services.sanitization.sanitize"
+reason = "The winners section's custom HTML reaches public pages, so it passes the site's one HTML sanitizer (the CMS rich-text allowlist) instead of a second copy that could drift; imported lazily inside the call."
+
+[[exceptions]]
 from = "apps.projects.services.catalog.current_project_links"
 to = "apps.event.services.current_projects"
 reason = "The projects app's one gateway to current-semester projects (event CurrentProjects): /projects/<id>/ resolves a link from an earlier schedule, /projects/all/ lists the active schedule's, and shares and AI search look them up by id, each matched to the team's archive project; imported lazily inside the lookups."

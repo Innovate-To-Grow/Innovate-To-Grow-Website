@@ -1,0 +1,28 @@
+                        <li class="winners-custom-html-block" data-custom-html-row>
+                            <div class="winners-custom-html-head">
+                                <h3 class="winners-display-subheading">Block <span data-custom-html-number>{{ row.number }}</span></h3>
+                                <div class="winners-custom-html-actions" data-custom-html-tools hidden>
+                                    <button type="button" class="winners-display-button" data-custom-html-move="up">Move up</button>
+                                    <button type="button" class="winners-display-button" data-custom-html-move="down">Move down</button>
+                                    <button type="button" class="winners-display-button" data-custom-html-remove>Remove</button>
+                                </div>
+                            </div>
+                            {{ row.id }}
+                            <div class="winners-custom-html-settings">
+                                <div class="winners-display-field">
+                                    <label for="{{ row.position.id_for_label }}">{{ row.position.label }}</label>
+                                    {{ row.position }}
+                                    <div data-field-errors="{{ row.position.html_name }}">{{ row.position.errors }}</div>
+                                </div>
+                                <div class="winners-display-check">{{ row.enabled }}<label for="{{ row.enabled.id_for_label }}">{{ row.enabled.label }}</label></div>
+                            </div>
+                            <div class="winners-display-field">
+                                <label for="{{ row.html.id_for_label }}">{{ row.html.label }}</label>
+                                {{ row.html }}
+                                <div data-field-errors="{{ row.html.html_name }}">{{ row.html.errors }}</div>
+                                <div class="winners-custom-html-tools" data-custom-html-tools hidden>
+                                    <button type="button" class="winners-display-button" data-custom-html-example>Insert example</button>
+                                    <span class="winners-display-hint">Puts the starting example back in this block.</span>
+                                </div>
+                            </div>
+                        </li>

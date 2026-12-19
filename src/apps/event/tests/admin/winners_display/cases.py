@@ -17,6 +17,15 @@ def schedule_admin():
     return admin.site._registry[CurrentProjectSchedule]
 
 
+def block_data(index, html="<p>Thank you!</p>", position="end_of_section", enabled=True, block_id=""):
+    """One custom HTML block as the page's form sends it: ``custom_html-<index>-…`` (no ``enabled`` when unticked)."""
+    data = {f"custom_html-{index}-id": block_id, f"custom_html-{index}-position": position}
+    data[f"custom_html-{index}-html"] = html
+    if enabled:
+        data[f"custom_html-{index}-enabled"] = "on"
+    return data
+
+
 class WinnersDisplayCase(TestCase):
     def setUp(self):
         cache.clear()

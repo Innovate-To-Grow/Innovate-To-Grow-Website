@@ -34,6 +34,7 @@ class WinnersDisplayPageTest(WinnersDisplayCase):
             "admin/js/poll-backoff.js",
             "schedule_admin/winners_display_frame.js",
             "schedule_admin/winners_display_form.js",
+            "schedule_admin/winners_display_custom_html.js",
             "schedule_admin/winners_display_preview.js",
         ]
         self.assertEqual(sorted(order, key=html.index), order)

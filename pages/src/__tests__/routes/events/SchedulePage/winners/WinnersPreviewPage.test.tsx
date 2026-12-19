@@ -111,6 +111,23 @@ describe('WinnersPreviewPage', () => {
     expect(screen.getByText('CAP-202: Once Upon a Spine')).toBeInTheDocument();
   });
 
+  it('renders the custom HTML blocks being edited at their positions, even while visitors would not see them', async () => {
+    const blocks = [
+      {id: 'end', position: 'end_of_section', html: '<p>Thanks to our judges</p>', enabled: true},
+      {id: 'top', position: 'before_heading', html: '<p class="itg-well">Congratulations!</p>', enabled: true},
+    ];
+    const winnersDisplay = {...PAYLOAD.winners_display, custom_html: blocks};
+    render(<WinnersPreviewPage />);
+
+    post(message({payload: {...PAYLOAD, show_winners: false, winners_display: winnersDisplay}}));
+
+    expect(await screen.findByText('Congratulations!')).toHaveClass('itg-well');
+    const section = document.querySelector('.schedule-page-section-winners') as HTMLElement;
+    expect(section.firstElementChild).toHaveAttribute('data-custom-html-position', 'before_heading');
+    expect(section.lastElementChild).toHaveTextContent('Thanks to our judges');
+    expect(screen.getByText(/Preview only/)).toBeInTheDocument();
+  });
+
   it('reports the height of its content, so the frame can also shrink', async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({bottom: 321} as DOMRect);
     render(<WinnersPreviewPage />);

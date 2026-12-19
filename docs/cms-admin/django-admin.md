@@ -161,7 +161,7 @@ added schedule is visible before you activate it; with several rows only the act
 
 Each schedule's **Winners display** page sets its winners section wherever the schedule appears: `/schedule` and
 every CMS page that embeds it. The change form keeps a one-line summary in its *Winners* row (for example
-"Hidden · Card style · Custom labels: CSE") and the button to the page.
+"Hidden · Card style · Custom labels: CSE · 2 custom HTML blocks") and the button to the page.
 
 - **Show winners on the site** is the reveal (it used to be on the change form). While it is off, visitors see no
   winners section and the public API sends no winners ([events API](../api/events.md#get-eventschedule)).
@@ -172,6 +172,22 @@ every CMS page that embeds it. The change form keeps a one-line summary in its *
   the name in the sheet's `Award:` row, else a neutral default. The hint under each field says which one the site
   shows.
 - **Show the track winners**.
+- **Custom HTML**: up to 10 blocks of your own HTML inside the section (**Add HTML block**). Each block has a
+  **Position**: *Before the heading*, *After the heading*, *After the grand awards*, *Before the track winners*,
+  *After the track winners* or *At the end of the winners section* (the order they render in; blocks at the same
+  position keep their order on the page; **Move up** and **Move down** change it). **Show this block** switches it off
+  without losing it, and **Remove** deletes it. A new block starts with a commented example, a thank-you box with a
+  link that uses the site's `itg-well` style, ready to edit; **Insert example** puts it back. Up to 20,000 characters
+  per block.
+
+Custom HTML is stored as typed (comments included) and cleaned every time the site or the preview sends it, by the
+same sanitizer as CMS rich text: headings, paragraphs, lists, links, images, tables, `class="…"` and iframes from a
+host listed under **CMS Embed Allowed Hosts** stay; scripts, `style="…"`, `on…=` attributes and `javascript:` links are left out, so style
+a block with the site's classes or with Site Settings custom CSS. The notes under the preview name what the site leaves
+out of each block, and a block that is empty once cleaned is not shown. A position beside a part that is hidden
+(grand awards or track winners switched off, or none synced yet) keeps its place, so the blocks keep their order
+around the parts that are shown. Blocks show only inside a winners section that has winners to show, and while Show
+winners is off the public API sends none of them.
 
 The preview beside the form is the site's own winners section (the frontend's `/_winners-preview`, framed at
 `FRONTEND_URL`) with the unsaved settings, at desktop, tablet or phone width. Each change has the server check the
@@ -188,7 +204,7 @@ page comes back as submitted, says so, and saves nothing. Every other change sav
 form's type-to-confirm step, and the preview never asks. Visitors see a saved change within about 1–6 minutes (the
 CDN cache).
 The schedule stores only the settings that differ from the defaults; **Reset to defaults** puts the form back to
-the original look (it leaves Show winners alone) and saves nothing until Save. Opening the page needs view
+the original look (it leaves Show winners and the custom HTML blocks alone) and saves nothing until Save. Opening the page needs view
 permission on the schedule; the preview and Save need change permission (the schedule admin grants both to
 Admins only). A CMS embed block's **Winners** hidden-section preset still hides the whole section on its page.
 

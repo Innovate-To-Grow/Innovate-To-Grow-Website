@@ -1,0 +1,19 @@
+                <section class="winners-display-card" aria-labelledby="winners-custom-html-heading" data-custom-html data-max-blocks="{{ custom_html_max }}">
+                    <h2 id="winners-custom-html-heading">Custom HTML</h2>
+                    <p class="winners-display-hint">Your own HTML at a chosen point of the winners section, such as a thank-you line or a sponsor link. It shows only together with the winners, and blocks at the same point show in this order. A new block starts with an example to edit. Reset to defaults leaves these blocks as they are.</p>
+                    <p class="winners-display-hint" id="winners-custom-html-help">The site keeps headings, paragraphs, lists, links, images, tables and <code>class="…"</code> (for example <code>itg-well</code> for a box). It leaves out scripts, <code>style="…"</code>, <code>on…=</code> attributes and <code>javascript:</code> links; the preview's notes say what it left out.</p>
+                    <ol class="winners-custom-html-list" data-custom-html-list>
+                        {% for row in custom_html_rows %}
+{% include "admin/event/currentprojectschedule/_winners_custom_html_row.html" %}
+                        {% endfor %}
+                    </ol>
+                    <p class="winners-display-hint" data-custom-html-empty{% if custom_html_rows %} hidden{% endif %}>No custom HTML yet.</p>
+                    <div data-field-errors="__all__"></div>
+                    {% if can_change %}<button type="button" class="winners-display-button" data-custom-html-add hidden>Add HTML block</button>{% endif %}
+                    <p class="winners-display-hint" data-custom-html-limit hidden>That is the most a section takes: {{ custom_html_max }} blocks.</p>
+                    <template data-custom-html-template>
+                        {% with row=custom_html_template %}
+{% include "admin/event/currentprojectschedule/_winners_custom_html_row.html" %}
+                        {% endwith %}
+                    </template>
+                </section>

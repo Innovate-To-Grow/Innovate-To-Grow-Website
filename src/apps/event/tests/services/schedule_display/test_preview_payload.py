@@ -45,6 +45,22 @@ class WinnersPreviewPayloadTest(TestCase):
 
         self.assertEqual(payload["grand_winners"], [GRAND[0]])
 
+    def test_custom_html_comes_sanitized_at_its_positions_even_while_show_winners_is_off(self):
+        blocks = [
+            {"id": "a", "position": "after_heading", "html": '<p onclick="x()">Thanks</p><script>x()</script>'},
+            {"id": "b", "position": "end_of_section", "html": "<p>Off</p>", "enabled": False},
+            {"id": "c", "position": "before_heading", "html": "<p>Hello</p>"},
+        ]
+        schedule = make_schedule(show_winners=False, winners_display={"custom_html": blocks})
+
+        published = winners_preview_payload(schedule)["winners_display"]["custom_html"]
+
+        placed = [(item["id"], item["position"]) for item in published]
+        self.assertEqual(placed, [("a", "after_heading"), ("c", "before_heading")])
+        self.assertTrue(published[0]["html"].startswith("<p>Thanks</p>"))
+        self.assertNotIn("<script", published[0]["html"])
+        self.assertNotIn("onclick", published[0]["html"])
+
 
 class PreviewNotesTest(TestCase):
     def test_label_sources_and_last_sync(self):
@@ -87,3 +103,30 @@ class PreviewNotesTest(TestCase):
         notes = preview_notes(schedule, winners_preview_payload(schedule))
 
         self.assertEqual(texts(notes, "warning"), ["With these settings the section has no winners to show."])
+
+    def test_custom_html_notes_say_what_is_left_out_and_that_it_needs_winners(self):
+        blocks = [
+            {"id": "a", "position": "after_heading", "html": '<p style="color:red">Thanks</p>'},
+            {"id": "b", "position": "end_of_section", "html": "   "},
+        ]
+        schedule = make_schedule(show_winners=True, winners_display={"custom_html": blocks, "grand": {"show": False}})
+        EventScheduleTrack.objects.update(winner="")
+
+        notes = preview_notes(schedule, winners_preview_payload(schedule))
+
+        self.assertIn("Custom HTML block 1 (after the heading): the site leaves out style=.", texts(notes, "warning"))
+        self.assertIn(
+            "Custom HTML block 2 (at the end of the winners section) is empty, so it is not shown.",
+            texts(notes, "info"),
+        )
+        self.assertIn(
+            "Custom HTML shows only inside the winners section, so it is not shown either.", texts(notes, "info")
+        )
+
+    def test_custom_html_with_winners_to_show_needs_no_visibility_note(self):
+        blocks = [{"id": "a", "position": "after_heading", "html": "<p>Thanks</p>"}]
+        schedule = make_schedule(show_winners=True, winners_display={"custom_html": blocks})
+
+        notes = texts(preview_notes(schedule, winners_preview_payload(schedule)))
+
+        self.assertFalse([text for text in notes if text.startswith("Custom HTML")])

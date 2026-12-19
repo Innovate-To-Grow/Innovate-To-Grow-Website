@@ -2,8 +2,9 @@
 
 ``CurrentProjectSchedule.winners_display`` stores only the values that differ from these defaults. The keys are those of
 the phases that have shipped: Phase 1 offers the heading, the event name, the grand awards (shown, style), an award
-label per class and the track winners (shown). The SPA keeps a copy of the defaults (``features/events/api/
-winnersDisplay.ts``) for a backend that sends none; a test on each side pins them to the same values.
+label per class and the track winners (shown); ``custom_html`` adds the admin's own HTML blocks (``custom_html.py``).
+The SPA keeps a copy of the defaults (``features/events/api/winnersDisplay.ts``) for a backend that sends none; a test
+on each side pins them to the same values.
 """
 
 WINNERS_DISPLAY_VERSION = 1
@@ -23,6 +24,7 @@ WINNERS_DISPLAY_DEFAULTS = {
     "grand": {"show": True, "style": "line"},
     "award_labels": {},
     "tracks": {"show": True},
+    "custom_html": [],
 }
 
 # The schedule page's sponsor-neutral award names, used when neither the admin nor the sheet names an award. They

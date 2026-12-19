@@ -1,13 +1,13 @@
 /// <reference types="node" />
-// The Winners display page on its own markup, with its three scripts running: the harness of
-// winners-display-preview-static*.test.ts (src/apps/event/static/event/js/schedule_admin/winners_display_*.js).
+// The Winners display page on its own markup, with its four scripts running: the harness of
+// winners-display-*-static*.test.ts (src/apps/event/static/event/js/schedule_admin/winners_display_*.js).
 
 import {afterEach, beforeEach, vi} from 'vitest';
 
 import {installPollBackoff, readRepoFile, templateMarkup} from '../../adminStatic';
 
 const TEMPLATE = 'src/apps/event/templates/admin/event/currentprojectschedule/winners_display.html';
-export const SCRIPTS = ['frame', 'form', 'preview'].map((part) =>
+export const SCRIPTS = ['frame', 'form', 'custom_html', 'preview'].map((part) =>
   readRepoFile(`src/apps/event/static/event/js/schedule_admin/winners_display_${part}.js`),
 );
 export const PREVIEW_URL = '/admin/event/currentprojectschedule/s-1/winners-display/preview/';
@@ -19,7 +19,31 @@ const DEFAULTS = {
   grand: {show: true, style: 'line'},
   award_labels: {},
   tracks: {show: true},
+  custom_html: [],
 };
+/** What a new custom HTML block starts with (the page's <template> row holds it, as Django renders the example). */
+export const EXAMPLE = '<!-- Example: a thank-you box. -->\n<div class="itg-well">Thank you!</div>\n';
+const POSITIONS = ['before_heading', 'after_heading', 'after_grand_awards', 'between_grand_and_tracks',
+  'after_track_winners', 'end_of_section'];
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** One custom HTML block's fields as Django renders them (the loop row and the <template> row read the same names). */
+const blockFields = (name: (field: string) => string) => ({
+  'row.number': '1',
+  'row.id': `<input type="hidden" name="${name('id')}" value="saved-1" id="id_${name('id')}">`,
+  'row.position': `<select name="${name('position')}" id="id_${name('position')}">${POSITIONS.map((position) =>
+    `<option value="${position}"${position === 'end_of_section' ? ' selected' : ''}>${position}</option>`).join('')}</select>`,
+  'row.position.id_for_label': `id_${name('position')}`,
+  'row.position.html_name': name('position'),
+  'row.position.label': 'Position',
+  'row.enabled': `<input type="checkbox" name="${name('enabled')}" id="id_${name('enabled')}" checked>`,
+  'row.enabled.id_for_label': `id_${name('enabled')}`,
+  'row.enabled.label': 'Show this block',
+  'row.html': `<textarea name="${name('html')}" id="id_${name('html')}">${escapeHtml(EXAMPLE)}</textarea>`,
+  'row.html.id_for_label': `id_${name('html')}`,
+  'row.html.html_name': name('html'),
+  'row.html.label': 'HTML',
+});
 export const SAVED = {payload: {event: {id: 's-1', name: 'Fall'}, winners_display: DEFAULTS}, notes: []};
 
 const checkbox = (name: string, checked = true) =>
@@ -29,8 +53,10 @@ const radios = ['line', 'large', 'card']
   .join('');
 const jsonScript = (id: string, data: unknown) => `<script id="${id}" type="application/json">${JSON.stringify(data)}</script>`;
 
-function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: boolean) {
+function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: boolean, maxBlocks: number) {
   return templateMarkup(TEMPLATE, 'content', {
+    ...blockFields((field) => `custom_html-0-${field}`),
+    custom_html_max: String(maxBlocks),
     'form.show_winners': checkbox('show_winners', checked),
     'form.heading': '<input type="text" name="heading" id="id_heading" maxlength="60" value="">',
     'form.show_event_name': checkbox('show_event_name'),
@@ -54,18 +80,37 @@ function pageMarkup(base: string, previewUrl: string, shown: boolean, checked: b
 // Each test runs the scripts on a fresh page; the window and its listeners outlive it, so they are removed after.
 const windowListeners: Array<[string, EventListenerOrEventListenerObject]> = [];
 
-type PageOptions = {bound?: boolean; base?: string; previewUrl?: string; shown?: boolean; checked?: boolean};
+type PageOptions = {
+  bound?: boolean;
+  base?: string;
+  previewUrl?: string;
+  shown?: boolean;
+  checked?: boolean;
+  /** Whether the page renders one saved custom HTML block (custom_html-0-…); by default it has none. */
+  savedBlock?: boolean;
+  maxBlocks?: number;
+};
 
 /** `shown` is the saved Show winners; `checked` its checkbox as the page renders it (a refused Save differs). */
-export function start({bound = false, base = FRONTEND, previewUrl = PREVIEW_URL, shown = false, checked = shown}: PageOptions = {}) {
+export function start({
+  bound = false,
+  base = FRONTEND,
+  previewUrl = PREVIEW_URL,
+  shown = false,
+  checked = shown,
+  savedBlock = false,
+  maxBlocks = 10,
+}: PageOptions = {}) {
   const addListener = window.addEventListener.bind(window);
   vi.spyOn(window, 'addEventListener').mockImplementation((name: string, listener, options) => {
     if (listener) windowListeners.push([name, listener]);
     addListener(name, listener, options);
   });
-  document.body.innerHTML = pageMarkup(base, previewUrl, shown, checked);
+  document.body.innerHTML = pageMarkup(base, previewUrl, shown, checked, maxBlocks);
   // The markup keeps both branches of each {% if %}: put it in the state an admin with change permission sees.
   document.querySelectorAll('[disabled]').forEach((node) => node.removeAttribute('disabled'));
+  // ... and one pass of each {% for %}: the custom HTML loop's row stays only when the test wants a saved block.
+  if (!savedBlock) document.querySelector('[data-custom-html-list] [data-custom-html-row]')?.remove();
   const form = document.getElementById('winners-display-form') as HTMLFormElement;
   if (!bound) form.removeAttribute('data-form-bound');
   if (!previewUrl) document.getElementById('winners-display-preview')?.removeAttribute('data-preview-url');

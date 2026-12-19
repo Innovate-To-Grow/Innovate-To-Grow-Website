@@ -1,10 +1,11 @@
 // /schedule's winners section in each grand-award style an event can choose on its Winners display page: at 1400px
-// and 390px the awards keep their sizes and colours and WCAG AA contrast, long names wrap inside the section, and the
-// admin's /_winners-preview renders the same section, alone, from a posted message.
+// and 390px the awards keep their sizes and colours and WCAG AA contrast, long names wrap inside the section, custom
+// HTML blocks show at their positions, and the admin's /_winners-preview renders the same section, alone, from a
+// posted message.
 import AxeBuilder from '@axe-core/playwright';
 import type {Page} from '@playwright/test';
 
-import type {GrandAwardStyle} from '../../src/features/events/api';
+import type {GrandAwardStyle, WinnersCustomHtmlBlock} from '../../src/features/events/api';
 import {mockSchedule, schedulePayload, scheduleSection, scheduleTrack} from '../helpers';
 import {test, expect} from '../helpers/fixtures';
 
@@ -16,7 +17,14 @@ const GRAND = [
   {section: 'CEE', winner: 'CEE-301: Water Watchers', award: ''},
 ];
 
-function payload(style: GrandAwardStyle) {
+// The admin page's example as the API sends it: sanitized, its comments gone.
+const EXAMPLE = `<div class="itg-well schedule-winners-custom-center">
+  <p><strong>Thank you to our sponsors and judges!</strong></p>
+  <p>Their support makes these awards possible.
+    <a href="/acknowledgement">Meet our partners and sponsors</a></p>
+</div>`;
+
+function payload(style: GrandAwardStyle, customHtml: WinnersCustomHtmlBlock[] = []) {
   return schedulePayload({
     show_winners: true,
     grand_winners: GRAND,
@@ -27,6 +35,7 @@ function payload(style: GrandAwardStyle) {
       grand: {show: true, style},
       award_labels: {},
       tracks: {show: true},
+      custom_html: customHtml,
     },
     sections: [
       scheduleSection({
@@ -108,6 +117,26 @@ test('the card style gives CAP a cream card, CSE a navy one with gold text and o
   await expect(page.locator('.schedule-grand-winner-card.is-cap .schedule-grand-winner-label')).toHaveText(
     'TriCal Engineering Award',
   );
+});
+
+test('custom HTML blocks show at their positions, styled by class, within the page width', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await mockSchedule(page, payload('line', [
+    {id: 'top', position: 'before_heading', html: '<p>Congratulations to every team!</p>', enabled: true},
+    {id: 'thanks', position: 'end_of_section', html: EXAMPLE, enabled: true},
+  ]));
+  await page.goto('/schedule', {waitUntil: 'networkidle'});
+
+  const section = page.locator('.schedule-page-section-winners');
+  await expect(section.locator(':scope > :first-child')).toHaveAttribute('data-custom-html-position', 'before_heading');
+  await expect(section.locator(':scope > :last-child')).toHaveAttribute('data-custom-html-position', 'end_of_section');
+  const box = section.locator('.itg-well.schedule-winners-custom-center');
+  await expect(box).toContainText('Thank you to our sponsors and judges!');
+  await expect(box).toHaveCSS('text-align', 'center');
+  await expect(box.getByRole('link', {name: 'Meet our partners and sponsors'})).toHaveAttribute('href', '/acknowledgement');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const results = await new AxeBuilder({page}).include('.schedule-page-section-winners').withRules(['color-contrast']).analyze();
+  expect(results.violations).toEqual([]);
 });
 
 test('the admin preview page renders the posted section alone and stays out of search indexes', async ({page}) => {

@@ -1,9 +1,15 @@
 import {describe, expect, it} from 'vitest';
 
-import {GRAND_AWARD_STYLES, resolveWinnersDisplay, WINNERS_DISPLAY_DEFAULTS} from '@/features/events/api';
+import {
+  GRAND_AWARD_STYLES,
+  resolveWinnersDisplay,
+  WINNERS_CUSTOM_HTML_MAX_BLOCKS,
+  WINNERS_CUSTOM_HTML_POSITIONS,
+  WINNERS_DISPLAY_DEFAULTS,
+} from '@/features/events/api';
 
-// The design's Appendix A, cut to the keys Phase 1 ships: the same values the backend pins
-// (src/apps/event/tests/services/schedule_display/test_normalize.py).
+// The design's Appendix A, cut to the keys Phase 1 ships, plus the custom HTML blocks added since: the same values the
+// backend pins (src/apps/event/tests/services/schedule_display/test_normalize.py).
 const APPENDIX_A_PHASE_1 = {
   version: 1,
   heading: 'Winners!',
@@ -11,7 +17,16 @@ const APPENDIX_A_PHASE_1 = {
   grand: {show: true, style: 'line'},
   award_labels: {},
   tracks: {show: true},
+  custom_html: [],
 };
+
+const block = (fields: Record<string, unknown> = {}) => ({
+  id: 'thanks',
+  position: 'end_of_section',
+  html: '<p>Thank you!</p>',
+  enabled: true,
+  ...fields,
+});
 
 describe('winners display settings', () => {
   it('defaults to today\'s look, the same as the backend', () => {
@@ -31,6 +46,7 @@ describe('winners display settings', () => {
       grand: {show: false, style: 'card'},
       award_labels: {CAP: 'TriCal Engineering Award'},
       tracks: {show: false},
+      custom_html: [block(), block({id: 'logos', position: 'before_heading', enabled: false})],
     };
 
     expect(resolveWinnersDisplay(raw)).toEqual(raw);
@@ -43,6 +59,7 @@ describe('winners display settings', () => {
       grand: {show: 1, style: 'hero'},
       award_labels: {cap: '  Typed  ', CSE: ' ', ENGSL: 3},
       tracks: {show: false},
+      custom_html: 'not a list',
     });
 
     expect(resolved).toEqual({...APPENDIX_A_PHASE_1, award_labels: {CAP: 'Typed'}, tracks: {show: false}});
@@ -52,8 +69,52 @@ describe('winners display settings', () => {
     const resolved = resolveWinnersDisplay({});
     resolved.grand.style = 'card';
     resolved.award_labels.CAP = 'X';
+    resolved.custom_html.push(block() as never);
 
     expect(WINNERS_DISPLAY_DEFAULTS.grand.style).toBe('line');
     expect(WINNERS_DISPLAY_DEFAULTS.award_labels).toEqual({});
+    expect(WINNERS_DISPLAY_DEFAULTS.custom_html).toEqual([]);
+  });
+});
+
+describe('custom HTML blocks', () => {
+  it('names the six positions in the order they render, like the backend', () => {
+    expect(WINNERS_CUSTOM_HTML_POSITIONS).toEqual([
+      'before_heading',
+      'after_heading',
+      'after_grand_awards',
+      'between_grand_and_tracks',
+      'after_track_winners',
+      'end_of_section',
+    ]);
+  });
+
+  it('drops blocks with an unknown position or HTML that is not text, keeping the rest in order', () => {
+    const resolved = resolveWinnersDisplay({
+      custom_html: [
+        'junk',
+        block({id: 'a', position: 'sidebar'}),
+        block({id: 'b', html: null}),
+        block({id: 'c', position: 'after_heading'}),
+        block({id: 'd'}),
+      ],
+    });
+
+    expect(resolved.custom_html.map((item) => item.id)).toEqual(['c', 'd']);
+  });
+
+  it('reads a missing id and a non-true/false enabled as defaults', () => {
+    const resolved = resolveWinnersDisplay({custom_html: [{position: 'after_heading', html: '<p>Hi</p>', enabled: 'no'}]});
+
+    expect(resolved.custom_html).toEqual([{id: 'block-1', position: 'after_heading', html: '<p>Hi</p>', enabled: true}]);
+  });
+
+  it('keeps at most ten blocks, as the backend does', () => {
+    const many = Array.from({length: 12}, (_, index) => block({id: `b${index}`}));
+
+    const resolved = resolveWinnersDisplay({custom_html: many});
+
+    expect(WINNERS_CUSTOM_HTML_MAX_BLOCKS).toBe(10);
+    expect(resolved.custom_html.map((item) => item.id)).toEqual(many.slice(0, 10).map((item) => item.id));
   });
 });

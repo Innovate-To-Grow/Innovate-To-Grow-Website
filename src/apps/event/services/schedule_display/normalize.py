@@ -3,7 +3,8 @@
 Whatever is stored (an admin save, a hand edit, an older or newer release), ``normalize_winners_display`` returns the
 complete settings: unknown keys are dropped and a value of the wrong type or outside its choices falls back to that
 key's default, so a bad write can never break the public schedule API. ``compact_winners_display`` is what is stored:
-only the values that differ from the defaults, or ``{}`` when none does.
+only the values that differ from the defaults, or ``{}`` when none does. ``published_winners_display`` is what the site
+gets: the same settings with the custom HTML sanitized, or none of it.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from typing import Any
 
 from apps.core.utils.text import collapse_whitespace
 
+from .custom_html import normalize_custom_html, publish_custom_html
 from .defaults import (
     AWARD_LABEL_MAX_LENGTH,
     CLASS_CODE_MAX_LENGTH,
@@ -71,7 +73,16 @@ def normalize_winners_display(raw: Any) -> dict:
         },
         "award_labels": normalize_award_labels(data.get("award_labels")),
         "tracks": {"show": _flag(tracks.get("show"), defaults["tracks"]["show"])},
+        "custom_html": normalize_custom_html(data.get("custom_html")),
     }
+
+
+def published_winners_display(raw: Any, *, with_custom_html: bool) -> dict:
+    """The settings as the site gets them: the custom HTML blocks that are switched on and not blank, sanitized; none at
+    all without ``with_custom_html`` (the public API while Show winners is off: hidden content never leaves)."""
+    display = normalize_winners_display(raw)
+    display["custom_html"] = publish_custom_html(display["custom_html"]) if with_custom_html else []
+    return display
 
 
 def default_winners_display() -> dict:

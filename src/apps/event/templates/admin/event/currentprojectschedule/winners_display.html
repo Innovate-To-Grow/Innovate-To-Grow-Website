@@ -5,9 +5,11 @@
     {{ block.super }}
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_preview.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_custom_html.css' %}?v=1">
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/schedule_admin/winners_display_frame.js' %}?v=1" defer></script>
-    <script src="{% static 'event/js/schedule_admin/winners_display_form.js' %}?v=1" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_form.js' %}?v=2" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_custom_html.js' %}?v=1" defer></script>
     <script src="{% static 'event/js/schedule_admin/winners_display_preview.js' %}?v=1" defer></script>
 {% endblock %}
 
@@ -93,6 +95,8 @@
                     <div class="winners-display-check">{{ form.tracks_show }}<label for="{{ form.tracks_show.id_for_label }}">{{ form.tracks_show.label }}</label></div>
                     <p class="winners-display-hint">The winning team of each track, grouped by class, as on the schedule page.</p>
                 </section>
+
+{% include "admin/event/currentprojectschedule/_winners_custom_html.html" %}
             </fieldset>
 
             <div class="winners-display-savebar">

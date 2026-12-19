@@ -1,4 +1,10 @@
-import type {EventSchedulePayload, ScheduleSection, ScheduleTrack, WinnersDisplay} from '@/features/events/api';
+import type {
+  EventSchedulePayload,
+  ScheduleSection,
+  ScheduleTrack,
+  WinnersCustomHtmlPosition,
+  WinnersDisplay,
+} from '@/features/events/api';
 
 export type GrandWinner = EventSchedulePayload['grand_winners'][number];
 
@@ -43,7 +49,14 @@ export function winningSections(sections: WinnerSection[]): WinnerSection[] {
     .filter((section) => section.tracks.length > 0);
 }
 
-/** Whether a part the settings switch on has winners: the grand awards, or the track winners. */
+/** The custom HTML blocks to show at `position`, in list order: switched on and not blank. */
+export const customHtmlAt = (display: WinnersDisplay, position: WinnersCustomHtmlPosition) =>
+  display.custom_html.filter((block) => block.enabled && block.position === position && block.html.trim() !== '');
+
+/**
+ * Whether a part the settings switch on has winners: the grand awards, or the track winners. Custom HTML never
+ * counts: it shows only inside a section that has winners to show.
+ */
 export function hasWinnersToShow(data: WinnersData, sections: WinnerSection[], display: WinnersDisplay): boolean {
   const grand = display.grand.show && (data.grand_winners ?? []).length > 0;
   const tracks = display.tracks.show && sections.some((section) => section.tracks.some((track) => track.winner));

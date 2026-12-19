@@ -44,15 +44,37 @@ class ScheduleWinnersDisplayApiTest(TestCase):
         self.assertNotEqual(second["ETag"], first["ETag"])
         self.assertEqual(second.json()["winners_display"]["grand"]["style"], "large")
 
+    def test_custom_html_is_sent_sanitized_switched_on_and_not_blank(self):
+        unsafe = '<p onclick="steal()">Thanks <script>x()</script></p>'
+        blocks = [
+            {"id": "thanks", "position": "after_heading", "html": unsafe},
+            {"id": "off", "position": "end_of_section", "html": "<p>Not yet</p>", "enabled": False},
+            {"id": "blank", "position": "end_of_section", "html": "<!-- a note only -->"},
+            {"id": "elsewhere", "position": "sidebar", "html": "<p>Unknown position</p>"},
+        ]
+        CurrentProjectSchedule.objects.filter(pk=self.schedule.pk).update(winners_display={"custom_html": blocks})
+
+        sent = self.get().json()["winners_display"]["custom_html"]
+
+        placed = [(block["id"], block["position"], block["enabled"]) for block in sent]
+        self.assertEqual(placed, [("thanks", "after_heading", True)])
+        self.assertTrue(sent[0]["html"].startswith("<p>Thanks "))
+        for gone in ("<script", "onclick", "steal", "Not yet", "Unknown position"):
+            self.assertNotIn(gone, str(sent))
+
 
 class WinnersStayPrivateUntilTheRevealTest(TestCase):
-    """Phase 1b: while Show winners is off, the public payload carries no winner at all (the admin preview still does)."""
+    """Phase 1b: while Show winners is off, the public payload carries no winner and no custom HTML at all (the admin
+    preview still does)."""
 
     def setUp(self):
         cache.clear()
 
     def payload(self, show_winners):
-        return build_schedule_payload(make_winners_schedule(name=f"Shown {show_winners}", show_winners=show_winners))
+        display = {"custom_html": [{"id": "thanks", "position": "end_of_section", "html": "<p>Congratulations</p>"}]}
+        return build_schedule_payload(
+            make_winners_schedule(name=f"Shown {show_winners}", show_winners=show_winners, winners_display=display)
+        )
 
     def test_hidden_winners_are_left_out_of_the_payload(self):
         payload = self.payload(show_winners=False)
@@ -64,12 +86,20 @@ class WinnersStayPrivateUntilTheRevealTest(TestCase):
         self.assertNotIn("Power Aspire", str(payload))
         self.assertNotIn("CADalysts", str(payload))
 
+    def test_custom_html_is_left_out_too_while_hidden(self):
+        payload = self.payload(show_winners=False)
+
+        self.assertEqual(payload["winners_display"]["custom_html"], [])
+        self.assertNotIn("Congratulations", str(payload))
+
     def test_shown_winners_are_all_sent(self):
         payload = self.payload(show_winners=True)
 
         self.assertEqual(payload["grand_winners"], GRAND_WINNERS)
         winners = [track["winner"] for section in payload["sections"] for track in section["tracks"] if track["winner"]]
         self.assertEqual(winners, ["CAP-203: Power Aspire"])
+        sent = payload["winners_display"]["custom_html"]
+        self.assertEqual([block["html"] for block in sent], ["<p>Congratulations</p>"])
 
     def test_the_payload_keeps_its_shape_while_hidden(self):
         hidden, shown = self.payload(show_winners=False), self.payload(show_winners=True)

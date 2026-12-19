@@ -1,5 +1,13 @@
 """Per-event display settings of the schedule page's winners section (``CurrentProjectSchedule.winners_display``)."""
 
+from .custom_html import (
+    CUSTOM_HTML_DEFAULT_POSITION,
+    CUSTOM_HTML_EXAMPLE,
+    CUSTOM_HTML_MAX_BLOCKS,
+    CUSTOM_HTML_MAX_LENGTH,
+    CUSTOM_HTML_POSITION_LABELS,
+    CUSTOM_HTML_POSITIONS,
+)
 from .defaults import (
     AWARD_LABEL_MAX_LENGTH,
     GRAND_STYLE_LABELS,
@@ -9,12 +17,23 @@ from .defaults import (
     neutral_award_label,
 )
 from .labels import award_label_sources, describe_label_source
-from .normalize import compact_winners_display, default_winners_display, normalize_winners_display
+from .normalize import (
+    compact_winners_display,
+    default_winners_display,
+    normalize_winners_display,
+    published_winners_display,
+)
 from .preview import class_label_codes, preview_notes, winners_preview_payload
 from .summary import describe_changes, display_summary
 
 __all__ = [
     "AWARD_LABEL_MAX_LENGTH",
+    "CUSTOM_HTML_DEFAULT_POSITION",
+    "CUSTOM_HTML_EXAMPLE",
+    "CUSTOM_HTML_MAX_BLOCKS",
+    "CUSTOM_HTML_MAX_LENGTH",
+    "CUSTOM_HTML_POSITIONS",
+    "CUSTOM_HTML_POSITION_LABELS",
     "GRAND_STYLES",
     "GRAND_STYLE_LABELS",
     "HEADING_MAX_LENGTH",
@@ -29,5 +48,6 @@ __all__ = [
     "neutral_award_label",
     "normalize_winners_display",
     "preview_notes",
+    "published_winners_display",
     "winners_preview_payload",
 ]

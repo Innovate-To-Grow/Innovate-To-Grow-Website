@@ -17,6 +17,7 @@ from unfold.decorators import action
 
 from ...models import CurrentProjectSchedule
 from ...services.schedule_display import (
+    CUSTOM_HTML_MAX_BLOCKS,
     default_winners_display,
     describe_changes,
     display_summary,
@@ -24,7 +25,7 @@ from ...services.schedule_display import (
     preview_notes,
     winners_preview_payload,
 )
-from .winners_form import WinnersDisplayForm
+from .winners_form import WinnersDisplayForm, custom_html_template_row
 from .winners_reveal import refusal_message, reveal_confirm_context, reveal_confirmed
 
 PAGE_TEMPLATE = "admin/event/currentprojectschedule/winners_display.html"
@@ -66,8 +67,8 @@ class WinnersDisplayAdminMixin:
         return format_html(
             '<p class="i2g-winners-summary">{}</p><a class="i2g-admin-action" href="{}">'
             '<span class="material-symbols-outlined">emoji_events</span>Winners display</a>'
-            '<p class="help">Show winners (the reveal), the heading, the grand-award style and the award labels, '
-            "with a live preview.</p>",
+            '<p class="help">Show winners (the reveal), the heading, the grand-award style, the award labels and '
+            "custom HTML blocks, with a live preview.</p>",
             summary,
             reverse(PAGE_URL_NAME, args=[obj.pk]),
         )
@@ -137,6 +138,9 @@ class WinnersDisplayAdminMixin:
             "schedule": schedule,
             "form": form,
             "label_rows": form.label_rows(),
+            "custom_html_rows": form.custom_html_rows(),
+            "custom_html_template": custom_html_template_row(),
+            "custom_html_max": CUSTOM_HTML_MAX_BLOCKS,
             "can_change": can_change,
             "reveal_confirm": reveal_confirm_context(schedule, form, refused=refused) if can_change else None,
             "preview_url": reverse(f"{PAGE_URL_NAME}_preview", args=[schedule.pk]) if can_change else "",
