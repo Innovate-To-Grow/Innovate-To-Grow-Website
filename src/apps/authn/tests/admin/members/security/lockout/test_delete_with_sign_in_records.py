@@ -1,4 +1,4 @@
-"""Deleting a member who has sign-in records: their login links, SMS links and CLI tokens go with them.
+"""Deleting a member who has sign-in records: their login links, SMS links and ticket SMS go with them.
 
 Those rows have read-only admins that refuse every delete, and Django's delete page asks the admin of every cascaded
 row, so a member who had ever been sent a login link could not be deleted (403). An Admin's change history and
@@ -7,15 +7,16 @@ assistant action requests are an audit trail: they still block the delete (deact
 
 from datetime import timedelta
 
+from django.apps import apps as django_apps
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.authn.admin.members.member.deletion import SIGN_IN_RECORD_MODELS
 from apps.authn.models import ContactEmail, Member
 from apps.authn.tests.admin.members.security.admins.fixtures import AdminPeersCase
-from apps.cli_admin.models import CliAccessToken, CliAuthorizationCode
 from apps.event.tests.helpers import make_event, make_registration, make_ticket
 from apps.mail.models import LoginLinkToken, SmsLinkToken, TicketSms
 from apps.mail.services.tokens.login_links import create_login_link
@@ -25,10 +26,6 @@ def add_sign_in_records(member, tag):
     create_login_link(member_id=member.pk, validity_days=7)
     SmsLinkToken.objects.create(
         token_hash=tag[0] * 64, purpose="login", member=member, redirect_path="/", expires_at=timezone.now()
-    )
-    CliAccessToken.objects.create(token_hash=tag[0] * 63 + "a", member=member)
-    CliAuthorizationCode.objects.create(
-        code_hash=tag[0] * 63 + "b", member=member, code_challenge="c" * 43, redirect_uri="http://127.0.0.1:9/cb"
     )
 
 
@@ -49,8 +46,6 @@ class MemberWithSignInRecordsDeleteTests(AdminPeersCase):
         self.assertFalse(Member.objects.filter(pk=member.pk).exists())
         self.assertFalse(LoginLinkToken.objects.filter(member_id=member.pk).exists())
         self.assertFalse(SmsLinkToken.objects.filter(member_id=member.pk).exists())
-        self.assertFalse(CliAccessToken.objects.filter(member_id=member.pk).exists())
-        self.assertFalse(CliAuthorizationCode.objects.filter(member_id=member.pk).exists())
 
     def test_the_delete_page_lacks_no_permission(self):
         response = self.client.get(reverse("admin:authn_member_delete", args=[self.regular.pk]))
@@ -103,3 +98,10 @@ class AdminWithChangeHistoryDeleteTests(AdminPeersCase):
         self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 403)
         self.assertTrue(Member.objects.filter(pk=self.other_admin.pk).exists())
         self.assertTrue(LogEntry.objects.filter(user=self.other_admin).exists())
+
+
+class SignInRecordModelsTests(SimpleTestCase):
+    def test_every_sign_in_record_label_is_an_installed_model(self):
+        for label in SIGN_IN_RECORD_MODELS:
+            with self.subTest(label=label):
+                self.assertIsNotNone(django_apps.get_model(label))

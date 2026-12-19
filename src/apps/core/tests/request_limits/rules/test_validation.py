@@ -15,7 +15,7 @@ class ValidationTests(SimpleTestCase):
                 validate_request_limits(broken(mutate))
 
     def test_a_scope_without_a_source_cap_is_valid(self):
-        validate_request_limits(broken(lambda c: c["scopes"]["cli"].pop("source_cap")))
+        validate_request_limits(broken(lambda c: c["scopes"]["member-read"].pop("source_cap")))
 
 
 class DefaultSwitchTests(SimpleTestCase):

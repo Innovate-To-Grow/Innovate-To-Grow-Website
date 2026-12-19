@@ -122,7 +122,7 @@ suppress it on [Bounced addresses](email-monitoring.md#bounced-addresses), and o
 The site has two kinds of account, Admin and regular member, and every Admin has every permission in the admin:
 there is no narrower role for this configuration (the per-app grants and the "I2G Master" tier were retired; see
 [account types](../../cms-admin/member-and-mail-tools.md#account-types-admin-and-regular-member)). Admin access is
-granted on the member's page in the admin or by an Admin invitation; the member import, the `i2g-admin` CLI and the
+granted on the member's page in the admin or by an Admin invitation; the member import and the
 AI assistant never grant it.
 
 The sender mailbox must be an Exchange Online mailbox, user or shared. Graph cannot send as an on-premises
@@ -424,7 +424,7 @@ approval-evidence fields.
 - Every Admin can edit the scope, like the rest of the configuration.
 - Adding a mailbox here does not grant anything at Microsoft; the Exchange restriction must also include it.
   Adding a mailbox or permission beyond the approval needs a new InfoSec review.
-- The scope model is on the safe-ORM denylist, so the `i2g-admin` CLI and the AI assistant cannot read
+- The scope model is on the safe-ORM denylist, so the AI assistant cannot read
   or change it.
 
 ## Where the private key is kept
@@ -715,7 +715,7 @@ Email** prove the credentials.
   remove its certificate and run the access check; **Mail → Notification Delivery** shows the configuration
   read-only. Changelist filters on secret-looking field names (`?private_key__regex=…`)
   are refused with `400` on every admin page. The configuration, its scope, its certificates and its access
-  checks are on the safe-ORM denylist, so the `i2g-admin` CLI and the AI assistant cannot read or change
+  checks are on the safe-ORM denylist, so the AI assistant cannot read or change
   them. Error messages and log lines carry no key, token, or response body.
 
 | Concern | Location |

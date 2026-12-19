@@ -6,7 +6,7 @@
 # Patterns are fnmatch-style (`*` also matches `/`); the first matching profile
 # wins and the last profile is the default.
 
-roots = ["src", "cli", "archive/page", "scripts"]
+roots = ["src", "archive/page", "scripts"]
 
 # Never measured: generated / third-party / historical code.
 exclude = [
