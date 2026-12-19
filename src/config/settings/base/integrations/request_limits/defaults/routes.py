@@ -28,9 +28,6 @@ ROUTES = {
     # A schedule's Winners display live preview: a few database reads per edit, no Google reads (unlike Manage sync).
     "admin:event_currentprojectschedule_winners_display_preview": "staff-polling",
     # --- P3: admin heavy, bulk, AI, external calls -----------------------------------------------------------------
-    "admin:system_intelligence_send": "staff-bulk",
-    "admin:system_intelligence_command": "staff-bulk",
-    "admin:system_intelligence_export_download": "staff-bulk",
     "admin:search": "staff-bulk",
     "admin:authn_member_import_excel": "staff-bulk",
     "admin:authn_member_import_confirm": "staff-bulk",

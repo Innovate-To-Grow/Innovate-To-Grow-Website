@@ -11,10 +11,3 @@ _FIXED_SAMPLING = re.compile(
 
 def supports_temperature(model_id: str) -> bool:
     return not bool(_FIXED_SAMPLING.search(model_id or ""))
-
-
-def inference_config(*, model_id: str, max_tokens: int, temperature: float) -> dict:
-    config = {"maxTokens": max_tokens}
-    if supports_temperature(model_id):
-        config["temperature"] = temperature
-    return config

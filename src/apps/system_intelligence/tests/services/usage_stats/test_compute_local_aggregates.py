@@ -6,8 +6,6 @@ from django.utils import timezone
 from apps.system_intelligence.models import (
     AssistantConversationLog,
     AssistantMessageLog,
-    ChatConversation,
-    ChatMessage,
 )
 from apps.system_intelligence.services.usage_stats import (
     compute_local_aggregates,
@@ -39,22 +37,17 @@ class ComputeLocalAggregatesTest(TestCase):
         AssistantMessageLog.objects.create(
             conversation=self.convo, prompt="What is I2G?", status=AssistantMessageLog.STATUS_OK
         )
-        AssistantConversationLog.objects.create(
+        search = AssistantConversationLog.objects.create(
             source=AssistantConversationLog.SOURCE_AI_SEARCH,
             message_count=1,
             total_tokens=40,
             last_activity_at=self.now,
         )
-
-        # Admin chat tokens live in ChatMessage.token_usage JSON.
-        from apps.event.tests.helpers import make_superuser
-
-        admin_user = make_superuser(email="aggadmin@example.com")
-        chat = ChatConversation.objects.create(created_by=admin_user)
-        ChatMessage.objects.create(
-            conversation=chat,
-            role="assistant",
-            content="ok",
+        # Snake-case cache keys (another provider's usage shape) are counted too.
+        AssistantMessageLog.objects.create(
+            conversation=search,
+            prompt="Find robotics projects",
+            status=AssistantMessageLog.STATUS_OK,
             model_id="anthropic.claude",
             token_usage={
                 "inputTokens": 30,
@@ -64,8 +57,6 @@ class ComputeLocalAggregatesTest(TestCase):
                 "cache_creation_input_tokens": 5,
             },
         )
-        ChatMessage.objects.create(conversation=chat, role="assistant", content="ok", token_usage={"totalTokens": None})
-        ChatMessage.objects.create(conversation=chat, role="assistant", content="ok", token_usage={})
 
     def test_counts(self):
         result = compute_local_aggregates()
@@ -75,27 +66,25 @@ class ComputeLocalAggregatesTest(TestCase):
         self.assertEqual(counts["messages_30d"], 3)  # 2 + 1 message_count
         self.assertEqual(counts["messages_7d"], 3)
 
-    def test_rolling_24h_uses_local_message_logs_and_admin_chat(self):
+    def test_rolling_24h_uses_local_message_logs(self):
         result = compute_local_aggregates()
         rolling = result["rolling_24h"]
         self.assertEqual(rolling["input_tokens"], 130)
         self.assertEqual(rolling["output_tokens"], 90)
-        # Two public/search AssistantMessageLog rows + one admin assistant model call.
+        # Every AssistantMessageLog row is one model call.
         self.assertEqual(rolling["invocations"], 3)
         self.assertEqual(rolling["cache_read_tokens"], 70)
         self.assertEqual(rolling["cache_write_tokens"], 25)
         self.assertEqual(rolling["cache_total_tokens"], 95)
         self.assertEqual(rolling["cache_hit_rate"], 73.7)
 
-    def test_tokens_by_source_includes_admin_chat_summed_in_python(self):
+    def test_tokens_by_source_lists_the_public_sources_only(self):
         result = compute_local_aggregates()
         by_source = {row["source"]: row["total_tokens"] for row in result["tokens_by_source"]}
-        self.assertEqual(by_source[AssistantConversationLog.SOURCE_PUBLIC_CHAT], 150)
-        self.assertEqual(by_source[AssistantConversationLog.SOURCE_AI_SEARCH], 40)
-        # 70 + (None -> 0) + ({} -> 0) == 70.
-        self.assertEqual(by_source["admin_chat"], 70)
-        labels = {row["source"]: row["label"] for row in result["tokens_by_source"]}
-        self.assertEqual(labels["admin_chat"], "Admin Chat")
+        self.assertEqual(
+            by_source,
+            {AssistantConversationLog.SOURCE_PUBLIC_CHAT: 150, AssistantConversationLog.SOURCE_AI_SEARCH: 40},
+        )
 
     def test_recent_conversations_shape(self):
         result = compute_local_aggregates()
@@ -145,5 +134,5 @@ class ComputeLocalAggregatesTest(TestCase):
         )
         self.assertEqual(result["recent"], [])
         self.assertEqual(result["top_prompts"], [])
-        self.assertEqual(len(result["tokens_by_source"]), 3)
+        self.assertEqual(len(result["tokens_by_source"]), 2)
         self.assertTrue(all(row["total_tokens"] == 0 for row in result["tokens_by_source"]))

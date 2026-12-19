@@ -15,7 +15,7 @@ from datetime import timedelta
 from botocore.exceptions import BotoCoreError, ClientError
 from django.utils import timezone
 
-from apps.system_intelligence.models import AssistantMessageLog, ChatMessage
+from apps.system_intelligence.models import AssistantMessageLog
 from apps.system_intelligence.services.bedrock.clients import get_cloudwatch_client
 from apps.system_intelligence.services.bedrock.clients.exceptions import BedrockError
 
@@ -70,17 +70,12 @@ def fetch_bedrock_metrics(*, days=30):
 
 
 def _locally_used_model_ids(since) -> list[str]:
-    """The model ids this app recorded calls with since *since* (staff chat replies and public-assistant turns).
+    """The model ids this app recorded calls with since *since* (public-assistant and AI-search turns).
 
     ListMetrics only lists metrics that reported data in the past two weeks, so a model used only earlier in a
     30-day window would be left out; GetMetricData still returns its older datapoints when asked for it by id.
     """
     model_ids = set(
-        ChatMessage.objects.filter(role="assistant", created_at__gte=since)
-        .exclude(model_id="")
-        .values_list("model_id", flat=True)
-    )
-    model_ids.update(
         AssistantMessageLog.objects.filter(created_at__gte=since)
         .exclude(model_id="")
         .values_list("model_id", flat=True)

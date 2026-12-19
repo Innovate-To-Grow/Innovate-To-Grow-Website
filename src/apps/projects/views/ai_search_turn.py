@@ -20,7 +20,7 @@ _UNAVAILABLE_MESSAGE = "AI search isn't available right now. You can still searc
 
 
 def _unavailable_response(config: SystemIntelligenceConfig, query: str = "") -> Response:
-    logger.warning("Past project AI search is not configured: set the AWS Bedrock credentials and the public model.")
+    logger.warning("Past project AI search is not configured: set the AWS Bedrock credentials and the AI model.")
     return Response(
         {
             "available": False,

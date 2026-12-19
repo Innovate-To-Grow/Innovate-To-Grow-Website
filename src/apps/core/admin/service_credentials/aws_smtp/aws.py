@@ -122,16 +122,16 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
         from apps.system_intelligence.models import SystemIntelligenceConfig
 
         si_config = SystemIntelligenceConfig.load()
-        model_id = si_config.default_model_id
-        if si_config.default_provider_id:
+        model_id = si_config.model_id
+        if si_config.provider_id:
             messages.info(
                 request,
-                "System Intelligence's default model is served by another AI provider, not Bedrock. "
+                "System Intelligence's AI model is served by another AI provider, not Bedrock. "
                 "Test it from System Intelligence → AI Providers.",
             )
             return HttpResponseRedirect(change_url)
         if not model_id:
-            messages.error(request, "Cannot test: no default AI model selected in System Intelligence Config.")
+            messages.error(request, "Cannot test: no AI model selected in System Intelligence → Assistant Settings.")
             return HttpResponseRedirect(change_url)
 
         try:

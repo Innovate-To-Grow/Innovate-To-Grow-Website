@@ -18,7 +18,7 @@ def _make_config(**overrides):
     defaults = {
         "name": "Test",
         "public_assistant_enabled": True,
-        "public_assistant_model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+        "model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
     }
     defaults.update(overrides)
     return SystemIntelligenceConfig(**defaults)
@@ -51,16 +51,6 @@ class ToolFreeInvocationTests(TestCase):
         self.assertEqual(call_kwargs["input_data"], [{"role": "user", "content": "What is Innovate to Grow?"}])
         self.assertEqual(result["text"], "Here is some public info.")
         self.assertEqual(result["usage"]["totalTokens"], 15)
-
-    def test_agent_tools_never_invoked(self):
-        # If the public path ever reached into the admin tools, this patched
-        # function would raise. A clean run proves the structural guarantee.
-        def _boom(*args, **kwargs):
-            raise AssertionError("get_agent_tool_callables must never be called from the public path")
-
-        with patch("apps.system_intelligence.services.tools.framework.registry.get_agent_tool_callables", _boom):
-            mock_agent, _ = self._run_with_mock_agent()
-        mock_agent.assert_called_once()
 
     def test_system_prompt_contains_readonly_refusal_language(self):
         mock_agent, _ = self._run_with_mock_agent()

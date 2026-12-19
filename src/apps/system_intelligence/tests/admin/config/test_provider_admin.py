@@ -58,7 +58,6 @@ def post_data(provider, **overrides):
         "api_format": provider.api_format,
         "base_url": provider.base_url,
         "request_timeout_seconds": provider.request_timeout_seconds,
-        "context_window_tokens": provider.context_window_tokens,
     }
     if provider.is_enabled:
         data["is_enabled"] = "on"

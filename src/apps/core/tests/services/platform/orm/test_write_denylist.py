@@ -30,7 +30,6 @@ from apps.core.tests.services.platform.orm.test_safe_orm import Member
 from apps.event.tests.helpers import make_admin, make_member
 from apps.mail.models import EmailCampaign
 from apps.projects.models import Semester
-from apps.system_intelligence.models import SystemIntelligenceExport
 
 
 @tag("safe_orm")
@@ -49,7 +48,7 @@ class WriteDenylistTests(TestCase):
         PhoneVerificationChallenge,
         RSAKeypair,
     )
-    FULLY_DENIED = (CliAccessToken, CliAuthorizationCode, SystemIntelligenceExport)
+    FULLY_DENIED = (CliAccessToken, CliAuthorizationCode)
 
     def test_each_model_is_listed_by_its_label(self):
         self.assertEqual(DENIED_WRITE_MODEL_LABELS, {model._meta.label_lower for model in self.WRITE_DENIED})

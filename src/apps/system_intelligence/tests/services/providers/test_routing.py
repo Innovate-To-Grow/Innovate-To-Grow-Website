@@ -10,10 +10,8 @@ from apps.system_intelligence.services.agents.invocation.errors import SystemInt
 from apps.system_intelligence.services.agents.providers.presets import PRESETS, suggested_models
 from apps.system_intelligence.services.agents.providers.routing import (
     BEDROCK_LABEL,
-    DEFAULT_ROLE,
     NO_AWS,
     NO_MODEL,
-    PUBLIC_ROLE,
     ModelRoute,
     ProviderConfigurationError,
     resolve_route,
@@ -49,7 +47,6 @@ class ModelRouteTests(TestCase):
     def test_provider_configuration_error_is_an_agent_error(self):
         self.assertTrue(issubclass(ProviderConfigurationError, SystemIntelligenceAgentError))
         self.assertIs(providers.ProviderConfigurationError, ProviderConfigurationError)
-        self.assertEqual((providers.DEFAULT_ROLE, providers.PUBLIC_ROLE), ("default", "public"))
 
     def test_suggested_models(self):
         self.assertEqual(suggested_models("deepseek"), ("deepseek-chat", "deepseek-reasoner"))
@@ -66,31 +63,19 @@ class ResolveRouteTests(TestCase):
         cache.clear()
 
     def test_bedrock_route_normalizes_model_id(self):
-        config = SystemIntelligenceConfig(default_model_id="  bedrock/us.anthropic.claude-x-v1:0 ")
+        config = SystemIntelligenceConfig(model_id="  bedrock/us.anthropic.claude-x-v1:0 ")
         route = resolve_route(config)
         self.assertEqual(route, ModelRoute(None, "us.anthropic.claude-x-v1:0"))
 
     def test_provider_route_strips_model_id(self):
         provider = make_provider()
-        config = SystemIntelligenceConfig(default_provider=provider, default_model_id="  deepseek-chat \n")
-        self.assertEqual(resolve_route(config, DEFAULT_ROLE), ModelRoute(provider, "deepseek-chat"))
+        config = SystemIntelligenceConfig(provider=provider, model_id="  deepseek-chat \n")
+        self.assertEqual(resolve_route(config), ModelRoute(provider, "deepseek-chat"))
 
     def test_provider_route_with_none_model_is_empty(self):
         provider = make_provider()
-        config = SimpleNamespace(route_for=lambda role: (provider, None))
+        config = SimpleNamespace(route_for=lambda: (provider, None))
         self.assertEqual(resolve_route(config).model_id, "")
-
-    def test_public_role_uses_public_provider_and_model(self):
-        default = make_provider(name="Default")
-        public = make_provider(name="Public", preset=LLMProviderConfig.Preset.MOONSHOT)
-        config = SystemIntelligenceConfig(
-            default_provider=default,
-            default_model_id="deepseek-chat",
-            public_assistant_provider=public,
-            public_assistant_model_id=" kimi-latest ",
-        )
-        self.assertEqual(resolve_route(config, PUBLIC_ROLE), ModelRoute(public, "kimi-latest"))
-        self.assertEqual(resolve_route(config, DEFAULT_ROLE), ModelRoute(default, "deepseek-chat"))
 
 
 class RouteProblemTests(TestCase):
@@ -132,43 +117,11 @@ class RouteProblemTests(TestCase):
 
 
 class RouteForTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.default = make_provider(name="Default")
-        self.public = make_provider(name="Public", preset=LLMProviderConfig.Preset.MOONSHOT)
+    def test_provider_and_model(self):
+        provider = make_provider(name="Default")
+        config = SystemIntelligenceConfig(provider=provider, model_id="deepseek-chat")
+        self.assertEqual(config.route_for(), (provider, "deepseek-chat"))
 
-    def test_default_role(self):
-        config = SystemIntelligenceConfig(default_provider=self.default, default_model_id="deepseek-chat")
-        self.assertEqual(config.route_for(), (self.default, "deepseek-chat"))
-        self.assertEqual(config.route_for(DEFAULT_ROLE), (self.default, "deepseek-chat"))
-        self.assertEqual(config.route_for("unknown"), (self.default, "deepseek-chat"))
-
-    def test_public_role_with_public_model(self):
-        config = SystemIntelligenceConfig(
-            default_provider=self.default,
-            default_model_id="deepseek-chat",
-            public_assistant_provider=self.public,
-            public_assistant_model_id="kimi-latest",
-        )
-        self.assertEqual(config.route_for(PUBLIC_ROLE), (self.public, "kimi-latest"))
-
-    def test_public_model_on_bedrock_ignores_default_provider(self):
-        config = SystemIntelligenceConfig(
-            default_provider=self.default, default_model_id="deepseek-chat", public_assistant_model_id="us.claude-x"
-        )
-        self.assertEqual(config.route_for(PUBLIC_ROLE), (None, "us.claude-x"))
-
-    def test_public_role_falls_back_to_default_when_model_blank(self):
-        for blank in ("", "   ", None):
-            with self.subTest(blank=blank):
-                config = SystemIntelligenceConfig(
-                    default_provider=self.default,
-                    default_model_id="deepseek-chat",
-                    public_assistant_provider=self.public,
-                    public_assistant_model_id=blank,
-                )
-                self.assertEqual(config.route_for(PUBLIC_ROLE), (self.default, "deepseek-chat"))
-
-    def test_bedrock_default(self):
-        config = SystemIntelligenceConfig(default_model_id="us.anthropic.claude-x")
-        self.assertEqual(config.route_for(PUBLIC_ROLE), (None, "us.anthropic.claude-x"))
+    def test_bedrock(self):
+        config = SystemIntelligenceConfig(model_id="us.anthropic.claude-x")
+        self.assertEqual(config.route_for(), (None, "us.anthropic.claude-x"))

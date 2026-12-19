@@ -74,7 +74,7 @@ class AWSCredentialConfigAdminTests(TestCase):
         self.chat_config = SystemIntelligenceConfig.objects.create(
             name="System Intelligence",
             is_active=True,
-            default_model_id="new.runtime-model-v1:0",
+            model_id="new.runtime-model-v1:0",
         )
 
     def _request(self):
@@ -105,7 +105,7 @@ class AWSCredentialConfigAdminTests(TestCase):
         self.assertEqual(mock_runtime.converse.call_args.kwargs["inferenceConfig"], {"maxTokens": 1024})
         self.assertTrue(any("test passed" in str(message) for message in request._messages))
 
-    def test_default_model_is_managed_on_system_intelligence_config(self):
+    def test_the_model_is_managed_on_system_intelligence_config(self):
         aws_response = self.client.get(reverse("admin:core_awscredentialconfig_change", args=[self.config.pk]))
         with patch("apps.system_intelligence.services.bedrock.get_available_models", return_value=[]):
             system_response = self.client.get(
@@ -113,9 +113,9 @@ class AWSCredentialConfigAdminTests(TestCase):
             )
 
         self.assertEqual(aws_response.status_code, 200)
-        self.assertNotContains(aws_response, "Default AI Model")
+        self.assertNotContains(aws_response, "AI Model")
         self.assertEqual(system_response.status_code, 200)
-        self.assertContains(system_response, "Default AI Model")
+        self.assertContains(system_response, "AI Model")
 
     def test_change_view_only_renders_aws_credential_fields(self):
         response = self.client.get(reverse("admin:core_awscredentialconfig_change", args=[self.config.pk]))

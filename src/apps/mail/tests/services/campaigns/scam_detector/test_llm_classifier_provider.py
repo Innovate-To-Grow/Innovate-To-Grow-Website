@@ -1,6 +1,5 @@
-"""The scam AI second opinion on System Intelligence's default route: an API-key provider goes through the tool-free
-agent (with one temperature retry), a disabled or keyless provider skips the review, Bedrock still uses
-``invoke_bedrock``."""
+"""The scam AI second opinion on System Intelligence's one AI model: an API-key provider and Amazon Bedrock both go
+through the tool-free agent (with one temperature retry); a disabled or keyless provider skips the review."""
 
 from unittest.mock import MagicMock, patch
 
@@ -13,7 +12,6 @@ from apps.system_intelligence.tests.services.agents.provider_runtime.helpers imp
 
 _MODULE = "apps.mail.services.scam_detector.llm_classifier"
 _AGENT_PATH = f"{_MODULE}.run_tool_free_agent"
-_BEDROCK_PATH = f"{_MODULE}.invoke_bedrock"
 _VERDICT = '{"verdict": "scam", "confidence": 0.8, "risk_score": 90, "reasons": ["lookalike domain"]}'
 
 
@@ -27,15 +25,14 @@ class LlmReviewProviderTests(ProviderStoreMixin, TestCase):
         self.provider = make_provider()
         # No AWSCredentialConfig: the provider route must not need one.
         self.config = SystemIntelligenceConfig.objects.create(
-            name="SI", is_active=True, default_provider=self.provider, default_model_id="deepseek-chat"
+            name="SI", is_active=True, provider=self.provider, model_id="deepseek-chat"
         )
 
     def test_provider_path_calls_tool_free_agent_with_provider(self):
-        with patch(_AGENT_PATH, return_value=MagicMock(text=_VERDICT)) as agent, patch(_BEDROCK_PATH) as bedrock:
+        with patch(_AGENT_PATH, return_value=MagicMock(text=_VERDICT)) as agent:
             review = llm_review(_msg())
         self.assertEqual(review["verdict"], "scam")
         self.assertEqual(review["reasons"], ["lookalike domain"])
-        bedrock.assert_not_called()
         kwargs = agent.call_args.kwargs
         self.assertEqual(kwargs["provider"], self.provider)
         self.assertEqual(kwargs["model_id"], "deepseek-chat")
@@ -63,16 +60,15 @@ class LlmReviewProviderTests(ProviderStoreMixin, TestCase):
     def test_disabled_provider_skips_the_review(self):
         self.provider.is_enabled = False
         self.provider.save()
-        with patch(_AGENT_PATH) as agent, patch(_BEDROCK_PATH) as bedrock:
+        with patch(_AGENT_PATH) as agent:
             self.assertIsNone(llm_review(_msg()))
         agent.assert_not_called()
-        bedrock.assert_not_called()
 
     def test_keyless_provider_skips_the_review(self):
         keyless = make_provider(name="Kimi", preset="moonshot", with_key=False, enabled=False)
         keyless.is_enabled = True
         keyless.save()
-        self.config.default_provider = keyless
+        self.config.provider = keyless
         self.config.save()
         with patch(_AGENT_PATH) as agent:
             self.assertIsNone(llm_review(_msg()))
@@ -80,7 +76,7 @@ class LlmReviewProviderTests(ProviderStoreMixin, TestCase):
 
 
 class LlmReviewBedrockRouteTests(TestCase):
-    def test_bedrock_route_still_uses_invoke_bedrock(self):
+    def test_bedrock_route_uses_the_tool_free_agent_without_a_provider(self):
         AWSCredentialConfig.objects.create(
             name="AWS",
             is_active=True,
@@ -88,10 +84,18 @@ class LlmReviewBedrockRouteTests(TestCase):
             secret_access_key="test",
             default_region="us-west-2",
         )
-        SystemIntelligenceConfig.objects.create(name="SI", is_active=True)
-        with patch(_BEDROCK_PATH, return_value={"text": _VERDICT}) as bedrock, patch(_AGENT_PATH) as agent:
+        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, model_id="us.anthropic.claude-x")
+        with patch(_AGENT_PATH, return_value=MagicMock(text=_VERDICT)) as agent:
             review = llm_review(_msg())
         self.assertEqual(review["verdict"], "scam")
-        bedrock.assert_called_once()
+        kwargs = agent.call_args.kwargs
+        self.assertIsNone(kwargs["provider"])
+        self.assertEqual(kwargs["model_id"], "us.anthropic.claude-x")
+        self.assertEqual(kwargs["temperature"], 0.0)
+
+    def test_an_unconfigured_config_is_never_called(self):
+        from apps.mail.services.scam_detector.llm_classifier import _call_model
+
+        with patch(_AGENT_PATH) as agent:
+            self.assertEqual(_call_model("prompt"), "")
         agent.assert_not_called()
-        self.assertEqual(bedrock.call_args.kwargs["chat_config"].temperature, 0.0)

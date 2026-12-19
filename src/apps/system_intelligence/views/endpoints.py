@@ -10,7 +10,7 @@ from apps.authn.security import SoftJWTAuthentication
 from apps.core.models import AWSCredentialConfig
 from apps.system_intelligence.models import AssistantMessageLog, SystemIntelligenceConfig
 from apps.system_intelligence.serializers import PublicAssistantChatSerializer
-from apps.system_intelligence.services.agents.providers import PUBLIC_ROLE, resolve_route, route_problem
+from apps.system_intelligence.services.agents.providers import resolve_route, route_problem
 from apps.system_intelligence.services.public_assistant import (
     VISITOR_FIELD,
     client_ip,
@@ -98,7 +98,7 @@ class PublicAssistantChatView(APIView):
         # The actor (visitor / member / shared legacy bucket) keys every limit. ip_hash is
         # recorded in the audit log only; it keys no limit. Both are resolved up front so
         # every terminal branch can audit and answer with them.
-        route = resolve_route(config, PUBLIC_ROLE)
+        route = resolve_route(config)
         turn = _ChatTurn(
             config=config,
             actor=resolve_chat_actor(request),

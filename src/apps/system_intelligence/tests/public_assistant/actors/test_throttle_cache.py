@@ -61,7 +61,7 @@ class AssistantThrottleCacheTests(TestCase):
             name="Test",
             is_active=True,
             public_assistant_enabled=True,
-            public_assistant_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
             public_assistant_system_prompt="Be brief.",
             public_assistant_max_response_tokens=100,
         )
