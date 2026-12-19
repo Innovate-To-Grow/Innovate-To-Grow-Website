@@ -59,7 +59,7 @@ urlpatterns = [
     path("p1-error/", _view("t-p1", status=500), name="p1-error"),
     path("p1-refused/", _view("t-p1", status=429), name="p1-refused"),
     path("p0-anonymous/", _view("t-p0-anon"), name="p0-anonymous"),
-    path("cli/", _view("t-cli"), name="cli"),
+    path("member/", _view("t-member"), name="member"),
     path("csrf/", csrf_protected, name="csrf"),
     path("broken/", broken, name="broken"),
     path("exempt/", exempt_view, name="exempt"),

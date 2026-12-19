@@ -1,11 +1,10 @@
-"""The shared safe-ORM denylist keeps the universal inbox's per-account state away from the assistant and the CLI:
+"""The shared safe-ORM denylist keeps the universal inbox's per-account state away from every record tool:
 its snapshot holds the senders, subjects and previews of every inbox account's newest messages."""
 
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from apps.cli_admin.services.resolve import resolve_cli_model
 from apps.core.services.db_tools.safe_orm import DENIED_MODEL_LABELS, ActionRequestError, is_model_denied, resolve_model
 from apps.mail.models import InboxAccountState
 
@@ -28,11 +27,6 @@ class InboxAccountStateDenylistTest(SimpleTestCase):
                     self.assertEqual(
                         str(error.exception), f"{access} access is not allowed for mail.InboxAccountState."
                     )
-
-    def test_the_cli_refuses_it_too(self):
-        for write in (False, True):
-            with self.subTest(write=write), self.assertRaises(ActionRequestError):
-                resolve_cli_model("mail", "inboxaccountstate", write=write)
 
     def test_only_the_explicit_label_blocks_it(self):
         # Its name matches no denied name part ("config", "token", ...).

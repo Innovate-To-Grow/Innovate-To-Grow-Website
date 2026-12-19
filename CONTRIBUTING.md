@@ -87,10 +87,10 @@ Follow these steps after cloning the repository:
 This project uses automated code style checks in CI/CD. All pull requests must pass these checks before merging.
 
 ### Automated CI/CD Checks
-On every pull request that touches code or CI configuration (`src/`, `pages/`, `cli/`, `archive/`, `aws/`, `scripts/`, `.github/`, or the root lint and security configs), GitHub Actions runs:
+On every pull request that touches code or CI configuration (`src/`, `pages/`, `archive/`, `aws/`, `scripts/`, `.github/`, or the root lint and security configs), GitHub Actions runs:
 - **Python (Backend):** Ruff linter and formatter check, Bandit, and code-structure checks
 - **TypeScript (Frontend):** ESLint and TypeScript type check
-- **Tests:** Django on PostgreSQL, Vitest, the CLI suite, and the Playwright E2E matrix
+- **Tests:** Django on PostgreSQL, Vitest, and the Playwright E2E matrix
 - **Security:** gitleaks, Semgrep, `npm audit`, and `pip-audit`
 
 A pull request that touches none of those paths (docs or README only) runs just the preflight checks, gitleaks, `npm audit`, and `pip-audit`. The required `CI Result` check summarizes whichever jobs ran and counts skipped ones as passing; see [CI/CD](docs/deployment/ci-cd.md).

@@ -1,5 +1,5 @@
 """The shared safe-ORM denylist keeps the Microsoft Graph config, its mailbox scope, its installed certificates and
-its recorded access and permission checks away from the assistant and the CLI."""
+its recorded access and permission checks away from the assistant."""
 
 from unittest.mock import patch
 
