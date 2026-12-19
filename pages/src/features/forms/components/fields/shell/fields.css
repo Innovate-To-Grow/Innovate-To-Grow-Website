@@ -1,0 +1,178 @@
+@layer itg.components {
+/* Dynamic form questions: labels, help, errors and every control type (design-system .itg-input etc.). */
+
+.dynamic-form-question {
+  box-sizing: border-box;
+  container-type: inline-size;
+  min-width: 0;
+  scroll-margin-block: 4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.dynamic-form-question {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dynamic-form-legend {
+  margin-bottom: 5px;
+  padding: 0;
+}
+
+.dynamic-form-question > .itg-label {
+  color: var(--itg-color-primary);
+  font-weight: 600;
+}
+
+.dynamic-form-question :is(.itg-input, .itg-select) {
+  padding-inline: 10px;
+  background-color: var(--itg-color-bg-page);
+  box-shadow: none;
+}
+
+.dynamic-form-question :is(.itg-input, .itg-select, .dynamic-form-file-input):focus-visible {
+  outline: 2px solid var(--itg-color-secondary);
+  outline-offset: 2px;
+}
+
+.dynamic-form-question [aria-invalid="true"]:is(.itg-input, .itg-select, .dynamic-form-file-input) {
+  border-color: var(--itg-color-error);
+}
+
+.dynamic-form-required {
+  color: var(--itg-color-error);
+}
+
+.dynamic-form-help {
+  white-space: pre-line;
+}
+
+.dynamic-form-error {
+  margin: 0;
+  font-size: var(--itg-font-size-small);
+  font-weight: 600;
+}
+
+.dynamic-form-question--error > .itg-label,
+.dynamic-form-question--error > .dynamic-form-legend {
+  color: var(--itg-color-error);
+}
+
+.dynamic-form-input,
+.dynamic-form-select {
+  max-width: 100%;
+}
+
+.dynamic-form-name {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+}
+
+.dynamic-form-name-part > .itg-label {
+  font-size: var(--itg-font-size-small);
+}
+
+.dynamic-form-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.dynamic-form-choices--scale {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.dynamic-form-choice {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  cursor: pointer;
+  line-height: 24px;
+}
+
+.dynamic-form-choice > input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--itg-color-primary);
+}
+
+.dynamic-form-choices--scale .dynamic-form-choice {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dynamic-form-scale-label {
+  color: var(--itg-color-text-secondary);
+  font-size: var(--itg-font-size-small);
+}
+
+.dynamic-form-clear {
+  padding: 0;
+  font-size: var(--itg-font-size-small);
+}
+
+.dynamic-form-consent,
+.dynamic-form-contacts,
+.dynamic-form-verified,
+.dynamic-form-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dynamic-form-consent-statement {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--itg-color-border);
+  border-radius: var(--itg-radius-input);
+  background: var(--itg-color-bg-light);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-form-consent-link,
+.dynamic-form-account-note,
+.dynamic-form-account-status,
+.dynamic-form-verified-note {
+  margin: 0;
+}
+
+.dynamic-form-account-status {
+  color: var(--itg-color-success);
+}
+
+.dynamic-form-account .dynamic-form-account-readonly:not([aria-invalid]) {
+  border-color: var(--itg-color-border-input);
+  background-color: var(--itg-color-bg-panel);
+}
+
+.dynamic-form-optional {
+  color: var(--itg-color-text-secondary);
+  font-weight: 400;
+}
+
+@media (max-width: 768px) {
+  .dynamic-form-choice {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .dynamic-form-choice > input {
+    margin: 0;
+  }
+}
+}

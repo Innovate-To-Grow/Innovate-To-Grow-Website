@@ -24,6 +24,7 @@ describe('Lazy route modules resolve', () => {
     ['EventRegistrationPage', () => import('@/routes/events/EventRegistrationPage/page')],
     ['LoginLinkPage', () => import('@/routes/auth/LoginLinkPage')],
     ['SubscribePage', () => import('@/routes/subscription/SubscribePage/page')],
+    ['DynamicFormPage', () => import('@/routes/forms/DynamicFormPage')],
   ] as const;
 
   it.each([...authPages, ...contentPages])(
