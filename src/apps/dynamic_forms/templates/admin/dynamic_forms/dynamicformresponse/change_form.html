@@ -1,0 +1,25 @@
+{% extends "admin/change_form.html" %}
+{% comment %}
+A response: the facts of the submission and the answers as submitted (read-only), then the review fields
+(editable with review_responses). The stored answers document is never shown as JSON.
+{% endcomment %}
+
+{% block field_sets %}
+    <section class="mb-6" data-df-response-facts>
+        <h2 class="font-semibold mb-3">Submission</h2>
+        <table class="w-full text-sm border border-base-200 dark:border-base-700">
+            <tbody>
+            {% for label, value in response_facts %}
+                <tr class="border-b border-base-100 dark:border-base-800">
+                    <th scope="row" class="px-4 py-2 text-left font-medium w-48">{{ label }}</th>
+                    <td class="px-4 py-2">{{ value }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    {% include "admin/dynamic_forms/dynamicformresponse/answers.html" %}
+
+    {{ block.super }}
+{% endblock %}

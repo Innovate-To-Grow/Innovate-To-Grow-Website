@@ -1,0 +1,76 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}{% if selected_form %} &mdash; {{ selected_form.title }}{% endif %}</h1>{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+    <form method="post" novalidate class="flex flex-col gap-6">
+        {% csrf_token %}
+        {% if export_form.non_field_errors or export_form.scope.errors or selection_error %}
+            <div class="rounded-default bg-red-100 px-3 py-2.5 text-sm text-red-700 dark:bg-red-500/20 dark:text-red-400" role="alert">
+                {% if selection_error %}<p>{{ selection_error }}</p>{% endif %}
+                {% for error in export_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                {% for error in export_form.scope.errors %}<p>{{ error }}</p>{% endfor %}
+            </div>
+        {% endif %}
+
+        <fieldset class="rounded-default border border-base-200 p-4 dark:border-base-700">
+            <legend class="px-1 text-sm font-semibold">Responses</legend>
+            {% if selected_form %}
+                <input type="hidden" name="form" value="{{ selected_form.pk }}">
+            {% elif export_form.fields.form.queryset.exists %}
+                {% include "unfold/helpers/field.html" with field=export_form.form %}
+            {% else %}
+                <p class="text-sm">You cannot export responses of any form. Ask someone who manages a form's access.</p>
+            {% endif %}
+            {% if export_form.form.errors and selected_form %}
+                <p class="text-sm text-red-600">{{ export_form.form.errors|join:" " }}</p>
+            {% endif %}
+            <p class="mt-2 text-sm" data-export-scope="{{ scope }}">{{ scope_text }}</p>
+            <p class="mt-1 text-xs text-base-500">
+                The selection is fixed when you start the export: responses submitted later are not included.
+            </p>
+            <input type="hidden" name="scope" value="{{ scope }}">
+            {{ export_form.filter_summary }}
+            {% for response_id in response_ids %}<input type="hidden" name="response_ids" value="{{ response_id }}">{% endfor %}
+        </fieldset>
+
+        <fieldset class="rounded-default border border-base-200 p-4 dark:border-base-700">
+            <legend class="px-1 text-sm font-semibold">Format</legend>
+            {% if export_form.format.errors %}
+                <p class="mb-2 text-sm text-red-600">{{ export_form.format.errors|join:" " }}</p>
+            {% endif %}
+            <div class="flex flex-col gap-3">
+                {% for option in formats %}
+                    <label class="flex items-start gap-2 text-sm{% if not option.available %} opacity-60{% endif %}">
+                        <input type="radio" name="format" value="{{ option.value }}"
+                               {% if option.checked %}checked{% endif %}
+                               {% if not option.available %}disabled{% endif %}>
+                        <span>
+                            <span class="font-medium">{{ option.label }}</span>
+                            <span class="block text-xs text-base-500">{{ option.help }}</span>
+                            {% if not option.available %}
+                                <span class="block text-xs text-base-500">Needs the Download attachments permission on this form.</span>
+                            {% endif %}
+                        </span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <p class="text-xs text-base-500">
+            The file is built in the background and kept for 7 days. Only you can download it. Times are in
+            America/Los_Angeles; spreadsheet cells that look like formulas are exported as plain text.
+        </p>
+
+        <div class="flex gap-3">
+            <button type="submit" class="i2g-admin-action i2g-admin-action--primary">
+                <span class="material-symbols-outlined">download</span>
+                Start export
+            </button>
+            <a href="{{ cancel_url }}" class="i2g-admin-action">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
