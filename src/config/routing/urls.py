@@ -82,6 +82,8 @@ urlpatterns = [
     path("legacy-view/", include((get_legacy_view_urls(), "legacy_view"))),
 ]
 
+handler400 = "apps.core.views.custom_400"
+handler403 = "apps.core.views.custom_403"
 handler404 = "apps.core.views.custom_404"
 
 if settings.DEBUG:
