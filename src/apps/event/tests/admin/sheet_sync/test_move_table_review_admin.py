@@ -17,12 +17,25 @@ MOVE = {
     "fingerprint": "sheet-snapshot-1",
 }
 
+REORDER = {
+    "order": ["last_name", "order", "first_name"],
+    "moved": "A Last Name, C First Name",
+    "blockers": [],
+    "warnings": [],
+    "fingerprint": "sheet-snapshot-1",
+}
+
 
 class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
     def setUp(self):
         super().setUp()
         self.config()
-        for name, value in (("review_table_move", MOVE), ("move_registration_table", "C5:O6")):
+        for name, value in (
+            ("review_table_move", MOVE),
+            ("move_registration_table", "C5:O6"),
+            ("review_column_order", REORDER),
+            ("reorder_registration_columns", "A Last Name, C First Name"),
+        ):
             mock = patch.object(sync_api, name, return_value=value)
             setattr(self, name, mock.start())
             self.addCleanup(mock.stop)
@@ -89,3 +102,24 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         )
         self.assertContains(response, "review have changed", status_code=400)
         self.move_registration_table.assert_not_called()
+
+    def test_a_header_drop_opens_the_reorder_review_and_confirming_reorders(self):
+        response = self.client.post(self.url, {"action": "review_reorder", "order": "last_name,order,first_name"})
+        self.assertContains(response, "Back up and reorder the columns")
+        self.assertContains(response, "<strong>A Last Name, C First Name</strong>", html=False)
+        self.assertEqual(self.review_column_order.call_args.kwargs["order"], ["last_name", "order", "first_name"])
+        token = response.context["review"]["token"]
+        response = self.client.post(
+            self.url, {"action": "confirm_reorder", "review_token": token, "backup_acknowledged": "on"}
+        )
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.reorder_registration_columns.assert_called_once_with(
+            self.event, order=["last_name", "order", "first_name"], expected_fingerprint="sheet-snapshot-1"
+        )
+
+    def test_a_refused_reorder_shows_why(self):
+        self.review_column_order.return_value = {**REORDER, "blockers": ["The columns are already in this order."]}
+        response = self.client.post(self.url, {"action": "review_reorder", "order": "order"})
+        self.assertContains(response, "already in this order", status_code=400)
+        response = self.client.post(self.url, {"action": "review_reorder", "order": ""})
+        self.assertContains(response, "Drag a column header", status_code=400)

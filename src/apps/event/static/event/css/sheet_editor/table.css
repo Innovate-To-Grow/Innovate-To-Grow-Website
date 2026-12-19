@@ -166,3 +166,24 @@
 .is-dragging,.is-dragging * {
   cursor: move !important;
 }
+
+/* The table's header row stays in view under the column letters while the grid scrolls, so × and the header drag
+   are always within reach. */
+.sheet-editor-grid tr.is-header-row > td {
+  position: sticky;
+  top: 1.9rem;
+  z-index: 1;
+}
+
+.sheet-editor-grid tr.is-header-row > td:not(.is-head):not(.is-paused) {
+  background: #fff;
+}
+
+.sheet-editor-grid tr.is-header-row > .sheet-editor-rownum {
+  top: 1.9rem;
+  z-index: 4;
+}
+
+.dark .sheet-editor-grid tr.is-header-row > td:not(.is-head):not(.is-paused) {
+  background: var(--color-base-900,#111827);
+}

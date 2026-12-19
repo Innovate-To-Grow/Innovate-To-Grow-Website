@@ -5,7 +5,7 @@ write, fresh worksheet, failures, entry points), ``schedule`` decides when, ``pr
 Callers import from this package.
 """
 
-from .move.run import move_registration_table, review_table_move
+from .move.run import move_registration_table, reorder_registration_columns, review_column_order, review_table_move
 from .plan.schema import available_registration_fields
 from .preview.letters import column_letter
 from .schedule.batching import schedule_registration_sync
@@ -29,6 +29,8 @@ __all__ = [
     "create_registration_worksheet",
     "move_registration_table",
     "review_table_move",
+    "reorder_registration_columns",
+    "review_column_order",
     "available_registration_fields",
     "column_letter",
 ]

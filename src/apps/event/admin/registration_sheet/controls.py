@@ -110,7 +110,9 @@ class RegistrationSheetSyncAdminMixin(SheetSyncLivePreviewMixin, SheetSyncReview
             return None
         if action == "review_move":
             return self._review_table_move(request, event, config, page)
-        if action in {"confirm_adoption", "confirm_create", "confirm_rebuild", "confirm_move"}:
+        if action == "review_reorder":
+            return self._review_column_order(request, event, config, page)
+        if action in {"confirm_adoption", "confirm_create", "confirm_rebuild", "confirm_move", "confirm_reorder"}:
             return self._confirm_sheet_sync_review(request, event, config, action.removeprefix("confirm_"))
         raise ValidationError("Choose a valid sync action.")
 

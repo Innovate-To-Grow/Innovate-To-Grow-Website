@@ -33,7 +33,7 @@
             if (!E.readonly) name.dataset.rename = field.key;
             box.appendChild(name);
         }
-        if (movable) {
+        if (movable || (state.managed && field.locked && E.canMove())) {
             box.draggable = true;
             box.dataset.chip = field.key;
         }
@@ -84,7 +84,7 @@
                 tbody.appendChild(gap);
             }
             previous = row;
-            var tr = E.el("tr");
+            var tr = E.el("tr", row === state.headerRow ? "is-header-row" : "");
             var number = E.el("th", "sheet-editor-rownum", String(row));
             number.scope = "row";
             tr.appendChild(number);

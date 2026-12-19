@@ -3,7 +3,7 @@
 
 {% block extrahead %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=5">
+    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=7">
     <script src="{% static 'event/js/event_admin/registration_sheet_sync.js' %}" defer></script>
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/event_admin/registration_sheet_sync_preview.js' %}" defer></script>
@@ -76,6 +76,9 @@
             <p>The table moves from <strong>{{ review.move.source }}</strong> to <strong>{{ review.move.target }}</strong>, with its formatting and any of your columns between its columns. A backup of the tab is made first.</p>
             <div class="sheet-sync-notice sheet-sync-notice--warning" role="status">After the move the sync manages the table again at {{ review.move.target }}: the header row setting changes to {{ review.move.to_row }}, its columns are tracked at their new place, and new registrations are added below it. Nothing else on the tab moves.</div>
             {% if review.move.warnings %}<ul class="sheet-sync-move-warnings">{% for warning in review.move.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
+        {% elif review.operation == 'reorder' %}
+            <p>The synced table's columns are reordered by moving whole columns: <strong>{{ review.move.moved }}</strong>. A backup of the tab is made first. Each row stays together, and the sync follows every column to its new place. Columns that are turned off and your own columns keep their place.</p>
+            {% if review.move.warnings %}<ul class="sheet-sync-move-warnings">{% for warning in review.move.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
         {% elif review.operation == 'rebuild' %}
             <p>A backup and a fresh, populated managed worksheet will be created. Sync will switch to the new worksheet. The current worksheet stays in the spreadsheet; its custom layout is not copied to the new worksheet.</p>
         {% else %}
@@ -86,10 +89,10 @@
             {% csrf_token %}
             <input type="hidden" name="review_token" value="{{ review.token }}">
             <label class="sheet-sync-check"><input type="checkbox" name="backup_acknowledged" required> I reviewed the preview and want a backup created before this operation.</label>
-            {% if review.move.warnings %}<label class="sheet-sync-check"><input type="checkbox" name="warnings_acknowledged" required> I accept the warnings above: content that stays where it is no longer lines up with the moved table.</label>{% endif %}
+            {% if review.move.warnings %}<label class="sheet-sync-check"><input type="checkbox" name="warnings_acknowledged" required> I accept the warnings above: {% if review.operation == 'reorder' %}content above the table moves with its column.{% else %}content that stays where it is no longer lines up with the moved table.{% endif %}</label>{% endif %}
             <div class="sheet-sync-actions">
                 <button type="submit" name="action" value="confirm_{{ review.operation }}" class="sheet-sync-button sheet-sync-button--primary">
-                    {% if review.operation == 'adoption' %}Back up and migrate matched rows{% elif review.operation == 'move' %}Back up and move the table{% elif review.operation == 'rebuild' %}Back up and rebuild in a new worksheet{% else %}Back up and create new worksheet{% endif %}
+                    {% if review.operation == 'adoption' %}Back up and migrate matched rows{% elif review.operation == 'move' %}Back up and move the table{% elif review.operation == 'reorder' %}Back up and reorder the columns{% elif review.operation == 'rebuild' %}Back up and rebuild in a new worksheet{% else %}Back up and create new worksheet{% endif %}
                 </button>
                 <a class="sheet-sync-button" href="{{ request.path }}">Cancel</a>
             </div>

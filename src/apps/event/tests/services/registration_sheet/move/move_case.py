@@ -1,5 +1,5 @@
 """Shared setup for moving a synced table: a spreadsheet that also cuts and pastes, and shows or hides columns, the
-way Google does for the requests a move sends (services/registration_sheet_sync/move/requests.py)."""
+way Google does for the requests a move or a reorder sends (services/registration_sheet_sync/move/requests.py)."""
 
 from unittest.mock import patch
 
@@ -39,6 +39,29 @@ class MovingSpreadsheet(FakeSpreadsheet):
         while len(sheet.values[row]) <= column:
             sheet.values[row].append("")
         sheet.values[row][column] = value
+
+    def _moveDimension(self, data, _index):
+        """Whole columns move as Google moves them: cells, column metadata, protections and hidden flags."""
+        source = data["source"]
+        assert source["dimension"] == "COLUMNS" and source["endIndex"] == source["startIndex"] + 1
+        sheet = self.sheets[source["sheetId"]]
+        start, destination = source["startIndex"], data["destinationIndex"]
+        order = list(range(sheet.col_count))
+        order.insert(destination if destination < start else destination - 1, order.pop(start))
+        new_index = {old: new for new, old in enumerate(order)}
+        for row in sheet.values:
+            row.extend([""] * (sheet.col_count - len(row)))
+            row[:] = [row[old] for old in order]
+        for entry in sheet.metadata:
+            span = entry["location"]["dimensionRange"]
+            if span["dimension"] == "COLUMNS":
+                span["startIndex"] = new_index[span["startIndex"]]
+                span["endIndex"] = span["startIndex"] + 1
+        for protection in sheet.protections:
+            grid = protection["range"]
+            grid["startColumnIndex"] = new_index[grid["startColumnIndex"]]
+            grid["endColumnIndex"] = grid["startColumnIndex"] + 1
+        sheet.hidden = {new_index[column - 1] + 1 for column in sheet.hidden}
 
     def _updateDimensionProperties(self, data, _index):
         grid = data["range"]

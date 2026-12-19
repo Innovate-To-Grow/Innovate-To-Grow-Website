@@ -53,6 +53,23 @@ class SheetSyncReviewMixin:
             "move": move,
         }
 
+    def _review_column_order(self, request, event, config, page):
+        """Review putting the synced table's columns in the POSTed order (field keys, comma-separated)."""
+        order = [key for key in request.POST.get("order", "").split(",") if key]
+        if not order:
+            raise ValidationError("Drag a column header to choose the new order.")
+        if not event.registration_sheet_id:
+            raise ValidationError("Save a spreadsheet connection before continuing.")
+        reorder = sync_api.review_column_order(event, order=order, config=config)
+        if reorder["blockers"]:
+            raise ValidationError(reorder["blockers"])
+        page.review = {
+            **self._sheet_sync_review(
+                request, event, config, reorder, "reorder", target=[order, bool(reorder["warnings"])]
+            ),
+            "move": reorder,
+        }
+
     def _confirm_sheet_sync_review(self, request, event, config, operation):
         if request.POST.get("backup_acknowledged") != "on":
             raise ValidationError("Confirm that a backup will be created before continuing.")
@@ -68,10 +85,16 @@ class SheetSyncReviewMixin:
         }
         if any(review.get(key) != value for key, value in expected.items()):
             raise ValidationError("The saved settings or review have changed. Preview the operation again.")
-        if operation == "move":
-            to_row, to_column, warned = review["target"]
-            if warned and request.POST.get("warnings_acknowledged") != "on":
-                raise ValidationError("Confirm that you accept the warnings before moving the table.")
+        if operation in {"move", "reorder"} and review["target"][-1]:
+            if request.POST.get("warnings_acknowledged") != "on":
+                raise ValidationError("Confirm that you accept the warnings before continuing.")
+        if operation == "reorder":
+            moved = sync_api.reorder_registration_columns(
+                event, order=review["target"][0], expected_fingerprint=review["fingerprint"]
+            )
+            messages.success(request, f"Backup completed and the columns reordered: {moved}.")
+        elif operation == "move":
+            to_row, to_column, _ = review["target"]
             moved_to = sync_api.move_registration_table(
                 event, to_row=to_row, to_column=to_column, expected_fingerprint=review["fingerprint"]
             )

@@ -61,6 +61,7 @@
     };
 
     E.reorder = function (fromKey, toKey) {
+        if (E.canvas.managed) return E.requestReorder(fromKey, toKey);
         var state = E.model();
         var keys = state.included.map(function (field) {
             return field.key;
