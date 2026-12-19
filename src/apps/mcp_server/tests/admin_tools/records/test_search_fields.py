@@ -1,0 +1,88 @@
+"""``query`` searches only fields MCP may read: a hidden search field must not become a substring oracle."""
+
+from unittest import mock
+
+from django.contrib import admin
+from django.test import RequestFactory, SimpleTestCase
+
+from apps.cms.models import CMSEmbedWidget, PageView
+from apps.mcp_server.services.tools.admin.records.search_fields import safe_search_admin, safe_search_fields
+from apps.projects.admin.semester import SemesterAdmin
+from apps.projects.models import Project, Semester
+
+from ..support import AdminToolTestCase, make_project, make_semester
+
+
+class SearchHiddenFieldsTests(AdminToolTestCase):
+    access_level = "read"
+
+    def test_denied_search_fields_are_not_searched_or_described(self):
+        PageView.objects.create(path="/about", session_key="abc123secret")
+        data = self.ok("search_records", {"model": "cms.PageView", "query": "abc123"})
+        self.assertEqual(data["count"], 0)
+        self.assertEqual(self.ok("search_records", {"model": "cms.PageView", "query": "/about"})["count"], 1)
+        described = self.ok("describe_model", {"model": "cms.PageView"})["search_fields"]
+        self.assertNotIn("session_key", described)
+        self.assertIn("path", described)
+
+    def test_assistant_log_hides_session_and_ip_hash(self):
+        described = self.ok("describe_model", {"model": "system_intelligence.AssistantConversationLog"})
+        self.assertFalse({"session_id", "ip_hash"} & set(described["search_fields"]))
+
+    def test_only_hidden_search_fields_refuse_the_query(self):
+        with mock.patch.object(SemesterAdmin, "get_search_fields", return_value=("password",)):
+            message = self.fails("search_records", {"model": "projects.Semester", "query": "x"})
+        self.assertIn("hidden over MCP", message)
+
+    def test_overridden_get_search_fields_is_narrowed(self):
+        semester = make_semester(2025, 2)
+        make_project(semester, "Drones", organization="Acme")
+        with mock.patch.object(
+            admin.site._registry[Project].__class__,
+            "get_search_fields",
+            lambda self, request: ("organization", "secret_note"),
+        ):
+            data = self.ok("search_records", {"model": "projects.Project", "query": "acme"})
+            described = self.ok("describe_model", {"model": "projects.Project"})["search_fields"]
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(described, ["organization"])
+
+
+class SafeSearchFieldsUnitTests(SimpleTestCase):
+    def fields(self, model, entries):
+        model_admin = mock.Mock(get_search_fields=mock.Mock(return_value=entries))
+        return safe_search_fields(model, model_admin, RequestFactory().get("/"))
+
+    def test_each_hop_is_checked(self):
+        entries = [
+            "^project_title",
+            "=semester__year",
+            "semester__pk",
+            "organization__iexact",
+            "nope",
+            "semester__nope",
+            "semester__password",
+            "secret_token",
+        ]
+        self.assertEqual(
+            self.fields(Project, entries),
+            ["^project_title", "=semester__year", "semester__pk", "organization__iexact"],
+        )
+        self.assertEqual(self.fields(Semester, ["pk", "projects__project_title"]), ["pk", "projects__project_title"])
+        self.assertEqual(self.fields(PageView, ["member__password", "member__first_name"]), ["member__first_name"])
+
+    def test_generic_relations_and_hidden_fields_are_dropped(self):
+        with mock.patch.object(
+            Project._meta, "get_field", return_value=mock.Mock(is_relation=True, related_model=None)
+        ):
+            self.assertEqual(self.fields(Project, ["thing__name"]), [])
+        self.assertEqual(self.fields(PageView, ["session_key"]), [])
+        self.assertEqual(self.fields(CMSEmbedWidget, ["page__route", "slug"]), ["slug"])  # CMSPage is hidden
+
+    def test_the_copy_searches_only_the_safe_fields(self):
+        original = admin.site._registry[Project]
+        clone = safe_search_admin(original, ["organization"])
+        self.assertEqual(clone.get_search_fields(None), ("organization",))
+        self.assertEqual(clone.search_fields, ("organization",))
+        self.assertIsNot(clone, original)
+        self.assertNotEqual(original.search_fields, ("organization",))
