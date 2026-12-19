@@ -159,3 +159,17 @@
 #sheet-sync-review,#sheet-editor {
   scroll-margin-top: 1rem;
 }
+
+/* A move or reorder's result, shown in the table editor's card (sheet_sync.html). */
+.sheet-sync-notice--success {
+  border-color: #6ee7b7;
+  background: #ecfdf5;
+  color: #065f46;
+  margin-bottom: 1rem;
+}
+
+.dark .sheet-sync-notice.sheet-sync-notice--success {
+  border-color: #065f46;
+  background: #022c22;
+  color: #a7f3d0;
+}

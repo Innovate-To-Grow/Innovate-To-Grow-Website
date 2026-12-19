@@ -13,6 +13,8 @@ from .form import configuration_fingerprint
 
 REVIEW_SALT = "event.registration-sheet-sync.review"
 REVIEW_MAX_AGE = 600
+# Messages tagged so are shown in the table editor's card, where the move or reorder was asked for (sheet_sync.html).
+EDITOR_MESSAGE = "sheet-editor"
 
 
 class SheetSyncReviewMixin:
@@ -99,14 +101,18 @@ class SheetSyncReviewMixin:
             moved = sync_api.reorder_registration_columns(
                 event, order=review["target"][0], expected_fingerprint=review["fingerprint"]
             )
-            messages.success(request, f"Backup completed and the columns reordered: {moved}.")
+            messages.success(
+                request, f"Backup completed and the columns reordered: {moved}.", extra_tags=EDITOR_MESSAGE
+            )
         elif operation == "move":
             to_row, to_column, _ = review["target"]
             moved_to = sync_api.move_registration_table(
                 event, to_row=to_row, to_column=to_column, expected_fingerprint=review["fingerprint"]
             )
             messages.success(
-                request, f"Backup completed and the table moved to {moved_to}. The header row is now {to_row}."
+                request,
+                f"Backup completed and the table moved to {moved_to}. The header row is now {to_row}.",
+                extra_tags=EDITOR_MESSAGE,
             )
         elif operation == "adoption":
             count = sync_api.sync_registrations_to_sheet(

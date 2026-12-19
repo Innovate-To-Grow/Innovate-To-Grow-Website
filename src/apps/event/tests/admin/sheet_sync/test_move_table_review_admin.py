@@ -80,6 +80,12 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         self.move_registration_table.assert_called_once_with(
             self.event, to_row=5, to_column=3, expected_fingerprint="sheet-snapshot-1"
         )
+        page = self.client.get(self.url).content.decode()
+        notice = (
+            '<div class="sheet-sync-notice sheet-sync-notice--success" role="status">Backup completed and the table'
+        )
+        self.assertEqual(page.count("Backup completed and the table moved to C5:O6"), 1)
+        self.assertLess(page.index('id="sheet-editor"'), page.index(notice))
 
     def test_a_move_with_warnings_needs_them_accepted(self):
         warning = "N1, N2 beside the table's rows stay where they are."

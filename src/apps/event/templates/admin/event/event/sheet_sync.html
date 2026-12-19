@@ -3,7 +3,7 @@
 
 {% block extrahead %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=8">
+    <link rel="stylesheet" href="{% static 'event/css/event_admin/registration_sheet_sync.css' %}?v=9">
     <script src="{% static 'event/js/event_admin/registration_sheet_sync.js' %}" defer></script>
     <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
     <script src="{% static 'event/js/event_admin/registration_sheet_sync_preview.js' %}" defer></script>
@@ -14,6 +14,15 @@
     <script src="{% static 'event/js/sheet_editor/panel.js' %}" defer></script>
     <script src="{% static 'event/js/sheet_editor/events.js' %}" defer></script>
 {% endblock %}
+
+{# The page's messages, but those of a move or reorder (tagged sheet-editor) show in the table editor's card. #}
+{% block messages %}
+    <div class="px-4"><div class="container mx-auto">
+        <ul class="flex flex-col">{% for message in messages %}{% if 'sheet-editor' not in message.extra_tags %}
+            <li class="*:mb-0! mb-6">{% if message.level == DEFAULT_MESSAGE_LEVELS.SUCCESS %}{% include "unfold/helpers/messages/success.html" %}{% elif message.level == DEFAULT_MESSAGE_LEVELS.WARNING %}{% include "unfold/helpers/messages/warning.html" %}{% elif message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}{% include "unfold/helpers/messages/error.html" %}{% else %}{% include "unfold/helpers/messages/info.html" %}{% endif %}</li>
+        {% endif %}{% endfor %}</ul>
+    </div></div>
+{% endblock messages %}
 
 {% block breadcrumbs %}
     <div class="sheet-sync-breadcrumbs">
@@ -113,6 +122,7 @@
                 <p>The registration table on the worksheet. Drag ⠿ to the cell where the table should start (a table that is already synced is moved after a review and a backup), drag a header to reorder the columns, double-click a header to rename it, and use × to leave a field out. Changes fill in the settings below; nothing is saved until Save settings.</p>
             </div>
         </div>
+        {% for message in messages %}{% if 'sheet-editor' in message.extra_tags %}<div class="sheet-sync-notice sheet-sync-notice--success" role="status">{{ message }}</div>{% endif %}{% endfor %}
         <div data-editor-body><noscript><p class="sheet-sync-hint">Use Headers and columns below to choose the header row and each field's column.</p></noscript></div>
     </section>
 
