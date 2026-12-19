@@ -127,6 +127,7 @@ from the cycle check. They still count for boundaries.
 | `projects` | `core`, `authn`; from `system_intelligence` only `models`, `services.agents`, `services.bedrock`, `services.public_assistant`, `services.usage_log` |
 | `system_intelligence` | `core`, `authn`, `cms`, `event`, `projects` (its public assistant's site context reads the content apps) |
 | `cli_admin` | nothing (migration-only compatibility package of the retired `i2g-admin` CLI) |
+| `mcp_server` | `core`, `authn`, `cms`, `event`, `projects`, `mail` (its generic tools reach every other model through the registered ModelAdmins, not imports) |
 
 An entry can be a whole app or one public module path inside it. A module entry admits that module and
 its submodules only (`event.services.public` does not admit `event.services.public_extra`).

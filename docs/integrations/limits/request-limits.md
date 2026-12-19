@@ -52,8 +52,18 @@ fails when a site view names no scope or exemption, or when a table key matches 
 `rate_limit_scope` (or `rate_limit_exempt` with its reason).
 
 Scope seeds, tiers and identities: `src/config/settings/base/integrations/request_limits/defaults/scopes.py` (route scopes, P0 in `critical_scopes.py`)
-and `view_scopes.py` (the 22 per-view limits, `view-…`, each with a `parent` route scope whose Smart factor it
+and `view_scopes.py` (the 24 per-view limits, `view-…`, each with a `parent` route scope whose Smart factor it
 follows).
+
+**MCP server.** `POST /mcp`, OAuth and discovery share the P1 route scope `mcp` (300 a minute per bearer token
+or signed-in user, 3,000 in all). The `destination` resolver uses the SHA-256 of the bearer token. Requests without
+either identity count only toward the aggregate cap. This scope has no per-IP flood ceiling.
+One POST can carry any tool, so the route scope cannot tell reads from writes: before each `tools/call` the runner
+also counts the connection in `view-mcp-read` (read tools, 120 a minute) or `view-mcp-write` (write and destructive
+tools, 30 a minute), both under the `mcp` parent. A refused tool call is a tool result the AI reads ("try again in N
+seconds") and an `McpCallLog` row with status *Rate limited*, not an HTTP 429. Without a shared counter store each
+live process allows its share of these two, as the DRF per-view throttles do. See
+[MCP server](../../operations/mcp-server.md).
 
 ## Who a request counts against
 
@@ -63,7 +73,7 @@ Each scope's `identity` picks the bucket key (`apps/core/services/request_limits
 |----------|-----|
 | `member` | The verified member (the JWT's signature, expiry, type, audience and issuer checked offline with SimpleJWT, no query; a forged claim is never read) or the signed-in admin user. Anonymous callers count toward the aggregate cap and the per-source flood ceiling |
 | `session` | The signed-in admin user |
-| `destination` | A key an app registers with `register_identity_resolver` (none today), else the member; anonymous callers count toward the aggregate cap and the per-source flood ceiling |
+| `destination` | A key an app registers with `register_identity_resolver` (`mcp` uses the bearer token hash), else the member; anonymous callers count toward the aggregate cap and any configured source ceiling |
 | `ip` | The signed-in person if any, else the client IP (`apps.core.utils.client_ip`, `NUM_PROXIES`) |
 | `global` | No per-caller bucket, only the aggregate cap (required) and the per-source flood ceiling |
 | `view` | A per-view limit: the view keeps its own key (member, visitor token, challenge, …) |
@@ -75,8 +85,8 @@ public background requests, telemetry, full-list catalog reads, AI, 404s and the
 [Environments](../../deployment/environments.md#what-still-keys-on-the-client-ip).
 
 **Per-source flood ceiling.** A caller without a verified identity (anonymous) in a scope
-not keyed on the IP has no key of its own, or one it picks (a destination). Such a scope's `source_cap` therefore
-also counts it per client IP: one source adds at most that many requests per period to the aggregate cap, so a
+not keyed on the IP has no key of its own, or one it picks (a destination). Where configured, `source_cap`
+also counts it per client IP. One source adds at most that many requests per period to the aggregate cap, so a
 single client can no longer fill a P0 cap such as sign-in's 1,200/min and refuse every user. The ceilings sit far
 above a campus's honest traffic (sign-in 240/min, code send 120, code check 360, challenge 600, token refresh 1,200,
 admin pages 600; about a fifth of the aggregate cap), and Smart scales them like the aggregate cap. A
