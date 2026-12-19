@@ -54,6 +54,39 @@ Every save that changes the custom CSS keeps a revision (the last 20, with who s
 **CMS → Custom CSS revisions**. To go back, select one revision there and run **Restore the selected revision
 as the live custom CSS**; the restore is itself kept as a new revision.
 
+## Hooks for custom CSS
+
+### The schedule's winners section
+
+The winners section of `/schedule`, and of every CMS page that embeds a schedule, keeps these hooks, so custom CSS
+can target it without depending on the rest of the page:
+
+| Hook | On |
+|------|----|
+| `.schedule-page-section-winners`, `data-embed-section="schedule-winners"` | the section |
+| `data-schedule-id="<uuid>"` | the section: the schedule it shows, to style one event only |
+| `data-grand-style="line"`, `"large"` or `"card"` | the section: the grand-award style |
+| `data-tracks-layout="grid"` | the section: the track winners' layout (only `grid` so far) |
+| `.schedule-winners-title-emphasis`, `.schedule-winners-title-event` | the heading, and the event name after it |
+| `.schedule-grand-winners`, `data-embed-section="schedule-winners-grand"` | the grand awards |
+| `.schedule-grand-winner-line` (Line and Large) or `.schedule-grand-winner-card` (Card), with `.is-<class code>` (`.is-cap`, `.is-cse`, …) | one grand award |
+| `.schedule-grand-winner-label`; on a card also `.schedule-grand-winner-name` | its label; the winning team |
+| `.schedule-winners`, `data-embed-section="schedule-winners-tracks"` | the track winners |
+| `.schedule-winners-group`, `.schedule-winner-card`, `.schedule-winner-track`, `.schedule-winner-topic`, `.schedule-winner-name` | a class's track winners, one card per track |
+
+Use the settings before CSS: whether winners show, the heading, the grand-award style, the award labels and what is
+shown are set per event on its **Winners display** page, with a preview
+([Django admin](django-admin.md#winners-display)). Custom CSS written for the Line look can clash with Large or
+Card: scope it to its style, or remove it before choosing another one. For example:
+
+```css
+/* Line only, so Large and Card keep their own look */
+[data-grand-style="line"] .schedule-grand-winner-line { font-size: 1.125rem; }
+
+/* One event only */
+[data-schedule-id="<uuid>"] .schedule-grand-winners { margin-bottom: 2rem; }
+```
+
 ## When changes show
 
 The sheet is cached for five minutes, in the server and in browsers and the CDN. Saving Site Settings clears

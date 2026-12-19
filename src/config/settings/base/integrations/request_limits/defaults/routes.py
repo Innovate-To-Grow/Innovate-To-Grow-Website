@@ -25,6 +25,8 @@ ROUTES = {
     "admin:mail_email_monitoring_ses_data": "staff-polling",
     "admin:system_intelligence_usage_data": "staff-polling",
     "admin:jsi18n": "staff-polling",
+    # A schedule's Winners display live preview: a few database reads per edit, no Google reads (unlike Manage sync).
+    "admin:event_currentprojectschedule_winners_display_preview": "staff-polling",
     # --- P3: admin heavy, bulk, AI, external calls -----------------------------------------------------------------
     "admin:system_intelligence_send": "staff-bulk",
     "admin:system_intelligence_command": "staff-bulk",

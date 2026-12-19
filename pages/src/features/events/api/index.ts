@@ -26,4 +26,6 @@ export {
   resendTicketEmail,
 } from './registration';
 export {fetchCurrentSchedule} from './schedule';
+export type {GrandAwardStyle, WinnersDisplay} from './winnersDisplay';
+export {GRAND_AWARD_STYLES, WINNERS_DISPLAY_DEFAULTS, resolveWinnersDisplay} from './winnersDisplay';
 export {sendPhoneCode, sendSecondaryEmailCode, verifyPhoneCode, verifySecondaryEmailCode} from './verification';

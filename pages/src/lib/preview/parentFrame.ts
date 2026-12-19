@@ -1,4 +1,4 @@
-// Trust rules for the admin preview frames (/_block-preview, /_footer-preview): which parent
+// Trust rules for the admin preview frames (/_block-preview, /_footer-preview, /_winners-preview): which parent
 // windows may post content to the frame, and where the frame announces itself.
 
 // postMessage origin allowlist, frozen at module load.

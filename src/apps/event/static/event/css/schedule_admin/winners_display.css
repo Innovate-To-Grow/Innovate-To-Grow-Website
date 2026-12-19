@@ -1,0 +1,197 @@
+/* A schedule's Winners display page (templates/admin/event/currentprojectschedule/winners_display.html): the settings
+   form beside the live preview. Buttons, the preview panel, narrow screens and dark mode: winners_display_preview.css. */
+.winners-display-page {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  color: var(--color-base-700,#374151);
+}
+
+.winners-display-page [hidden] {
+  display: none!important;
+}
+
+.winners-display-page a {
+  color: var(--color-primary-600,#2563eb);
+}
+
+.winners-display-breadcrumbs,.winners-display-links,.winners-display-actions,.winners-display-devices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+}
+
+.winners-display-breadcrumbs {
+  font-size: .85rem;
+  margin-bottom: 1rem;
+}
+
+.winners-display-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.winners-display-heading h1 {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: .3rem 0 .6rem;
+}
+
+.winners-display-heading p {
+  line-height: 1.6;
+  max-width: 48rem;
+}
+
+.winners-display-eyebrow {
+  font-size: .8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.winners-display-links {
+  flex-shrink: 0;
+  font-size: .9rem;
+}
+
+.winners-display-layout {
+  display: grid;
+  grid-template-columns: minmax(0,5fr) minmax(0,7fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.winners-display-form>fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.winners-display-card,.winners-display-preview {
+  border: 1px solid var(--color-base-200,#e5e7eb);
+  border-radius: .65rem;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+  background: var(--color-white,#fff);
+  min-width: 0;
+}
+
+.winners-display-card h2,.winners-display-preview h2 {
+  font-size: 1.1rem;
+  font-weight: 650;
+  margin: 0 0 .75rem;
+  color: var(--color-base-900,#111827);
+}
+
+.winners-display-subheading {
+  font-size: .95rem;
+  font-weight: 650;
+  margin: 1.25rem 0 .4rem;
+}
+
+.winners-display-field {
+  margin: .9rem 0;
+  min-width: 0;
+}
+
+.winners-display-field>label,.winners-display-styles legend,#reveal-confirm-note {
+  display: block;
+  font-weight: 600;
+  font-size: .9rem;
+  margin-bottom: .45rem;
+}
+
+.winners-display-field input[type=text] {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--color-base-300,#d1d5db);
+  border-radius: .4rem;
+  background: transparent;
+  padding: .6rem .75rem;
+  font: inherit;
+  font-size: .9rem;
+  color: inherit;
+  box-sizing: border-box;
+}
+
+.winners-display-field input[aria-invalid=true] {
+  border-color: #b91c1c!important; /* over the admin theme's input border, which is !important too */
+}
+
+.winners-display-check,#id_grand_style label {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.winners-display-check {
+  margin: .6rem 0;
+}
+
+.winners-display-check input,#id_grand_style input {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  accent-color: var(--color-primary-600,#2563eb);
+}
+
+.winners-display-styles {
+  border: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+#id_grand_style {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+}
+
+.winners-display-hint,.winners-display-savebar p {
+  font-size: .8rem;
+  color: var(--color-base-500,#6b7280);
+  line-height: 1.5;
+  margin: .45rem 0;
+  overflow-wrap: anywhere;
+}
+
+.winners-display-page .errorlist {
+  color: #b91c1c;
+  font-size: .8rem;
+  margin: .4rem 0;
+  list-style: none;
+  padding: 0;
+}
+
+.winners-display-confirm {
+  border-left: 3px solid #d97706;
+  padding-left: .8rem;
+}
+
+.winners-display-notice {
+  padding: .9rem 1rem;
+  border: 1px solid #fecaca;
+  background: #fff1f2;
+  color: #991b1b;
+  border-radius: .4rem;
+  margin: 0 0 1.25rem;
+  font-size: .9rem;
+}
+
+.winners-display-savebar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem 1.25rem;
+  margin-bottom: 1.25rem;
+}

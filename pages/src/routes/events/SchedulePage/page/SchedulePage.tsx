@@ -11,13 +11,15 @@ import {
   useProjectGridTable,
   type ProjectGridItem,
 } from '@/features/projects';
+import {resolveWinnersDisplay} from '@/features/events/api';
 import {useCurrentEventSchedule} from '@/features/events/hooks/useCurrentEventSchedule';
 import {scheduleProjectToGridRow} from '@/features/projects/api';
 import {AgendaSection} from '../schedule/AgendaSection';
 import {PresentationSection} from '../schedule/PresentationSection';
 import {orderSections} from '../schedule/scheduleModel';
 import {useMobileScheduleLayout} from '../schedule/useMobileScheduleLayout';
-import {WinnersSection} from '../schedule/WinnersSection';
+import {WinnersSection} from '../winners/WinnersSection';
+import {showsWinnersSection} from '../winners/winnersModel';
 
 interface SchedulePageProps {
   scheduleId?: string | null;
@@ -102,6 +104,7 @@ export const SchedulePage = ({scheduleId}: SchedulePageProps = {}) => {
   const isMobileLayout = useMobileScheduleLayout();
 
   const orderedSections = useMemo(() => (data ? orderSections(data.sections) : []), [data]);
+  const winnersDisplay = useMemo(() => resolveWinnersDisplay(data?.winners_display), [data]);
 
   const projectGridRows = useMemo(
     () => (data ? data.projects.filter((p) => p.is_presenting).map(scheduleProjectToGridRow) : []),
@@ -152,8 +155,8 @@ export const SchedulePage = ({scheduleId}: SchedulePageProps = {}) => {
         {data.event.description ? <p className="itg-lead schedule-page-text">{data.event.description}</p> : null}
       </header>
 
-      {data.show_winners && orderedSections.some((s) => s.tracks.some((t) => t.winner)) && (
-        <WinnersSection data={data} sections={orderedSections} />
+      {showsWinnersSection(data, orderedSections, winnersDisplay) && (
+        <WinnersSection data={data} sections={orderedSections} display={winnersDisplay} />
       )}
 
       <AgendaSection agenda={data.expo} embedSection="schedule-expo" />

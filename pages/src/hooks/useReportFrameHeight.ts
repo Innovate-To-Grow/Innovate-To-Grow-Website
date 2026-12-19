@@ -1,10 +1,14 @@
-import {useEffect} from 'react';
+import {useEffect, type RefObject} from 'react';
 
 /**
  * Inside an admin preview frame, posts the document height to the parent window so it can size the
  * frame: right away, after a few delays (late images and fonts) and on every resize. Nothing is
  * posted until there is ``content`` and a trusted ``targetOrigin``, or outside a frame. A change to
  * ``content`` or ``extra`` reports again.
+ *
+ * The document is never shorter than the frame, so its height can only grow the frame. A page whose
+ * content also shrinks (the winners preview, switching styles) passes ``measure``: the bottom edge of
+ * that element is reported instead.
  */
 export function useReportFrameHeight(
   messageType: string,
@@ -12,17 +16,22 @@ export function useReportFrameHeight(
   targetOrigin: string,
   content: unknown,
   extra: unknown = null,
+  measure?: RefObject<HTMLElement | null>,
 ): void {
   useEffect(() => {
     if (!content || !targetOrigin || window.parent === window) return;
+    const element = measure?.current ?? null;
 
-    const reportHeight = () => {
-      const height = Math.max(
+    const documentHeight = () =>
+      Math.max(
         document.documentElement.scrollHeight,
         document.body ? document.body.scrollHeight : 0,
         document.documentElement.offsetHeight,
         document.body ? document.body.offsetHeight : 0,
       );
+
+    const reportHeight = () => {
+      const height = element ? Math.ceil(element.getBoundingClientRect().bottom + window.scrollY) : documentHeight();
       if (height > 0) {
         window.parent.postMessage({type: messageType, nonce, height}, targetOrigin);
       }
@@ -38,6 +47,7 @@ export function useReportFrameHeight(
     if (resizeObserver) {
       resizeObserver.observe(document.documentElement);
       if (document.body) resizeObserver.observe(document.body);
+      if (element) resizeObserver.observe(element);
     }
     window.addEventListener('load', reportHeight);
     return () => {
@@ -45,5 +55,5 @@ export function useReportFrameHeight(
       resizeObserver?.disconnect();
       window.removeEventListener('load', reportHeight);
     };
-  }, [content, extra, messageType, nonce, targetOrigin]);
+  }, [content, extra, measure, messageType, nonce, targetOrigin]);
 }

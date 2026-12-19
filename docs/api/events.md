@@ -149,52 +149,129 @@ Returns the selected `CurrentProjectSchedule` (or the active/default schedule wh
 
 **Permission:** AllowAny
 
-**Response structure:**
+**Response structure** (abridged: one section, track and slot, one project):
 ```json
 {
   "event": {
     "id": "<uuid>",
-    "name": "Innovate to Grow Spring 2026",
-    "date": "2026-05-01",
+    "name": "2026 Fall I2G Event",
+    "date": "2026-12-11",
     "location": "Conference Center",
     "description": "A day of capstone presentations."
   },
+  "show_winners": true,
+  "grand_winners": [
+    { "section": "CAP", "winner": "CAP-202: Once Upon a Spine", "award": "TriCal Engineering Award" }
+  ],
+  "winners_display": {
+    "version": 1,
+    "heading": "Winners!",
+    "show_event_name": true,
+    "grand": { "show": true, "style": "line" },
+    "award_labels": {},
+    "tracks": { "show": true }
+  },
+  "expo": {
+    "title": "EXPO: POSTERS AND DEMOS",
+    "location": "Gym",
+    "items": [{ "id": "<uuid>", "time": "9:00", "title": "Registration and Coffee", "location": "Gym" }]
+  },
+  "presentations_title": "PRESENTATIONS",
   "sections": [
     {
-      "title": "Morning Session",
-      "start_time": "09:00",
-      "end_time": "12:00",
+      "id": "<uuid>",
+      "code": "CAP",
+      "label": "Engineering Capstone",
+      "display_order": 1,
+      "start_time": "1:00",
+      "slot_minutes": 20,
+      "accent_color": "#DAA520",
+      "max_order": 6,
       "tracks": [
         {
-          "name": "Track A - Room 101",
+          "id": "<uuid>",
+          "track_number": 1,
+          "label": "Track 1",
+          "room": "COB 102",
+          "zoom_link": "",
+          "topic": "Mechanics",
+          "winner": "CAP-203: Power Aspire",
+          "display_order": 1,
           "slots": [
             {
-              "project": { "team_name": "...", "project_title": "..." },
-              "start_time": "09:00",
-              "duration_minutes": 15
+              "id": "<uuid>",
+              "order": 1,
+              "is_break": false,
+              "display_text": "CAP-203",
+              "team_number": "CAP-203",
+              "team_name": "Power Aspire",
+              "project_title": "...",
+              "organization": "...",
+              "industry": "...",
+              "abstract": "...",
+              "student_names": "...",
+              "tooltip": "...",
+              "project_id": "<uuid>",
+              "is_presenting": true
             }
           ]
         }
       ]
     }
   ],
-  "expo": {
-    "title": "EXPO: POSTERS AND DEMOS",
-    "location": "Gym",
-    "items": [{ "id": "<uuid>", "time": "9:00", "title": "Registration and Coffee", "location": "Gym" }]
-  },
-  "awards": { "title": "AWARDS & RECEPTION", "location": "Gym", "items": [...] }
+  "awards": { "title": "AWARDS & RECEPTION", "location": "Gym", "items": [...] },
+  "projects": [
+    {
+      "id": "<uuid>",
+      "track": 1,
+      "order": 1,
+      "year_semester": "2026-2 Fall",
+      "class_code": "CAP",
+      "team_number": "CAP-203",
+      "team_name": "Power Aspire",
+      "project_title": "...",
+      "organization": "...",
+      "industry": "...",
+      "abstract": "...",
+      "student_names": "...",
+      "is_presenting": true,
+      "tooltip": "..."
+    }
+  ]
 }
 ```
 
 `event` carries the schedule row's own name, date, location and description, which editors set in the "Event" fieldset of the schedule's admin change form. `date` is an ISO date (`YYYY-MM-DD`); `date`, `location` and `description` are empty strings when left blank (location and description are trimmed). The SPA shows the date (formatted like the other event pages, e.g. "Friday, May 1, 2026") and location under the title and the description as the lead paragraph, skipping empty values.
 
-`show_winners` is the schedule row's **Show Winners** switch. `grand_winners` lists the grand awards the last sync
-read from the sheet's `Award:` rows, as `{"section": "CAP", "winner": "CAP-202: Once Upon a Spine", "award":
-"TriCal Engineering Award"}`; each track's `winner` is its winning team. `award` is the award's name from the sheet
-(see [the sheet structure](../integrations/google-sheets/data-flow.md#sheet-structure)); it is an empty string when the
-row names none, and it is missing on schedules last synced before it existed. The SPA then shows a sponsor-neutral
-default for the class, such as "Engineering Award".
+`show_winners` is the schedule's **Show winners** setting (the reveal), set on its **Winners display** admin page
+(see [Django admin](../cms-admin/django-admin.md#winners-display)). While it is off the response carries no winners at
+all: `grand_winners` is `[]` and every track's `winner` is `""`, so nobody can read them from the API before the
+reveal. Once it is on, `grand_winners` lists the grand awards the last sync read from the sheet's `Award:` rows, as
+`{"section": "CAP", "winner": "CAP-202: Once Upon a Spine", "award": "TriCal Engineering Award"}`, and each track's
+`winner` is its winning team. `award` is the award's name from the sheet
+(see [the sheet structure](../integrations/google-sheets/data-flow.md#sheet-structure)); it is an empty string when
+the row names none, and it is missing on schedules last synced before it existed.
+
+`winners_display` is how the winners section looks, set on the same page. It is always complete: the defaults (today's
+look) fill every key the schedule has not changed, so a schedule nobody customised returns exactly the object above.
+
+| Key | Values | Default |
+|-----|--------|---------|
+| `version` | `1` | `1` |
+| `heading` | text, at most 60 characters | `"Winners!"` |
+| `show_event_name` | the event's name after the heading | `true` |
+| `grand.show` | show the grand awards | `true` |
+| `grand.style` | `line` (one line per award), `large` (bigger text with a rule in the class colour), `card` (a card per award) | `line` |
+| `award_labels` | a label per class code (`{"CSE": "TriCal Software Award"}`), at most 80 characters each | `{}` |
+| `tracks.show` | show the winning team of each track | `true` |
+
+The SPA labels a grand award with the label typed for its class in `award_labels`, else the sheet's `award`, else a
+sponsor-neutral default for the class (CAP and ENGSL "Engineering Award", CSE "Software Award", CEE "Civil &
+Environmental Award", else "Grand Award"). It shows the winners section only when `show_winners` is on and the
+section has something to show: grand awards that are shown and exist, or track winners that are shown and exist. The
+schedule row stores only the values that differ from the defaults, and the server drops unknown keys and replaces an
+invalid value with its default, so an older frontend and a newer backend read each other's settings safely. The
+response's `ETag` comes from its content, so a changed setting changes it.
 
 `expo` and `awards` come from the schedule's `EventAgendaItem` rows, which editors maintain in the schedule's admin change form (a sync only seeds them on a schedule's first run). Each table's `location` is the location of its first item, and a table with no items is not rendered by the SPA.
 

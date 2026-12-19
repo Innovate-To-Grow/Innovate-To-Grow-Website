@@ -12,7 +12,7 @@ import { HealthCheckContext, type HealthCheckContextType } from './context';
 const BYPASS_KEY = 'maintenance-bypass';
 const IS_LIVE_PREVIEW = new URLSearchParams(window.location.search).has('cms_live_preview');
 /** Admin-framed isolated preview routes; they must never be replaced by the maintenance screen. */
-const ADMIN_PREVIEW_PATHS = ['/_block-preview', '/_footer-preview'];
+const ADMIN_PREVIEW_PATHS = ['/_block-preview', '/_footer-preview', '/_winners-preview'];
 const IS_ADMIN_PREVIEW = IS_LIVE_PREVIEW || ADMIN_PREVIEW_PATHS.includes(window.location.pathname);
 
 /** sessionStorage can throw (blocked site data); the bypass flag then lives only in memory. */
