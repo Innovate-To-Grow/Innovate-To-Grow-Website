@@ -6,7 +6,8 @@ import {EXAMPLE, start, usePageHarness} from './winnersDisplayPage';
 /**
  * The Winners display page's Custom HTML card (winners_display_custom_html.js): Add HTML block with the example, Move
  * up / down and Remove, the fields numbered in page order, and the preview and the unsaved-changes guard following those
- * changes (winners_display_form.js). The example and synced info buttons: winners-display-placeholders-static.test.ts.
+ * changes (winners_display_form.js). The buttons above each HTML box (winners_display_placeholders.js):
+ * ../winners-display/winners-display-examples-static.test.ts and winners-display-placeholders-static.test.ts.
  */
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-custom-html-list] > [data-custom-html-row]')];
 const button = (scope: ParentNode, selector: string) => scope.querySelector(`[data-custom-html-${selector}]`) as HTMLButtonElement;
