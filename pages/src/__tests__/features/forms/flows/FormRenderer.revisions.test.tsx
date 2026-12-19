@@ -112,6 +112,22 @@ describe('Restoring answers after a form changes', () => {
     expect(api.updateOwnResponse.mock.calls[0][2].answers.mail).toEqual({value: 'other@example.org'});
   });
 
+  it('retains server-verified values across stale edits and clears them if the server refuses verification', async () => {
+    await edit([email], {mail: 'other@example.org'}, {verified_fields: ['mail']});
+    api.fetchFormDefinition.mockResolvedValue(memberDefinition({
+      version: {id: 'v2', number: 2}, items: [items[0], email], settings: settings({allow_response_editing: true}),
+    }));
+    api.updateOwnResponse
+      .mockRejectedValueOnce(apiError(409, {code: 'stale_version'}))
+      .mockRejectedValueOnce(apiError(409, {code: 'verification_required', field_errors: {mail: ['Verify again.']}}));
+    fireEvent.click(update());
+    await screen.findByText(/This form was updated/);
+    expect(screen.getByText('This email address is verified.')).toBeVisible();
+    fireEvent.click(update());
+    expect(await screen.findByRole('button', {name: 'Send code'})).toBeVisible();
+    expect(screen.getByLabelText('Email')).toHaveValue('other@example.org');
+  });
+
   it('requires a new code if the verified typed address changes', async () => {
     await edit([email], {mail: 'other@example.org'}, {verified_fields: ['mail']});
     fireEvent.change(screen.getByLabelText('Email'), {target: {value: 'changed@example.org'}});
