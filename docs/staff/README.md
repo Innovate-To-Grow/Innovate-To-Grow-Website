@@ -19,6 +19,7 @@ is needed. For how the system is built, see the [System overview](../architectur
 | 6 | Events | Planned |
 | 7 | [Website content](07-website-content.md) | **Partly written**: images, sponsor logos, redirects |
 | 8 | FAQ & troubleshooting | Planned |
+| 9 | [Dynamic forms](09-dynamic-forms.md) | **Written** |
 
 ### 1. Getting started (planned)
 
@@ -96,6 +97,12 @@ blocks with live preview, menus, footer and home page, news feeds, the schedule 
 
 Collected from the chapters as questions come in.
 
+### 9. Dynamic forms (written)
+
+Building a form (questions, settings, preview), publishing, scheduling and closing it, putting it on pages,
+questions filled from the member's account, responses, files and quarantine, exports, and the per-form rights that
+decide who may see responses.
+
 ## Words used in this handbook
 
 | Word | Meaning |
@@ -107,7 +114,7 @@ Collected from the chapters as questions come in.
 | Subscribed | Set per address and per phone number. For an email address: whether it receives newsletters (the **All subscribers** audience, the only one that reads it); the unsubscribe link in a newsletter turns it off for every address of that member. For a phone number: whether it receives SMS sent to subscribers. |
 | Account active / inactive | The account's own flag (**Account active** on the member page), not a flag of an address. An inactive member cannot sign in and is left out of the **All subscribers**, **All active members** and **Staff Members** email audiences (the other audiences do not check: see chapter 3). Their addresses and history stay as they are. A bounced address is handled in **Bounced addresses** (**Mark undeliverable**), not by deactivating the account (chapter 2). |
 | Unfinished sign-up | Someone started creating an account and never finished. |
-| Admin | An account that can open the admin (**Admin** on the member page). Every Admin can do everything there, including changing other Admin accounts. Nobody can delete, deactivate or remove Admin access from their own account, and the last active Admin cannot be removed. Everyone else is a regular member. |
+| Admin | An account that can open the admin (**Admin** on the member page). Every Admin can do everything there, including changing other Admin accounts, except the responses, files and settings of dynamic forms, which are given per form (chapter 9). Nobody can delete, deactivate or remove Admin access from their own account, and the last active Admin cannot be removed. Everyone else is a regular member. |
 | Campaign, blast | An email sent from **Broadcast Email** to an audience. |
 | Audience | Who a campaign goes to, for example **All subscribers** or **Event Registrants**. |
 | Login link | `{{login_link}}` in a campaign: a personal link that signs that recipient in. Treat it like a password. |

@@ -124,6 +124,7 @@ from the cycle check. They still count for boundaries.
 | `cms` | `core`, `authn`, `event` |
 | `mail` | `core`, `authn`, `cms`, `event`; from `system_intelligence` only `models` and `services.agents` |
 | `helpdesk` | `core`, `authn`, `event`, `mail` (it sits above `mail`; `mail` never imports it) |
+| `dynamic_forms` | `core`, `authn`, `cms` (it sits above `cms`; `cms` reaches it only through the block extension it registers from `ready()`) |
 | `projects` | `core`, `authn`; from `system_intelligence` only `models`, `services.agents`, `services.bedrock`, `services.public_assistant`, `services.usage_log` |
 | `system_intelligence` | `core`, `authn`, `cms`, `event`, `projects` (its public assistant's site context reads the content apps) |
 | `cli_admin` | `core` (it reaches models only through `core.services.db_tools.safe_orm`) |

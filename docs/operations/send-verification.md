@@ -25,7 +25,26 @@ Cloud, Sentinel, or third-party CAPTCHA runtime.
 | `POST /authn/contact-emails/<id>/request-verification/` | `contact_email.request_verification` |
 | `POST /authn/contact-phones/<id>/request-verification/` | `contact_phone.request_verification` |
 | `POST /event/send-phone-code/` | `event.send_phone_code` |
+| `POST /authn/profile/step-up/request-code/` (email or SMS to a verified contact) | `account_update.request_code` |
+| Dynamic form verification send, email field | `dynamic_form.send_email_code` |
+| Dynamic form verification send, phone field (SMS) | `dynamic_form.send_phone_code` |
 | Django admin login: initial email, remembered account, resend | `admin.login.*` |
+
+**Dynamic forms and account step-up.**
+
+- `dynamic_form.send_email_code` and `dynamic_form.send_phone_code` work for guests: the challenge binds to the browser
+  session even when a Bearer token is present. The challenge body carries the raw value the visitor typed as
+  `destination`; the server normalizes it with `normalize_dynamic_form_destination` (email: lower-cased and validated,
+  at most 254 characters, no bare `localhost` domain, the same rule as the form's answers; phone: US numbers only, `1-US`, ten digits with an optional `+1`/`1` and only spaces, dots,
+  dashes or parentheses around them, stored as `+1XXXXXXXXXX`) and refuses anything else with
+  `400 {"destination": [...]}` before a challenge row is created. The form's sending view must pass the same raw
+  value through the same function, or the send answers `verification_context_mismatch`. The phone operation is an SMS operation, so the SMS
+  readiness check and daily budget apply. Codes use purpose `dynamic_form`, are scoped to the form through the
+  challenge `context_identifier`, and a guest (member-less) code can never satisfy another purpose or a member's code.
+- `account_update.request_code` is an authenticated operation. The challenge body carries `contact_kind`
+  (`email`/`phone`) and `contact_id`; the server resolves the destination from the caller's own **verified**
+  contact (US numbers only for SMS) and refuses anything else with `400 {"contact_id": [...]}`. The challenge's
+  destination kind follows the contact, so a phone contact gets the SMS checks.
 
 Ordinary ticket, notification, campaign, and transactional email is unchanged.
 The Subscribe page has no endpoint of its own (`POST /authn/subscribe/` was
@@ -191,7 +210,7 @@ and hourly cap, and by the ALTCHA proof in `enforce` mode).
 
 | Flow | Answer |
 |------|--------|
-| Passwordless phone auth, password change by SMS, contact-phone verification, event phone code (an SMS is always sent) | `429 send_throttled`, "The SMS sending budget for today has been reached.", `retry_after: 3600` and `Retry-After: 3600`. A request that arrives after the budget is spent is refused before its proof and cooldown are used; one that loses the race for the last unit gets the same answer from the dispatch step. |
+| Passwordless phone auth, password change by SMS, contact-phone verification, event phone code, dynamic form phone code, account step-up by SMS (an SMS is always sent) | `429 send_throttled`, "The SMS sending budget for today has been reached.", `retry_after: 3600` and `Retry-After: 3600`. A request that arrives after the budget is spent is refused before its proof and cooldown are used; one that loses the race for the last unit gets the same answer from the dispatch step. |
 | Password reset with a phone identifier | The usual neutral `202`. No SMS is sent. |
 
 **The password-reset rule.** The SMS budget never changes the answer of

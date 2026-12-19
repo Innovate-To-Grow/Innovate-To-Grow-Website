@@ -164,6 +164,7 @@ Reachability is decided by a shared denylist (used by both this CLI and the AI a
 - Anything matching a denied name part — `*credential*`, `*config*`, `*permission*`, `*session*`, `*token*`, `logentry`.
 - Service configs and AI/chat models and exports (`core.AWSCredentialConfig`, `system_intelligence.ChatMessage`, `system_intelligence.SystemIntelligenceExport`, …), CMS structure (`cms.CMSPage`, `cms.CMSBlock`).
 - The CLI's own tables (`cli_admin.*`) and other auth-sensitive tables (`mail.LoginLinkToken`, `authn.AdminInvitation`).
+- The whole **`dynamic_forms`** app (forms, versions, responses, uploads, exports, grants, audit events; `DENIED_READ_APP_LABELS`) and `authn.AccountStepUpGrant` (`DENIED_MODEL_LABELS`). Dynamic form data is reachable only through **CMS → Dynamic Forms**, which checks each form's grants ([Dynamic Forms architecture](../architecture/dynamic-forms.md#access-and-permissions)).
 
 **Fields that are never writable** (even on otherwise-writable models): `password`, `*secret*`, `*token*`, `*api_key*`, `is_staff`, `is_superuser`, `groups`, `permissions`, plus primary keys and non-editable / auto-timestamp fields.
 

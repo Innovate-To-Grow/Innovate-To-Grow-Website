@@ -84,6 +84,92 @@ database write that changes only `block_sort_orders` (or the page) re-selects th
 none of whose ids exist any more (its page saved by pre-id code during a rolling deploy) is served by
 `block_sort_orders`, and the next page save pins it to the blocks at those positions.
 
+### Dynamic Form blocks
+
+A **Dynamic Form** block (`dynamic_form`) shows one form from **CMS → Dynamic Forms** on the page. The form's
+questions, versions, access rules, responses and files live in the form's own records. The page stores only a
+reference to the form and how to present it, so responses, uploads, account data and form settings never reach the
+page JSON, its exports or the public page cache.
+
+**Placing a form**
+
+1. Open the page under **CMS → Page Content**, choose **Dynamic Form** in the add-block list and click **+ Add Block**.
+2. Pick the form in **Form**. The list shows every dynamic form with its status (Draft, Scheduled, Open, Closed,
+   Archived).
+3. The links under the dropdown open in a **new tab**, so this page keeps its unsaved changes:
+   - **Create new form** starts a form.
+   - **Edit selected form** opens the selected form's builder.
+   - **View responses** is shown only when you may see that form's responses.
+   After creating or renaming a form in the other tab, click **Refresh list**. It reloads the dropdown without
+   reloading the editor, so your other unsaved block edits are kept.
+4. Set the presentation options and save the page.
+
+| Key | Purpose |
+|-----|---------|
+| `form_slug` | The form's slug: its portable reference (required, stored lower-case; starts with a letter or digit) |
+| `show_title` | Show the form's title above it (default `true`) |
+| `show_description` | Show the form's description (default `true`) |
+| `width` | `narrow`, `standard` (default) or `wide` |
+| `show_progress` | Show progress through the sections of a multi-page form (forms with page breaks; default `true`) |
+
+**What is stored**
+
+Saving normalizes the block before it is stored:
+
+- the slug is trimmed and lower-cased;
+- a missing or malformed option gets its default;
+- every other key is dropped, including `preview_definition`, which only the per-block preview sends.
+
+The same normalization runs on every block writer: the page editor, the JSON import, the CLI (`full_clean`) and
+System Intelligence page changes.
+
+**Validation and unresolved references**
+
+- The slug must name an existing dynamic form. Every lifecycle state counts, so closing, scheduling or archiving a
+  form never makes the pages that show it unsaveable. Instead, the site tells visitors that the form is closed (with
+  its closed message), not open yet, or unavailable.
+- A block without a form, or one whose form does not exist, refuses the whole page save. The error is listed at the
+  top of the form, and the editor keeps the blocks you submitted. The message names the missing form, for example:
+  "No dynamic form found with slug 'x'. Create it under CMS > Dynamic Forms first, or import it before importing this
+  page."
+- If the dynamic forms app is not installed, the block cannot be saved: "Dynamic forms are not available on this
+  site."
+- A form that has collected data can only be archived, not deleted. If a referenced form disappears anyway (another
+  environment, a deleted test form), the live page shows an accessible "form unavailable" state in place of the block.
+  The page cannot be saved again until you pick another form or remove the block.
+- **Import/export:** page bundles carry only the slug. Import the form first (its portable export from CMS → Dynamic
+  Forms), then the pages. A bundle whose block names a form missing in this environment rejects that **whole page**
+  with the message above. The other pages in the bundle still import.
+- **Duplicating a page** copies the block as it is, so the copy shows the same form. Removing a block or a page never
+  touches the form or its responses.
+
+**Several forms on one page**
+
+A page may hold several forms, and the same form more than once. Each instance keeps its own answers, errors,
+uploads and verification state. Responses are collected per form, whichever page they come from. Each response
+records the page route, title and block position it was submitted from, and the server checks that placement against
+the published page.
+
+**Preview**
+
+- The **per-block preview** (eye icon on the block) renders the form's **current draft**. The editor fetches it from
+  the form's preview link (`/admin/dynamic_forms/dynamicform/preview-definition/?slug=<slug>`) with your admin
+  session and posts it to the preview frame only, as `preview_definition`. The picker script registers this loader
+  with the block preview (`window.ITGCmsBlockPreviewData.dynamic_form`); the generic preview code knows nothing about
+  forms. If that request fails, the preview shows the block as stored.
+- Live page previews and preview links render the form in preview mode.
+- No preview can submit a response, send a verification code, upload a file or change an account.
+
+**Site routes, embeds and caching**
+
+- `/forms/<slug>` is reserved for each form's standalone page, so no CMS page or redirect can use it. `/forms`
+  itself stays free for a CMS page.
+- A page shown through a **CMS Page Blocks** embed widget on another site renders the form's title and description
+  with an **Open form** link to the first-party site. It never shows the live form inside a third-party frame.
+- The page payload holds only static block data, so it is cached like any other page (`cms:page:<route>`). The site
+  fetches the form's definition and status separately from the dynamic forms API. Publishing, closing or editing a
+  form therefore never needs a page cache flush.
+
 ### Publishing workflow
 
 1. Create a page in Django admin with status `draft`

@@ -50,7 +50,8 @@ Switch primary email, Verify by SMS code, delete). There are no per-app grants a
 Master had. `is_superuser` is kept only as a mirror of `is_staff` (`Member.save()` sets it, so Django's stock
 permission checks agree) and is never edited in the admin; project code decides with
 `apps.core.utils.access.user_is_admin` (authenticated, active, `is_staff`). `user_can_access_app(user, app_label)`
-keeps its signature and means the same thing.
+keeps its signature and means the same thing. The one exception is **Dynamic Forms**: responses, files, exports,
+publishing and editing are granted per form ([Dynamic Forms architecture](../architecture/dynamic-forms.md#access-and-permissions)).
 
 On the member page the **Admin access** fieldset holds one switch, **Admin** ("Can sign in to the admin site and
 manage everything in it. All Admins have the same permissions."). The add form has no Admin switch.
