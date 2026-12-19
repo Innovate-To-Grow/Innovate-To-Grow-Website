@@ -126,7 +126,6 @@ const pageRoutes = (): RouteObject[] => [
 
     // Subscribe
     {path: 'subscribe', element: lazyRoute(<SubscribePage/>), ...titled('Subscriptions')},
-    // A dynamic form on its own page (CMS > Dynamic Forms); respondents' pages stay out of search indexes.
     {path: 'forms/:formSlug', element: lazyRoute(<DynamicFormPage/>), ...titled('Form', {noindex: true})},
 
     // Auto-login from email links
