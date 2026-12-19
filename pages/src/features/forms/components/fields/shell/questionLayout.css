@@ -1,0 +1,28 @@
+@layer itg.components {
+/* Size tracks against the form block, including CMS sidebars and the builder preview. Flex wrapping
+   lets the last field fill a short row without moving later questions ahead of it. */
+.dynamic-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px 30px;
+  min-width: 0;
+}
+
+.dynamic-form-row > .dynamic-form-question {
+  flex: 1 0 100%;
+}
+
+@container (min-width: 660px) {
+  .dynamic-form-row > .dynamic-form-question {
+    flex-basis: calc((100% - 30px) / 2);
+  }
+}
+
+@container (min-width: 930px) {
+  /* Four short questions make two even rows. */
+  .dynamic-form-row--compact:not(:has(> :nth-child(4):last-child)) > .dynamic-form-question {
+    flex-basis: calc((100% - 60px) / 3);
+  }
+}
+}

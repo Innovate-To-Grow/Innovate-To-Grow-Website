@@ -17,14 +17,22 @@ import { SectionGroupBlock } from '../blocks/navigation/SectionGroupBlock';
 import { ProposalCardsBlock } from '../blocks/showcase/ProposalCardsBlock';
 import { SponsorWallBlock } from '../blocks/showcase/SponsorWallBlock';
 import { SponsorCustomWallBlock } from '../blocks/showcase/SponsorCustomWallBlock';
+import { DynamicFormBlock } from '../blocks/forms/DynamicFormBlock';
 
 type BlockComponentMap = {
   [Type in CMSKnownBlockType]: (props: {
     data: Extract<CMSKnownBlock, {block_type: Type}>['data'];
     previewMode?: boolean;
     priority?: boolean;
+    placement?: BlockPlacement;
   }) => ReactNode;
 };
+
+/** The page and position of a block, for blocks that record where they were used (dynamic forms). */
+interface BlockPlacement {
+  route: string;
+  sortOrder: number;
+}
 
 // Every block type the admin offers (BLOCK_TYPE_CHOICES in
 // src/apps/cms/models/content/cms/block_types/choices.py) needs an entry here,
@@ -48,6 +56,7 @@ const BLOCK_COMPONENTS = {
   sponsor_custom_wall: SponsorCustomWallBlock,
   embed: EmbedBlock,
   embed_widget: EmbedWidgetBlock,
+  dynamic_form: DynamicFormBlock,
 } satisfies BlockComponentMap;
 
 function isKnownBlock(block: CMSBlock): block is CMSKnownBlock {
@@ -63,15 +72,18 @@ function isPresentBlock(block: CMSBlock | null | undefined): block is CMSBlock {
 
 /** Block types that take the LCP `priority` hint, and those rendered differently in the admin preview. */
 const PRIORITY_BLOCK_TYPES = new Set<CMSKnownBlockType>(['hero', 'image_text']);
-const PREVIEW_AWARE_BLOCK_TYPES = new Set<CMSKnownBlockType>(['embed', 'embed_widget']);
+const PREVIEW_AWARE_BLOCK_TYPES = new Set<CMSKnownBlockType>(['embed', 'embed_widget', 'dynamic_form']);
+/** Block types told which page they are on (a dynamic form reports it with each submission). */
+const PLACEMENT_AWARE_BLOCK_TYPES = new Set<CMSKnownBlockType>(['dynamic_form']);
 
 type AnyBlockComponent = (props: {
   data: CMSKnownBlock['data'];
   previewMode?: boolean;
   priority?: boolean;
+  placement?: BlockPlacement;
 }) => ReactNode;
 
-function renderKnownBlock(block: CMSKnownBlock, previewMode: boolean, priority: boolean) {
+function renderKnownBlock(block: CMSKnownBlock, previewMode: boolean, priority: boolean, pageRoute?: string) {
   const type = block.block_type;
   // Sound by construction: the component is looked up by the same block's type, so its data matches.
   const Component = BLOCK_COMPONENTS[type] as AnyBlockComponent;
@@ -81,15 +93,20 @@ function renderKnownBlock(block: CMSKnownBlock, previewMode: boolean, priority: 
       data={block.data}
       {...(PRIORITY_BLOCK_TYPES.has(type) ? {priority} : {})}
       {...(PREVIEW_AWARE_BLOCK_TYPES.has(type) ? {previewMode} : {})}
+      {...(PLACEMENT_AWARE_BLOCK_TYPES.has(type) && pageRoute
+        ? {placement: {route: pageRoute, sortOrder: block.sort_order}}
+        : {})}
     />
   );
 }
 
 export const BlockRenderer = memo(
-  ({blocks, previewMode = false, prioritizeFirstImage = false}: {
+  ({blocks, previewMode = false, prioritizeFirstImage = false, pageRoute}: {
     blocks: Array<CMSBlock | null | undefined>;
     previewMode?: boolean;
     prioritizeFirstImage?: boolean;
+    /** The CMS page's own route: placement-aware blocks report it (absent in block previews and embeds). */
+    pageRoute?: string;
   }) => (
     <>
       {blocks.filter(isPresentBlock).map((block, index) => {
@@ -101,6 +118,7 @@ export const BlockRenderer = memo(
           block,
           previewMode,
           prioritizeFirstImage && index === 0 && IMAGE_LEAD_BLOCK_TYPES.has(block.block_type),
+          pageRoute,
         );
       })}
     </>
