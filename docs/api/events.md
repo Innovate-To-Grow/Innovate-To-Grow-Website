@@ -281,6 +281,17 @@ switched on, its `html` cleaned by the CMS rich-text sanitizer (no scripts, `sty
 `javascript:` links; comments removed), and not blank once cleaned, so `enabled` is always `true` here. The SPA
 cleans the HTML once more before rendering it (`SafeHtml`).
 
+A block's `html` may name synced info in double curly brackets, which the API sends as typed: `{{event_name}}`,
+`{{heading}}`, `{{winner N}}`, `{{winner N name}}`, `{{award N}}`, `{{track winner N}}`, `{{track N}}` and
+`{{track N topic}}` ([the list and what each shows](../cms-admin/django-admin.md#winners-display)). The SPA fills them
+in when it renders the section, from the same payload (`winnersPlaceholders.ts` in
+`pages/src/routes/events/SchedulePage/winners/`), so the site and the admin's preview always agree. Reading is
+forgiving (case, spaces, underscores, hyphens and leading zeros are ignored), a word with `{`, `}`, `<`, `>` or quotes
+in it, or longer than 60 characters, is not a code, and each value goes in HTML-escaped, so it stays text even inside
+an attribute, before `SafeHtml` cleans the result. A code that matches nothing renders as nothing; only the admin's
+preview lists those codes. N counts the grand awards in `grand_winners` order, and the tracks with a `winner` class by
+class in the page's class order.
+
 `sizes` scales each part's text by a factor the SPA owns (`TEXT_SIZE_SCALE` in
 `pages/src/routes/events/SchedulePage/winners/winnersModel.ts`): `small` 0.875, `default` 1, `large` 1.25,
 `extra_large` 1.5. The factor multiplies the size the page and the grand-award style already give that text, so it
