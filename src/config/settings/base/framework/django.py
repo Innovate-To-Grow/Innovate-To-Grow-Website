@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.projects.apps.ProjectsConfig",
     "apps.mail.apps.MailConfig",
     "apps.helpdesk.apps.HelpdeskConfig",
+    "apps.dynamic_forms.apps.DynamicFormsConfig",
     "apps.cli_admin.apps.CliAdminConfig",
     # Third-party
     "corsheaders",
