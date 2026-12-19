@@ -13,6 +13,7 @@ MOVE = {
     "to_row": 5,
     "to_column": 3,
     "blockers": [],
+    "warnings": [],
     "fingerprint": "sheet-snapshot-1",
 }
 
@@ -33,6 +34,7 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         response = self.review()
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Back up and move the table")
+        self.assertNotContains(response, "warnings_acknowledged")
         self.assertContains(response, "<strong>A1:M2</strong> to <strong>C5:O6</strong>", html=False)
         self.review_table_move.assert_called_once()
         kwargs = self.review_table_move.call_args.kwargs
@@ -63,6 +65,22 @@ class MoveTableReviewAdminTest(_RegistrationSheetSyncAdminCase):
         self.move_registration_table.assert_called_once_with(
             self.event, to_row=5, to_column=3, expected_fingerprint="sheet-snapshot-1"
         )
+
+    def test_a_move_with_warnings_needs_them_accepted(self):
+        warning = "N1, N2 beside the table's rows stay where they are."
+        self.review_table_move.return_value = {**MOVE, "warnings": [warning]}
+        response = self.review()
+        self.assertContains(response, "N1, N2 beside the table&#x27;s rows stay where they are.")
+        self.assertContains(response, 'name="warnings_acknowledged" required')
+        self.assertContains(response, "the sync manages the table again at C5:O6")
+        token = response.context["review"]["token"]
+        confirm = {"action": "confirm_move", "review_token": token, "backup_acknowledged": "on"}
+        response = self.client.post(self.url, confirm)
+        self.assertContains(response, "accept the warnings", status_code=400)
+        self.move_registration_table.assert_not_called()
+        response = self.client.post(self.url, {**confirm, "warnings_acknowledged": "on"})
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.move_registration_table.assert_called_once()
 
     def test_a_review_for_another_operation_cannot_move_the_table(self):
         token = self.review_token("create")

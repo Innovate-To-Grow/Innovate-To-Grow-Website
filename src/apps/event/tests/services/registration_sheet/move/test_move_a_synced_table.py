@@ -58,24 +58,40 @@ class MoveSyncedTableTests(MoveCase):
         self.assertEqual(self.header_marker_row(), 4)
         blocked = review_table_move(self.event, to_row=1, to_column=1)["blockers"]
         self.assertEqual(len(blocked), 1)
-        self.assertIn("A1 hold content in the rows the table would cover", blocked[0])
+        self.assertIn("A1 hold content where the table would go", blocked[0])
+        beside = review_table_move(self.event, to_row=1, to_column=2)
+        self.assertEqual((beside["blockers"], beside["warnings"]), ([], ["A1 will sit beside the moved table's rows."]))
         self.assertEqual(self.move(2, 1), "A2:M3")
         self.assertEqual(
             (self.cell(1, 1), self.cell(2, 1), self.cell(3, 2), self.cell(4, 1)), ("Fall 2026", "Order", "Ada", "")
         )
 
-    def test_content_beside_the_table_blocks_every_move(self):
+    def test_content_beside_the_table_stays_behind_with_a_warning(self):
         self.sync()
         self.sheet.values[0].append("Checked in?")
         self.sheet.values[1].append("yes")
-        batches = len(self.sheet.spreadsheet.batches)
-        review = review_table_move(self.event, to_row=5, to_column=1)
-        self.assertEqual(len(review["blockers"]), 1)
-        self.assertIn("N1, N2 beside the table's rows hold content", review["blockers"][0])
         canvas = inspect_registration_sheet(self.event)["canvas"]
-        self.assertEqual(canvas["table"]["blocked"], review["blockers"][0])
-        with self.assertRaisesMessage(RegistrationSyncError, "beside the table's rows"):
-            move_registration_table(self.event, to_row=5, to_column=1, expected_fingerprint=review["fingerprint"])
+        self.assertEqual(canvas["table"]["blocked"], "")
+        self.assertIn("N1, N2 beside the table's rows stay where they are", canvas["table"]["beside"])
+        review = review_table_move(self.event, to_row=5, to_column=1)
+        self.assertEqual((review["blockers"], review["warnings"]), ([], [canvas["table"]["beside"]]))
+
+        self.assertEqual(self.move(5, 1), "A5:M6")
+
+        self.assertEqual(
+            (self.cell(1, 14), self.cell(2, 14), self.cell(1, 1), self.cell(5, 1)), ("Checked in?", "yes", "", "Order")
+        )
+        self.assertEqual(inspect_registration_sheet(self.event)["conflicts"], [])
+
+    def test_a_move_never_pastes_over_content(self):
+        self.sync()
+        self.sheet.values[0].append("Checked in?")
+        batches = len(self.sheet.spreadsheet.batches)
+        review = review_table_move(self.event, to_row=1, to_column=2)
+        self.assertEqual(len(review["blockers"]), 1)
+        self.assertIn("N1 hold content where the table would go", review["blockers"][0])
+        with self.assertRaisesMessage(RegistrationSyncError, "where the table would go"):
+            move_registration_table(self.event, to_row=1, to_column=2, expected_fingerprint=review["fingerprint"])
         self.assertEqual((len(self.sheet.spreadsheet.batches), self.sheet.spreadsheet.backups), (batches, []))
 
     def test_a_move_needs_the_reviewed_worksheet(self):
@@ -99,4 +115,4 @@ class MoveSyncedTableTests(MoveCase):
     def test_the_canvas_gives_the_editor_the_synced_block(self):
         self.sync()
         table = inspect_registration_sheet(self.event)["canvas"]["table"]
-        self.assertEqual(table, {"last_row": 2, "first_column": 1, "last_column": 13, "blocked": ""})
+        self.assertEqual(table, {"last_row": 2, "first_column": 1, "last_column": 13, "blocked": "", "beside": ""})

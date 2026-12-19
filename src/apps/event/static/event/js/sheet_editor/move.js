@@ -3,8 +3,10 @@
  *
  * A synced table is moved on the worksheet itself, not through the settings form: dropping its handle opens the
  * move review (action review_move), which shows the old and new ranges and asks for a backup before anything changes
- * (services/registration_sheet_sync/move/). The canvas's "table" says where the synced block is and, when content sits
- * beside its rows, why it cannot move at all; the server checks the drop again with every row of the tab.
+ * (services/registration_sheet_sync/move/). After the move the sync manages the table again at its new place. The
+ * canvas's "table" says where the synced block is, what content beside it would stay behind, and why it cannot move
+ * (only while the worksheet has conflicts); the server checks the drop again with every row of the tab, refuses one
+ * that would paste over content and lists what the operator must accept.
  */
 (function (E) {
     "use strict";
@@ -28,12 +30,12 @@
         var inBlock = function (r, c) {
             return r >= state.headerRow && c >= table.first_column && c <= table.last_column;
         };
+        var height = table.last_row - state.headerRow + 1;
         var bad = column < 1;
-        // Everything from the new header row down must be the table's (move/plan.py), as far as the drawn rows show.
-        for (var r = row; r <= E.canvas.rows.length && !bad; r++) {
-            var values = E.canvas.rows[r - 1];
-            for (var c = 1; c <= values.length; c++) {
-                if (String(values[c - 1]).trim() && !inBlock(r, c)) {
+        // A move never pastes over content outside the table (move/plan.py), as far as the drawn rows show.
+        for (var r = row; r < row + height && r <= E.canvas.rows.length && !bad; r++) {
+            for (var c = Math.max(1, column); c < column + width; c++) {
+                if (E.cellText(r, c).trim() && !inBlock(r, c)) {
                     bad = true;
                     break;
                 }
@@ -70,6 +72,8 @@
         if (!table) return ["This tab is already synced. Fields you turn on are added at the right.", "info"];
         if (table.blocked) return ["This tab is already synced, and the table can't be moved: " + table.blocked, "warn"];
         if (E.readonly) return ["This tab is already synced.", "info"];
-        return ["This tab is already synced. Drag ⠿ to move the table: you review the move, and a backup of the tab is made, before anything changes. Fields you turn on are added at the right.", "info"];
+        var move = "This tab is already synced. Drag ⠿ to move the table: you review the move, and a backup of the tab is made, before anything changes; the sync then manages the table again at its new place.";
+        if (table.beside) return [move + " " + table.beside + " You accept this in the review.", "warn"];
+        return [move + " Fields you turn on are added at the right.", "info"];
     };
 }(window.I2GSheetEditor));

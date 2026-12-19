@@ -103,3 +103,14 @@
 .dark .sheet-editor-gaprow td { background: var(--color-base-800,#1f2937); }
 .dark .sheet-editor-notes .is-warn { color: #fbbf24; }
 .dark .sheet-editor-notes .is-info { color: #93c5fd; }
+
+/* The move review's warnings (sheet_sync.html, a synced table moved with the editor). */
+.sheet-sync-move-warnings {
+  margin: .75rem 0 0;
+  padding-left: 1.25rem;
+  color: #92400e;
+}
+
+.dark .sheet-sync-move-warnings {
+  color: #fcd34d;
+}

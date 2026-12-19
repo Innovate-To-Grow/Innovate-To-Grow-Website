@@ -36,7 +36,7 @@ class SheetSyncReviewMixin:
 
     def _review_table_move(self, request, event, config, page):
         """Review moving the synced table so its header starts at the POSTed row and column; a refused move shows
-        why instead of a confirmation."""
+        why instead of a confirmation, and a move with warnings must have them acknowledged too."""
         try:
             to_row, to_column = int(request.POST.get("move_row", "")), int(request.POST.get("move_column", ""))
         except ValueError as exc:
@@ -47,7 +47,9 @@ class SheetSyncReviewMixin:
         if move["blockers"]:
             raise ValidationError(move["blockers"])
         page.review = {
-            **self._sheet_sync_review(request, event, config, move, "move", target=[to_row, to_column]),
+            **self._sheet_sync_review(
+                request, event, config, move, "move", target=[to_row, to_column, bool(move["warnings"])]
+            ),
             "move": move,
         }
 
@@ -67,7 +69,9 @@ class SheetSyncReviewMixin:
         if any(review.get(key) != value for key, value in expected.items()):
             raise ValidationError("The saved settings or review have changed. Preview the operation again.")
         if operation == "move":
-            to_row, to_column = review["target"]
+            to_row, to_column, warned = review["target"]
+            if warned and request.POST.get("warnings_acknowledged") != "on":
+                raise ValidationError("Confirm that you accept the warnings before moving the table.")
             moved_to = sync_api.move_registration_table(
                 event, to_row=to_row, to_column=to_column, expected_fingerprint=review["fingerprint"]
             )
