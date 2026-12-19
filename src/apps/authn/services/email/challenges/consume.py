@@ -10,6 +10,8 @@ from django.utils import timezone
 from apps.authn.models.security import EmailAuthChallenge
 from apps.authn.services.email.auth_email import normalize_email
 
+from .queries import parse_challenge_id, require_guest_scope, scope_member
+
 
 @transaction.atomic
 def mark_challenge_verified(challenge: EmailAuthChallenge) -> str:
@@ -103,6 +105,7 @@ def _consume_verification_token(
     context_identifier: str | None = None,
     challenge_id=None,
 ) -> EmailAuthChallenge | None:
+    require_guest_scope(purposes=[purpose], context_identifier=context_identifier)
     queryset = (
         EmailAuthChallenge.objects.select_for_update()
         .filter(
@@ -111,14 +114,17 @@ def _consume_verification_token(
         )
         .order_by("-verified_at", "-created_at")
     )
-    if member is not None:
-        queryset = queryset.filter(member=member)
+    # No member: a guest purpose matches only guest rows, any other purpose never matches one.
+    queryset = scope_member(queryset, purposes=[purpose], member=member)
     if target_email is not None:
         queryset = queryset.filter(target_email__iexact=normalize_email(target_email))
     if context_identifier is not None:
         queryset = queryset.filter(context_identifier=context_identifier)
     if challenge_id is not None:
-        queryset = queryset.filter(pk=challenge_id)
+        parsed_id = parse_challenge_id(challenge_id)
+        if parsed_id is None:
+            return None  # a malformed id names no challenge
+        queryset = queryset.filter(pk=parsed_id)
 
     # No arbitrary cap: the candidate set is tightly scoped (purpose + VERIFIED +
     # member) and at most one row can match a given token hash. A prior [:10] slice

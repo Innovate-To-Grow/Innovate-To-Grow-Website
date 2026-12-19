@@ -42,6 +42,36 @@
     }
 
     /**
+     * Block types whose preview needs data that is never stored (a dynamic_form block's draft form definition)
+     * register a loader in window.ITGCmsBlockPreviewData: loader(data) -> Promise of the data to post, or null.
+     */
+    function loadPreviewData(block) {
+        var loaders = window.ITGCmsBlockPreviewData || {};
+        var loader = Object.prototype.hasOwnProperty.call(loaders, block.block_type) ? loaders[block.block_type] : null;
+        if (typeof loader !== 'function') return null;
+        try { return loader(block.data || {}); } catch (e) { return null; }
+    }
+
+    // Posts one block; types with preview-only data wait for it, and only the newest post per frame is sent.
+    function sendBlock(iframe, nonce, idx, block) {
+        var pageCssClassEl = document.getElementById('id_page_css_class');
+        var pageCssClass = pageCssClassEl ? pageCssClassEl.value : '';
+        var seq = iframe._previewSeq = (iframe._previewSeq || 0) + 1;
+        var post = function (data) {
+            if (seq !== iframe._previewSeq) return;
+            postToIframe(iframe, {
+                type: 'cms-block-preview',
+                nonce: nonce,
+                block: { block_type: block.block_type, sort_order: idx, data: data },
+                pageCssClass: pageCssClass,
+            });
+        };
+        var pending = loadPreviewData(block);
+        if (pending && typeof pending.then === 'function') pending.then(post, function () { post(block.data); });
+        else post(block.data);
+    }
+
+    /**
      * Build the preview pane HTML with an iframe for a given block.
      * Called by renderers.js during renderAll().
      */
@@ -75,19 +105,7 @@
             if (isNaN(idx) || idx >= blocks.length) return;
             if (!nonce) return;
 
-            function sendData() {
-                var pageCssClassEl = document.getElementById('id_page_css_class');
-                postToIframe(iframe, {
-                    type: 'cms-block-preview',
-                    nonce: nonce,
-                    block: {
-                        block_type: blocks[idx].block_type,
-                        sort_order: idx,
-                        data: blocks[idx].data,
-                    },
-                    pageCssClass: pageCssClassEl ? pageCssClassEl.value : '',
-                });
-            }
+            function sendData() { sendBlock(iframe, nonce, idx, blocks[idx]); }
 
             // Listen for the "ready" signal from the iframe
             function onMessage(event) {
@@ -128,17 +146,7 @@
         if (!iframe || !iframe.contentWindow) return;
         var nonce = iframe.getAttribute('data-preview-nonce') || '';
         if (!nonce) return;
-        var pageCssClassEl = document.getElementById('id_page_css_class');
-        postToIframe(iframe, {
-            type: 'cms-block-preview',
-            nonce: nonce,
-            block: {
-                block_type: block.block_type,
-                sort_order: idx,
-                data: block.data,
-            },
-            pageCssClass: pageCssClassEl ? pageCssClassEl.value : '',
-        });
+        sendBlock(iframe, nonce, idx, block);
         scheduleResize(iframe);
     }
 

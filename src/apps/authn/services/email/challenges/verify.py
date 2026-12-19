@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.authn.models.security import EmailAuthChallenge
 
-from .queries import latest_pending_for_input
+from .queries import latest_pending_for_input, require_guest_scope
 
 
 def verify_email_code(
@@ -38,7 +38,11 @@ def verify_email_code_for_purposes(
     code: str,
     member=None,
     approved_callback: Callable[[EmailAuthChallenge], Any] | None = None,
+    challenge_id=None,
+    context_identifier: str | None = None,
 ) -> Any:
+    # ``challenge_id``/``context_identifier`` narrow the lookup like ``verify_email_code_and_mint_token`` (a
+    # step-up code is checked and consumed in one go, its grant created by ``approved_callback``).
     # Keep the successful transition and caller completion work in one
     # transaction. Public login/register callers use the callback to lock and
     # update the member/contact and mint JWTs before code consumption can
@@ -52,6 +56,8 @@ def verify_email_code_for_purposes(
             code=code,
             target_status=EmailAuthChallenge.Status.CONSUMED,
             member=member,
+            challenge_id=challenge_id,
+            context_identifier=context_identifier,
         )
         if challenge is not None and approved_callback is not None:
             callback_result = approved_callback(challenge)
@@ -134,6 +140,7 @@ def _verify_and_transition_email_code(
     # both write N+1 (a lost update that under-counts and weakens brute-force limits),
     # and two simultaneous correct guesses could both succeed. The conditional
     # status update below remains the final one-time-use guard.
+    require_guest_scope(purposes=purposes, context_identifier=context_identifier)
     challenge = latest_pending_for_input(
         purposes=purposes,
         target_email=target_email,

@@ -19,6 +19,9 @@ DENIED_WRITE_APP_LABELS = DENIED_READ_APP_LABELS | {"auth"}
 DENIED_MODEL_LABELS = {
     "auth.group",
     "auth.permission",
+    # Step-up grants: a short-lived proof that a member just passed an identity check, which authorizes a verified
+    # profile update. A written or read grant row would let a caller skip that check. Its name matches no name part.
+    "authn.accountstepupgrant",
     # Staged member imports: sheet values, member snapshots and the admin's pending choices, written only by the
     # Members → Import review and purged on a schedule. None of their names matches DENIED_MODEL_NAME_PARTS.
     "authn.memberimportbatch",

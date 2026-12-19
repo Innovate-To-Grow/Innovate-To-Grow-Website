@@ -87,7 +87,7 @@ class EmailCodeAuthRegisterTests(APITestCase):
         challenge = member.email_auth_challenges.get()
 
         with patch(
-            "apps.authn.views.shared.responses.RefreshToken.for_user",
+            "apps.authn.views.shared.responses.SessionRefreshToken.for_user",
             side_effect=RuntimeError("JWT creation failed"),
         ):
             with self.assertRaisesMessage(RuntimeError, "JWT creation failed"):
