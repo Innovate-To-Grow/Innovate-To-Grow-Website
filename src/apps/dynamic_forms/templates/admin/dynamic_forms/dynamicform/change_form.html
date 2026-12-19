@@ -1,0 +1,88 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+{% comment %}
+The builder page (Questions | Settings | Responses | Preview). The markup, the config script and the script order
+follow the builder's template contract (dynamic_forms/js/builder/boot.js): everything sits inside the admin form,
+the config comes before the scripts and boot.js is last. Builder controls are never posted; only the hidden draft
+fields below and the Django fields are.
+{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}
+    <link rel="stylesheet" href="{% static 'dynamic_forms/css/builder/builder.css' %}?v=2">
+{% endblock %}
+
+{% block object-tools-items %}
+    {% for tool in df_tools %}
+        {% include "unfold/helpers/tab_action.html" with title=tool.title link=tool.url icon=tool.icon %}
+    {% endfor %}
+    {{ block.super }}
+{% endblock %}
+
+{% block field_sets %}
+    <div class="df-tabs">
+        <button type="button" data-df-tab="questions">Questions</button>
+        <button type="button" data-df-tab="settings">Settings</button>
+        <button type="button" data-df-tab="responses">Responses <span class="df-tab-count">{{ responses_total }}</span></button>
+        <button type="button" data-df-tab="preview">Preview</button>
+        <span data-df-dirty-indicator aria-live="polite"></span>
+    </div>
+
+    <div data-df-panel="questions">
+        {% if builder_read_only %}
+            <p class="text-sm mb-3" data-df-read-only>
+                You can read this form's questions. Ask someone who manages its access for the “Edit questions and
+                draft settings” capability to change them.
+            </p>
+        {% endif %}
+        <div id="dynamic-form-builder">
+            <noscript>The question builder needs JavaScript.</noscript>
+            <p class="text-sm">Loading the question builder…</p>
+        </div>
+        <textarea name="draft_schema" id="id_draft_schema" hidden>{{ builder_schema_text }}</textarea>
+        <textarea name="draft_settings" id="id_draft_settings" hidden>{{ builder_settings_text }}</textarea>
+        <input type="hidden" name="draft_revision" id="id_draft_revision" value="{{ builder_revision }}">
+    </div>
+
+    <div data-df-panel="settings">
+        {{ block.super }}
+    </div>
+
+    <div data-df-panel="responses">
+        {% include "admin/dynamic_forms/dynamicform/responses_tab.html" %}
+    </div>
+
+    <div data-df-panel="preview">
+        <p class="text-sm mb-3">
+            The preview shows the current draft as respondents would see it, without saving anything. Nothing can be
+            submitted from it.
+        </p>
+        <div id="dynamic-form-builder-preview"></div>
+    </div>
+{% endblock %}
+
+{% block after_related_objects %}{{ block.super }}
+    <script nonce="{{ request.csp_nonce }}">window.DYNAMIC_FORM_BUILDER = {{ builder_config_json|safe }};</script>
+    <script src="{% static 'dynamic_forms/js/builder/util.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder/ids.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder/store.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder/text-rules.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder/validate.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/fields.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/config-inputs.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/options.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/default-input.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/source.js' %}?v=2"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/editor.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/readonly.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-cards/card.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-panels/summary.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-panels/palette.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-panels/list.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-panels/events.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-panels/reorder.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-panels/definition.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder-panels/preview.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder/dirty.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder/tabs.js' %}?v=1"></script>
+    <script src="{% static 'dynamic_forms/js/builder/boot.js' %}?v=1"></script>
+{% endblock %}

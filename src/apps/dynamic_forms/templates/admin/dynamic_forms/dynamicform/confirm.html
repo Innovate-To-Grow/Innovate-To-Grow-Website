@@ -1,0 +1,62 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+The confirmation page of a dynamic forms object tool (publish, close, duplicate, delete, quarantine...).
+Context: title, object_label, paragraphs, facts (label/value pairs), errors, hidden (name/value pairs),
+alternatives ({url, title}), button ("" = no button), danger, reason_field, reason_limit, cancel_url.
+{% endcomment %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl" data-df-confirm>
+    {# Unfold shows the breadcrumbs instead of content_title, so the page names its action here. #}
+    <h2 class="text-lg font-semibold mb-4" data-df-confirm-title>{{ title }}</h2>
+    {% if object_label %}<p class="text-sm mb-4"><strong>{{ object_label }}</strong></p>{% endif %}
+
+    {% if errors %}
+    <div class="mb-4 rounded-default border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-700 dark:bg-red-900/20 dark:text-red-300" role="alert" data-df-errors>
+        <ul class="list-disc pl-5">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    {% for paragraph in paragraphs %}<p class="text-sm mb-3">{{ paragraph }}</p>{% endfor %}
+
+    {% if facts %}
+    <table class="w-full text-sm mb-6 border border-base-200 dark:border-base-700">
+        <tbody>
+        {% for label, value in facts %}
+            <tr class="border-b border-base-100 dark:border-base-800">
+                <th scope="row" class="px-4 py-2 text-left font-medium">{{ label }}</th>
+                <td class="px-4 py-2">{{ value }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <form method="post" class="mt-4">
+        {% csrf_token %}
+        {% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        {% if reason_field %}
+        <div class="mb-4">
+            <label for="id_reason" class="block text-sm font-medium mb-2">Reason (optional, shown to admins)</label>
+            <input type="text" id="id_reason" name="reason" maxlength="{{ reason_limit }}" autocomplete="off"
+                   class="w-full border border-base-300 dark:border-base-600 rounded-md px-3 py-2 text-sm bg-white dark:bg-base-800">
+        </div>
+        {% endif %}
+        <div class="flex flex-wrap gap-3">
+            {% if button %}
+            <button type="submit" data-df-confirm-button
+                    class="{% if danger %}bg-red-600 hover:bg-red-700{% else %}bg-primary-600 hover:bg-primary-700{% endif %} text-white px-4 py-2 rounded-md text-sm font-medium">
+                {{ button }}
+            </button>
+            {% endif %}
+            {% for alternative in alternatives %}
+            <a href="{{ alternative.url }}" class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md text-sm font-medium">{{ alternative.title }}</a>
+            {% endfor %}
+            <a href="{{ cancel_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

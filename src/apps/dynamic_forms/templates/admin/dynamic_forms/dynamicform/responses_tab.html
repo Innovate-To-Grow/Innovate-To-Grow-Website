@@ -1,0 +1,41 @@
+{% comment %}
+The builder page's Responses tab. Every Admin sees how many responses were submitted; the numbers by review state,
+the latest submissions and the links need view_responses (the export link also export_responses). Drafts in
+progress are never counted.
+{% endcomment %}
+<div data-df-responses>
+    <p class="text-sm mb-3"><strong data-df-responses-total>{{ responses_total }}</strong> submitted response{{ responses_total|pluralize }}.</p>
+
+    {% if responses_can_view %}
+        <table class="text-sm mb-4 border border-base-200 dark:border-base-700">
+            <tbody>
+                <tr class="border-b border-base-100 dark:border-base-800">
+                    <th scope="row" class="px-4 py-2 text-left font-medium">Reviewed</th>
+                    <td class="px-4 py-2" data-df-responses-reviewed>{{ responses_reviewed }}</td>
+                </tr>
+                <tr>
+                    <th scope="row" class="px-4 py-2 text-left font-medium">Not reviewed</th>
+                    <td class="px-4 py-2" data-df-responses-unreviewed>{{ responses_unreviewed }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        {% if responses_latest %}
+            <h3 class="font-semibold text-sm mb-2">Latest submissions</h3>
+            <ul class="text-sm mb-4" data-df-responses-latest>
+                {% for row in responses_latest %}
+                    <li class="mb-1"><a class="text-primary-600 dark:text-primary-500" href="{{ row.url }}">#{{ row.number }}</a> · {{ row.submitted_at }} · {{ row.respondent }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <div class="flex flex-wrap gap-3">
+            <a href="{{ responses_list_url }}" data-df-responses-list class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-md text-sm font-medium">Open the responses</a>
+            {% if responses_export_url %}
+                <a href="{{ responses_export_url }}" data-df-responses-export class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Export all responses</a>
+            {% endif %}
+        </div>
+    {% else %}
+        <p class="text-sm">You cannot read this form's responses. Ask someone who manages its access for the “View responses” capability.</p>
+    {% endif %}
+</div>
