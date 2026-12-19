@@ -16,7 +16,7 @@ test('renders event name, date, location, and description', {tag: '@core'}, asyn
 test('winners section renders when show_winners is true', async ({page}) => {
   const payload = schedulePayload({
     show_winners: true,
-    grand_winners: [{section: 'CSE', winner: 'Team Helix'}],
+    grand_winners: [{section: 'CSE', winner: 'Team Helix', award: 'TriCal Software Award'}],
     sections: [
       scheduleSection({
         id: 'section-cse',
@@ -40,6 +40,8 @@ test('winners section renders when show_winners is true', async ({page}) => {
   await expect(page.locator('.schedule-page-section-winners')).toBeVisible();
   await expect(page.locator('.schedule-winners-title')).toContainText('Winners!');
   await expect(page.locator('.schedule-page-section-winners')).toContainText('Team Helix');
+  // The award's name comes from the sheet's Award: row, never from a hard-coded sponsor.
+  await expect(page.locator('.schedule-grand-winner-label')).toHaveText('TriCal Software Award:');
 });
 
 test('expo agenda renders with items', async ({page}) => {

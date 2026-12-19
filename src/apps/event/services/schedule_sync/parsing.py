@@ -82,6 +82,19 @@ def build_track_rows(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(tracks, key=lambda item: item["track_number"])
 
 
+def first_filled_value(normalized_record: dict[str, Any], aliases: list[str]) -> str:
+    """The first alias whose column has a value; get_record_value stops at the first column present, even if blank."""
+    for alias in aliases:
+        value = get_record_value(normalized_record, [alias])
+        if value:
+            return value
+    return ""
+
+
+# Where an Award: row names its award, first match wins: an optional Award column, else Topic, else Room.
+AWARD_LABEL_COLUMNS = ["Award", "Award Name", "Topic", "Room"]
+
+
 def build_grand_winners(records: list[dict[str, Any]]) -> list[dict[str, str]]:
     winners: list[dict[str, str]] = []
     for record in records:
@@ -91,7 +104,8 @@ def build_grand_winners(records: list[dict[str, Any]]) -> list[dict[str, str]]:
         section_code = normalize_section_code(get_record_value(normalized, ["Class"]))
         winner = get_record_value(normalized, ["Winner"])
         if section_code and winner:
-            winners.append({"section": section_code, "winner": winner})
+            award = collapse_whitespace(first_filled_value(normalized, AWARD_LABEL_COLUMNS))
+            winners.append({"section": section_code, "winner": winner, "award": award})
     return winners
 
 

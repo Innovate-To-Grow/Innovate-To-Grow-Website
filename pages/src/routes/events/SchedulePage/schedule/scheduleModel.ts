@@ -1,15 +1,22 @@
-import type {ScheduleSection, ScheduleTrack} from '@/features/events/api';
+import type {EventSchedulePayload, ScheduleSection, ScheduleTrack} from '@/features/events/api';
 import {addMinutes} from '@/lib/format';
 
 const SECTION_ORDER = ['CAP', 'CEE', 'ENGSL', 'CSE'] as const;
+// Sponsor-neutral on purpose: the sponsor changes from event to event, and its name comes from the sheet.
 const GRAND_AWARD_LABELS: Record<string, string> = {
-  CAP: 'F3 Innovate Engineering Award',
-  CSE: 'F3 Innovate Software Award',
-  CEE: 'F3 Innovate Civil & Environmental Award',
-  ENGSL: 'F3 Innovate Engineering Award',
+  CAP: 'Engineering Award',
+  CSE: 'Software Award',
+  CEE: 'Civil & Environmental Award',
+  ENGSL: 'Engineering Award',
 };
 
-export const grandAwardLabel = (sectionCode: string) => GRAND_AWARD_LABELS[sectionCode] ?? 'F3 Innovate Award';
+export const grandAwardLabel = (sectionCode: string) => GRAND_AWARD_LABELS[sectionCode] ?? 'Grand Award';
+
+type GrandWinner = EventSchedulePayload['grand_winners'][number];
+
+/** The award's name from the sheet's `Award:` row, else the class's neutral default. */
+export const grandWinnerLabel = (grandWinner: GrandWinner) =>
+  grandWinner.award?.trim() || grandAwardLabel(grandWinner.section);
 
 /** Known classes in their fixed order, then any others by their display order. */
 export function orderSections(sections: ScheduleSection[]): ScheduleSection[] {

@@ -187,7 +187,8 @@ synced independently — not only the one marked **Active**.
    deleted. `EventAgendaItem` rows (the Expo and Awards tables) are **not** replaced: the first sync
    of a schedule seeds the defaults from `defaults.py`, and from then on they are edited in the schedule's admin
    change form and never rewritten by a sync
-5. Records grand winners on the schedule and writes a `ScheduleSyncLog` entry
+5. Records the grand winners on the schedule (`grand_winners`, one `{section, winner, award}` entry per `Award:`
+   row; see [Sheet structure](#sheet-structure)) and writes a `ScheduleSyncLog` entry
 6. The active schedule's projects show on `/all-projects` (`GET /projects/all/`) ahead of the archive, with the text
    the sync stored (placeholders included); a team the sheet only lists, without a slot, gets the schedule's term.
    There is no cache to clear: the list's `ETag` comes from its content.
@@ -201,6 +202,14 @@ The schedule sheet is expected to contain:
   blank; it is kept as a non-presenting project and gets no schedule slot. A row with only one of the two filled,
   or with a non-numeric value (e.g. `TBD`), is malformed and skipped entirely.
 - Timing information mapped to schedule sections
+- **Award rows** in the tracks tab name the grand awards: `Award:` in `Track`, the class in `Class`, the award's name
+  in `Topic` and the winning team in `Winner`. With the columns `Track | Room | Zoom live | Class | Topic | # | Winner`:
+  `Award: | TriCal Engineering Award | | CAP | TriCal Engineering Award | | CAP-202: Once Upon a Spine`.
+  The name is read from an `Award` or `Award Name` column when the sheet has one, else from `Topic`, else from
+  `Room`; the first non-blank one wins. A row without a `Winner` is skipped. The schedule page shows the name as
+  the award's label; when it is blank it shows a sponsor-neutral default for the class
+  (CAP and ENGSL "Engineering Award", CSE "Software Award", CEE "Civil & Environmental Award", else "Grand Award").
+  A changed name reaches the site at the next sync of that schedule.
 
 ### `CurrentProjectSchedule` fields
 
