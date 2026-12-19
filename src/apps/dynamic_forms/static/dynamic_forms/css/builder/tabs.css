@@ -1,0 +1,64 @@
+/* Builder page tabs: a .df-tabs row of [data-df-tab] buttons and [data-df-panel] panels (builder/tabs.js). */
+.df-tabs {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0 0 16px;
+    padding: 4px;
+    width: fit-content;
+    max-width: 100%;
+    border: 1px solid var(--md-sys-color-outline-variant, #c4c7ca);
+    border-radius: var(--md-sys-shape-corner-medium, 12px);
+    background: var(--md-sys-color-surface-container-lowest, #fff);
+}
+
+.df-tabs [data-df-tab] {
+    flex: 1 1 auto;
+    appearance: none;
+    border: 0;
+    border-radius: var(--md-sys-shape-corner-small, 8px);
+    min-height: 40px;
+    padding: 8px 16px;
+    background: transparent;
+    color: var(--md-sys-color-on-surface, #202124);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.df-tabs [data-df-tab]:hover {
+    background: color-mix(in srgb, var(--md-sys-color-primary, #305f9d) 8%, transparent);
+}
+
+.df-tabs [data-df-tab][aria-selected="true"] {
+    background: var(--md-sys-color-primary-container, #d5e3ff);
+    color: var(--md-sys-color-on-primary-container, #001b3c);
+}
+
+.df-tabs [data-df-tab]:focus-visible,
+[data-df-panel]:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary, #305f9d);
+    outline-offset: 2px;
+}
+
+.df-tabs [data-df-tab] .df-tab-count {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--md-sys-color-surface-container-high, #f0eded);
+    font-size: 0.75rem;
+}
+
+[data-df-panel][hidden],
+.df-builder [hidden],
+.df-preview [hidden] {
+    display: none !important;
+}
+
+.df-tab-error {
+    color: var(--md-sys-color-error, #ba1a1a);
+    font-weight: 700;
+}

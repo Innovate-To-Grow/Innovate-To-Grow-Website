@@ -1,0 +1,107 @@
+/* Shared builder controls and the responsive action row on each question. */
+.df-button,
+.df-palette__button,
+.df-icon-button {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border: 1px solid var(--df-border);
+    border-radius: 999px;
+    background: var(--df-surface);
+    color: var(--df-text);
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.df-button--small,
+.df-icon-button {
+    min-height: 32px;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+}
+
+.df-palette__button {
+    justify-content: center;
+    min-height: 40px;
+    padding: 6px;
+    border-radius: var(--df-radius);
+    background: var(--df-surface-alt);
+    font-weight: 500;
+}
+
+.df-button:hover:not(:disabled),
+.df-palette__button:hover,
+.df-icon-button:hover:not(:disabled) {
+    border-color: var(--df-primary);
+    color: var(--df-primary);
+    background: color-mix(in srgb, var(--df-primary) 8%, transparent);
+}
+
+.df-button--danger,
+.df-icon-button--danger {
+    color: var(--df-error);
+}
+
+.df-button--danger.df-button--primary {
+    border-color: var(--df-error);
+    background: var(--df-error);
+    color: var(--df-on-error);
+}
+
+.df-button:disabled,
+.df-icon-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.df-builder :is(button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--df-primary);
+    outline-offset: 2px;
+}
+
+.df-link-button {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.df-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.df-card__actions [data-df-action="toggle"] {
+    color: var(--df-primary);
+    background: color-mix(in srgb, var(--df-primary) 8%, var(--df-surface));
+    border-color: transparent;
+    font-weight: 600;
+}
+
+.df-card__actions [data-df-action="toggle"]:hover {
+    border-color: var(--df-primary);
+}
+
+@container (max-width: 820px) {
+    .df-card__actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+@container (max-width: 560px) {
+    .df-card__actions button {
+        min-height: 40px;
+    }
+}
