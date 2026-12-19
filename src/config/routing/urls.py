@@ -68,6 +68,8 @@ urlpatterns = [
     path("ckeditor5/", include("django_ckeditor_5.urls")),
     # cms
     path("cms/", include("apps.cms.urls.cms")),
+    # dynamic forms (public form definitions, submissions, uploads, form-scoped verification)
+    path("dynamic-forms/", include("apps.dynamic_forms.urls")),
     # authn
     path("authn/", include("apps.authn.urls")),
     # analytics
