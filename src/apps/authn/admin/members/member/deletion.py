@@ -2,9 +2,9 @@
 
 Django's delete page (``get_deleted_objects``) asks the registered admin of every cascaded row for delete permission.
 The Contact Emails admin refuses an owned primary (a member's sign-in address is never deleted on its own), and the
-login-link, SMS-link and ticket-SMS admins are read-only, so nearly every member showed "lacking
-permissions" and both the delete page and "Delete selected members" answered 403. When the member goes, these rows go
-with them:
+login-link, SMS-link, ticket-SMS, and MCP connection admins refuse deletes, so nearly every member showed
+"lacking permissions" and both the delete page and "Delete selected members" answered 403. When the member goes, these
+rows go with them:
 
 - a contact email or phone owned by one of the members being deleted needs only the model's delete permission, not
   the per-row refusal;
@@ -27,6 +27,13 @@ SIGN_IN_RECORD_MODELS = frozenset(
         "mail.LoginLinkToken",
         "mail.SmsLinkToken",
         "mail.TicketSms",
+        # An AI client's grant to act as this member and its secrets. The call log keeps its rows (the connection
+        # and actor are set to null), so the MCP audit trail outlives the member.
+        "mcp_server.McpConnection",
+        "mcp_server.McpAuthorizationCode",
+        "mcp_server.McpAccessToken",
+        "mcp_server.McpRefreshToken",
+        "mcp_server.McpConfirmation",
     }
 )
 
