@@ -16,6 +16,7 @@ published and managed is in [Dynamic Forms architecture](../architecture/dynamic
 | `POST` | `/dynamic-forms/<slug>/responses/` | `SoftJWTAuthentication`, `AllowAny` | `public-write` | `201`, or `200` for an idempotent replay |
 | `GET` / `PUT` | `/dynamic-forms/<slug>/responses/<uuid>/` | Strict JWT, owner only | `member-read` / `member-write` | `200` |
 | `GET` / `PUT` / `DELETE` | `/dynamic-forms/<slug>/draft/` | Strict JWT | `member-read` / `member-write` | `200` / `200` / `204` |
+| `POST` | `/dynamic-forms/<slug>/session/` | `SoftJWTAuthentication`, `AllowAny` | `public-write` | `204` |
 | `POST` (multipart) | `/dynamic-forms/<slug>/uploads/` | `SoftJWTAuthentication`, `AllowAny` | `public-write` | `201` |
 | `DELETE` | `/dynamic-forms/<slug>/uploads/<uuid>/` | `SoftJWTAuthentication`, `AllowAny` | `public-write` | `204` |
 | `POST` | `/dynamic-forms/<slug>/verification/send/` | `SoftJWTAuthentication`, `AllowAny`, through `guarded_send` | `auth-code-send` | `200` |
@@ -96,7 +97,7 @@ grants, owner, response counts and the confirmation message/redirect never appea
 {
   "eligibility": {"eligible": true, "code": "", "detail": ""},
   "existing_response": {"id": "<uuid>", "number": 4, "submitted_at": "...", "editable_until": null, "can_edit": false},
-  "draft": {"answers": {}, "updated_at": "..."},
+  "draft": {"answers": {}, "updated_at": "...", "version_id": "<uuid>"},
   "profile": {"first_name": "Ada", "last_name": "Lovelace", "organization": ""},
   "emails": [{"id": "<uuid>", "address": "ada@example.com", "type": "primary", "is_primary": true, "verified": true}],
   "phones": [{"id": "<uuid>", "e164": "+12095550100", "display": "(209) 555-0100", "verified": false, "is_default": true}],
@@ -105,7 +106,8 @@ grants, owner, response counts and the confirmation message/redirect never appea
 ```
 
 - `existing_response` and `draft` are `null` on Public forms (their responses are not linked to accounts); `draft`
-  is also `null` unless the version allows save and resume.
+  is also `null` unless the version allows save and resume. Restore consent only when the draft's `version_id`
+  matches the displayed version. An absent version also requires fresh agreement.
 - `profile` holds only the account fields the form's account-linked questions map (`job_title` is `Member.title`; a
   full-name question reads `first_name`, `middle_name`, `last_name`).
 - `emails` / `phones` are present only when the form has an account-linked email / phone question. They list **all**
@@ -156,22 +158,30 @@ and deletes the member's draft. Submitting never writes to the account, never se
 
 Only on Login Required and Restricted forms (responses are linked to the account there).
 
-- `GET /dynamic-forms/<slug>/responses/<uuid>/` → `{"id", "number", "answers", "files", "version",
+- `GET /dynamic-forms/<slug>/responses/<uuid>/` → `{"id", "number", "answers", "verified_fields", "files", "version",
   "editable_until", "can_edit"}`. `answers` uses the submit encoding; an account-linked email/phone maps to the
-  member's current contact with that value (omitted if it no longer exists). `files` is
+  member's current contact with that value. A cleared selection returns `{"contact_id": null}`. A deleted
+  contact is omitted. Leave both blank when editing. `verified_fields` lists previously verified typed contacts
+  by question id. The server compares the submitted value to the stored answer before reusing verification.
+  `files` is
   `{"<item id>": [{"upload_id", "name", "size", "content_type"}]}` for the files in the current answers, so the
   edit view shows real file names. Only the owner gets it (`404` otherwise; guest
   responses are never reachable).
 - `PUT` the same URL with `{"version_id", "answers"}` while the **current** version allows editing, `now <
   edit_until` and the form is open (`409 edit_not_allowed` / the status code otherwise). It validates against the
   current published version, applies the submission limit excluding itself, stores the previous answers as a
-  revision and returns the submit body with `200`.
+  revision and returns the submit body with `200`. An attached file may be kept across versions on the same
+  response and question if it passes the current rules. Temporary uploads are bound to the original version.
 - `GET|PUT|DELETE /dynamic-forms/<slug>/draft/` exists only when the current version allows save and resume (`404`
   otherwise). `PUT {"version_id", "answers"}` keeps known question ids and shapes only; account values, proofs and
   unfinished upload markers are never stored (account contacts as `{"contact_id"}` only); at most 200 KB. `GET` →
   `{"answers", "updated_at", "version_id"}`. The SPA reads the draft from `/me/`.
 
 ## Uploads
+
+Before parallel uploads or code sends, share a single credentialed `POST /dynamic-forms/<slug>/session/` with
+an empty JSON object. Wait for `204` and send the resulting cookie with each request. The public definition stays
+cacheable and sets no guest cookie. The session response is private and carries no identity data.
 
 `POST /dynamic-forms/<slug>/uploads/` (multipart `version_id`, `field_id`, `file`) →
 `201 {"id", "name", "size", "content_type", "expires_at", "scan_status"}`.

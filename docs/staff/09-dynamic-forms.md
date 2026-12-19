@@ -45,6 +45,10 @@ confirmation** (part of the draft, live with the next publish): submission limit
 per verified email address or phone number), the message or page shown after submitting, saving progress, editing
 a submitted response and for how many hours, and the total upload size per response.
 
+Switching to **One response per account** counts earlier submissions linked to the same account. If you
+republish a form with a consent question, respondents returning to a draft or editing an older response
+must agree again. Their existing attachments remain available on file questions that still accept them.
+
 ### Responses
 
 Counts and the latest responses, with links to the full list and to **Export all responses** (if you have those
@@ -52,7 +56,7 @@ rights).
 
 ### Preview
 
-A live preview at **Desktop**, **Tablet** and **Mobile** width. It uses a made-up member ("Alex Example"); nothing
+Preview unsaved questions and settings at **Desktop**, **Tablet** and **Mobile** widths. It uses a made-up member ("Alex Example"); nothing
 in it sends a code, saves a file, changes an account or submits anything.
 
 ## 9.2 Publishing and the form's life

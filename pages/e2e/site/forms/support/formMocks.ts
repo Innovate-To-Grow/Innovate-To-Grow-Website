@@ -76,6 +76,10 @@ export async function mockDynamicForm(
       await route.fulfill(json(reply.body, reply.status));
       return;
     }
+    if (rest === 'session/' && method === 'POST') {
+      await route.fulfill({status: 204});
+      return;
+    }
     if (rest === 'uploads/' && method === 'POST') {
       const summary = multipartSummary(request);
       mock.uploads.push(summary);

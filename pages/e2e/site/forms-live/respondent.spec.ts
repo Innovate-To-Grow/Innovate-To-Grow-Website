@@ -4,6 +4,7 @@ import {
   fillProposal,
   formInstances,
   formPages,
+  makePdf,
   openFormPage,
   proposalAnswers,
   runMarker,
@@ -23,6 +24,28 @@ test.describe('Dynamic Form respondent (live backend)', {tag: '@core'}, () => {
     await submitProposal(form);
 
     await expect(form.getByLabel(/^Project title/)).toHaveCount(0);
+  });
+
+  test('a first-time guest attaches both files selected at once to one response', async ({page, context}) => {
+    await openFormPage(page, formPages.a.route, 1);
+    const form = formInstances(page).first();
+    const marker = runMarker('guest-pair');
+    await context.clearCookies();
+    const uploaded: string[] = [];
+    const sessions: number[] = [];
+    page.on('response', async (response) => {
+      if (response.request().method() !== 'POST') return;
+      if (response.url().endsWith('/session/')) sessions.push(response.status());
+      if (response.url().endsWith('/uploads/') && response.status() === 201) uploaded.push((await response.json()).id);
+    });
+    await fillProposal(form, proposalAnswers(marker), makePdf('second.pdf', marker));
+    await expect.poll(() => uploaded.length).toBe(2);
+    expect(sessions).toEqual([204]);
+    const created = page.waitForResponse((response) => response.url().endsWith('/responses/') && response.status() === 201);
+    await submitProposal(form);
+    const payload = (await created).request().postDataJSON();
+    expect(payload.answers.q_proposal.slice().sort()).toEqual(uploaded.sort());
+    expect(new Set(uploaded).size).toBe(2);
   });
 
   test('a guest submits through the second instance of a repeated block', async ({page}) => {

@@ -56,7 +56,7 @@ def e2e_form_items() -> list[dict]:
         _question("q_summary", "paragraph", "Summary"),
         _question("q_contact", "email", "Contact email"),
         _question("q_track", "single_choice", "Track", config={"options": tracks}),
-        _question("q_proposal", "file_upload", "Proposal", config={"allowed_types": ["pdf", "docx"], "max_files": 1}),
+        _question("q_proposal", "file_upload", "Proposal", config={"allowed_types": ["pdf", "docx"], "max_files": 2}),
         _question("q_consent", "consent", "Consent", required=True, config=consent),
     ]
 

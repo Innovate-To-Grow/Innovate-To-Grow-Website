@@ -62,18 +62,24 @@ limit.
 ### Versioning and history guarantees
 
 - Question and option ids are stable (`q_` + 8 hex) and independent of labels and order; a retired id may only
-  return with a compatible type.
+  return with a compatible type. Yes/no and consent have separate groups. A saved agreement is restored only
+  on its original version. A changed or unknown version requires a new decision.
 - Each response stores a **snapshot**: per question the id, type, label at submission, source, the value, its
   display text and, for email/phone, the verified flag and how it was verified (`account_contact`, `form_code`,
   `none`); files with name, size and type. Codes, tokens, challenge ids and contact ids are never stored. History is
   never rebuilt from the current schema or profile.
 - Responses record version, number, timestamp, the source page and block id, the block position, and a snapshot of
-  the route and page title, which survive page deletion (the page reference becomes empty).
+  the route and page title, which survive page deletion (the page reference becomes empty). A standalone
+  response uses the published form title even when a draft rename is pending.
 - A stale submit gets `409 stale_version`; the SPA reloads the new version and keeps the answers that still fit.
 - Respondent edits (when allowed) validate against the current version and keep the previous snapshot as a
-  revision. Admins cannot edit answers.
+  revision. The editor retains existing attachments on surviving file questions, subject to current rules.
+  A removed file question requires confirmation before the update can drop its files. Admins cannot edit answers.
+- One response per account counts prior submitted responses linked to the member across all versions of the form.
 - Exports keep retired questions as "(retired)" columns and give a question whose type changed incompatibly its
-  own column.
+  own column. If a response moves to a version outside the column plan during streaming, the worker discards
+  the incomplete files and rebuilds once. Further changes follow the ordinary job retry policy. New requests
+  and manual retries share the same per-requester limit of five queued or running exports.
 - Duplicating a form creates a new draft with a new slug (`-copy`), the same questions and settings, and no
   versions, responses, files, exports, schedule or grants (the duplicator gets every capability). The portable
   design export/import (`i2g-dynamic-form`, version 1) carries the draft design only and imports as a new draft.
@@ -219,7 +225,7 @@ synthetic profile ("Alex Example"), simulated codes, files listed locally, and a
 submitted. No preview sends a code, issues a grant, updates a profile, stores a file, submits a response or starts
 a job. A page shown through a CMS embed widget on another site shows the title, description and an **Open form**
 link to the first-party site, never the live form. Answers typed before a sign-in are kept in `sessionStorage` for
-30 minutes for the same tab and person only (no account values, files or proofs).
+30 minutes for the same tab and person only (no account values, consent, files or proofs).
 
 ## Private file storage
 
@@ -288,7 +294,7 @@ deleted with it; they are not listed, linked, counted, downloadable or exported.
 |-------|--------|
 | `public-read` | Form definition |
 | `member-read` / `member-write` | `/me/`, own response, draft |
-| `public-write` | Submit, upload, delete upload |
+| `public-write` | Initialize session, submit, upload, delete upload |
 | `auth-code-send` / `auth-code-verify` | Form verification send / verify, the step-up request / verify |
 | `staff-polling` | Admin preview definition, export status |
 | `staff-bulk` | Attachment and export downloads, design import / export, export requests |
@@ -304,7 +310,8 @@ first upload, which needs a client change.
 
 ## Rollout checklist
 
-1. Apply the migrations (`dynamic_forms 0001`, `authn 0028`, `cms 0037`).
+1. Run `python manage.py migrate` and verify that `dynamic_forms 0001` and `0002`, `authn 0028` and `0029`,
+   and `cms 0037` are applied with `python manage.py showmigrations dynamic_forms authn cms`.
 2. Update the `private-exports` stack for the `dynamic_forms/*` IAM grant (above).
 3. Confirm `BACKGROUND_JOBS_ENABLED` and the background worker task are running (exports and cleanup).
 4. Create a test form, publish it on a draft page, submit, export, and delete the test responses.

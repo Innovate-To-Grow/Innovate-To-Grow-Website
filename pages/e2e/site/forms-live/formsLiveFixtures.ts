@@ -66,16 +66,18 @@ export async function openFormPage(page: Page, route: string, expectedInstances:
 }
 
 /** Fills one form instance like a respondent: text, email, a radio, a PDF upload (waits for it) and consent. */
-export async function fillProposal(form: Locator, answers: ProposalAnswers): Promise<void> {
+export async function fillProposal(form: Locator, answers: ProposalAnswers, extra?: ProposalAnswers['file']): Promise<void> {
   await expect(form.getByRole('button', {name: 'Submit', exact: true})).toBeVisible();
   await form.getByLabel(/^Project title/).fill(answers.title);
   await form.getByLabel(/^Summary/).fill(answers.summary);
   await form.getByLabel(/^Contact email/).fill(answers.email);
   await form.getByRole('radio', {name: answers.track}).check();
-  await form.locator('input[type="file"]').setInputFiles(answers.file);
+  await form.locator('input[type="file"]').setInputFiles(extra ? [answers.file, extra] : answers.file);
   const files = form.getByRole('list', {name: /^Files for Proposal/});
   await expect(files).toContainText(answers.file.name);
-  await expect(files).toContainText('Uploaded.', {timeout: 30_000});
+  if (extra) await expect(files).toContainText(extra.name);
+  await expect(files.locator('.dynamic-form-file--done')).toHaveCount(extra ? 2 : 1, {timeout: 30_000});
+  await expect(files).toContainText('Uploaded.');
   await form.getByRole('checkbox', {name: 'I agree'}).check();
 }
 
