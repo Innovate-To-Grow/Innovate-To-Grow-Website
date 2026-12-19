@@ -121,10 +121,8 @@ STORE = {
 }
 
 FALLBACK = {
-    # Routes no table or view names: CLI and admin by path, the rest by method and sign-in.
-    "cli_prefix": "/admin-api/",
+    # Routes no table or view names: admin by path, the rest by method and sign-in.
     "admin_prefix": "/admin/",
-    "cli": "cli",
     "admin": "staff-admin",
     "public_read": "public-read",
     "public_write": "public-write",

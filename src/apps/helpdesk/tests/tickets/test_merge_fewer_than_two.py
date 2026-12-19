@@ -96,8 +96,8 @@ class MergeServiceTests(_MergeServiceCase):
         self.assertEqual((bounce.status, bounce.automated, bounce.unread), (Status.MERGED, True, False))
         self.assertFalse(bounce.events.filter(kind=Kind.RECLASSIFIED).exists())
 
-    def test_the_cli_and_the_assistant_cannot_reach_tickets_at_all(self):
-        # /admin-api/ (the i2g-admin CLI) and the AI assistant resolve every model through safe_orm.
+    def test_the_assistant_cannot_reach_tickets_at_all(self):
+        # The AI assistant resolves every model through safe_orm.
         for model_name in ("ticket", "ticketmessage"):
             with self.subTest(model_name), self.assertRaises(ActionRequestError):
                 resolve_model("helpdesk", model_name, write=True)

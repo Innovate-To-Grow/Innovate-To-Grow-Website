@@ -1,8 +1,9 @@
 """Workflows select tests by app, tag or discovery, never by a test module's path.
 
 A refactor that moves or splits a test module must not be able to break CI silently: a hardcoded
-`apps.core.tests.services.test_safe_orm` label once failed the cli_admin job with ModuleNotFoundError on
-every PR built on the move. The safe_orm gate now runs the classes tagged "safe_orm", and the required
+`apps.core.tests.services.test_safe_orm` label once failed the (since retired) cli_admin gate with
+ModuleNotFoundError on every PR built on the move. The safe_orm gate (now on the core matrix entry) runs
+the classes tagged "safe_orm", and the required
 smoke run selects the spec by its @required-smoke tag.
 
 Every TypeScript project under pages/ is also type-checked by a CI step, the Playwright specs included.
@@ -45,10 +46,20 @@ class WorkflowTestSelectionTests(unittest.TestCase):
         self.assertEqual(offenders, [], "select Playwright tests by project or --grep @tag, not by a spec path")
 
     def test_the_safe_orm_gate_runs_the_tagged_tests(self):
-        scripts = [script for _, script in run_steps() if "coverage-cli-admin-safe-orm.json" in script]
+        scripts = [script for _, script in run_steps() if "coverage-safe-orm.json" in script]
         self.assertEqual(len(scripts), 1)
         self.assertIn("manage.py test apps --tag safe_orm", scripts[0])
         self.assertIn("--fail-under=100", scripts[0])
+        self.assertIn("--branch", scripts[0])
+        self.assertIn('--source="$safe_orm"', scripts[0])
+        self.assertIn("No test tagged", scripts[0], "a run with no tagged test must fail the gate")
+
+    def test_the_safe_orm_gate_runs_on_the_core_matrix_entry(self):
+        job = load_ci()["jobs"]["django-test-coverage"]
+        self.assertIn("core", job["strategy"]["matrix"]["app"])
+        gates = [step for step in steps_of(job) if "coverage-safe-orm.json" in step.get("run", "")]
+        self.assertEqual(len(gates), 1)
+        self.assertEqual(gates[0].get("if"), "${{ matrix.app == 'core' }}")
 
 
 PAGES = REPOSITORY_ROOT / "pages"

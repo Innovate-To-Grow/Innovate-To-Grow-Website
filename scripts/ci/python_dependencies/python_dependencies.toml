@@ -42,7 +42,8 @@ helpdesk = ["core", "authn", "event", "mail"]
 # Dynamic forms sit above cms: cms never imports them, it calls the block extension they register from ready().
 dynamic_forms = ["core", "authn", "cms"]
 system_intelligence = ["core", "authn", "cms", "event", "projects"]
-cli_admin = ["core"]
+# cli_admin is the migration-only compatibility package of the retired i2g-admin CLI: Django only.
+cli_admin = []
 
 # Individually justified cross-app imports. `from` is an fnmatch pattern of the
 # importing module, `to` a module (prefix) it may import.

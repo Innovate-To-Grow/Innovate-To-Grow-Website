@@ -1,14 +1,14 @@
-"""Indirect paths to form data stay closed: the CLI catalogue never exposes dynamic forms."""
+"""The retired admin API must not expose form records or step-up grants."""
 
 from django.apps import apps
-from django.test import TestCase
+from django.test import SimpleTestCase
+from django.urls import Resolver404, resolve
 
-from apps.cli_admin.views.models import _is_cli_denied
 
-
-class IndirectPathTests(TestCase):
-    def test_the_cli_catalogue_hides_every_form_model(self):
-        for model in apps.get_app_config("dynamic_forms").get_models():
-            for write in (False, True):
-                with self.subTest(model=model._meta.label, write=write):
-                    self.assertTrue(_is_cli_denied(model, write=write))
+class IndirectPathTests(SimpleTestCase):
+    def test_the_retired_record_routes_do_not_resolve_for_protected_models(self):
+        protected = [*apps.get_app_config("dynamic_forms").get_models(), apps.get_model("authn.AccountStepUpGrant")]
+        for model in protected:
+            path = f"/admin-api/records/{model._meta.app_label}/{model._meta.model_name}/"
+            with self.subTest(path=path), self.assertRaises(Resolver404):
+                resolve(path)

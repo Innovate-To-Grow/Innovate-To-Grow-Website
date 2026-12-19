@@ -1,4 +1,4 @@
-"""The shared safe-ORM denylist keeps the helpdesk away from the assistant and the CLI, read and write: every helpdesk
+"""The shared safe-ORM denylist keeps the helpdesk away from every record tool, read and write: every helpdesk
 model (people's mail, its tickets and their configuration) is listed, and a table Django creates for one of them (the
 assignment group's members: which member is in which group) is denied with it. A table Django creates for a model
 that is not denied stays readable."""
@@ -7,7 +7,6 @@ from django.apps import apps
 from django.test import SimpleTestCase, tag
 
 from apps.authn.models import Member
-from apps.cli_admin.services.resolve import resolve_cli_model
 from apps.core.services.db_tools.safe_orm import DENIED_MODEL_LABELS, ActionRequestError, is_model_denied, resolve_model
 from apps.helpdesk.models import AssignmentGroup
 
@@ -32,12 +31,6 @@ class HelpdeskDenylistTest(SimpleTestCase):
                     with self.assertRaises(ActionRequestError) as error:
                         resolve_model("helpdesk", model.__name__, write=write)
                     self.assertEqual(str(error.exception), f"{access} access is not allowed for {model._meta.label}.")
-
-    def test_the_cli_refuses_them_too(self):
-        for model_name in ("ticket", "assignmentgroup", "assignmentgroup_members"):
-            for write in (False, True):
-                with self.subTest(model_name=model_name, write=write), self.assertRaises(ActionRequestError):
-                    resolve_cli_model("helpdesk", model_name, write=write)
 
     def test_a_table_django_creates_for_a_model_that_is_not_denied_stays_readable(self):
         self.assertFalse(is_model_denied(Member.groups.through, write=False))
