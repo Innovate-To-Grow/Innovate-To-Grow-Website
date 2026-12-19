@@ -1,5 +1,6 @@
 import {authApi} from '@/features/auth';
 import {formPath} from './definition';
+import {ensureFormSession} from './session';
 
 // The upload endpoints read a valid Bearer token but treat an expired one as a guest (soft JWT). Refreshing first
 // keeps a signed-in member's uploads bound to the member, as the submission that attaches them will be.
@@ -32,6 +33,7 @@ export async function uploadFormFile(
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<FormUpload> {
+  await ensureFormSession(slug);
   const body = new FormData();
   body.append('version_id', version_id);
   body.append('field_id', field_id);

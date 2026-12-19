@@ -92,7 +92,7 @@ export function profileValue(item: FormQuestionItem, member: FormMemberContext |
   const profile = member?.profile ?? {};
   const read = (key: keyof typeof profile) => (typeof profile[key] === 'string' ? profile[key] : '');
   if (item.type === 'full_name') {
-    return {first: read('first_name'), middle: read('middle_name'), last: read('last_name')};
+    return {first: read('first_name'), middle: item.config?.show_middle === false ? '' : read('middle_name'), last: read('last_name')};
   }
   switch (item.account?.profile_field) {
     case 'first_name':

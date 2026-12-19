@@ -42,12 +42,15 @@ async function recoverFromStale({setup, state, dispatch}: RecoverContext): Promi
     dispatch({type: 'submit_failure', message: STALE_RELOAD_FAILED});
     return;
   }
+  const attached = state.editingResponseId
+    ? new Set(Object.values(state.attachedFiles ?? {}).flat().map((file) => file.upload_id)) : undefined;
   dispatch({
     type: 'load_answers',
-    answers: keepCompatibleAnswers(setup.definition.items, fresh.items, state.answers, setup.member),
+    attachedFiles: state.attachedFiles,
+    answers: keepCompatibleAnswers(setup.definition.items, fresh.items, state.answers, setup.member, attached),
     notice: 'stale',
     editingResponseId: state.editingResponseId,
-    clearedQuestions: clearedByUpdate(setup.definition.items, fresh.items, state.answers),
+    clearedQuestions: clearedByUpdate(setup.definition.items, fresh.items, state.answers, attached),
   });
 }
 

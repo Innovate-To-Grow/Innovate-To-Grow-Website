@@ -143,7 +143,7 @@ export interface FormTrustedChannel {
 export interface FormMemberContext {
   eligibility: {eligible: boolean; code: string; detail: string};
   existing_response: FormExistingResponse | null;
-  draft: {answers: FormAnswersPayload; updated_at: string} | null;
+  draft: {answers: FormAnswersPayload; updated_at: string; version_id?: string} | null;
   profile: Partial<Record<FormProfileTextKey, string>>;
   emails?: FormMemberEmail[];
   phones?: FormMemberPhone[];

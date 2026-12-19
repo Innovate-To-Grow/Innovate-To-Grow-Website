@@ -1,6 +1,7 @@
 import type {
   ContactAnswer,
   FullNameAnswer,
+  OwnResponse,
   SubmitResult,
   VerifiedValueAnswer,
 } from '@/features/forms/api';
@@ -18,7 +19,7 @@ export type FieldValue =
   | null
   | FullNameAnswer
   | ContactAnswer
-  | VerifiedValueAnswer;
+  | (VerifiedValueAnswer & {verifiedValue?: string});
 
 export type FormAnswers = Record<string, FieldValue>;
 
@@ -51,6 +52,7 @@ export interface FormState {
   /** Idempotency key of this submission attempt: reused by every retry until one succeeds. */
   submissionKey: string;
   editingResponseId: string | null;
+  attachedFiles?: OwnResponse['files'];
   notice: FormNoticeKind | null;
   /** With the `stale` notice: labels of questions whose files or verification must be added again. */
   clearedQuestions: string[];
@@ -75,6 +77,7 @@ export type FormAction =
       answers: FormAnswers;
       notice: FormNoticeKind | null;
       editingResponseId?: string | null;
+      attachedFiles?: OwnResponse['files'];
       clearedQuestions?: string[];
     }
   | {type: 'notice'; notice: FormNoticeKind | null}
@@ -155,6 +158,7 @@ export function formReducer(state: FormState, action: FormAction): FormState {
       return {
         ...createFormState(action.answers, state.submissionKey, action.notice),
         editingResponseId: action.editingResponseId ?? null,
+        attachedFiles: action.attachedFiles,
         clearedQuestions: action.clearedQuestions ?? [],
         focus: action.notice ? focusOn(state, 'notice') : null,
       };

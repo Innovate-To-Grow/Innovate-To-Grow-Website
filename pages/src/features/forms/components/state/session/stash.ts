@@ -33,7 +33,7 @@ export function stashKey(slug: string, placementKey: string): string {
 export function stashableAnswers(items: FormItem[], answers: FormAnswers): Record<string, FormAnswerPayload> {
   const kept: Record<string, FormAnswerPayload> = {};
   for (const item of questionsOf(items)) {
-    if (isMemberProfile(item) || item.type === 'file_upload') continue;
+    if (isMemberProfile(item) || item.type === 'file_upload' || item.type === 'consent') continue;
     const value = answers[item.id] ?? null;
     if (needsVerification(item)) {
       const typed = value && typeof value === 'object' && 'value' in value ? value.value : '';

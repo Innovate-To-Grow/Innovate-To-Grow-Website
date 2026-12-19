@@ -7,6 +7,11 @@ import {previewChannels, shownValue} from './profileFields';
 import {ProfileEditor} from './ProfileEditor';
 import {useProfileEdit} from './useProfileEdit';
 
+function accountHint(nameInvalid: boolean, canEdit: boolean) {
+  if (!nameInvalid || canEdit) return null;
+  return <> Update your name on <Link to="/account" target="_blank" rel="noopener">your account page</Link>.</>;
+}
+
 /**
  * A question answered from the member's account (name, organization, job title): the account value, read-only.
  * Where the form allows it the member may change the value here; that change is saved to the account itself after
@@ -39,6 +44,7 @@ export const AccountValueField = ({item, onChange, inputId, describedBy, invalid
       {empty ? null : (
         <p className="itg-field-hint dynamic-form-account-note" id={noteId}>
           Automatically filled from your account.
+          {accountHint(Boolean(invalid && item.type === 'full_name'), canEdit)}
         </p>
       )}
       {member ? null : <p className="itg-field-hint" id={noteId}>Sign in to fill this in from your account.</p>}
