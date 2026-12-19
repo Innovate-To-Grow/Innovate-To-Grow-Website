@@ -941,7 +941,7 @@
       "profile_field": null,
       "profile_field_label": null,
       "supports_verification": false,
-      "export_group": "bool",
+      "export_group": "consent",
       "layout_fields": [],
       "required_layout_fields": [],
       "config": [
