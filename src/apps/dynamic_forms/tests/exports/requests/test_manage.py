@@ -24,6 +24,7 @@ from apps.dynamic_forms.services.exports import (
 )
 from apps.dynamic_forms.services.exports.jobs.execute import execute_export
 from apps.dynamic_forms.services.exports.requests import can_export_any, can_run_export, is_expired
+from apps.dynamic_forms.services.exports.requests.create import MAX_ACTIVE_PER_REQUESTER, TOO_MANY_ACTIVE
 from apps.dynamic_forms.tests.exports.support import ExportTestCase, publish_items, respond
 from apps.dynamic_forms.tests.helpers import make_admin, question
 
@@ -59,6 +60,17 @@ class ManageExportTests(ExportTestCase):
         self.assertTrue(event.details["retry"])
         with self.assertRaisesMessage(ValueError, "Only a failed export"):
             retry_export(export, actor=self.owner)
+
+    def test_retry_requires_room_in_the_same_quota_as_a_new_export(self):
+        failed = self.export()
+        DynamicFormExport.objects.filter(pk=failed.pk).update(status=ExportStatus.FAILED)
+        active = [self.export() for _ in range(MAX_ACTIVE_PER_REQUESTER)]
+        with self.assertRaisesMessage(ValueError, TOO_MANY_ACTIVE):
+            retry_export(failed, actor=self.owner)
+        failed.refresh_from_db()
+        self.assertEqual(failed.status, ExportStatus.FAILED)
+        execute_export(active[0].pk)
+        self.assertEqual(retry_export(failed, actor=self.owner).status, ExportStatus.QUEUED)
 
     def test_retry_and_delete_belong_to_the_requester(self):
         export = self.export("csv")
