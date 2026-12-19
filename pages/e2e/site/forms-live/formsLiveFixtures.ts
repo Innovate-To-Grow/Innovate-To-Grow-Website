@@ -95,6 +95,8 @@ export async function submitProposal(form: Locator): Promise<void> {
     ]);
     if (outcome !== 'retry') break;
     await expect(submit).toBeEnabled();
+    // Republishing clears consent. The respondent must affirm the current statement before retrying.
+    await form.getByRole('checkbox', {name: 'I agree'}).check();
   }
   await expect(confirmation).toBeVisible();
   await expect(form.getByRole('button', {name: 'Submit another response'})).toBeVisible();

@@ -50,6 +50,36 @@
         };
     }
 
+    function liveNumber(id, fallback) {
+        var value = Number(liveValue(id, ''));
+        return Number.isInteger(value) && value > 0 ? value : fallback;
+    }
+
+    function liveChecked(id, fallback) {
+        var node = document.getElementById(id);
+        return node && node.type === 'checkbox' ? node.checked : fallback;
+    }
+
+    function liveSettings(app) {
+        var saved = publicSettings(draftSettings(app));
+        return {
+            confirmation_type: liveValue('id_confirmation_type', saved.confirmation_type),
+            allow_save_resume: liveChecked('id_allow_save_resume', saved.allow_save_resume),
+            allow_response_editing: liveChecked('id_allow_response_editing', saved.allow_response_editing),
+            edit_window_hours: liveNumber('id_edit_window_hours', saved.edit_window_hours),
+            max_total_upload_mb: liveNumber('id_max_total_upload_mb', saved.max_total_upload_mb),
+            submission_limit_mode: liveValue('id_limit_mode', saved.submission_limit_mode),
+            submission_limit_field_id: liveValue('id_limit_field_id', saved.submission_limit_field_id) || null,
+        };
+    }
+
+    function liveDomains(preview) {
+        var raw = liveValue('id_allowed_email_domains', null);
+        if (raw === null) return Array.isArray(preview.allowedEmailDomains) ? preview.allowedEmailDomains.slice() : [];
+        var domains = raw.toLowerCase().split(/[,\s]+/).map(function (entry) { return entry.replace(/^@+/, ''); });
+        return domains.filter(function (domain, i) { return domain && domains.indexOf(domain) === i; });
+    }
+
     /** The live slug input (else the configured slug), lower-cased; a placeholder while it is blank or invalid. */
     function slugOf(preview) {
         var slug = String(liveValue('id_slug', '') || preview.formSlug || '').trim().toLowerCase();
@@ -73,11 +103,11 @@
             access: {
                 mode: mode,
                 requires_login: mode === 'login_required' || mode === 'restricted',
-                allowed_email_domains: Array.isArray(preview.allowedEmailDomains) ? preview.allowedEmailDomains.slice() : [],
+                allowed_email_domains: liveDomains(preview),
             },
             version: {id: preview.versionId || 'preview', number: numberOr(preview.versionNumber, 0)},
             items: NS.util.clone(app.store.items()),
-            settings: publicSettings(draftSettings(app)),
+            settings: liveSettings(app),
             standalone_url: null,
         };
     }

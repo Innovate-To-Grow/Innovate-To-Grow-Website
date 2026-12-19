@@ -59,7 +59,7 @@ function memberProfileError(item: FormQuestionItem, value: FieldValue, member: F
   const shown = profileValue(item, member);
   const filled = typeof shown === 'string' ? shown.trim() : joinFullName(shown);
   if (!filled && item.required) return 'Your account does not include this information yet. Add it to your account to continue.';
-  return null;
+  return filled && typeof shown !== 'string' ? fullNameError(item, shown) : null;
 }
 
 function userInputError(item: FormQuestionItem, value: FieldValue): string | null {

@@ -63,7 +63,7 @@ def compatible_type_group(type_: str) -> str:
     """Export-column compatibility group: an item id may only change type within its group.
 
     text-like types share "text"; single choice, dropdown and checkboxes share "choice"; rating and linear
-    scale share "scale"; yes/no and consent share "bool"; email, phone, full name ("name"), number, file
+    scale share "scale"; yes/no ("bool"), consent, email, phone, full name ("name"), number, file
     upload ("file") and each temporal type have their own group; layout types are "layout".
     Unknown (retired) types form a group of their own.
     """

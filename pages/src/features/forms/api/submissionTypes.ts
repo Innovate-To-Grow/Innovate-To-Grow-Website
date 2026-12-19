@@ -69,6 +69,8 @@ export interface OwnResponse {
   id: string;
   number: number;
   answers: FormAnswersPayload;
+  /** Typed contacts already verified on this response. The server checks the value again on update. */
+  verified_fields?: string[];
   /** Per answered file question (item id): its current files' metadata. Missing from older servers. */
   files?: Record<string, OwnResponseFile[]>;
   version: FormVersionRef;

@@ -20,6 +20,7 @@ interface PageControlsProps {
   page: number;
   total: number;
   submitting: boolean;
+  needsApproval?: boolean;
   editing: boolean;
   onBack: () => void;
   canSaveDraft: boolean;
@@ -45,7 +46,7 @@ export const PageControls = (props: PageControlsProps) => {
         <button
           type="submit"
           className="itg-btn itg-btn-primary"
-          disabled={submitting}
+          disabled={submitting || props.needsApproval}
           aria-busy={submitting || undefined}
         >
           {submitLabel}

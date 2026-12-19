@@ -21,7 +21,7 @@ describe('dynamic form uploads and verification API', () => {
 
     await expect(uploadFormFile('feed back', {version_id: 'v1', field_id: 'q1', file}, progress, controller.signal)).resolves.toEqual(upload);
 
-    const [path, body, config] = http.post.mock.calls[0];
+    const [path, body, config] = http.post.mock.calls[1];
     expect(path).toBe('/dynamic-forms/feed%20back/uploads/');
     expect(body).toBeInstanceOf(FormData);
     expect((body as FormData).get('version_id')).toBe('v1');
@@ -39,7 +39,28 @@ describe('dynamic form uploads and verification API', () => {
   it('uploads without a progress callback', async () => {
     http.post.mockResolvedValue({data: upload});
     await uploadFormFile('f', {version_id: 'v1', field_id: 'q1', file: new File(['a'], 'a.pdf')});
-    expect(() => http.post.mock.calls[0][2].onUploadProgress({loaded: 1, total: 2})).not.toThrow();
+    expect(() => http.post.mock.calls[1][2].onUploadProgress({loaded: 1, total: 2})).not.toThrow();
+  });
+
+  it('waits for a single session cookie before uploading across two fields', async () => {
+    let ready!: () => void;
+    http.post.mockImplementationOnce(() => new Promise<void>((resolve) => { ready = resolve; }))
+      .mockResolvedValue({data: upload});
+    const input = {version_id: 'v1', field_id: 'q1', file: new File(['a'], 'a.pdf')};
+    const batch = Promise.all([uploadFormFile('f', input), uploadFormFile('f', {...input, field_id: 'q2'})]);
+    expect(http.post.mock.calls).toEqual([['/dynamic-forms/f/session/', {}, {requireFreshIdentity: true}]]);
+    ready();
+    await expect(batch).resolves.toEqual([upload, upload]);
+    expect(http.post.mock.calls.slice(1).map(([url]) => url)).toEqual(['/dynamic-forms/f/uploads/', '/dynamic-forms/f/uploads/']);
+  });
+
+  it('retries session setup after an error without sending the failed batch', async () => {
+    http.post.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({data: upload});
+    const input = {version_id: 'v1', field_id: 'q1', file: new File(['a'], 'a.pdf')};
+    await expect(uploadFormFile('f', input)).rejects.toThrow('offline');
+    expect(http.post).toHaveBeenCalledTimes(1);
+    await expect(uploadFormFile('f', input)).resolves.toEqual(upload);
+    expect(http.post.mock.calls[1][0]).toBe('/dynamic-forms/f/session/');
   });
 
   it('deletes a temporary upload', async () => {

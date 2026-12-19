@@ -79,7 +79,7 @@ OTHER_TYPES = (
         type="consent",
         label="Consent / agreement",
         category="other",
-        export_group="bool",
+        export_group="consent",
         config_spec=(
             ConfigKey("statement", "Statement", "textarea", required=True, max_length=TEXT_MAX),
             ConfigKey(

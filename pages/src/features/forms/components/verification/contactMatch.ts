@@ -2,8 +2,14 @@ import type {FormMemberContext, FormQuestionItem, VerifiedValueAnswer} from '@/f
 import type {FieldValue} from '../state/model/formState';
 import {usPhoneDigits} from '../state/model/encode';
 
+type EditableContact = Partial<VerifiedValueAnswer> & {verifiedValue?: string};
+
+export function previouslyVerified(answer: EditableContact): boolean {
+  return Boolean(answer.value && answer.value === answer.verifiedValue);
+}
+
 /** A verified-question answer as held in state: `{value}`, plus the proof once a code was checked. */
-export function verifiedAnswer(value: FieldValue): Partial<VerifiedValueAnswer> {
+export function verifiedAnswer(value: FieldValue): EditableContact {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Partial<VerifiedValueAnswer>) : {};
 }
 
@@ -49,7 +55,7 @@ export function verifiedOnAccount(item: FormQuestionItem, raw: string, member: F
 export function verificationError(item: FormQuestionItem, value: FieldValue, member: FormMemberContext | null): string | null {
   const answer = verifiedAnswer(value);
   const raw = typeof answer.value === 'string' ? answer.value : '';
-  if (!raw.trim() || hasProof(answer) || verifiedOnAccount(item, raw, member)) return null;
+  if (!raw.trim() || previouslyVerified(answer) || hasProof(answer) || verifiedOnAccount(item, raw, member)) return null;
   if (member && item.verification?.accept_account_verified && !knowsContacts(item, member)) return null;
   return item.type === 'phone'
     ? 'Verify this phone number with a code before you submit.'

@@ -18,7 +18,7 @@ from apps.dynamic_forms.services.submissions.common.versions import (
     version_settings,
 )
 
-from .drafts import draft_values, find_draft
+from .drafts import draft_body, find_draft
 
 NAME_FIELDS = ("first_name", "middle_name", "last_name")
 
@@ -107,7 +107,7 @@ def _draft(form, member, settings: dict) -> dict | None:
     if settings.get("allow_save_resume") is not True:
         return None
     draft = find_draft(form, member)
-    return {"answers": draft_values(draft), "updated_at": iso(draft.updated_at)} if draft is not None else None
+    return draft_body(draft) if draft is not None else None
 
 
 def member_context(request, slug) -> dict:

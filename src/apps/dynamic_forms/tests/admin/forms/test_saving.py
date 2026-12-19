@@ -75,6 +75,24 @@ class DraftSaveTests(AdminCase):
         self.assertContains(response, "q_bad")
         self.assertEqual(DynamicForm.objects.get(pk=self.form.pk).draft_revision, 1)
 
+    def test_preview_retains_posted_settings_after_validation_fails(self):
+        page = self.client.get(self.url)
+        data = builder_data(
+            page,
+            draft_schema="{not json",
+            max_total_upload_mb="7",
+            confirmation_type="redirect",
+            redirect_url="/thanks",
+        )
+        response = self.client.post(self.url, data)
+        config = builder_config(response)
+        self.assertTrue(config["unsaved"])
+        settings = config["preview"]["settings"]
+        self.assertEqual(settings["max_total_upload_mb"], 7)
+        self.assertEqual(settings["confirmation"]["type"], "redirect")
+        self.form.refresh_from_db()
+        self.assertEqual(self.form.draft_revision, 1)
+
     def test_malformed_schema_is_refused(self):
         page = self.client.get(self.url)
         response = self.client.post(self.url, builder_data(page, draft_schema="{not json"))

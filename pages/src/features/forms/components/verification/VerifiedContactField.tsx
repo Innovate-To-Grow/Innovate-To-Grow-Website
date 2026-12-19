@@ -3,7 +3,7 @@ import {formatNationalInputDisplay} from '@/lib/format/phoneInput';
 import {TextInputField} from '../fields/text/TextInputField';
 import {joinIds, type FieldControlProps} from '../fields/shell/fieldTypes';
 import {CodeStep} from './CodeStep';
-import {hasContactProof, hasProof, verifiedAnswer, verifiedOnAccount} from './contactMatch';
+import {hasContactProof, hasProof, previouslyVerified, verifiedAnswer, verifiedOnAccount} from './contactMatch';
 import {useFormVerification} from './useFormVerification';
 
 const PREVIEW_NOTE = 'Preview: verification simulated. No code was sent; enter any 6 digits.';
@@ -83,7 +83,7 @@ export const VerifiedContactField = (props: VerifiedContactProps) => {
   });
   const isEmail = item.type !== 'phone';
   const {edit, destination} = verification;
-  const proven = contact ? hasContactProof(item, answer) : hasProof(answer);
+  const proven = contact ? hasContactProof(item, answer) : hasProof(answer) || previouslyVerified(answer);
   const onAccount = !proven && verifiedOnAccount(item, typed, member);
   const noteId = contact ? `${inputId}-status` : `${inputId}-verification`;
   const shown = isEmail ? destination : formatNationalInputDisplay(destination ?? '');
