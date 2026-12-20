@@ -1,0 +1,87 @@
+.level, .extras label {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    font-size: .875rem;
+    color: var(--muted);
+}
+
+.level-read {
+    --tone: #11643b;
+    --edge: #94cfae;
+    --tint: #f0fbf4;
+    --selected: #daf5e3;
+}
+
+.level-write {
+    --tone: #795000;
+    --edge: #e0b739;
+    --tint: #fff9df;
+    --selected: #ffed9f;
+}
+
+.level-full {
+    --tone: #a1222c;
+    --edge: #ec9ca3;
+    --tint: #fff3f3;
+    --selected: #ffdcde;
+}
+
+.level {
+    padding: .75rem 1rem;
+    border: 1px solid var(--edge);
+    border-radius: .75rem;
+    background: var(--tint);
+    color: #34475a;
+}
+
+.level + .level { margin-top: .5rem; }
+.level strong { display: block; color: var(--tone); font-size: 1rem; }
+.level input[type="radio"] { accent-color: var(--tone); }
+.level:hover { border-color: var(--tone); }
+.level:has(:checked) {
+    background: var(--selected);
+    border-color: var(--tone);
+    box-shadow: inset 0 0 0 1px var(--tone);
+}
+
+.extras {
+    display: grid;
+    margin-top: 1rem;
+    gap: .875rem;
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid #dbaa00;
+    font-size: .875rem;
+}
+
+/* If the admin switches away from full access, keep any opt-ins visible until unchecked. */
+form:not(:has([value="full"]:checked, .extras :checked, .extras .errorlist)) .extras { display: none; }
+
+.capabilities {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #eef6fa;
+    border-left: 3px solid #007f98;
+    border-radius: 0 .625rem .625rem 0;
+    font-size: .9rem;
+}
+
+.capabilities h2 { margin: 0; font-size: 1.0625rem; }
+.capabilities ul { margin: .5rem 0; padding-left: 1.125rem; }
+.capabilities li { margin-block: .25rem; }
+.capabilities li::marker { color: #007f98; }
+.capabilities summary { color: var(--accent); font-weight: 650; cursor: pointer; margin-top: .625rem; }
+.tool-list { columns: 2 12rem; column-gap: 1.75rem; }
+.tool-list li { break-inside: avoid; }
+
+/* Keep the overview and the tool catalog in sync without scripting the consent page. */
+@supports not selector(:has(*)) {
+    .capabilities { display: none; }
+}
+
+fieldset:has([name="access_level"]:checked) .no-selection,
+fieldset:not(:has([name="access_level"]:checked)) :is([data-access], details),
+fieldset:has([value="read"]:checked) [data-access="write"],
+fieldset:not(:has([value="full"]:checked)) [data-access="full"],
+fieldset:not(:has([name="allow_delivery"]:checked)) [data-delivery],
+fieldset:not(:has([name="allow_sheet_sync"]:checked)) [data-sheets] { display: none; }

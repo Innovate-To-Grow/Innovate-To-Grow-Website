@@ -20,6 +20,7 @@ from apps.core.utils.client_ip import client_ip
 from ..models import McpAuthorizationRequest, McpConnection
 from ..services.oauth.grants import DEFAULT_DURATION, DURATIONS, approve, default_connection_name
 from ..services.oauth.redirects import callback_url
+from ..services.tools import all_tools
 from .authorize import error_page
 
 ADMIN_LOGIN_URL = "/admin/login/"
@@ -105,6 +106,7 @@ class ConsentView(View):
             "authorization": authorization,
             "client_host": client_host,
             "redirect_host": redirect_host,
-            "admin_email": request.user.get_primary_email() or str(request.user),
+            "admin_account": request.user.get_primary_email() or request.user.get_full_name(),
+            "tools": all_tools(),
         }
         return render(request, CONSENT_TEMPLATE, context, status=status)

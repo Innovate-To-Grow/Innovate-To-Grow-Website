@@ -1,4 +1,5 @@
 <!doctype html>
+{% load static %}
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -6,57 +7,150 @@
     {# same-origin, not no-referrer: Chrome sends "Origin: null" on a POST from a no-referrer page, and Django's CSRF check refuses it. #}
     <meta name="referrer" content="same-origin">
     <title>I2G Admin: connect {{ authorization.client_name }}</title>
-    <style nonce="{{ request.csp_nonce }}">
-        body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
-        dt { font-weight: 600; margin-top: .5rem; }
-        dd { margin-left: 0; }
-        label { display: block; font-weight: 600; margin-top: 1rem; }
-        input, select { width: 100%; padding: .4rem; margin-top: .25rem; box-sizing: border-box; }
-        input[type="checkbox"] { width: auto; margin-right: .5rem; }
-        .note { background: #fef3c7; padding: .75rem; border-radius: .375rem; }
-        .errors { color: #b91c1c; }
-        .actions { display: flex; gap: .75rem; margin-top: 1.5rem; }
-        button { padding: .5rem 1.25rem; font-size: 1rem; cursor: pointer; }
-    </style>
+    <link rel="stylesheet" href="{% static 'mcp_server/consent.css' %}">
+    <link rel="stylesheet" href="{% static 'mcp_server/consent-levels.css' %}">
 </head>
 <body>
     <main>
-        <h1>Connect {{ authorization.client_name }} to I2G Admin?</h1>
-        <dl>
-            <dt>Client</dt>
-            <dd>{{ authorization.client_name }} (identified by {{ client_host }})</dd>
-            <dt>Sends you back to</dt>
-            <dd>{{ redirect_host }}</dd>
-            <dt>Acts as</dt>
-            <dd>{{ admin_email }}</dd>
-        </dl>
-        <p class="note">
-            If you approve, {{ authorization.client_name }} will act in I2G Admin as you ({{ admin_email }}), with your
-            permissions narrowed to the access level below, until the period you choose ends or someone revokes it in
-            Site Settings &rarr; MCP Connections. The call log shows what the client did and which changes
-            you can undo. Some actions have effects you cannot reverse.
-        </p>
-        <p id="consent-levels">
-            <strong>Read only</strong> lets it look things up. <strong>Read and edit</strong> also lets it make
-            ordinary changes. Destructive changes (deleting, deactivating accounts, taking public content offline,
-            widening allowlists) need the widest level, and even then each one waits until an Admin approves it in
-            Site Settings &rarr; MCP Connections &rarr; Approvals: the client cannot approve them itself.
-        </p>
+        <header>
+            <div class="brand">
+                <img src="{% static 'images/i2glogo.png' %}" width="52" height="52" alt="">
+                <div><strong>Innovate To Grow</strong>UC Merced School of Engineering</div>
+            </div>
+            <h1>Connect <bdi>{{ authorization.client_name }}</bdi> to I2G Admin?</h1>
+            <dl>
+                <div>
+                    <dt>
+                        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+                        </svg>
+                        Requesting site
+                    </dt>
+                    <dd><bdi>{{ client_host }}</bdi></dd>
+                </div>
+                <div>
+                    <dt>
+                        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+                            <path d="M13 4h7v7m0-7L9 15m1-10H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+                        </svg>
+                        Returns you to
+                    </dt>
+                    <dd><bdi>{{ redirect_host }}</bdi></dd>
+                </div>
+            </dl>
+            <section class="warning" aria-labelledby="warning-title">
+                <h2 id="warning-title">
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.3 4a2 2 0 0 1 3.4 0l8.1 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.8-3Z"/>
+                        <path d="M12 9v4m0 4h.01"/>
+                    </svg>
+                    Confirm the account
+                </h2>
+                <p id="account-warning">
+                    {% if admin_account %}
+                        <bdi class="account">{{ admin_account }}</bdi>
+                    {% else %}
+                        <strong class="account">No name or primary email</strong>
+                        Check which account is signed in to I2G Admin before approving.
+                    {% endif %}
+                    <strong><bdi>{{ authorization.client_name }}</bdi></strong> will act on behalf of this account.
+                    Every action must be allowed by both the account’s current admin permissions and the access you grant here.
+                </p>
+            </section>
+        </header>
+
         <form method="post">
             {% csrf_token %}
-            {% if form.non_field_errors %}<div class="errors">{{ form.non_field_errors }}</div>{% endif %}
-            {% for field in form %}
-                {% if field.field.widget.input_type == "checkbox" %}
-                    <label>{{ field }}{{ field.label }}</label>
-                {% else %}
-                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                    {{ field }}
-                {% endif %}
-                {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
-            {% endfor %}
+            {% if form.errors %}
+                <div class="errors" role="alert">
+                    <strong>Check the highlighted fields before approving.</strong>
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+            <fieldset id="consent-levels">
+                <legend>What can this app do?</legend>
+                <p>Choose which of your admin permissions to share.</p>
+                {{ form.access_level.errors }}
+                {% for value, label in form.access_level.field.choices %}
+                    <label class="level level-{{ value }}">
+                        <input type="radio" name="{{ form.access_level.html_name }}" value="{{ value }}" required
+                               {% if form.access_level.value == value %}checked{% endif %}
+                               aria-labelledby="title-{{ value }}"
+                               aria-describedby="description-{{ value }}{% if form.access_level.errors %} {{ form.access_level.auto_id }}_error{% endif %}"
+                               {% if form.access_level.errors %}aria-invalid="true"{% endif %}>
+                        <span>
+                            <strong id="title-{{ value }}">{% if value == "full" %}Full access{% else %}{{ label }}{% endif %}</strong>
+                            <span id="description-{{ value }}">
+                                {% if value == "read" %}
+                                    View records, including member contact details. No changes.
+                                {% elif value == "write" %}
+                                    Also create and update records.
+                                {% elif value == "full" %}
+                                    Also request destructive actions, such as deleting records or deactivating accounts.
+                                    Each needs separate approval from an admin.
+                                {% endif %}
+                            </span>
+                        </span>
+                    </label>
+                {% endfor %}
+                <div class="extras">
+                    <p>Review destructive requests in MCP Connections → Approvals. The app cannot approve its own requests.</p>
+                    {% for field in form %}
+                        {% if field.field.widget.input_type == "checkbox" %}
+                            <label>{{ field }}<span>{{ field.label }}</span></label>
+                            {{ field.errors }}
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <section class="capabilities" aria-labelledby="capability-title">
+                    <h2 id="capability-title">With these settings</h2>
+                    <div aria-live="polite" aria-atomic="true">
+                        <p class="no-selection">Choose an access level to see available actions.</p>
+                        <ul>
+                            <li data-access="read">Look up members, registrations and check-ins. View CMS pages,
+                                check campaign status and preview sheet updates.</li>
+                            <li data-access="write">Create and edit records, pages and content blocks.</li>
+                            <li data-access="full">Request deletions and admin actions.</li>
+                            <li data-access="full" data-delivery>Request email and SMS sends and registration sheet syncs.</li>
+                            <li data-access="full" data-sheets>Request Google Sheets updates and retries for failed syncs.</li>
+                        </ul>
+                        <p data-access="full"><strong>An admin must approve each deletion, admin action, send, sync or retry.</strong></p>
+                    </div>
+                    <details>
+                        <summary>View individual tools</summary>
+                        <ul class="tool-list">
+                            {% for tool in tools %}
+                                <li data-access="{{ tool.access }}"
+                                    {% if tool.requires_delivery %}data-delivery{% endif %}
+                                    {% if tool.requires_sheet_sync %}data-sheets{% endif %}>{{ tool.title }}</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                </section>
+            </fieldset>
+
+            <div class="settings">
+                <div>
+                    <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                    {{ form.name }}
+                    {{ form.name.errors }}
+                </div>
+                <div>
+                    <label for="{{ form.duration.id_for_label }}">{{ form.duration.label }}</label>
+                    {{ form.duration }}
+                    {{ form.duration.errors }}
+                </div>
+            </div>
+            <p class="notice">
+                Access expires after the selected time. To revoke access or review the call log,
+                go to <strong>Site Settings → MCP Connections</strong>. Some changes cannot be undone.
+            </p>
             <div class="actions">
-                <button type="submit" name="decision" value="approve">Approve</button>
                 <button type="submit" name="decision" value="deny" formnovalidate>Deny</button>
+                <button type="submit" name="decision" value="approve"
+                        aria-describedby="account-warning">Approve</button>
             </div>
         </form>
     </main>
