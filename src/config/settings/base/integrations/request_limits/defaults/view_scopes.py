@@ -63,6 +63,14 @@ P1_VIEW_SCOPES = {
         MINUTE,
         "New. Per MCP connection (write and destructive tools).",
     ),
+    "view-mcp-rows": _view(
+        "MCP records read, per connection",
+        "p1",
+        "mcp",
+        1000,
+        HOUR,
+        "New. Per MCP connection: records the read tools return (keeps bulk exports in I2G Admin).",
+    ),
 }
 
 P2_VIEW_SCOPES = {
