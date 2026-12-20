@@ -34,6 +34,10 @@ class McpConnection(ProjectControlModel):
     allow_delivery = models.BooleanField(
         default=False, db_default=False, verbose_name="Allow campaign sends and registration sheet sync"
     )
+    # A separate opt-in, so a grant approved before these tools existed never gains them.
+    allow_sheet_sync = models.BooleanField(
+        default=False, db_default=False, verbose_name="Allow Google Sheet syncs and background job retries"
+    )
     expires_at = models.DateTimeField(db_index=True)
     revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
     revoked_by = models.ForeignKey(

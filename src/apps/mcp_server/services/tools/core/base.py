@@ -43,6 +43,9 @@ class Tool:
     (``ctx.require_approval``). ``side_effects`` names effects outside the database (emails, SMS, Sheets) that make a
     call irreversible. ``destructive=False`` declares a writing tool additive only (it creates, never deletes or
     overwrites); any other writing tool is advertised as destructive, as the MCP spec reads ``destructiveHint``.
+    ``requires_delivery`` / ``requires_sheet_sync`` name the connection opt-in (full access only) a tool also needs.
+    ``open_world`` and ``idempotent`` override the hints derived from ``side_effects`` and ``access`` (a read that
+    contacts Google is open-world; no write is idempotent unless it says so).
     """
 
     name: str
@@ -56,9 +59,14 @@ class Tool:
     destructive: bool | None = None
     approval_reason: str = ""
     requires_delivery: bool = False
+    requires_sheet_sync: bool = False
+    open_world: bool | None = None
+    idempotent: bool | None = None
 
     def available_to(self, connection) -> bool:
         if self.requires_delivery and not (connection.allow_delivery and connection.allows(FULL)):
+            return False
+        if self.requires_sheet_sync and not (connection.allow_sheet_sync and connection.allows(FULL)):
             return False
         return connection.allows(self.access)
 
@@ -72,8 +80,8 @@ class Tool:
             "title": self.title,
             "readOnlyHint": self.access == READ,
             "destructiveHint": self.access != READ and self.destructive is not False,
-            "idempotentHint": self.access == READ,
-            "openWorldHint": bool(self.side_effects),
+            "idempotentHint": self.access == READ if self.idempotent is None else self.idempotent,
+            "openWorldHint": bool(self.side_effects) if self.open_world is None else self.open_world,
         }
 
     def schema(self) -> dict:

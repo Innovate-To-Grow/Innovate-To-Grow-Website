@@ -17,13 +17,15 @@ from apps.core.services.db_tools.safe_orm import (
     safe_model_fields,
 )
 
-from .exposure import is_exposed_target
+from .exposure import is_exposed_target, is_source_field
 
 
 def is_name_denied(model, name: str, *, write: bool = False) -> bool:
     """Whether ``name`` (a model field, its ``attname`` or a form-only field) is hidden from MCP."""
     name = str(name)
     if name in DENIED_FIELD_NAMES or SENSITIVE_FIELD_RE.search(name):
+        return True
+    if write and is_source_field(model, name):
         return True
     try:
         field = model._meta.get_field(name)
