@@ -162,8 +162,8 @@ def _purge_mcp_records(should_stop=None) -> None:
 # Periodic maintenance, run in this order every ``--maintenance-seconds`` (hourly by default). Each entry is
 # ``(name, callable)``; ``run_maintenance`` isolates every call, so one failure never stops the worker or the rest.
 # Every callable takes the stop check: the batched tasks (the three cleanups, the member import purge, the
-# bounced-address counting, the email telemetry retention, the helpdesk retention, the dynamic forms cleanup and the
-# MCP cleanup) hand it to their batch loops, so a stop request ends them after the batch in flight; the two
+# bounced-address counting, the email telemetry retention, the helpdesk retention, the MCP cleanup and the dynamic
+# forms cleanup) hand it to their batch loops, so a stop request ends them after the batch in flight; the two
 # single-statement purges, the delivery-rate upkeep, the certificate expiry check, the scan, trace and ingest
 # scheduling and the SMS opt-out sync ignore it; the helpdesk automation checks it between tickets.
 MAINTENANCE_TASKS = (
@@ -185,6 +185,6 @@ MAINTENANCE_TASKS = (
     ("Helpdesk SLA and auto-close", _helpdesk_automation),
     ("Helpdesk retention", _purge_helpdesk),
     ("Inbox poll scheduling", _schedule_inbox_poll),
-    ("Dynamic forms cleanup", _dynamic_forms_cleanup),
     ("MCP cleanup", _purge_mcp_records),
+    ("Dynamic forms cleanup", _dynamic_forms_cleanup),
 )

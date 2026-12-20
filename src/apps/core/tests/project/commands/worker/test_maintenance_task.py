@@ -92,8 +92,8 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
                 "helpdesk intake scans",
                 "inbox poll",
                 "inbox poll jobs",
-                "dynamic forms",
                 "mcp cleanup",
+                "dynamic forms",
             ],
         )
         self.assertEqual(
@@ -117,8 +117,8 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
                 "Helpdesk SLA and auto-close",
                 "Helpdesk retention",
                 "Inbox poll scheduling",
-                "Dynamic forms cleanup",
                 "MCP cleanup",
+                "Dynamic forms cleanup",
             ],
         )
 
