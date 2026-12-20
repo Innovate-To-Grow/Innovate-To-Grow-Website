@@ -11,7 +11,7 @@ from django.apps import apps
 from django.db import models
 
 from .policies import security_fields, system_fields
-from .snapshots import SET_BY_DELETE, row_fields
+from .snapshots import SET_BY_DELETE, comparable, row_fields
 
 
 class RollbackError(Exception):
@@ -42,13 +42,6 @@ def _auto_timestamp_fields(model) -> set[str]:
     return names
 
 
-def _comparable(value):
-    # Many-to-many values are pk lists whose order follows the related model's ordering, not the change.
-    if isinstance(value, list):
-        return sorted(str(item) for item in value)
-    return value
-
-
 def changed_fields(record, row) -> list[str]:
     """The fields whose stored value differs from the snapshot ``record`` (timestamps, and the security fields a
     rollback never writes, ignored)."""
@@ -56,7 +49,7 @@ def changed_fields(record, row) -> list[str]:
     saved = record.get("fields", {})
     ignored = _auto_timestamp_fields(type(row)) | system_fields(type(row)) | security_fields(type(row))
     names = (set(current) | set(saved)) - ignored
-    return sorted(name for name in names if _comparable(current.get(name)) != _comparable(saved.get(name)))
+    return sorted(name for name in names if comparable(current.get(name)) != comparable(saved.get(name)))
 
 
 def conflict_entry(change, record, reason: str, fields=()) -> dict:

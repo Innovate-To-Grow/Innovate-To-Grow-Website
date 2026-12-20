@@ -5,8 +5,8 @@ from typing import Any
 
 from apps.mcp_server.models import McpCallLog, McpChange
 
-from ...audit.policies import WITHHELD_NOTE, lost_on_rollback, rollback_notes
-from ...audit.snapshots import serialize_rows, withheld
+from ...audit.policies import WITHHELD_NOTE, rollback_notes
+from ...audit.snapshots import lost_on_rollback, serialize_rows, withheld
 
 
 @dataclass
@@ -48,7 +48,7 @@ class ToolContext:
 
     def finish_change(self, pending: PendingChange, rows, *, object_pk=None, object_repr=None) -> McpChange:
         """Snapshot ``rows`` after the write and store the change (inside the call's transaction). A write that
-        changed what snapshots leave out (``policies.lost_on_rollback``) makes the call partial, with what it was."""
+        changed what snapshots leave out (``snapshots.lost_on_rollback``) makes the call partial, with what it was."""
         self._changes += 1
         after = serialize_rows(rows)
         lost = lost_on_rollback(pending.withheld, withheld(rows))

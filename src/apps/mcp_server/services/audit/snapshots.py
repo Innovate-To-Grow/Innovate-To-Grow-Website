@@ -3,19 +3,20 @@
 A snapshot is the row as a rollback may write it back: every field except the security fields
 (``policies.security_fields``), and only rows of models the audit trail restores (``policies.is_restorable``).
 ``withheld`` is what snapshots leave out, kept in memory during the call (never stored) so the call can say what a
-rollback would not undo. ``rows_for_delete`` collects every row a delete would remove (cascades included) in an order
+rollback would not undo (``lost_on_rollback``). ``rows_for_delete`` collects every row a delete would remove (cascades included) in an order
 that can be recreated parents first, then the rows it would only change (``on_delete=SET_NULL`` / ``SET_DEFAULT``).
 Such a row's record carries ``SET_BY_DELETE``: the values the delete gives it, i.e. what the call left.
 """
 
 import json
 
+from django.apps import apps
 from django.core import serializers
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import DEFAULT_DB_ALIAS, models, router
 from django.db.models.deletion import Collector
 
-from .policies import is_restorable, security_fields
+from .policies import is_closed, is_restorable, security_fields
 
 # A delete or admin action touching more rows than this is not snapshotted row by row: it is irreversible.
 MAX_SNAPSHOT_ROWS = 500
@@ -58,7 +59,7 @@ def row_fields(row) -> dict:
 def withheld(rows) -> dict:
     """What snapshots of ``rows`` leave out, by ``(label, pk)``: ``(False, fields)`` for a row a rollback never
     writes, ``(True, security fields)`` for the others that have any. In memory only: never stored or shown, only
-    compared (``policies.lost_on_rollback``)."""
+    compared (``lost_on_rollback``)."""
     found = {}
     for row in _saved(rows):
         model = type(row)
@@ -69,6 +70,41 @@ def withheld(rows) -> dict:
         fields = serializers.serialize("python", [row])[0]["fields"]
         found[_key(row)] = (restorable, fields if names is None else {name: fields.get(name) for name in names})
     return found
+
+
+def comparable(value):
+    """A snapshot value as compared: many-to-many values are pk lists whose order follows the related model's
+    ordering, not the change."""
+    return sorted(str(item) for item in value) if isinstance(value, list) else value
+
+
+def _changed(label: str, restorable: bool, old, new) -> str | None:
+    """How ``lost_on_rollback`` names one row's withheld change, or None when a rollback undoes it all."""
+    if old is None:  # the call created the row: a rollback removes it unless it is never written
+        return None if restorable else label
+    if not restorable:
+        return label
+    model = apps.get_model(label)
+    if new is None:  # the call removed the row: a rollback recreates it with these closed
+        names = [name for name, value in old.items() if not is_closed(model._meta.get_field(name), value)]
+    else:
+        names = [name for name in old if comparable(old[name]) != comparable(new.get(name))]
+    return f"{label} ({', '.join(sorted(names))})" if names else None
+
+
+def lost_on_rollback(before: dict, after: dict) -> list[str]:
+    """What a rollback cannot put back, from ``withheld`` before and after a write: rows it never writes that the
+    call created, changed or removed, and security fields the call changed (or that a recreated row would get
+    closed). Labels and field names only, never values."""
+    lost = set()
+    for key in before.keys() | after.keys():
+        old, new = before.get(key), after.get(key)
+        if old is not None and new is not None and old[1] == new[1]:
+            continue
+        found = _changed(key[0], (old or new)[0], old and old[1], new and new[1])
+        if found:
+            lost.add(found)
+    return sorted(lost)
 
 
 def reload_rows(rows) -> list[models.Model]:

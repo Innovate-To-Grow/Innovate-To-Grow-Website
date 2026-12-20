@@ -16,7 +16,6 @@ whose work a rollback must redo are listed here as hooks instead.
 import functools
 import re
 
-from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.hashers import is_password_usable, make_password
 from django.core.cache import cache
@@ -121,7 +120,8 @@ def closed_value(field):
     return field.get_default()
 
 
-def _is_closed(field, value) -> bool:
+def is_closed(field, value) -> bool:
+    """Whether ``value`` is already what ``closed_value`` gives ``field`` (a recreated row loses nothing there)."""
     if field.name == "password" and _is_user_model(field.model):
         return not value or not is_password_usable(value)
     if field.many_to_many:
@@ -129,40 +129,6 @@ def _is_closed(field, value) -> bool:
     if isinstance(field, models.BooleanField):
         return value is False
     return value == field.get_default()
-
-
-def _changed(label: str, restorable: bool, old, new) -> str | None:
-    """How ``lost_on_rollback`` names one row's withheld change, or None when a rollback undoes it all."""
-    if old is None:  # the call created the row: a rollback removes it unless it is never written
-        return None if restorable else label
-    if not restorable:
-        return label
-    model = apps.get_model(label)
-    if new is None:  # the call removed the row: a rollback recreates it with these closed
-        names = [name for name, value in old.items() if not _is_closed(model._meta.get_field(name), value)]
-    else:
-        names = [name for name in old if _comparable(old[name]) != _comparable(new.get(name))]
-    return f"{label} ({', '.join(sorted(names))})" if names else None
-
-
-def _comparable(value):
-    return sorted(str(item) for item in value) if isinstance(value, list) else value
-
-
-def lost_on_rollback(before: dict, after: dict) -> list[str]:
-    """What a rollback cannot put back, from ``snapshots.withheld`` before and after a write: rows it never writes
-    that the call created, changed or removed, and security fields the call changed (or that a recreated row would
-    get closed). Labels and field names only, never values."""
-    lost = set()
-    for key in before.keys() | after.keys():
-        old, new = before.get(key), after.get(key)
-        restorable = (old or new)[0]
-        if old is not None and new is not None and old[1] == new[1]:
-            continue
-        found = _changed(key[0], restorable, old and old[1], new and new[1])
-        if found:
-            lost.add(found)
-    return sorted(lost)
 
 
 def system_fields(model) -> frozenset:
