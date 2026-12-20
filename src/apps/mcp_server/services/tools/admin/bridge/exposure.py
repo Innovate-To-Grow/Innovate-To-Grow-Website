@@ -40,14 +40,18 @@ def is_exposed(model, *, write: bool = False) -> bool:
 # Admin actions that deliver email or SMS to real recipients. They stay out of the generic action path unless the
 # connection opted in to delivery (full access + allow_delivery) and background jobs are on, so no in-process sender
 # starts from a web request. Never offered: the registration sheet export (sync_registration_sheet replaces it), the
-# ticket email resend and the full member sheet rewrite, which both run inside the request instead of queueing.
+# ticket email resend and the full member sheet rewrite, which both run inside the request instead of queueing, and
+# the redirects' Amplify edge-sync retry, which pushes to the hosting provider. Every other action is offered, so
+# tests/admin_tools/bridge/test_action_review.py fails on an action nobody has reviewed for MCP yet.
 DELIVERY_ACTIONS = frozenset(
     {
         ("mail.emailcampaign", "resume_paused_recipients_action"),
         ("mail.smscampaign", "resume_paused_recipients_action"),
     }
 )
-NEVER_EXPOSED_ACTIONS = frozenset({"sync_registrations_to_sheet", "resend_ticket_email", "sync_all_members_to_sheet"})
+NEVER_EXPOSED_ACTIONS = frozenset(
+    {"sync_registrations_to_sheet", "resend_ticket_email", "sync_all_members_to_sheet", "retry_edge_sync"}
+)
 
 
 def _delivery_allowed(request) -> bool:

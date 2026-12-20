@@ -102,8 +102,11 @@ outbound calls are audited as irreversible. Rolling back a database edit cannot 
 update. The registration sync action is excluded from `run_admin_action` so it cannot bypass the dedicated tool, and
 the campaigns' *resume paused recipients* actions (which deliver messages) are offered through `run_admin_action`
 only to a full connection with delivery enabled while background jobs are on. The registrations' *resend ticket
-email* action and the members' *sync all members to sheet* action run inside the request, so they are never offered. The Connections list marks such
-grants "+ campaign sends and sheet sync".
+email* action and the members' *sync all members to sheet* action run inside the request, so they are never offered;
+neither is the redirects' *retry Amplify edge sync*, which pushes to the hosting provider. Every other admin action of
+a model the tools can change has been reviewed as changing only this site's data (or as a file download, which
+`run_admin_action` does not deliver), and `tests/admin_tools/bridge/test_action_review.py` fails on a new action until
+someone reviews it. The Connections list marks grants with delivery enabled "+ campaign sends and sheet sync".
 
 ## Security model
 
