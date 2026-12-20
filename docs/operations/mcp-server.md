@@ -100,6 +100,14 @@ to be harmless (design tokens, campaign recipients), so a write can never trigge
 stops working at once. Deleting a member deletes their connections and tokens; their call log rows stay, with the
 connection and actor set to empty.
 
+**The owner's account ends its grants.** Deactivating the owner (on their page or with the Members bulk action),
+removing their Admin access, or changing or resetting their password revokes every connection they approved, with
+each access and refresh token it holds (`services/oauth/owners.py`); the client must be approved again. Reactivating
+the account or making it an Admin again also revokes whatever is left, so access a bulk action removed never comes
+back with the account. Django re-hashing the same password at sign-in does not count. A request through a grant whose
+owner is no longer an active Admin, by whatever path, is refused and revokes the owner's grants too. The connections
+list shows each owner's account now (*Owner now*: Active Admin, Not an Admin, Deactivated).
+
 ## Audit and rollback
 
 Every `tools/call` writes an **`McpCallLog`** row (Site Settings → MCP Connections → *Call log*): connection, acting

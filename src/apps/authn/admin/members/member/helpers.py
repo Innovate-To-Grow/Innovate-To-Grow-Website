@@ -4,7 +4,9 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils import timezone
 
+from ....models import Member
 from ....services.members.admins import DEACTIVATE, admin_removal_refusal
+from ....signals import members_access_removed
 from .lockout import admins_in
 
 
@@ -57,7 +59,11 @@ def _schedule_sheet_sync() -> None:
 def activate_members(admin_obj, request, queryset):
     with transaction.atomic():
         # Reactivating never brings back Admin: only an older release leaves an inactive account with it.
-        queryset.filter(is_active=False, is_staff=True).update(is_staff=False, is_superuser=False)
+        stale_admins = queryset.filter(is_active=False, is_staff=True)
+        demoted = list(stale_admins.values_list("pk", flat=True))
+        stale_admins.update(is_staff=False, is_superuser=False)
+        if demoted:
+            members_access_removed.send(sender=Member, member_ids=demoted, reason="demoted")
         updated = queryset.update(is_active=True, registration_pending=False, updated_at=timezone.now())
         _schedule_sheet_sync()
     admin_obj.message_user(request, f"{updated} member(s) activated.")
@@ -73,9 +79,12 @@ def deactivate_members(admin_obj, request, queryset):
         # An explicit admin deactivation also ends any unfinished self-service signup, so the
         # email-code flow can't activate the account afterwards, and removes Admin access (as Member.save() does):
         # a deactivated account is never an Admin.
+        member_ids = list(queryset.values_list("pk", flat=True))
         updated = queryset.update(
             is_active=False, registration_pending=False, is_staff=False, is_superuser=False, updated_at=timezone.now()
         )
+        # ``update`` sends no post_save: tell the apps that granted these members access (MCP connections).
+        members_access_removed.send(sender=Member, member_ids=member_ids, reason="deactivated")
         _schedule_sheet_sync()
     admin_obj.message_user(request, f"{updated} member(s) deactivated.")
 

@@ -7,17 +7,24 @@ sees only committed state.
 
 `schedule_member_sync()` is itself a no-op when the config is disabled, so
 these receivers are safe to leave registered unconditionally.
+
+``members_access_removed`` is the app's own signal: sent inside the transaction of a bulk admin action that
+deactivates members or removes Admin access with ``QuerySet.update`` (which sends no ``post_save``), so other apps can
+end what those members granted (the MCP server revokes their AI connections) without authn importing them.
 """
 
 import logging
 
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
-from django.dispatch import receiver
+from django.dispatch import Signal, receiver
 
 from .models import ContactEmail, ContactPhone, Member
 
 logger = logging.getLogger(__name__)
+
+# Sent with ``member_ids=`` (a list of member pks) and ``reason=`` ("deactivated" or "demoted").
+members_access_removed = Signal()
 
 
 def _schedule():

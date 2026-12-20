@@ -21,6 +21,7 @@ from apps.mcp_server.models.secrets import generate_secret, hash_secret
 
 from .errors import OAuthError
 from .grants import resource_matches
+from .owners import NOT_ADMIN, revoke_owner_grants
 from .urls import SCOPE
 
 ACCESS_TOKEN_TTL = timedelta(hours=1)
@@ -55,6 +56,7 @@ def _check_grant(connection, data) -> None:
     if not connection.is_active:
         raise _invalid_grant("The connection has expired or was revoked.")
     if not user_is_admin(connection.owner):
+        revoke_owner_grants([connection.owner_id], reason=NOT_ADMIN)
         raise _invalid_grant("The Admin who approved this connection can no longer use I2G Admin.")
 
 

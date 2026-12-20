@@ -2,7 +2,8 @@
 
 A connection is created only on the consent page (OAuth), so there is no "add" here and nothing secret to show: its
 tokens are separate tables that are never registered in the admin. Any Admin may view and revoke every connection;
-revoking ends every token the client holds at once.
+revoking ends every token the client holds at once. "Owner now" shows the owner's account today: deactivating it,
+removing its Admin access or changing its password revokes its connections (``services.oauth.owners``).
 """
 
 from urllib.parse import urlsplit
@@ -48,6 +49,7 @@ class McpConnectionAdmin(ReadOnlyModelAdmin):
     list_display = (
         "name",
         "owner",
+        "owner_state",
         "client",
         "access_badge",
         "status_badge",
@@ -63,11 +65,20 @@ class McpConnectionAdmin(ReadOnlyModelAdmin):
     actions_list = ["connect_client"]
     actions_detail = ["revoke_connection"]
     exclude = ("last_client_info",)
-    readonly_fields = ("status_badge", "client_info", "call_log_link")
+    readonly_fields = ("status_badge", "owner_state", "client_info", "call_log_link")
 
     @display(description="Client")
     def client(self, obj):
         return format_html("{}<br><small>{}</small>", obj.client_name or "—", urlsplit(obj.client_id).hostname or "")
+
+    @display(description="Owner now", label=True)
+    def owner_state(self, obj):
+        """The owner's account today: a grant only works while it is an active Admin (``services.oauth.owners``)."""
+        if not obj.owner.is_active:
+            return "Deactivated", "danger"
+        if not obj.owner.is_staff:
+            return "Not an Admin", "warning"
+        return "Active Admin", "success"
 
     @display(description="Access", label=True)
     def access_badge(self, obj):
