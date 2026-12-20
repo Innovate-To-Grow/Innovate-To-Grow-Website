@@ -117,6 +117,21 @@ class ProviderAdminPageTests(ProviderAdminTestCase):
 
 @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
 class ProviderAdminSaveTests(ProviderAdminTestCase):
+    def test_enabled_bedrock_uses_site_credentials_without_key_actions(self):
+        data = post_data(LLMProviderConfig(name="AWS", preset="bedrock", is_enabled=True))
+        response = self.client.post(reverse("admin:system_intelligence_llmproviderconfig_add"), data)
+        self.assertEqual(response.status_code, 302)
+        provider = LLMProviderConfig.objects.get(name="AWS")
+        self.assertTrue(provider.is_enabled)
+        self.assertTrue(provider.is_bedrock)
+        self.assertFalse(provider.key_configured)
+        page = self.client.get(change_url(provider))
+        self.assertContains(page, "Site Settings · AWS credentials")
+        for action in ("install_key_action", "remove_key_action", "test_connection_action"):
+            url = action_url(action, provider)
+            self.assertNotContains(page, url)
+            self.assertEqual(self.client.post(url, {}).status_code, 404)
+
     def test_add_page_creates_a_disabled_provider(self):
         data = post_data(LLMProviderConfig(name="Kimi", preset="moonshot"))
         response = self.client.post(reverse("admin:system_intelligence_llmproviderconfig_add"), data)

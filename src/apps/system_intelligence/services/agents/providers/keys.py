@@ -42,6 +42,8 @@ def validate_api_key(api_key) -> str:
 @sensitive_variables()
 def install_api_key(provider, api_key) -> None:
     """Store *api_key* as a new version and pin it on *provider* (which must be saved)."""
+    if provider.is_bedrock:
+        raise ProviderKeyError("Amazon Bedrock uses the site AWS credentials.")
     key = validate_api_key(api_key)
     fingerprint = hashlib.sha256(f"{provider.pk}:{key}".encode()).hexdigest()
     try:

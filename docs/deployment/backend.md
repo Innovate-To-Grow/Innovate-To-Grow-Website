@@ -223,14 +223,24 @@ stack until that migration has run in production; after it, check the bucket is 
    while it runs.
 4. Details, limits and the residual authority of Admins and operators: [Dynamic Forms architecture](../architecture/dynamic-forms.md).
 
-### System Intelligence AI providers (DeepSeek, Kimi, OpenAI, Anthropic)
+### System Intelligence AI providers
 
-Bedrock-only sites need nothing: every feature keeps using Bedrock until a provider is selected in Assistant Settings. Before an Admin installs a provider key in production:
+**Upgrade impact** — A blank AI Provider stops model calls, even if the site has active AWS credentials and a saved model ID. Migration `0013_explicit_bedrock_provider` leaves existing selections unchanged. Wait for the backend rollout to finish before adding a Bedrock provider.
+
+Public chat, project AI search and inbox scam review share the active **System Intelligence → Assistant Settings → AI Model** selection. Choose a provider approved to receive visitor questions, project data and mail content. Without a usable provider, chat and AI search report unavailable and scam detection continues with rules alone.
+
+#### Amazon Bedrock
+
+1. Confirm that Site Settings has an active AWS credential configuration with Bedrock access.
+2. In **System Intelligence → AI Providers**, add a provider, choose **Amazon Bedrock**, enable it and save. Bedrock needs no separate API key.
+3. In the active **Assistant Settings** configuration, select this provider and enter or confirm the Bedrock model or inference profile ID. Save the configuration. The public chatbot also requires **Public Assistant Enabled**.
+4. To verify access, **Test Bedrock API** on the AWS credential page sends one billable request.
+
+#### API-key providers
 
 1. Deploy `aws/cicd/identity-stack.json` so `itg/backend/system-intelligence/llm-api-key` (`SystemIntelligenceLlmApiKeySecret`), its `ecsTaskRole` grant and its resource policy exist. Until then, installing a key fails with a credential-store error and nothing is stored.
 2. Confirm the ECS tasks have outbound HTTPS to the provider hosts (for example `api.deepseek.com`, `api.moonshot.ai`, `api.openai.com`, `api.anthropic.com`); working Bedrock calls do not prove it.
-3. In Django admin → System Intelligence → AI Providers: add the provider, run **Install API key**, run **Test connection**, then enable it. Select it as the Default and/or Public Assistant AI Provider in the System Intelligence Config, with that provider's model name.
-4. Decide per role what data may leave AWS: the default role sends staff chats, tool results and the inbox scam review's mail content; the public role sends visitor questions. Keep a role on Bedrock (blank provider) where that is not acceptable.
+3. In **System Intelligence → AI Providers**, add the provider, run **Install API key**, run **Test connection**, then enable it. In the active **Assistant Settings** configuration, select it and enter its model name.
 
 `src/Dockerfile` collects the static files into the image at build time (`/app/static`), and `deploy-backend.yml` copies them out of the release image and syncs them to S3 (`--size-only`) before the rollout. `src/docker/runtime/entrypoint.sh` also runs `collectstatic` at every Web container start, because its fallback checks `staticfiles/`, which the image never contains; under the production settings that pass writes to the bucket's `static/` prefix, and if it fails it logs `collectstatic failed (non-fatal)` and the container still starts.
 

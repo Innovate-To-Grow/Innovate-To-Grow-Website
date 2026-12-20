@@ -1,4 +1,4 @@
-"""An AI provider System Intelligence can call besides Amazon Bedrock: any OpenAI-compatible Chat Completions API
+"""System Intelligence supports Amazon Bedrock with the site AWS credentials, OpenAI-compatible Chat Completions
 (OpenAI, DeepSeek, Kimi / Moonshot AI, a gateway) or an Anthropic Messages API (Anthropic, or the Anthropic-format
 endpoints DeepSeek and Kimi also offer).
 
@@ -23,6 +23,7 @@ class LLMProviderConfig(ProjectControlModel):
         ANTHROPIC = "anthropic", "Anthropic Messages"
 
     class Preset(models.TextChoices):
+        BEDROCK = "bedrock", "Amazon Bedrock"
         OPENAI = "openai", "OpenAI"
         DEEPSEEK = "deepseek", "DeepSeek (OpenAI format)"
         DEEPSEEK_ANTHROPIC = "deepseek_anthropic", "DeepSeek (Anthropic format)"
@@ -85,6 +86,10 @@ class LLMProviderConfig(ProjectControlModel):
         return bool(self.key_secret_ref and self.key_version_id)
 
     @property
+    def is_bedrock(self) -> bool:
+        return self.preset == self.Preset.BEDROCK
+
+    @property
     def is_custom(self) -> bool:
         return self.preset == self.Preset.CUSTOM
 
@@ -126,7 +131,9 @@ class LLMProviderConfig(ProjectControlModel):
 
         errors = {}
         preset = PRESETS.get(self.preset)
-        if preset is not None:
+        if self.is_bedrock:
+            self.base_url = ""
+        elif preset is not None:
             self.api_format = preset.api_format
             self.base_url = ""
         else:
@@ -134,7 +141,7 @@ class LLMProviderConfig(ProjectControlModel):
                 self.base_url = validate_base_url(self.base_url)
             except EndpointError as exc:
                 errors["base_url"] = str(exc)
-        if self.is_enabled and not self.key_configured:
+        if self.is_enabled and not self.is_bedrock and not self.key_configured:
             errors["is_enabled"] = DISABLED_NEEDS_KEY
         low, high = TIMEOUT_RANGE
         if not low <= (self.request_timeout_seconds or 0) <= high:

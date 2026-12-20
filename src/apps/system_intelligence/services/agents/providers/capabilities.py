@@ -11,7 +11,7 @@ _FIXED_SAMPLING_OPENAI = re.compile(r"(?:^|/)(?:o[1-9](?:-|$)|gpt-5)|kimi-k2-thi
 
 
 def supports_temperature(model_id: str, provider=None) -> bool:
-    if provider is None:
+    if provider is not None and provider.is_bedrock:
         from apps.system_intelligence.services.bedrock.clients.parameters import supports_temperature as bedrock
 
         return bedrock(model_id)

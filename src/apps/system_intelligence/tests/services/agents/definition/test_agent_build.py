@@ -18,6 +18,7 @@ from django.test import TestCase
 
 from apps.core.models import AWSCredentialConfig
 from apps.system_intelligence.services.agents.invocation.runner import run_tool_free_agent_async
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 _AGENTS_INSTALLED = find_spec("agents") is not None
 
@@ -25,6 +26,7 @@ _AGENTS_INSTALLED = find_spec("agents") is not None
 @skipUnless(_AGENTS_INSTALLED, "openai-agents SDK not installed")
 class RealToolFreeAgentTests(TestCase):
     def setUp(self):
+        self.provider = make_bedrock_provider()
         self.aws_config = AWSCredentialConfig.objects.create(
             name="AWS",
             is_active=True,
@@ -65,6 +67,7 @@ class RealToolFreeAgentTests(TestCase):
                         system_text="sys",
                         input_data="hi",
                         aws_config=self.aws_config,
+                        provider=self.provider,
                         model_id="us.anthropic.claude-fable-5",
                         max_tokens=64,
                         temperature=0.2,

@@ -19,8 +19,8 @@ _ERROR_MESSAGE = "AI search ran into a problem. Please try again in a moment."
 _UNAVAILABLE_MESSAGE = "AI search isn't available right now. You can still search with a search table."
 
 
-def _unavailable_response(config: SystemIntelligenceConfig, query: str = "") -> Response:
-    logger.warning("Past project AI search is not configured: set the AWS Bedrock credentials and the AI model.")
+def _unavailable_response(problem: str, query: str = "") -> Response:
+    logger.warning("Past project AI search is unavailable: %s", problem)
     return Response(
         {
             "available": False,

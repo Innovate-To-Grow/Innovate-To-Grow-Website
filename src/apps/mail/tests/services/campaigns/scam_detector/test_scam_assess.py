@@ -13,6 +13,7 @@ from apps.mail.services.scam_detector.llm_classifier import (
     llm_review,
 )
 from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 _LLM_PATH = "apps.mail.services.scam_detector.llm_classifier.run_tool_free_agent"
 
@@ -37,6 +38,7 @@ def _aws_configured():
     )
     SystemIntelligenceConfig.objects.create(
         name="Mail scam review",
+        provider=make_bedrock_provider(),
         is_active=True,
     )
     return aws

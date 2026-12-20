@@ -184,4 +184,10 @@ class SystemIntelligenceConfig(ModelConfigFields):
 
     @property
     def is_configured(self):
-        return bool(self.pk and self.is_active and self.model_id)
+        return bool(
+            self.pk
+            and self.is_active
+            and self.provider_id
+            and self.provider.is_enabled
+            and (self.model_id or "").strip()
+        )

@@ -1,7 +1,7 @@
 # Assistant and AI search limits
 
 How the public assistant (`/assistant/`) and the past-project AI search
-(`POST /projects/past-ai-search/`) are rate-limited and how their Amazon Bedrock
+(`POST /projects/past-ai-search/`) are rate-limited and how their model
 spend is bounded. Nothing here is keyed on the client IP: campus users share one
 public address, so an IP bucket would be one bucket for the whole campus.
 
@@ -19,8 +19,10 @@ in the conversation log for audit and keys no limit.
 
 ### Visitor token contract
 
-- `GET /assistant/config/` returns `visitor_token` while the assistant is enabled
-  (omitted when disabled) and is served with `Cache-Control: no-store`. The
+- `GET /assistant/config/` reports `enabled: true` and issues a `visitor_token` only when the
+  assistant is switched on and the active settings select an enabled provider with a
+  model and configured credentials. Otherwise it returns `enabled: false` and omits
+  the token. Responses use `Cache-Control: no-store`. The
   widget stores it in `localStorage` (`itg-assistant-visitor`) only when it
   holds none, so a reload keeps one identity (and one budget).
 - `POST /assistant/chat/` accepts an optional `visitor_token` in the JSON body
@@ -227,7 +229,7 @@ The line fires only once a budget is spent. For an early warning, check
 `InputTokenCount` + `OutputTokenCount` daily sum at about 80% of the limit (that
 metric adds both features together and also includes the inbox scam review,
 which these budgets do not cover). The [usage dashboard](system-intelligence-usage.md)
-charts the same metrics.
+shows site activity across providers, including connection tests.
 
 Expired budget rows are deleted by the background worker's hourly maintenance
 (`purge_expired_public_assistant_budgets`).

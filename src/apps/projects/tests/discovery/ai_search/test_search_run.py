@@ -9,6 +9,7 @@ from django.test import TestCase
 from apps.projects.services.ai_search.search import PreparedPastProjectAISearch, run_past_project_ai_search
 from apps.system_intelligence.models import SystemIntelligenceConfig
 from apps.system_intelligence.services.bedrock import BedrockError
+from apps.system_intelligence.tests.services.providers import make_keyed_provider
 
 AGENT = "apps.projects.services.ai_search.search.run_tool_free_agent"
 FIRST = "6c1a5f4e-1b7d-4a3e-9a2f-2f0b1d7c9e11"
@@ -32,7 +33,7 @@ class RunPastProjectAISearchTests(TestCase):
     def setUp(self):
         cache.clear()
         self.config = SystemIntelligenceConfig.objects.create(
-            name="AI", is_active=True, model_id="us.anthropic.claude-sonnet-4-20250514-v1:0"
+            name="AI", is_active=True, provider=make_keyed_provider(), model_id="deepseek-chat"
         )
 
     def run_search(self, reply, **overrides):
@@ -46,7 +47,7 @@ class RunPastProjectAISearchTests(TestCase):
         self.config.model_id = ""
         self.config.save()
 
-        with patch(AGENT) as agent, self.assertRaisesMessage(BedrockError, "No valid AI model"):
+        with patch(AGENT) as agent, self.assertRaisesMessage(BedrockError, "No AI model"):
             run_past_project_ai_search(query="solar", limit=1, config=self.config, prepared=prepared())
 
         agent.assert_not_called()

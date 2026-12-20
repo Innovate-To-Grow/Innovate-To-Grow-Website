@@ -1,4 +1,4 @@
-"""Local (DB-only) usage aggregates for the assistant usage dashboard.
+"""Conversation audit aggregates, separate from the site AI usage dashboard.
 
 Everything here is pure Django ORM and returns JSON-serializable primitives so
 the result can be cached and handed to both a template and a JSON endpoint.
@@ -25,8 +25,7 @@ _SOURCE_LABELS = {
 def compute_local_aggregates():
     """Return DB-derived counters, token splits, recents, and top prompts.
 
-    Mirrors the CloudWatch module's guarantee: the dashboard must never 500 on
-    stats, so any DB failure degrades to an all-zero payload of the same shape.
+    A database failure returns an all-zero payload of the same shape.
     """
     try:
         return _compute()

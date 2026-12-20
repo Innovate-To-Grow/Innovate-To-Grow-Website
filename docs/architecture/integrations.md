@@ -177,6 +177,8 @@ try again. A cached list or message never takes a slot.
 
 ## Amazon Bedrock (System Intelligence)
 
+Add and enable **Amazon Bedrock** in **System Intelligence → AI Providers**, then select that entry and a Bedrock model in the active **Assistant Settings** configuration. Only this provider uses the site AWS credentials for inference. Its connection test is **Test Bedrock API** on the AWS credential page.
+
 | Concern | Implementation |
 |---------|---------------|
 | AI behavior | `SystemIntelligenceConfig` (`src/apps/system_intelligence/models/config.py`): the one AI provider and model (`provider`, `model_id`) every feature uses, set only in System Intelligence → Assistant Settings, plus the public assistant's prompts and limits |
@@ -188,12 +190,12 @@ Known Claude models with fixed sampling (including Fable 5) omit `temperature` i
 
 ## Other AI providers (System Intelligence)
 
-Besides Bedrock, System Intelligence can call any **OpenAI-compatible Chat Completions** API (OpenAI, DeepSeek, Kimi / Moonshot AI, a gateway) or any **Anthropic Messages**-format API (Anthropic, and the Anthropic-format endpoints DeepSeek and Kimi offer). All calls go through LiteLLM (`openai/<model>` or `anthropic/<model>` with an explicit base URL and key).
+Besides Bedrock, System Intelligence can call any **OpenAI-compatible Chat Completions** API (OpenAI, DeepSeek, Kimi / Moonshot AI, a gateway) or any **Anthropic Messages**-format API (Anthropic, and the Anthropic-format endpoints DeepSeek and Kimi offer). These calls go through LiteLLM (`openai/<model>` or `anthropic/<model>` with an explicit base URL and key).
 
 | Concern | Implementation |
 |---------|---------------|
-| Provider rows | `LLMProviderConfig` (`src/apps/system_intelligence/models/llm_provider.py`), admin under System Intelligence → AI Providers. Any Admin may add, change, key, test or delete a provider, and choose which provider the config uses. |
-| Which provider a feature uses | Every feature (public chat, past-project AI search, mail scam review) uses `SystemIntelligenceConfig.provider` and `model_id`, set only in System Intelligence → Assistant Settings. Blank provider = Bedrock. |
+| Provider rows | `LLMProviderConfig` (`src/apps/system_intelligence/models/llm_provider.py`), admin under System Intelligence → AI Providers. Admins manage providers here and can install and test keys for API-key providers. |
+| Which provider a feature uses | Every feature (public chat, past-project AI search, mail scam review) uses `SystemIntelligenceConfig.provider` and `model_id`, set only in System Intelligence → Assistant Settings. An empty selection or a disabled provider prevents model calls. |
 | Presets | `services/agents/providers/presets.py`: OpenAI, DeepSeek (OpenAI and Anthropic format), Kimi global / China (OpenAI format), Kimi (Anthropic format), Anthropic. **Custom endpoint** takes any https base URL that resolves only to public addresses (checked at save and before each call). Custom endpoints never follow HTTP redirects. |
 | API keys | Credential store secret `itg/backend/system-intelligence/llm-api-key` (`SystemIntelligenceLlmApiKeySecret` in `aws/cicd/identity-stack.json`): one version per installed key, pinned by the provider row. Installed and removed on the provider's own admin pages; never in the database, `.env` or `os.environ`. Changing a provider's endpoint unpins its key and disables it. After about 100 installs Secrets Manager may delete older unlabelled versions; reinstall a provider's key if its pin stops resolving. |
 | Runtime | `services/agents/providers/` (routing, LiteLLM arguments, temperature facts, fixed-text error messages) |
@@ -202,7 +204,7 @@ Operational notes:
 
 - **Rollout:** deploy the identity stack (new secret, grant and resource policy) before installing a key in production, and confirm ECS tasks have outbound HTTPS to the provider hosts (Bedrock traffic does not prove this).
 - **Data handling:** the configured provider receives inbox mail content for the scam review and visitor questions with the public site context. Keep the config on Bedrock if that data must stay in AWS.
-- **Usage dashboard:** the CloudWatch panel shows Bedrock traffic only. Token budgets and the audit log (`AssistantMessageLog.model_id` is `<preset>/<model>` for provider calls) cover every provider.
+- The [site AI usage dashboard](../integrations/limits/system-intelligence-usage.md) counts completed calls across providers for public chat, AI search, inbox scam review, and admin connection tests.
 - **Token usage:** OpenAI-format calls request streamed usage (`stream_options.include_usage`); when a provider returns none, the public features fall back to estimates.
 
 ## AWS S3 / Cloudflare R2

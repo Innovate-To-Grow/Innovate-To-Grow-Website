@@ -13,11 +13,10 @@ import json
 import logging
 from typing import Any
 
-from apps.core.models import AWSCredentialConfig
-from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.models import DailyAIUsage, SystemIntelligenceConfig
 from apps.system_intelligence.services.agents import run_tool_free_agent
 from apps.system_intelligence.services.agents.invocation.errors import is_temperature_deprecated_error
-from apps.system_intelligence.services.agents.providers import resolve_route, route_problem
+from apps.system_intelligence.services.agents.providers import ModelRoute, resolve_route, route_problem
 
 logger = logging.getLogger(__name__)
 
@@ -35,11 +34,12 @@ _SYSTEM_PROMPT = (
 
 def llm_review(msg: dict[str, Any]) -> dict[str, Any] | None:
     """Return a normalized AI verdict dict, or None to fall back to the rules."""
-    if route_problem(resolve_route(SystemIntelligenceConfig.load()), aws_config=AWSCredentialConfig.load()):
+    route = resolve_route(SystemIntelligenceConfig.load())
+    if route_problem(route):
         return None
 
     try:
-        text = _call_model(_build_prompt(msg))
+        text = _call_model(_build_prompt(msg), route)
     except Exception:
         logger.warning("Scam AI review call failed; falling back to rule result.", exc_info=True)
         return None
@@ -66,15 +66,11 @@ def _build_prompt(msg: dict[str, Any]) -> str:
     )
 
 
-def _call_model(prompt: str) -> str:
-    base = SystemIntelligenceConfig.load()
-    if not base.is_configured:
-        return ""
-    route = resolve_route(base)
+def _call_model(prompt: str, route: ModelRoute) -> str:
     call = {
         "system_text": _SYSTEM_PROMPT,
         "input_data": prompt,
-        "aws_config": AWSCredentialConfig.load(),
+        "aws_config": route.aws_config,
         "model_id": route.model_id,
         "max_tokens": 512,
         "temperature": 0.0,
@@ -82,11 +78,15 @@ def _call_model(prompt: str) -> str:
         "provider": route.provider,
     }
     try:
-        return run_tool_free_agent(**call).text
+        result = run_tool_free_agent(**call)
     except Exception as exc:
         if not is_temperature_deprecated_error(exc):
             raise
-    return run_tool_free_agent(**call, include_temperature=False).text
+        result = run_tool_free_agent(**call, include_temperature=False)
+    DailyAIUsage.record(
+        feature=DailyAIUsage.Feature.MAIL, provider=route.provider, model_id=route.model_id, usage=result.usage
+    )
+    return result.text
 
 
 def _parse_json(text: str) -> dict[str, Any] | None:

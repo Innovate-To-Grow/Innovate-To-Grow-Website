@@ -8,9 +8,8 @@ prompt and inference parameters come from the public fields on
 
 import logging
 
-from apps.core.models import AWSCredentialConfig
 from apps.system_intelligence.services.agents import run_tool_free_agent
-from apps.system_intelligence.services.agents.providers import resolve_route
+from apps.system_intelligence.services.agents.providers import resolve_route, route_problem
 from apps.system_intelligence.services.bedrock import BedrockError
 
 from .context import build_public_context
@@ -45,23 +44,21 @@ def answer_public_question(*, message, history, config, context=None) -> dict:
     Raises ``BedrockError`` if the model id is invalid or the call fails.
     """
     route = resolve_route(config)
-    normalized_model_id = route.model_id
-    if not normalized_model_id:
-        raise BedrockError("No valid AI model is configured.")
+    if problem := route_problem(route):
+        raise BedrockError(problem)
 
     if context is None:
         context = build_public_context()
     system_text = _system_text(config, context)
 
     messages = _trimmed_messages(history, message)
-    aws_config = AWSCredentialConfig.load()
 
     try:
         result = run_tool_free_agent(
             system_text=system_text,
             input_data=messages,
-            aws_config=aws_config,
-            model_id=normalized_model_id,
+            aws_config=route.aws_config,
+            model_id=route.model_id,
             max_tokens=config.public_assistant_max_response_tokens,
             temperature=config.public_assistant_temperature,
             agent_name="system_intelligence_public_assistant",
@@ -73,8 +70,8 @@ def answer_public_question(*, message, history, config, context=None) -> dict:
                 result = run_tool_free_agent(
                     system_text=system_text,
                     input_data=messages,
-                    aws_config=aws_config,
-                    model_id=normalized_model_id,
+                    aws_config=route.aws_config,
+                    model_id=route.model_id,
                     max_tokens=config.public_assistant_max_response_tokens,
                     temperature=config.public_assistant_temperature,
                     include_temperature=False,

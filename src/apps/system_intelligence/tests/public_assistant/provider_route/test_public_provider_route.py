@@ -45,8 +45,9 @@ class AnswerPublicQuestionProviderTests(ProviderStoreMixin, TestCase):
         self.assertEqual(kwargs["provider"], self.provider)
         self.assertEqual(kwargs["model_id"], "deepseek-chat")
         self.assertEqual(kwargs["temperature"], 0.3)
+        self.assertIsNone(kwargs["aws_config"])
 
-    def test_blank_public_model_falls_back_to_default_provider(self):
+    def test_uses_the_selected_provider_model(self):
         config = SystemIntelligenceConfig(name="SI", provider=self.provider, model_id="deepseek-reasoner")
         with patch(AGENT_PATH, return_value=_result()) as agent:
             self._answer(config)
@@ -94,7 +95,9 @@ class PublicChatEndpointProviderTests(ProviderStoreMixin, TestCase):
 
     def test_available_with_provider_and_no_aws(self):
         self.assertFalse(AWSCredentialConfig.load().is_configured)
-        response, answer = self._post()
+        with patch.object(AWSCredentialConfig, "load") as load:
+            response, answer = self._post()
+        load.assert_not_called()
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data["available"])
         self.assertEqual(response.data["reply"], MOCK_RESULT["text"])

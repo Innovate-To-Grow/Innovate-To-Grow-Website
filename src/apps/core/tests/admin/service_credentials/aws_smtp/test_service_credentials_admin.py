@@ -9,7 +9,8 @@ from django.urls import reverse
 from apps.core.admin.service_credentials.aws_smtp.aws import AWSCredentialConfigAdmin
 from apps.core.models import AWSCredentialConfig, GmailAccessAccount
 from apps.event.tests.helpers import make_superuser
-from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.models import DailyAIUsage, SystemIntelligenceConfig
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 
 @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
@@ -73,8 +74,9 @@ class AWSCredentialConfigAdminTests(TestCase):
         )
         self.chat_config = SystemIntelligenceConfig.objects.create(
             name="System Intelligence",
+            provider=make_bedrock_provider(),
             is_active=True,
-            model_id="new.runtime-model-v1:0",
+            model_id="bedrock/new.runtime-model-v1:0",
         )
 
     def _request(self):
@@ -88,7 +90,8 @@ class AWSCredentialConfigAdminTests(TestCase):
     def test_bedrock_test_action_uses_runtime_without_catalog_precheck(self, mock_boto_client):
         mock_runtime = MagicMock()
         mock_runtime.converse.return_value = {
-            "output": {"message": {"content": [{"reasoningContent": {}}, {"text": "OK"}]}}
+            "usage": {"outputTokens": 2},
+            "output": {"message": {"content": [{"reasoningContent": {}}, {"text": "OK"}]}},
         }
         mock_boto_client.return_value = mock_runtime
         model_admin = AWSCredentialConfigAdmin(AWSCredentialConfig, AdminSite())
@@ -101,6 +104,8 @@ class AWSCredentialConfigAdminTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         mock_runtime.converse.assert_called_once()
+        usage = DailyAIUsage.objects.get(feature=DailyAIUsage.Feature.TEST)
+        self.assertEqual((usage.model_id, usage.output_tokens, usage.invocations), ("new.runtime-model-v1:0", 2, 1))
         self.assertEqual(mock_runtime.converse.call_args.kwargs["modelId"], "new.runtime-model-v1:0")
         self.assertEqual(mock_runtime.converse.call_args.kwargs["inferenceConfig"], {"maxTokens": 1024})
         self.assertTrue(any("test passed" in str(message) for message in request._messages))
