@@ -10,12 +10,10 @@ from apps.core.models import ProjectControlModel
 class PublicAssistantTokenBudget(models.Model):
     """Shared token counter used when Redis is not configured.
 
-    One row per budget: an actor (a visitor, a member, or the shared legacy
-    bucket) or the global budget of one feature (the public assistant and AI
-    search have one each). The row is locked only for the short
-    reserve/reconcile update, so every web worker and ECS task observes one
-    atomic budget without holding a database transaction open during the
-    model call.
+    One row per budget: an actor (a visitor, a member, or the shared legacy bucket) or the global
+    budget of one feature (the public assistant and AI search have one each). The row is locked only
+    for the short reserve/reconcile update, so every web worker and ECS task observes one atomic
+    budget without holding a database transaction open during the model call.
     """
 
     # Historical column name: the key is no longer derived from an IP address.
