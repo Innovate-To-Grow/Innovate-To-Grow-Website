@@ -116,14 +116,17 @@ class DeleteLeavesOutCredentialsTest(RollbackCase):
             rollback_call(self.call, actor=self.admin)
         self.assertFalse(McpConnection.objects.filter(pk=connection.pk).exists())
 
-    def test_an_unchanged_credential_row_in_a_snapshot_is_skipped(self):
+    def test_an_unchanged_credential_row_in_an_older_snapshot_is_skipped(self):
         semester = self.semester()
 
         def mutate(obj):
             obj.year = 2031
             obj.save()
 
-        self.record_update(semester, mutate, extra_rows=[self.connection])
+        change = self.record_update(semester, mutate, extra_rows=[self.connection])
+        self.assertEqual([record["model"] for record in change.before], ["projects.semester"])
+        older = json.loads(json.dumps(serializers.serialize("python", [self.connection]), cls=DjangoJSONEncoder))
+        McpChange.objects.filter(pk=change.pk).update(before=[*change.before, *older], after=[*change.after, *older])
 
         self.assertTrue(rollback_call(self.call, actor=self.admin)["rolled_back"])
         semester.refresh_from_db()

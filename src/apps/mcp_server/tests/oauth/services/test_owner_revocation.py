@@ -6,6 +6,7 @@ any later request through a grant whose owner is no longer an active Admin. Djan
 and unrelated saves leave the grants alone.
 """
 
+import uuid
 from datetime import timedelta
 
 from django.contrib.auth.forms import SetPasswordForm
@@ -123,6 +124,14 @@ class AccountChangeKeepsTest(OwnerRevocationTestCase):
         self.assert_kept()
         with self.assertNumQueries(0):
             remember_account(Member, self.owner, update_fields=frozenset({"first_name"}))
+
+    def test_a_member_whose_row_is_gone_is_left_alone(self):
+        ghost = Member(pk=uuid.uuid4(), email="ghost@example.com")
+        ghost._state.adding = False
+
+        remember_account(Member, ghost)
+
+        self.assertNotIn("_mcp_stored_account", ghost.__dict__)
 
     def test_a_stale_value_this_save_does_not_write(self):
         stored = {"is_active": True, "is_staff": True, "password": "hash"}

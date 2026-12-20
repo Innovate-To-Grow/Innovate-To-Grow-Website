@@ -22,6 +22,7 @@ from apps.core.models import SiteMaintenanceControl
 from apps.core.services.db_tools.safe_orm.safety import is_model_denied
 from apps.dynamic_forms.models import DynamicForm, DynamicFormGrant
 from apps.event.models import EventRegistration
+from apps.helpdesk.models import AssignmentGroup
 from apps.mcp_server.models import McpChange
 from apps.mcp_server.services.audit.policies import (
     LEFT_OUT_NOTE,
@@ -32,6 +33,7 @@ from apps.mcp_server.services.audit.policies import (
     security_fields,
 )
 from apps.mcp_server.services.audit.rollback import RollbackError, rollback_call
+from apps.mcp_server.services.audit.snapshots import rows_for_delete
 from apps.mcp_server.services.tools.admin.bridge.exposure import DEDICATED_TOOLS
 from apps.mcp_server.tests.helpers import make_admin
 
@@ -94,6 +96,9 @@ class SecurityFieldsTest(SimpleTestCase):
         self.assertLessEqual({"phone_verified", "secondary_email_verified"}, security_fields(EventRegistration))
         self.assertIn("bypass_password", security_fields(SiteMaintenanceControl))
         self.assertNotIn("design_tokens", security_fields(SiteSettings))
+
+    def test_a_many_to_many_whose_links_are_never_restored(self):
+        self.assertIn("members", security_fields(AssignmentGroup))
 
     def test_closed_values_sign_nobody_in(self):
         field = Member._meta.get_field
@@ -175,6 +180,27 @@ class SecurityFieldsNeverWrittenTest(RollbackCase):
         self.assert_signed_out_and_inactive(member)
         self.assertEqual(member.password, "!unusable")
         self.assertFalse(member.groups.exists())
+
+    def test_an_older_record_of_only_those_fields_writes_nothing(self):
+        change = self.record_update(self.member, self.rename)
+        record = {**older_record(self.member), "fields": {"is_active": True, "password": "!old"}}
+        McpChange.objects.filter(pk=change.pk).update(before=[record])
+        Member.objects.filter(pk=self.member.pk).update(is_active=False)
+
+        self.assertTrue(rollback_call(self.call, actor=self.admin, force=True)["rolled_back"])
+
+        member = Member.objects.get(pk=self.member.pk)
+        self.assertEqual((member.first_name, member.is_active), ("Eve", False))
+        self.assertTrue(member.check_password("Old-Secret-123!"))
+
+    def test_a_note_is_given_once_per_call(self):
+        self.member.groups.add(Group.objects.create(name="Editors"))
+        rows = rows_for_delete([self.member])
+        self.ctx.begin_change("delete", "authn.member", rows)
+        self.ctx.begin_change("delete", "authn.member", rows)
+
+        self.assertEqual(len(self.ctx.side_effects), 1)
+        self.assertIn("authn.member_groups", self.ctx.side_effects[0])
 
     def test_a_recreated_member_is_signed_out_inactive_and_without_permissions(self):
         self.member.groups.add(Group.objects.create(name="Editors"))

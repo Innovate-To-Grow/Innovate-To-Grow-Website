@@ -10,6 +10,6 @@
     "helpdesk": {"line": 98, "branch": 97},
     "dynamic_forms": {"line": 98, "branch": 97},
     "cli_admin": {"line": 99, "branch": null},
-    "mcp_server": {"line": 95, "branch": 90}
+    "mcp_server": {"line": 98, "branch": 98}
   }
 }
