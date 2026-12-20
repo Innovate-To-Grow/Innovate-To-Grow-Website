@@ -59,8 +59,8 @@ The original 22 tools have three minimum access levels. Each call also checks th
 | Minimum grant | Tools |
 |---|---|
 | Read (10) | `list_models`, `describe_model`, `search_records`, `get_record`, `find_members`, `get_member`, `cms_list_pages`, `cms_get_page`, `cms_check_route`, `cms_block_types` |
-| Write (9) | `create_record`, `update_record`, `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks`, `cms_delete_block` |
-| Full (3) | `delete_record`, `cms_delete_page`, `run_admin_action` |
+| Write (8) | `create_record`, `update_record`, `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks` |
+| Full (4) | `delete_record`, `cms_delete_page`, `cms_delete_block`, `run_admin_action` |
 
 Version 1.1 adds five tools. A full connection with delivery enabled can discover all 27.
 
@@ -72,30 +72,37 @@ Version 1.1 adds five tools. A full connection with delivery enabled can discove
 | Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply. |
 | Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`. Only the event's configured managed table is in scope. |
 
-## Client approval and delivery
+## Admin approval and delivery
 
 Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
 to start an in-process sender. On the OAuth consent page, choose full access and enable campaign sends and
 registration sheet sync. Existing connections keep that capability off until the owner reconnects.
 
-Configure the client to ask before each outbound write (often called **Needs Approval**). The three tools set
-`readOnlyHint=false`, `destructiveHint=true`, `openWorldHint=true` and `idempotentHint=false`.
-[MCP annotations](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations) describe
-effects. The client controls the prompt. An unattended client with an opted-in grant can execute these calls.
-There is no separate reviewer, approval queue or confirmation code for these three operations.
+The three tools are full-access tools, so each call waits for an **Admin's approval in I2G Admin** like the other
+destructive calls (see [Approvals](#approvals)). They also set `readOnlyHint=false`, `destructiveHint=true`,
+`openWorldHint=true` and `idempotentHint=false`, so a client can show its own prompt too. The first call queues
+nothing: it stores an approval request whose preview shows the campaign name, channel, audience, recipient and
+skipped counts, SMS quiet-hours hold, the start of the message, when the draft last changed and a link to it in
+I2G Admin (or the event, sheet suffix, worksheet and mode), and answers with that preview
+and the request's `approval_url`. Only the same call repeated after an Admin approves it queues the work.
 
-1. Identify the draft with `get_record` or the event with `search_records`. Read its status and show the target
-   and effect, including the eligible recipient count or the managed sheet destination, before requesting approval.
-2. Submit the returned arguments in one write call. The opaque revision is specific to this connection and the
-   saved state. At enqueue time the server checks the actual audience and draft, or the event, sheet settings
-   and sync generation. If these change, read status again and request fresh approval.
+1. Identify the draft with `get_record` or the event with `search_records`, and read its status.
+2. Call the write tool with the returned `send_arguments` or `sync_arguments`. Show the preview and the approval link
+   to the user; once an Admin has approved, call again with exactly the same arguments. The opaque revision is specific to
+   this connection and the saved state: when the request is made and again at enqueue time the server checks the actual
+   audience and draft, or the event, sheet destination and column settings. If these change, read status again and
+   ask again. (New registrations arriving meanwhile do not invalidate a sync.)
 3. A `queued` response means the worker has work to do. Read status again to check progress. A sync can coalesce
    changes and uses the live registrations and configured destination when the worker runs. Keep sheet settings
    stable until it finishes. Manage destinations, conflicts and structural sheet operations in Admin.
 
 MCP and Admin use the same application database. Queue creation and Admin history share a transaction. Successful
 outbound calls are audited as irreversible. Rolling back a database edit cannot recall messages or undo a sheet
-update. The registration sync action is excluded from `run_admin_action` so it cannot bypass the dedicated tool.
+update. The registration sync action is excluded from `run_admin_action` so it cannot bypass the dedicated tool, and
+the campaigns' *resume paused recipients* actions (which deliver messages) are offered through `run_admin_action`
+only to a full connection with delivery enabled while background jobs are on. The registrations' *resend ticket
+email* action and the members' *sync all members to sheet* action run inside the request, so they are never offered. The Connections list marks such
+grants "+ campaign sends and sheet sync".
 
 ## Security model
 

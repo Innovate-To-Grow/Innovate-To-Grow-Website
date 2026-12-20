@@ -7,7 +7,7 @@ from django.test import override_settings
 from apps.core.models import BackgroundJob
 from apps.mail.models import EmailCampaign
 from apps.mcp_server.models import McpCallLog
-from apps.mcp_server.tests.helpers import McpTestClient, make_connection, make_token
+from apps.mcp_server.tests.helpers import McpTestClient, decide, make_connection, make_token
 
 from .support import DeliveryCase
 
@@ -39,7 +39,7 @@ class AccessTests(DeliveryCase):
                 self.assertTrue(client.call(write)["isError"])
                 self.assertEqual(McpCallLog.objects.latest("created_at").status, McpCallLog.Status.DENIED)
 
-    def test_writes_use_client_approval_annotations_without_a_second_confirmation(self):
+    def test_writes_wait_for_an_admin_and_advertise_destructive_open_world(self):
         tools = {t["name"]: t for t in self.mcp.post("tools/list").json()["result"]["tools"]}
         for write in WRITES:
             tool = tools[write]
@@ -56,7 +56,7 @@ class AccessTests(DeliveryCase):
             patch.object(model_admin, "has_change_permission", side_effect=[True, False]),
             patch.object(model_admin, "has_view_or_change_permission", return_value=True),
         ):
-            self.assertIn("does not allow", self.fails("send_email_campaign", args))
+            self.assertIn("does not allow", self.approved_fails("send_email_campaign", args))
         with patch.object(model_admin, "get_queryset", return_value=EmailCampaign.objects.none()):
             self.assertIn("unavailable", self.fails("get_campaign_status", self.target))
             self.assertIn("unavailable", self.fails("send_email_campaign", args))
@@ -72,8 +72,11 @@ class AccessTests(DeliveryCase):
         self.assertIn("unavailable", self.fails("send_email_campaign", {**args, "campaign_id": str(uuid4())}))
         self.assertFalse(BackgroundJob.objects.exists())
 
-    @override_settings(BACKGROUND_JOBS_ENABLED=False)
     def test_never_falls_back_to_in_process_delivery(self):
         args = self.ok("get_campaign_status", self.target)["send_arguments"]
-        self.assertIn("Background jobs", self.fails("send_email_campaign", args))
+        with override_settings(BACKGROUND_JOBS_ENABLED=False):
+            self.assertIn("Background jobs", self.fails("send_email_campaign", args))
+        decide(self.ok("send_email_campaign", args), self.admin)
+        with override_settings(BACKGROUND_JOBS_ENABLED=False):
+            self.assertIn("Background jobs", self.fails("send_email_campaign", args))
         self.assertFalse(BackgroundJob.objects.exists())

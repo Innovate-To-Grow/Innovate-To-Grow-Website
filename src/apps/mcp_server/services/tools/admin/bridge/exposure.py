@@ -8,9 +8,10 @@ ModelAdmin's own ``has_*_permission`` through ``require_permission``.
 
 from django.contrib import admin
 
+from apps.core.services.background_jobs import jobs_enabled
 from apps.core.services.db_tools.safe_orm import is_model_denied
 
-from ...core import ToolError
+from ...core import FULL, ToolError
 
 # Whole apps an AI client never reaches through the generic tools: the MCP server's own grants and audit trail,
 # Django's admin log, groups/permissions, content types, sessions and JWT blacklists.
@@ -36,13 +37,40 @@ def is_exposed(model, *, write: bool = False) -> bool:
     return not (write and is_model_denied(model, write=True))
 
 
-def exposed_actions(model_admin, request):
-    """Keep synchronous registration exports out of the generic action path, including older grants."""
-    return {
-        name: action
-        for name, action in model_admin.get_actions(request).items()
-        if name != "sync_registrations_to_sheet"
+# Admin actions that deliver email or SMS to real recipients. They stay out of the generic action path unless the
+# connection opted in to delivery (full access + allow_delivery) and background jobs are on, so no in-process sender
+# starts from a web request. Never offered: the registration sheet export (sync_registration_sheet replaces it), the
+# ticket email resend and the full member sheet rewrite, which both run inside the request instead of queueing.
+DELIVERY_ACTIONS = frozenset(
+    {
+        ("mail.emailcampaign", "resume_paused_recipients_action"),
+        ("mail.smscampaign", "resume_paused_recipients_action"),
     }
+)
+NEVER_EXPOSED_ACTIONS = frozenset({"sync_registrations_to_sheet", "resend_ticket_email", "sync_all_members_to_sheet"})
+
+
+def _delivery_allowed(request) -> bool:
+    ctx = getattr(request, "mcp_context", None)
+    connection = getattr(ctx, "connection", None)
+    return bool(connection and connection.allow_delivery and connection.allows(FULL) and jobs_enabled())
+
+
+def exposed_actions(model_admin, request):
+    """The admin's actions the generic tools may list and run for this request's connection."""
+    label = model_admin.model._meta.label_lower
+    delivery_allowed = None
+    exposed = {}
+    for name, action in model_admin.get_actions(request).items():
+        if name in NEVER_EXPOSED_ACTIONS:
+            continue
+        if (label, name) in DELIVERY_ACTIONS:
+            if delivery_allowed is None:
+                delivery_allowed = _delivery_allowed(request)
+            if not delivery_allowed:
+                continue
+        exposed[name] = action
+    return exposed
 
 
 def exposed_admins():

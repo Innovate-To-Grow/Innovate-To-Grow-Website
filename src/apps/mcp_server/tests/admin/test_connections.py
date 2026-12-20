@@ -49,6 +49,13 @@ class ConnectionAdminTest(TestCase):
         detail = self.client.get(reverse("admin:mcp_server_mcpconnection_change", args=[self.active.pk]))
         self.assertContains(detail, "Active Admin")
 
+    def test_the_list_marks_grants_that_can_send_and_sync(self):
+        make_connection(self.admin, name="Sender", access_level="full", allow_delivery=True)
+
+        response = self.client.get(CHANGELIST)
+
+        self.assertContains(response, "+ campaign sends and sheet sync", count=1)
+
     def test_the_status_filter(self):
         for status, name in (("active", "Claude on laptop"), ("expired", "Old ChatGPT"), ("revoked", "Revoked one")):
             with self.subTest(status=status):

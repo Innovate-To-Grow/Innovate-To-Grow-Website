@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.contrib import admin
 from django.test import override_settings
 from django.utils import timezone
 
@@ -13,7 +14,8 @@ from apps.mail.models import (
     SmsOptOut,
     SmsRecipientLog,
 )
-from apps.mcp_server.models import McpCallLog
+from apps.mcp_server.models import McpApproval, McpCallLog
+from apps.mcp_server.tests.helpers import decide
 
 from .support import DeliveryCase
 
@@ -44,6 +46,10 @@ class CampaignTests(DeliveryCase):
         self.assertEqual((self.draft.status, self.draft.sent_by), ("queued", self.admin))
         self.assertEqual(RecipientLog.objects.get().email_address, "first@example.org")
         self.assertEqual(BackgroundJob.objects.get().kind, "mail.email_recipient")
+        self.assertEqual((self.preview["recipient_count"], self.preview["skipped"]), (1, 1))
+        self.assertNotIn("example.org", str(self.preview))
+        self.assertTrue(self.preview["content"].startswith("Event\nRegister today"))
+        self.assertIn(str(self.draft.pk), self.preview["review_in_admin"])
         self.assertNotIn("send_arguments", self.status())
         self.assertIn("Only drafts", self.fails("send_email_campaign", args))
         self.assertEqual(BackgroundJob.objects.count(), 1)
@@ -60,13 +66,38 @@ class CampaignTests(DeliveryCase):
         self.assertIn("changed", self.fails("send_email_campaign", args))
         self.assertFalse(RecipientLog.objects.exists())
 
+    def test_a_change_between_request_and_approved_call_is_refused(self):
+        args = self.status()["send_arguments"]
+        decide(self.ok("send_email_campaign", args), self.admin)
+        EmailCampaign.objects.filter(pk=self.draft.pk).update(body="Edited after the Admin approved")
+        self.assertIn("changed", self.fails("send_email_campaign", args))
+        self.assertFalse(RecipientLog.objects.exists())
+        self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_a_denied_send_is_refused_and_an_approval_is_used_once(self):
+        args = self.status()["send_arguments"]
+        decide(self.ok("send_email_campaign", args), self.admin, approve=False)
+        self.assertIn("denied", self.fails("send_email_campaign", args))
+        self.assertFalse(BackgroundJob.objects.exists())
+        McpApproval.objects.all().delete()
+        self.assert_queued("send_email_campaign", args)
+        jobs = BackgroundJob.objects.count()
+        self.assertIn("Only drafts", self.fails("send_email_campaign", args))
+        self.assertEqual(BackgroundJob.objects.count(), jobs)
+
+    def test_a_view_only_owner_files_no_approval_request(self):
+        args = self.status()["send_arguments"]
+        with patch.object(admin.site._registry[EmailCampaign], "has_change_permission", return_value=False):
+            self.assertIn("does not allow", self.fails("send_email_campaign", args))
+        self.assertFalse(McpApproval.objects.exists())
+
     def test_wrong_count_empty_audience_and_malformed_input(self):
         args = self.status()["send_arguments"]
         for invalid in (False, True, 1, "2"):
             self.assertIn("count", self.fails("send_email_campaign", {**args, "recipient_count": invalid}))
         EmailCampaign.objects.filter(pk=self.draft.pk).update(audience_type="selected_members")
         self.assertIn("No eligible", self.status()["blocked"])
-        self.assertIn("count", self.fails("send_email_campaign", args))
+        self.assertIn("No eligible", self.fails("send_email_campaign", args))
         self.assertIn("email or sms", self.fails("get_campaign_status", {"channel": []}))
         self.assertFalse(BackgroundJob.objects.exists())
 
@@ -76,7 +107,7 @@ class CampaignTests(DeliveryCase):
             patch("django.contrib.admin.ModelAdmin.log_change", side_effect=RuntimeError),
             self.assertLogs("apps.mcp_server.services.tools.core.runner", level="ERROR"),
         ):
-            self.assertIn("internal error", self.fails("send_email_campaign", args))
+            self.assertIn("internal error", self.approved_fails("send_email_campaign", args))
         self.draft.refresh_from_db()
         self.assertEqual(self.draft.status, "draft")
         self.assertFalse(RecipientLog.objects.exists())
@@ -101,11 +132,14 @@ class SmsTests(DeliveryCase):
             self.assertEqual(status["held_until"], str(until))
             self.assertNotIn("+1202", str(status))
             self.assert_queued("send_sms_campaign", status["send_arguments"])
+        self.assertEqual(self.preview["held_until"], str(until))
+        self.assertNotIn("+1202", str(self.preview))
         self.assertEqual(SmsRecipientLog.objects.get().phone_number, "+12025550101")
         self.assertEqual(BackgroundJob.objects.get().available_at, until)
 
     def test_disabled_links_are_refused_without_logging_phone_numbers(self):
         args = self.ok("get_campaign_status", self.target)["send_arguments"]
+        decide(self.ok("send_sms_campaign", args), self.admin)
         SmsConfig.objects.create(links_enabled=False)
         SmsCampaign.objects.filter(pk=self.draft.pk).update(message="Click {{login_link}}")
         self.assertIn("blocked", self.ok("get_campaign_status", self.target))
