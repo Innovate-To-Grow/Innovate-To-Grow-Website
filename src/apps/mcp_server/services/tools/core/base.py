@@ -55,6 +55,12 @@ class Tool:
     side_effects: str = ""
     destructive: bool | None = None
     approval_reason: str = ""
+    requires_delivery: bool = False
+
+    def available_to(self, connection) -> bool:
+        if self.requires_delivery and not (connection.allow_delivery and connection.allows(FULL)):
+            return False
+        return connection.allows(self.access)
 
     @property
     def needs_approval(self) -> bool:

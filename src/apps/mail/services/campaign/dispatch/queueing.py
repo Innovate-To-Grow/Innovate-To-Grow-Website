@@ -11,7 +11,7 @@ from ..send.recipient_names import log_names
 from .channels import EMAIL, SMS, DeliveryChannel
 
 
-def _queue_campaign(channel: DeliveryChannel, campaign, *, sent_by) -> dict[str, int]:
+def _queue_campaign(channel: DeliveryChannel, campaign, *, sent_by, validate_recipients=None) -> dict[str, int]:
     """Create (or reset) one recipient log and one outbox job per recipient, atomically.
 
     Every job is due at once (an SMS queued inside quiet hours: when they end): the delivery-rate limiter paces them
@@ -30,6 +30,9 @@ def _queue_campaign(channel: DeliveryChannel, campaign, *, sent_by) -> dict[str,
             eligibility = assert_retry_campaign_eligible(campaign)
             recipients = channel.recipients(campaign)
             assert_retry_recipients(campaign, recipients, eligibility=eligibility)
+        # A caller can bind approval to the exact resolved audience, even if memberships changed during a send.
+        if validate_recipients is not None:
+            validate_recipients(campaign, recipients)
         for recipient in recipients:
             _queue_recipient(channel, campaign, recipient, available_at=available_at)
         campaign.status = "queued" if recipients else "sent"
@@ -82,9 +85,9 @@ def _queue_recipient(channel: DeliveryChannel, campaign, recipient, *, available
     )
 
 
-def queue_email_campaign(campaign: EmailCampaign, *, sent_by) -> dict[str, int]:
-    return _queue_campaign(EMAIL, campaign, sent_by=sent_by)
+def queue_email_campaign(campaign: EmailCampaign, *, sent_by, validate_recipients=None) -> dict[str, int]:
+    return _queue_campaign(EMAIL, campaign, sent_by=sent_by, validate_recipients=validate_recipients)
 
 
-def queue_sms_campaign(campaign: SmsCampaign, *, sent_by) -> dict[str, int]:
-    return _queue_campaign(SMS, campaign, sent_by=sent_by)
+def queue_sms_campaign(campaign: SmsCampaign, *, sent_by, validate_recipients=None) -> dict[str, int]:
+    return _queue_campaign(SMS, campaign, sent_by=sent_by, validate_recipients=validate_recipients)

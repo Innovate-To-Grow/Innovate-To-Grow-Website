@@ -57,7 +57,7 @@ class McpConnectionAdmin(NoExportMixin, ReadOnlyModelAdmin):
         "last_used_at",
         "created_at",
     )
-    list_filter = ("access_level", ConnectionStatusFilter)
+    list_filter = ("access_level", "allow_delivery", ConnectionStatusFilter)
     list_select_related = ("owner",)
     search_fields = ("name", "client_name", "owner__contact_emails__email_address")
     ordering = ("-created_at",)
@@ -82,7 +82,10 @@ class McpConnectionAdmin(NoExportMixin, ReadOnlyModelAdmin):
 
     @display(description="Access", label=True)
     def access_badge(self, obj):
-        return obj.get_access_level_display(), ACCESS_COLORS.get(obj.access_level, "info")
+        label = obj.get_access_level_display()
+        if obj.allow_delivery and obj.access_level == McpConnection.AccessLevel.FULL:
+            return f"{label} + campaign sends and sheet sync", "danger"
+        return label, ACCESS_COLORS.get(obj.access_level, "info")
 
     @display(description="Status", label=True)
     def status_badge(self, obj):

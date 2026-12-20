@@ -6,8 +6,8 @@ SERVER_VERSION = "1.1.0"
 
 INSTRUCTIONS = """\
 This server operates I2G Admin (the Innovate to Grow site's Django admin) as the Admin who approved this \
-connection, with exactly that Admin's permissions. Every write goes through the same admin forms, validation and \
-save logic a person uses. Staff can review calls and roll back captured database changes in the MCP call log. \
+connection, with exactly that Admin's permissions. Record edits use the admin forms and validation. Campaign sends and \
+registration sheet sync use the background worker. Staff can review calls and roll back captured database changes in the MCP call log. \
 Some actions have effects that cannot be undone.
 
 How to work:
@@ -22,6 +22,9 @@ public content offline, widening allowlists or sign-in settings) change nothing 
 status "approval_required", a preview and an approval_url. Show the user the preview and the link: an Admin must \
 approve the request in I2G Admin, and you cannot. Once they have, call the tool again with exactly the same \
 arguments within ten minutes. If the request is denied, do not ask again.
+5. Email, SMS and registration sheet sync: get the status first and pass its send_arguments or sync_arguments \
+unchanged. These calls need an Admin's approval like the destructive ones. Never retry a stale request \
+automatically. Check status again for completion.
 
 Secrets, credentials, sign-in records and the admin's own security tables are never available. If a tool says the \
 connection's access level is too narrow, ask the user to reconnect and choose a wider level. Records are capped per \

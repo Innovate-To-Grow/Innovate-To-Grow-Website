@@ -8,7 +8,7 @@ from django.contrib import admin
 from django.contrib.admin.utils import model_format_dict
 from django.core.exceptions import FieldDoesNotExist
 
-from ..bridge.exposure import is_exposed, is_exposed_target
+from ..bridge.exposure import exposed_actions, is_exposed, is_exposed_target
 from ..bridge.fields import is_name_denied
 from ..records.search_fields import safe_search_fields
 
@@ -84,7 +84,7 @@ def actions(model_admin, request) -> list[dict]:
     model = model_admin.model
     return [
         {"name": name, "description": action_description(model, description)}
-        for name, (_func, _name, description) in model_admin.get_actions(request).items()
+        for name, (_func, _name, description) in exposed_actions(model_admin, request).items()
         if name != "delete_selected"
     ]
 

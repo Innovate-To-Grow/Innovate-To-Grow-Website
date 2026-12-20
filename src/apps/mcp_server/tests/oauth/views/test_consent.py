@@ -47,6 +47,8 @@ class ConsentGetTests(TestCase):
         self.assertTemplateUsed(response, "mcp_server/oauth/consent.html")
         self.assertContains(response, "claude.ai")
         self.assertContains(response, "csrfmiddlewaretoken")
+        self.assertContains(response, 'type="checkbox" name="allow_delivery"')
+        self.assertContains(response, "registration sheet sync")
         self.assertContains(response, "MCP Connections")
         form = response.context["form"]
         self.assertTrue(form.initial["name"].startswith("Claude – "))
@@ -81,6 +83,18 @@ class ConsentPostTests(TestCase):
         self.authorization = make_request()
         self.url = reverse("mcp_server:consent", args=[self.authorization.pk])
         self.client.force_login(self.admin)
+
+    def test_delivery_requires_explicit_opt_in_and_full_access(self):
+        response = self.client.post(self.url, {**APPROVE, "allow_delivery": "on"})
+        self.assertContains(response, "Choose full access", status_code=400)
+        self.assertFalse(McpConnection.objects.exists())
+        response = self.client.post(self.url, {**APPROVE, "access_level": "full", "allow_delivery": "on"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(McpConnection.objects.get().allow_delivery)
+
+    def test_full_access_alone_does_not_grant_delivery(self):
+        self.client.post(self.url, {**APPROVE, "access_level": "full"})
+        self.assertFalse(McpConnection.objects.get().allow_delivery)
 
     def test_approve_creates_the_connection_and_returns_a_code(self):
         before = timezone.now()

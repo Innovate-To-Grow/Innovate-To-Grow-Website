@@ -99,7 +99,8 @@ class FullFormTests(AdminToolTestCase):
         )
         self.assertIn("not a stored field", message)
         self.assertIn("run_admin_action", message)
-        self.assertIn("resend_ticket_email", message)
+        self.assertIn("revoke_login_links_action", message)
+        self.assertNotIn("resend_ticket_email", message)
         with mock.patch.object(EventRegistrationAdmin, "get_actions", return_value={}):
             message = self.fails(
                 "create_record", {"model": "event.EventRegistration", "values": {"send_ticket_email": True}}

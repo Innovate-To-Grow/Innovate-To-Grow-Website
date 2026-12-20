@@ -30,6 +30,10 @@ class McpConnection(ProjectControlModel):
     redirect_uri = models.URLField(max_length=500)
     resource = models.URLField(max_length=500, help_text="The MCP URL the grant is for (the token audience).")
     access_level = models.CharField(max_length=10, choices=AccessLevel.choices, default=AccessLevel.READ)
+    # db_default: during a rolling deploy the previous release still inserts connections, without this column.
+    allow_delivery = models.BooleanField(
+        default=False, db_default=False, verbose_name="Allow campaign sends and registration sheet sync"
+    )
     expires_at = models.DateTimeField(db_index=True)
     revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
     revoked_by = models.ForeignKey(
