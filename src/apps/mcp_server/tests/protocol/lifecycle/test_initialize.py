@@ -32,7 +32,7 @@ class InitializeTests(TestCase):
     def test_the_server_describes_itself(self):
         result = self.initialize(protocolVersion="2025-06-18")
 
-        self.assertEqual(result["serverInfo"], {"name": "i2g-admin", "title": "I2G Admin", "version": "1.0.0"})
+        self.assertEqual(result["serverInfo"], {"name": "i2g-admin", "title": "I2G Admin", "version": "1.1.0"})
         self.assertEqual(result["capabilities"], {"tools": {"listChanged": False}})
         self.assertEqual(result["instructions"], INSTRUCTIONS)
         self.assertNotIn("resultType", result)

@@ -1,23 +1,26 @@
 """Site Settings → MCP Connections → Call log: every tool call an AI client made, and the way back from it.
 
-Reads are logged too, so the log answers "what did the assistant look at" as well as "what did it change". A call
-that changed rows shows each change field by field (secrets hidden) and can be rolled back from its page or in bulk;
-a rollback never overwrites a later edit unless the Admin ticks "Overwrite later changes".
+Reads are logged too, so the log answers "what did the assistant look at" as well as "what did it change" (a read
+keeps only the shape of its result, never the values it returned). A call that changed rows shows each change field
+by field (secrets hidden) and can be rolled back from its page or in bulk; a rollback never overwrites a later edit
+unless the Admin ticks "Overwrite later changes". Calls and their changes are kept for ``MCP_AUDIT_RETENTION_DAYS``
+(``services.maintenance.purge``), and nothing here can be exported.
 """
 
 from django.contrib import admin, messages
+from django.db.models import Q
 from unfold.decorators import action, display
 
 from apps.core.admin import ReadOnlyModelAdmin
-from apps.mcp_server.models import McpCallLog
+from apps.mcp_server.models import McpApproval, McpCallLog
 from apps.mcp_server.services.audit.rollback import RollbackError, rollback_call
 
-from .display import REVERSIBILITY_COLORS, STATUS_COLORS, changes_html, pretty_json_html
+from .display import REVERSIBILITY_COLORS, STATUS_COLORS, NoExportMixin, admin_link, changes_html, pretty_json_html
 from .rollback_view import rollback_page
 
 
 @admin.register(McpCallLog)
-class McpCallLogAdmin(ReadOnlyModelAdmin):
+class McpCallLogAdmin(NoExportMixin, ReadOnlyModelAdmin):
     list_display = (
         "created_at",
         "tool",
@@ -44,6 +47,7 @@ class McpCallLogAdmin(ReadOnlyModelAdmin):
         "request_ip",
         "duration_ms",
         "arguments_display",
+        "approval_link",
         "result_summary",
         "error_message",
         "reversibility",
@@ -74,6 +78,12 @@ class McpCallLogAdmin(ReadOnlyModelAdmin):
     @display(description="Changes")
     def changes_display(self, obj):
         return changes_html(obj)
+
+    @display(description="Approval")
+    def approval_link(self, obj):
+        """The approval this call asked for, or used."""
+        approval = McpApproval.objects.filter(Q(request_call=obj) | Q(execution_call=obj)).first()
+        return admin_link(approval, approval and f"{approval} ({approval.state_label().lower()})")
 
     def get_actions_detail(self, request, object_id=None):
         actions = super().get_actions_detail(request, object_id)

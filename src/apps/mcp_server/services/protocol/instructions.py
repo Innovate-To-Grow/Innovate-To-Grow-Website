@@ -2,7 +2,7 @@
 
 SERVER_NAME = "i2g-admin"
 SERVER_TITLE = "I2G Admin"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 
 INSTRUCTIONS = """\
 This server operates I2G Admin (the Innovate to Grow site's Django admin) as the Admin who approved this \
@@ -17,12 +17,15 @@ filters and admin actions. CMS pages and blocks have their own cms_* tools; memb
 from a search over guessing.
 3. Act: create_record / update_record change only the fields you pass. Read validation errors and fix the input \
 rather than retrying blindly.
-4. Confirm: delete_record, run_admin_action and other destructive tools first return a preview and a \
-confirmation_code. Show the preview to the user and call again with the same arguments plus the code only after \
-they agree. Never confirm on the user's behalf.
+4. Approval: destructive calls (deleting, running admin actions, removing blocks, deactivating accounts, taking \
+public content offline, widening allowlists or sign-in settings) change nothing at first. They return \
+status "approval_required", a preview and an approval_url. Show the user the preview and the link: an Admin must \
+approve the request in I2G Admin, and you cannot. Once they have, call the tool again with exactly the same \
+arguments within ten minutes. If the request is denied, do not ask again.
 
 Secrets, credentials, sign-in records and the admin's own security tables are never available. If a tool says the \
-connection's access level is too narrow, ask the user to reconnect and choose a wider level.
+connection's access level is too narrow, ask the user to reconnect and choose a wider level. Records are capped per \
+hour: for bulk exports, send the user to I2G Admin's own export.
 """
 
 

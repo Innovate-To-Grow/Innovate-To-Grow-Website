@@ -27,6 +27,7 @@ def connect_view(request):
         "mcp_url": url,
         "clients": clients_for(url),
         "connections_url": reverse("admin:mcp_server_mcpconnection_changelist"),
+        "approvals_url": reverse("admin:mcp_server_mcpapproval_changelist"),
         "call_log_url": reverse("admin:mcp_server_mcpcalllog_changelist"),
     }
     return TemplateResponse(request, "admin/mcp_server/connect.html", context)

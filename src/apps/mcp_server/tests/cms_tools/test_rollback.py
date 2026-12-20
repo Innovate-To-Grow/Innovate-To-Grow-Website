@@ -15,7 +15,7 @@ class RouteChangeRollbackTests(CmsToolTestCase):
     def setUp(self):
         super().setUp()
         self.page = make_page("about")
-        self.call("cms_update_page", slug="about", fields={"route": "/about-us"})
+        self.approved("cms_update_page", slug="about", fields={"route": "/about-us"})  # a published page moves
         self.mcp_call = self.last_call()
         self.redirect = RouteRedirect.objects.get(source_path="/about")
 

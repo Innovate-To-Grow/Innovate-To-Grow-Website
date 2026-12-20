@@ -1,4 +1,5 @@
-"""``delete_record``: the admin's delete page in two steps — a preview of everything that goes, then the delete.
+"""``delete_record``: the admin's delete page in two steps — a preview of everything that goes, then, once an Admin
+approved exactly this call in I2G Admin (``core.approvals``), the delete.
 
 The preview is the admin's own ``get_deleted_objects`` (the list a person sees on the "Are you sure?" page,
 cascades included), and a delete the admin would block (protected rows, missing permissions) is refused in both
@@ -14,7 +15,7 @@ from django.utils.html import strip_tags
 from apps.core.services.db_tools.safe_orm import record_repr
 
 from ....audit.snapshots import SnapshotTooLargeError, rows_for_delete
-from ...core import FULL, Tool, ToolError, register
+from ...core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from ...core.admin_request import collected_messages, require_permission
 from ..bridge.guard import guarded
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
@@ -82,14 +83,14 @@ DELETE_RECORD = Tool(
     name="delete_record",
     title="Delete an admin record",
     description=(
-        "Delete one I2G Admin record and everything the admin deletes with it. The first call returns a preview "
-        "(every row that would go) and a confirmation code; show it to the user and call again with the code only "
-        "after they agree."
+        "Delete one I2G Admin record and everything the admin deletes with it. The preview lists every row that "
+        "would go." + APPROVAL_NOTE
     ),
     handler=delete_record,
     preview=preview_delete,
     input_schema={"properties": {"model": MODEL_PARAM, "pk": PK_PARAM}, "required": ["model", "pk"]},
     access=FULL,
+    approval_reason="Deletes a record and everything I2G Admin deletes with it.",
 )
 
 register(DELETE_RECORD)

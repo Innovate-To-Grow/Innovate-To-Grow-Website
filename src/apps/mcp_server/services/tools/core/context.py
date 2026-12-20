@@ -7,6 +7,7 @@ from apps.mcp_server.models import McpCallLog, McpChange
 
 from ...audit.policies import WITHHELD_NOTE, rollback_notes
 from ...audit.snapshots import lost_on_rollback, serialize_rows, withheld
+from .base import ApprovalRequired
 
 
 @dataclass
@@ -23,7 +24,8 @@ class PendingChange:
 @dataclass
 class ToolContext:
     """``user`` is the connection's owner (an active Admin, re-checked on every request); ``request`` is the real
-    HTTP request to ``/mcp`` (its IP and host); ``call`` is this call's audit row."""
+    HTTP request to ``/mcp`` (its IP and host); ``call`` is this call's audit row. ``approved`` is set when an Admin
+    approved exactly this call in I2G Admin (``core.approvals``); ``rows_read`` counts the records a read returned."""
 
     connection: Any
     user: Any
@@ -31,11 +33,23 @@ class ToolContext:
     call: McpCallLog
     side_effects: list[str] = field(default_factory=list)
     partial: bool = False
+    approved: bool = False
+    rows_read: int = 0
     _changes: int = 0
 
     @property
     def client_ip(self) -> str | None:
         return getattr(self.call, "request_ip", None)
+
+    def require_approval(self, reasons, preview) -> None:
+        """Stop a destructive write here, before it changes anything, unless an Admin approved exactly this call:
+        the runner turns it into an approval request (and refuses it below full access)."""
+        if reasons and not self.approved:
+            raise ApprovalRequired(reasons, preview)
+
+    def count_rows(self, rows: int) -> None:
+        """Count records a read tool returns against the connection's hourly budget (``view-mcp-rows``)."""
+        self.rows_read += max(0, int(rows))
 
     def begin_change(self, operation: str, model_label: str, rows, *, object_pk="", object_repr="") -> PendingChange:
         """Snapshot ``rows`` (model instances: the object and what changes with it) before a write. A write the

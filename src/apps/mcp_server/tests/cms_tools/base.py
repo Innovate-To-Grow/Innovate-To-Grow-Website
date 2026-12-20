@@ -1,4 +1,5 @@
-"""Shared set-up for the CMS tool tests: an Admin's full-access connection, its MCP client and page factories."""
+"""Shared set-up for the CMS tool tests: an Admin's full-access connection, its MCP client, page factories and a
+call an Admin approved."""
 
 from django.contrib.admin.models import LogEntry
 from django.core.cache import cache
@@ -7,7 +8,7 @@ from django.test import TestCase
 from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage
 from apps.mcp_server.models import McpCallLog, McpChange
 
-from ..helpers import McpTestClient, make_admin, make_connection, make_token
+from ..helpers import McpTestClient, decide, make_admin, make_connection, make_token
 
 
 def rich_text(body: str, **extra) -> dict:
@@ -46,6 +47,11 @@ class CmsToolTestCase(TestCase):
         data, is_error = self.mcp.call_json(tool, arguments)
         self.assertTrue(is_error, data)
         return data
+
+    def approved(self, tool, **arguments):
+        """Request, let an Admin approve, then make the same call; returns its result."""
+        decide(self.call(tool, **arguments), self.admin)
+        return self.call(tool, **arguments)
 
     @staticmethod
     def bodies(page) -> list[str]:

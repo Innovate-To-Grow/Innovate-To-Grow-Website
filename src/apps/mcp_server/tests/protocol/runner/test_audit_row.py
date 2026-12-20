@@ -1,5 +1,7 @@
 """What the call log keeps: redacted arguments, the recorded change and how far a rollback can undo the call."""
 
+from unittest.mock import patch
+
 from apps.mcp_server.models import McpCallLog, McpChange
 from apps.mcp_server.services.tools.core import results
 
@@ -27,10 +29,16 @@ class ArgumentLoggingTests(RunnerTestCase):
         self.assertEqual(list(arguments), ["_truncated"])
         self.assertEqual(len(arguments["_truncated"]), results.MAX_LOGGED_ARGUMENT_CHARS)
 
-    def test_the_result_summary_is_capped(self):
+    def test_a_read_logs_the_shape_of_its_result_not_the_content(self):
         self.mcp.call("big", {"size": 5_000})
 
-        self.assertEqual(len(self.last_call().result_summary), results.MAX_SUMMARY_CHARS)
+        self.assertEqual(self.last_call().result_summary, '{"blob": "…"}')
+
+    def test_a_write_result_summary_is_capped(self):
+        with patch.object(results, "MAX_SUMMARY_CHARS", 10):
+            self.mcp.call("rename_me", {"name": "Evangeline"})
+
+        self.assertEqual(self.last_call().result_summary, '{"renamed"')
 
 
 class ReversibilityTests(RunnerTestCase):

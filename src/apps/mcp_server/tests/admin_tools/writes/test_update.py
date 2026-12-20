@@ -41,7 +41,12 @@ class UpdateRecordTests(AdminToolTestCase):
     def test_boolean_false_unchecks(self):
         self.semester.is_published = True
         self.semester.save()
-        self.ok("update_record", self.update({"is_published": False}))
+        # Unpublishing is destructive: refused at read-and-edit, run once approved at full access.
+        self.assertIn("This change is destructive", self.fails("update_record", self.update({"is_published": False})))
+        self.semester.refresh_from_db()
+        self.assertTrue(self.semester.is_published)
+        self.grant("full")
+        self.approved("update_record", self.update({"is_published": False}))
         self.semester.refresh_from_db()
         self.assertFalse(self.semester.is_published)
 

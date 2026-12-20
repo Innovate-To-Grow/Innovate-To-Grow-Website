@@ -6,7 +6,7 @@ through the same admin forms, validation, permission checks and save logic a per
 logs each tool call and lets an Admin roll back captured database changes from the call log.
 
 - **Backend app**: `src/apps/mcp_server/`, mounted at the site root (`/mcp`, `/mcp/oauth/…`, `/.well-known/…`).
-- **Admin**: Site Settings → **MCP Connections** (tabs *Connections*, *Call log*, *Connect a client*).
+- **Admin**: Site Settings → **MCP Connections** (tabs *Connections*, *Approvals*, *Call log*, *Connect a client*).
 - **Audience**: Admins who want to work in I2G Admin from an AI chat, and engineers maintaining the server.
 
 There are no API keys or static tokens. A client connects with OAuth: the Admin pastes the MCP URL, signs in to
@@ -68,12 +68,14 @@ for native clients such as Claude Code.
 **Consent.** The Admin signs in to I2G Admin (the normal admin login, with its own protections) and sees the client's
 name and redirect host. They choose:
 
-- **Access level**: *Read only*; *Read and write*; or *Read, write and destructive* (delete, bulk admin actions).
-  Tools above the level are hidden from the client's tool list and refused if called anyway.
+- **Access level**: *Read only* (the default); *Read and edit* (ordinary changes); or *Read, edit and destructive*
+  (each destructive call approved in I2G Admin, see [Approvals](#approvals)). Tools above the level are hidden from
+  the client's tool list and refused if called anyway, and a destructive change made with an editing tool is refused
+  below the widest level.
 - **Duration**: 1 hour, 8 hours, 24 hours (default), 7 days or 30 days.
 
-**Tokens.** Authorization codes (60 seconds, single use), access tokens, refresh tokens and confirmation codes are
-random 384-bit secrets; only their SHA-256 hashes are stored. Access tokens last **one hour** and never outlive the
+**Tokens.** Authorization codes (60 seconds, single use), access tokens and refresh tokens are random 384-bit secrets;
+only their SHA-256 hashes are stored. Access tokens last **one hour** and never outlive the
 connection. Refresh tokens **rotate** on every use; presenting a used one again revokes the whole connection (as does
 replaying an authorization code). The one exception is a retry within 30 seconds by the same client before the new
 refresh token has been used (a lost response, two workers refreshing at once): that is refused with `invalid_grant`
@@ -94,7 +96,13 @@ helpdesk, the assistant's data and every `mcp_server` table are out of reach, as
 CMS pages and blocks are edited only through the `cms_*` tools. Searches use only the admin's `search_fields` the
 denylist allows. A write submits the whole admin form (current values plus the AI's changes), so form-level `clean()`
 never resets fields the AI did not name; admin-form fields that are not model fields are refused unless they are known
-to be harmless (design tokens, campaign recipients), so a write can never trigger, say, a ticket email.
+to be harmless (design tokens, campaign recipients), so a form field can never trigger, say, a ticket email. (Admin
+actions can, and saving an event or registration can start the event's automatic Sheet sync.)
+
+**Reads are capped.** Search pages hold at most 50 rows and paging stops at offset 1,000 (narrow with filters
+instead), member lookups return at most 50, and `view-mcp-rows` caps the records one connection reads per hour (see
+[Rate limits](#rate-limits)). Bulk exports belong in I2G Admin's own export, where they are audited, not in an AI
+conversation.
 
 **Revoking.** Revoke a connection in Site Settings → MCP Connections (or the client revokes it); every token it holds
 stops working at once. Deleting a member deletes their connections and tokens; their call log rows stay, with the
@@ -111,9 +119,12 @@ list shows each owner's account now (*Owner now*: Active Admin, Not an Admin, De
 ## Audit and rollback
 
 Every `tools/call` writes an **`McpCallLog`** row (Site Settings → MCP Connections → *Call log*): connection, acting
-Admin, tool, arguments (secret-looking keys masked, confirmation codes left out, large values cut), status (success,
-error, denied, awaiting confirmation, rate limited), a result summary or error, client name, IP and duration. Writes
-also leave the usual Django admin history (`LogEntry`) entries, as if the Admin had made them by hand.
+Admin, tool, arguments (secret-looking keys masked, large values cut), status (success, error, denied, awaiting
+approval, rate limited), a result summary or error, client name, IP and duration. A read keeps only the **shape** of
+its result (counts, ids, model names), never the values it returned, so what the AI read is not copied into the log;
+a write keeps its result. Writes also leave the usual Django admin history (`LogEntry`) entries, as if the Admin had
+made them by hand. The call log, its changes and the approval requests are kept for 90 days (see
+[Cleanup](#cleanup)) and none of the MCP pages offers a data export.
 
 The tool and its records run in **one transaction**: a call that fails changes nothing. Each changed object gets an
 **`McpChange`** row with before/after snapshots of the object and the rows that change with it (inline children,
@@ -140,14 +151,36 @@ admin. A call that changed any of them (a delete that cascades into such rows, a
 marked partly reversible with a note naming the rows and fields, and so is a call that touched event registrations,
 because the registration Sheet is not re-synced by a rollback.
 
-## Two-step confirmation
+## Approvals
 
 Every tool that changes or removes data carries the MCP `destructiveHint` annotation (only the create-only tools do
-not), so clients can ask the user first. Deletes and bulk admin actions also never act on the first call. The first call returns a **preview** of what would happen
-and a one-time **confirmation code** (valid ten minutes, stored hashed, bound to the connection, the tool and a hash of
-the exact arguments). Only a second call with the same arguments plus that code runs the tool. A wrong, reused,
-expired or mismatched code (other arguments, tool or connection) is refused. The server instructions tell the AI to
-show the preview to the user and never confirm on their behalf.
+not), so clients can ask the user first. A **destructive** call goes further: it runs only after a person approves it
+in I2G Admin, out of the AI's reach. Destructive means:
+
+- the full-access tools: `delete_record`, `run_admin_action`, `cms_delete_page`, `cms_delete_block`;
+- a `cms_replace_blocks` that drops existing blocks (an empty list blanks the page), and a `cms_update_page` that
+  takes a published page off the site or changes its route;
+- an `update_record` / `create_record` that deactivates or reactivates a member, puts the site into or out of
+  maintenance mode, unpublishes a semester, hides a sponsor, takes a menu, footer, header link or the project schedule
+  off the site (or empties a menu or the footer, or hides the schedule's winners), switches a redirect on or off or
+  changes a live redirect's destination, changes the homepage or the site-wide CSS, edits the embed allowlist or the
+  news feed sources, closes an event's registration, stops a check-in point, stops an event verifying phones or
+  secondary emails, or makes ticket or campaign sign-in links reusable or longer-lived
+  (`services/tools/admin/writes/gates.py`, `services/tools/cms/gates.py`). Only that direction counts: publishing,
+  switching on or narrowing runs at *Read and edit*, except for account status, maintenance mode, redirects and the
+  allowlists, which count both ways.
+
+Below *Read, edit and destructive* such a call is refused. At that level its first call changes nothing: it stores an
+**approval request** (Site Settings → MCP Connections → *Approvals*) with a preview of what the call would do, and
+answers with the preview and the request's `approval_url`, never with anything the client could approve the call
+with. An Admin opens the request, checks the preview and the exact arguments, and approves (typing *approve* whenever
+I2G Admin asks for typed confirmations, as in production) or denies it; the decision is written to the admin history.
+The client then repeats exactly the same call (same connection, tool and arguments, matched by a SHA-256 of the
+arguments), which claims the approval inside its own transaction and runs once. Each step lasts **ten minutes**: a
+request nobody decides lapses, an approval nobody uses lapses, and a denial refuses the same call for ten minutes.
+Nothing runs by default. A call that fails after its approval leaves the approval unused. A request on a revoked or
+expired connection can no longer be approved. Each approval keeps the trail: the call that asked, who decided and
+when, and the call that ran.
 
 ## Rate limits
 
@@ -161,21 +194,29 @@ Settings → Request Limits:
   minute in total, so anonymous traffic can never use up the `mcp` total that live connections need.
 - **`view-mcp-read`**: 120 read tool calls a minute per connection.
 - **`view-mcp-write`**: 30 write or destructive tool calls a minute per connection.
+- **`view-mcp-rows`**: 1,000 records an hour per connection, counted over everything the read tools return (search
+  rows, member rows, a record and its inline rows). Once spent, a read that returns records is refused until the hour
+  ends (reads of CMS pages and model descriptions still run); the read that crosses the cap still returns. Bulk
+  exports belong in I2G Admin's own export, not in an AI conversation.
 
 A refused tool call is a tool result telling the AI how long to wait, logged with status *Rate limited*. See
 [Request limits](../integrations/limits/request-limits.md).
 
 ## Cleanup
 
-Expired authorization requests, authorization codes, access and refresh tokens and confirmation codes are deleted
-hourly by the background worker ("MCP cleanup" in its maintenance list), or on demand:
+The background worker ("MCP cleanup" in its maintenance list) runs hourly, or on demand:
 
 ```bash
 cd src && python manage.py mcp_server_cleanup
 ```
 
-Connections, the call log and changes are kept as the audit trail. A used refresh token is kept until it expires,
-because a replay of it is how reuse is detected; tokens of a revoked or expired connection go at once.
+It deletes expired authorization requests, authorization codes and access and refresh tokens. A used refresh token is
+kept until it expires, because a replay of it is how reuse is detected; tokens of a revoked or expired connection go at
+once. It also deletes the **call log**, its **changes** and the **approval requests** once they are older than the
+retention period, **90 days** by default (`AUDIT_RETENTION_DAYS` in `services/maintenance/purge.py`; the
+`MCP_AUDIT_RETENTION_DAYS` setting overrides it). Arguments, write results and change snapshots can hold personal
+data, so they are not kept for ever; a call can no longer be rolled back once its changes are gone. Connections are
+kept: they name only the Admin and the client.
 
 ## Code map
 
@@ -183,7 +224,8 @@ because a replay of it is how reuse is detected; tokens of a revoked or expired 
 |---|---|
 | Endpoint and protocol | `views/endpoint.py`, `services/protocol/` (versions, JSON-RPC framing, dispatch, server instructions) |
 | OAuth | `views/{authorize,consent,token,metadata}.py`, `services/oauth/` (CIMD, grants, tokens, bearer check, Origin check) |
-| Tools | `services/tools/core/` (Tool, registry, runner, confirmation, results, admin request bridge), `services/tools/{admin,cms,members}/` |
+| Tools | `services/tools/core/` (Tool, registry, runner, approvals, results, admin request bridge), `services/tools/{admin,cms,members}/` |
+| Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, `admin/approvals.py`, `admin/approval_view.py` |
 | Audit and rollback | `models/audit.py`, `services/audit/`, `admin/` |
 | Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/` |
 | Cleanup | `services/maintenance/`, `management/commands/mcp_server_cleanup.py` |

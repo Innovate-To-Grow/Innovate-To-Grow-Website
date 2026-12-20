@@ -11,7 +11,7 @@ class McpCallLog(ProjectControlModel):
         SUCCESS = "success", "Success"
         ERROR = "error", "Error"
         DENIED = "denied", "Denied"
-        CONFIRMATION_REQUIRED = "confirm", "Awaiting confirmation"
+        APPROVAL_REQUIRED = "approval", "Awaiting approval"
         RATE_LIMITED = "limited", "Rate limited"
 
     class Reversibility(models.TextChoices):
@@ -93,21 +93,3 @@ class McpChange(ProjectControlModel):
 
     def __str__(self):
         return f"{self.get_operation_display()} {self.model_label} {self.object_pk}"
-
-
-class McpConfirmation(ProjectControlModel):
-    """A pending destructive call: the preview was shown and this one-time code must come back with the exact same
-    arguments (SHA-256 of both stored) within ten minutes before the call runs."""
-
-    code_hash = models.CharField(max_length=64, unique=True, editable=False)
-    connection = models.ForeignKey("mcp_server.McpConnection", on_delete=models.CASCADE, related_name="+")
-    tool = models.CharField(max_length=100)
-    arguments_hash = models.CharField(max_length=64)
-    expires_at = models.DateTimeField()
-    used_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"Confirmation for {self.tool}"

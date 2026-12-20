@@ -50,7 +50,8 @@ class ConsentGetTests(TestCase):
         self.assertContains(response, "MCP Connections")
         form = response.context["form"]
         self.assertTrue(form.initial["name"].startswith("Claude – "))
-        self.assertEqual(form.fields["access_level"].initial, "write")
+        self.assertEqual(form.fields["access_level"].initial, "read")  # the narrowest level unless the Admin widens it
+        self.assertContains(response, 'id="consent-levels"')
         self.assertEqual(form.fields["duration"].initial, "24h")
         self.assertIn("no-store", response["Cache-Control"])
         self.assertNotIn("<script", response.content.decode())

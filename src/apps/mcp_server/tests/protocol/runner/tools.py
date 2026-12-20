@@ -3,7 +3,8 @@
 ``rename_me`` writes for real (the connection owner's first name, recorded as an ``McpChange``) so the tests can see
 both the audit row and whether the transaction rolled back. Its arguments steer it: ``fail`` raises a ``ToolError``
 (``"tool"``), a ``PermissionDeniedError`` (``"denied"``) or a crash (``"crash"``) after the write; ``partial`` and
-``side_effect`` mark the call as only partly reversible.
+``side_effect`` mark the call as only partly reversible. ``destroy`` (full access) and ``guarded_rename`` (a write
+that asks for an approval when the new name is Eve) do the same once an Admin approved the call.
 """
 
 from contextlib import contextmanager
@@ -46,16 +47,31 @@ def _big(ctx, arguments):
     return {"blob": "x" * int(arguments.get("size", 100_000))}
 
 
+def _records(ctx, arguments):
+    rows = int(arguments.get("rows", 1))
+    ctx.count_rows(rows)
+    return {"results": [{"pk": index} for index in range(rows)]}
+
+
 def _preview_delete(ctx, arguments):
     return {"would_rename": arguments.get("name")}
 
 
+def _guarded_rename(ctx, arguments):
+    """A write whose call needs an approval only when it renames the owner to Eve."""
+    if arguments.get("name") == "Eve":
+        ctx.require_approval(["Renames the owner to Eve."], {"would_rename": "Eve"})
+    return _rename(ctx, arguments)
+
+
 ECHO = Tool("echo", "Echo", "Returns its arguments.", _echo, {"properties": {"text": {"type": "string"}}})
 RENAME = Tool("rename_me", "Rename me", "Renames the owner.", _rename, access=WRITE)
+GUARDED = Tool("guarded_rename", "Guarded rename", "Renames; Eve needs an approval.", _guarded_rename, access=WRITE)
 NOTIFY = Tool("notify", "Notify", "Sends an SMS.", _notify, access=WRITE, side_effects="SMS")
 BIG = Tool("big", "Big", "Returns a lot of text.", _big)
-DESTROY = Tool("destroy", "Destroy", "Renames after confirmation.", _rename, access=FULL, preview=_preview_delete)
-ALL = (ECHO, RENAME, NOTIFY, BIG, DESTROY)
+RECORDS = Tool("records", "Records", "Returns records (counted against the hourly records budget).", _records)
+DESTROY = Tool("destroy", "Destroy", "Renames after an approval.", _rename, access=FULL, preview=_preview_delete)
+ALL = (ECHO, RENAME, GUARDED, NOTIFY, BIG, RECORDS, DESTROY)
 
 
 @contextmanager

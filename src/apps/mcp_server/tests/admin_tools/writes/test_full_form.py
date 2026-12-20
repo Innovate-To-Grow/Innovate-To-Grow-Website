@@ -46,7 +46,8 @@ class FullFormTests(AdminToolTestCase):
         settings.design_tokens = tokens
         settings.save()
         arguments = {"model": "cms.SiteSettings", "pk": str(settings.pk)}
-        self.ok("update_record", {**arguments, "values": {"custom_css": "body { color: red; }"}})
+        self.grant("full")  # site-wide CSS can hide any public content, so it needs an approval
+        self.approved("update_record", {**arguments, "values": {"custom_css": "body { color: red; }"}})
         settings.refresh_from_db()
         self.assertEqual(settings.custom_css, "body { color: red; }")
         self.assertEqual(settings.design_tokens["colors"]["primary"], "#123456")

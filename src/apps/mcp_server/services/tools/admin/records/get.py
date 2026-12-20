@@ -14,13 +14,15 @@ def get_record(ctx, arguments: dict) -> dict:
     model, model_admin, request = open_admin(ctx, arguments, method="GET")
     require_permission(model_admin, request, "view")
     obj = load_object(model_admin, request, pk_arg(arguments))
+    inlines = inline_data(model_admin, request, obj)
+    ctx.count_rows(1 + sum(len(inline["rows"]) for inline in inlines))
     return {
         "model": model._meta.label,
         "pk": str(obj.pk),
         "repr": record_repr(obj),
         "record": record_data(obj),
         "many_to_many": m2m_data(obj),
-        "inlines": inline_data(model_admin, request, obj),
+        "inlines": inlines,
         "admin_url": admin_url(obj),
     }
 

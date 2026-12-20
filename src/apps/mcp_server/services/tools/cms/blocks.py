@@ -2,13 +2,15 @@
 
 Each one edits the page's current block list in memory, ids included, and stores the whole list through
 ``replace_page_blocks``, exactly as the page editor does. Kept ids keep embed widgets that show a block pointing at
-it; a widget that loses a block is reported in ``warnings``.
+it; a widget that loses a block is reported in ``warnings``. Removing blocks needs an Admin's approval (``gates``):
+``cms_delete_block`` is a full-access tool, and a replacement that drops blocks asks for one.
 """
 
 from apps.cms.models import BLOCK_TYPE_CHOICES
 
-from ..core import WRITE, Tool, ToolError, register
-from .lookup import EXPECTED_UPDATED_AT, page_schema
+from ..core import APPROVAL_NOTE, FULL, WRITE, Tool, ToolError, register
+from . import gates
+from .lookup import EXPECTED_UPDATED_AT, block_index, page_schema
 from .writes import edit_blocks
 
 BLOCK_ENTRY = {
@@ -25,17 +27,16 @@ BLOCK_ID = {"type": "string", "description": "The block's id, from cms_get_page.
 NEW_BLOCK_KEYS = ("block_type", "data", "admin_label")
 
 
-def _index_of(entries: list[dict], block_id) -> int:
-    for index, entry in enumerate(entries):
-        if entry["id"] == str(block_id):
-            return index
-    raise ToolError(f"The page has no block with id '{block_id}'. Read the page with cms_get_page.")
-
-
 def replace_blocks(ctx, arguments):
     blocks = arguments.get("blocks")
-    count = len(blocks) if isinstance(blocks, list) else 0
-    return edit_blocks(ctx, arguments, lambda _current: (blocks, f"Stored {count} blocks."))
+    if not isinstance(blocks, list):
+        raise ToolError("blocks must be a list of blocks (see cms_block_types); [] removes them all.")
+
+    def edit(current):
+        gates.block_removal(ctx, arguments, current, blocks)
+        return blocks, f"Stored {len(blocks)} blocks."
+
+    return edit_blocks(ctx, arguments, edit)
 
 
 def update_block(ctx, arguments):
@@ -47,7 +48,7 @@ def update_block(ctx, arguments):
         raise ToolError("data_patch must be an object of the data keys to change.")
 
     def edit(entries):
-        index = _index_of(entries, arguments.get("block_id"))
+        index = block_index(entries, arguments.get("block_id"))
         entry = dict(entries[index])
         if "data" in arguments:
             entry["data"] = arguments["data"]
@@ -91,7 +92,7 @@ def move_blocks(ctx, arguments):
 
 def delete_block(ctx, arguments):
     def edit(entries):
-        index = _index_of(entries, arguments.get("block_id"))
+        index = block_index(entries, arguments.get("block_id"))
         removed = entries.pop(index)
         return entries, f"Deleted block #{index + 1} ({removed['block_type']})."
 
@@ -109,7 +110,10 @@ register(
         name="cms_replace_blocks",
         title="Replace a CMS page's blocks",
         description="Replace all blocks of a CMS page with the given list, in order. Include each kept block's id "
-        "(from cms_get_page) so embed widgets showing it keep working." + _STORED_LIKE_THE_EDITOR,
+        "(from cms_get_page) so embed widgets showing it keep working. A list that drops existing blocks removes "
+        "them, which needs full access and an Admin's approval: that call first returns a preview and an "
+        "approval_url, and runs when called again with the same arguments after the approval."
+        + _STORED_LIKE_THE_EDITOR,
         handler=replace_blocks,
         input_schema=page_schema(
             {"blocks": {"type": "array", "items": BLOCK_ENTRY}, **_CONCURRENCY}, required=["blocks"]
@@ -160,9 +164,12 @@ register(
         name="cms_delete_block",
         title="Delete a CMS block",
         description="Remove one block from a CMS page (it can be restored by rolling back the call)."
-        + _STORED_LIKE_THE_EDITOR,
+        + _STORED_LIKE_THE_EDITOR
+        + APPROVAL_NOTE,
         handler=delete_block,
         input_schema=page_schema({"block_id": BLOCK_ID, **_CONCURRENCY}, required=["block_id"]),
-        access=WRITE,
+        access=FULL,
+        preview=gates.delete_block_preview,
+        approval_reason="Removes a block from a CMS page.",
     ),
 )

@@ -13,13 +13,15 @@ class McpConnection(ProjectControlModel):
 
     The Admin signs in to I2G Admin on the consent page and picks how long the grant lasts and what it may do. Every
     token the client holds hangs off this row: revoking it, or letting it expire, ends them all. The connection acts
-    with exactly its owner's admin permissions, never more; ``access_level`` can only narrow them.
+    with exactly its owner's admin permissions, never more; ``access_level`` can only narrow them. Edits that are not
+    destructive need ``write``; anything destructive needs ``full`` and, call by call, an Admin's approval in I2G
+    Admin (``McpApproval``).
     """
 
     class AccessLevel(models.TextChoices):
         READ = "read", "Read only"
-        WRITE = "write", "Read and write"
-        FULL = "full", "Read, write and destructive (delete, bulk actions)"
+        WRITE = "write", "Read and edit"
+        FULL = "full", "Read, edit and destructive (each approved in I2G Admin)"
 
     name = models.CharField(max_length=120)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mcp_connections")

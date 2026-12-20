@@ -6,7 +6,7 @@ from apps.core.tests.admin.navigation.test_admin_index_navigation import _AdminI
 
 
 class McpNavigationConfigTest(SimpleTestCase):
-    def test_mcp_connections_entry_stays_active_on_its_three_pages(self):
+    def test_mcp_connections_entry_stays_active_on_its_four_pages(self):
         navigation = settings.UNFOLD["SIDEBAR"]["navigation"]
         site_settings = next(section for section in navigation if section["title"] == "Site Settings")
         entry = next(item for item in site_settings["items"] if item["title"] == "MCP Connections")
@@ -14,6 +14,8 @@ class McpNavigationConfigTest(SimpleTestCase):
 
         for path in (
             "/admin/mcp_server/mcpconnection/",
+            "/admin/mcp_server/mcpapproval/",
+            "/admin/mcp_server/mcpapproval/1/change/",
             "/admin/mcp_server/mcpcalllog/",
             "/admin/mcp_server/mcpcalllog/1/change/",
             "/admin/mcp_server/connect/",
@@ -27,11 +29,14 @@ class McpNavigationConfigTest(SimpleTestCase):
         page_tab = next(tab for tab in tabs if tab.get("page") == "mcp_server_connect")
         expected = [
             {"title": "Connections", "link": "/admin/mcp_server/mcpconnection/"},
+            {"title": "Approvals", "link": "/admin/mcp_server/mcpapproval/"},
             {"title": "Call log", "link": "/admin/mcp_server/mcpcalllog/"},
             {"title": "Connect a client", "link": "/admin/mcp_server/connect/"},
         ]
 
-        self.assertEqual(model_tab["models"], ["mcp_server.mcpconnection", "mcp_server.mcpcalllog"])
+        self.assertEqual(
+            model_tab["models"], ["mcp_server.mcpconnection", "mcp_server.mcpapproval", "mcp_server.mcpcalllog"]
+        )
         self.assertEqual(model_tab["items"], expected)
         self.assertEqual(page_tab["items"], expected)
 
@@ -40,6 +45,7 @@ class McpAdminNavigationTest(_AdminIndexNavigationCase):
     def test_mcp_pages_render_as_admin_tabs(self):
         for url in (
             reverse("admin:mcp_server_mcpconnection_changelist"),
+            reverse("admin:mcp_server_mcpapproval_changelist"),
             reverse("admin:mcp_server_mcpcalllog_changelist"),
             reverse("admin:mcp_server_connect"),
         ):

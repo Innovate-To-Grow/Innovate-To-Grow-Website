@@ -1,8 +1,9 @@
 """The shared safe-ORM denylist keeps every MCP server table away from the assistant, read and write.
 
-Connections, authorization requests and codes are grants (a written one hands an AI client an Admin's access), tokens
-and confirmation codes are bearer secrets, and the call log and changes are the audit trail whose snapshots hold full
-rows of whatever a tool touched. Only the token tables match a denied name part, so each model must be listed.
+Connections, authorization requests and codes are grants (a written one hands an AI client an Admin's access), and so
+are approvals (a written one would approve a destructive call without an Admin); tokens are bearer secrets, and the
+call log and changes are the audit trail whose snapshots hold full rows of whatever a tool touched. Only the token
+tables match a denied name part, so each model must be listed.
 """
 
 from django.apps import apps
@@ -20,6 +21,7 @@ class McpServerDenylistTest(SimpleTestCase):
         labels = {model._meta.label_lower for model in self._models()}
 
         self.assertIn("mcp_server.mcpchange", labels)
+        self.assertIn("mcp_server.mcpapproval", labels)
         self.assertEqual(labels - DENIED_MODEL_LABELS, set())
 
     def test_the_assistant_refuses_them_read_and_write(self):

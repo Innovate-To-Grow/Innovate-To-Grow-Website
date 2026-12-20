@@ -29,8 +29,9 @@ CONTINUE_TEMPLATE = "mcp_server/oauth/continue.html"
 
 class ConsentForm(forms.Form):
     name = forms.CharField(label="Connection name", max_length=120)
+    # Read only unless the Admin picks more (A-S4): edits and destructive calls are a deliberate choice.
     access_level = forms.ChoiceField(
-        label="Access level", choices=McpConnection.AccessLevel.choices, initial=McpConnection.AccessLevel.WRITE
+        label="Access level", choices=McpConnection.AccessLevel.choices, initial=McpConnection.AccessLevel.READ
     )
     duration = forms.ChoiceField(
         label="Allow for", choices=[(key, label) for key, (label, _) in DURATIONS.items()], initial=DEFAULT_DURATION

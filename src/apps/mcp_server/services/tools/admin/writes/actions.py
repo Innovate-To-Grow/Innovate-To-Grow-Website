@@ -1,4 +1,4 @@
-"""``run_admin_action``: an admin changelist action on selected records, previewed and confirmed first.
+"""``run_admin_action``: an admin changelist action on selected records, previewed and approved in I2G Admin first.
 
 The action runs with the request the changelist would send (``action``, ``_selected_action``, ``post=yes``) so
 actions that read the POST behave as in the browser. Selected rows and their inline children are snapshotted
@@ -8,7 +8,7 @@ call is marked partly reversible with a note saying so.
 
 from apps.core.services.db_tools.safe_orm import record_repr
 
-from ...core import FULL, Tool, ToolError, register
+from ...core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from ...core.admin_request import build_admin_request, collected_messages, require_permission
 from ..bridge.guard import guarded, list_arg, text_arg
 from ..bridge.lookup import MODEL_PARAM, open_admin
@@ -83,8 +83,7 @@ RUN_ADMIN_ACTION = Tool(
     title="Run an admin action",
     description=(
         "Run one of a model's I2G Admin actions (describe_model lists them) on selected records, as the changelist "
-        "does. The first call returns a preview and a confirmation code; show it to the user and call again with "
-        "the code only after they agree. Actions that need their own page must be run in I2G Admin."
+        "does. Actions that need their own page must be run in I2G Admin." + APPROVAL_NOTE
     ),
     handler=run_admin_action,
     preview=preview_action,
@@ -104,6 +103,7 @@ RUN_ADMIN_ACTION = Tool(
     },
     access=FULL,
     side_effects="Admin actions may send emails, queue jobs or write outside the database.",
+    approval_reason="Runs an I2G Admin action on the listed records; it may change them all at once or send mail.",
 )
 
 register(RUN_ADMIN_ACTION)

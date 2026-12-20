@@ -20,14 +20,27 @@ class PermissionDeniedError(ToolError):
     """The connection's owner may not do this in I2G Admin, or the grant's access level does not cover it."""
 
 
+class ApprovalRequired(Exception):
+    """Raised by a write tool, before it changes anything, when this call needs an Admin's approval in I2G Admin
+    (``ToolContext.require_approval``). The runner rolls the call back and answers with an approval request. It is a
+    signal to the runner, not a ``ToolError`` (``guarded`` lets it through)."""
+
+    def __init__(self, reasons, preview):
+        super().__init__("; ".join(reasons))
+        self.reasons = list(reasons)
+        self.preview = preview
+
+
 @dataclass(frozen=True)
 class Tool:
     """One MCP tool.
 
     ``handler(ctx, arguments)`` returns JSON-safe data. ``access`` is the least grant level that may call it
-    (``read`` < ``write`` < ``full``). A tool with ``preview`` is destructive: the first call returns
-    ``preview(ctx, arguments)`` and a one-time confirmation code, and only a second call with the same arguments plus
-    that code runs ``handler``. ``side_effects`` names effects outside the database (emails, SMS, Sheets) that make a
+    (``read`` < ``write`` < ``full``). Every ``full`` tool is destructive and runs only once an Admin approved the
+    exact call in I2G Admin (``core.approvals``): the first call stores ``preview(ctx, arguments)`` and
+    ``approval_reason`` for the Admin, and only a later call with the same arguments, after the approval, runs
+    ``handler``. A ``write`` tool asks for the same approval itself when one call is destructive
+    (``ctx.require_approval``). ``side_effects`` names effects outside the database (emails, SMS, Sheets) that make a
     call irreversible. ``destructive=False`` declares a writing tool additive only (it creates, never deletes or
     overwrites); any other writing tool is advertised as destructive, as the MCP spec reads ``destructiveHint``.
     """
@@ -41,10 +54,12 @@ class Tool:
     preview: Callable[[Any, dict], Any] | None = None
     side_effects: str = ""
     destructive: bool | None = None
+    approval_reason: str = ""
 
     @property
-    def needs_confirmation(self) -> bool:
-        return self.preview is not None
+    def needs_approval(self) -> bool:
+        """Every call needs an Admin's approval first (a ``write`` tool may still ask for one call by call)."""
+        return self.access == FULL
 
     def annotations(self) -> dict:
         return {
@@ -58,14 +73,6 @@ class Tool:
     def schema(self) -> dict:
         schema = {"type": "object", "properties": {}, **self.input_schema}
         schema["properties"] = dict(schema.get("properties") or {})
-        if self.needs_confirmation:
-            schema["properties"]["confirmation_code"] = {
-                "type": "string",
-                "description": (
-                    "Leave out on the first call: it returns a preview and a code. Show the preview to the user, and "
-                    "only after they agree call again with the same arguments plus this code."
-                ),
-            }
         schema.setdefault("additionalProperties", False)
         return schema
 

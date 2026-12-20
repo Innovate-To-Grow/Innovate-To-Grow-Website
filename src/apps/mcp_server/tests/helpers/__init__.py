@@ -1,5 +1,5 @@
-"""Shared fixtures for mcp_server tests: an Admin, an approved connection with a live access token, and an MCP
-client that POSTs JSON-RPC to /mcp with that token."""
+"""Shared fixtures for mcp_server tests: an Admin, an approved connection with a live access token, an MCP client
+that POSTs JSON-RPC to /mcp with that token, and an Admin's decision on a call's approval request."""
 
 import json
 from datetime import timedelta
@@ -8,11 +8,20 @@ from django.test import Client
 from django.utils import timezone
 
 from apps.authn.models import Member
-from apps.mcp_server.models import McpAccessToken, McpConnection
+from apps.mcp_server.models import McpAccessToken, McpApproval, McpConnection
 from apps.mcp_server.models.secrets import generate_secret, hash_secret
 from apps.mcp_server.services.oauth.urls import resource_url
+from apps.mcp_server.services.tools.core import approvals
 
 CLAUDE_CIMD = "https://claude.ai/oauth/mcp-oauth-client-metadata"
+
+
+def decide(answer: dict, admin, *, approve=True) -> McpApproval:
+    """Approve (or deny) the request a call answered with, as an Admin does in I2G Admin."""
+    assert answer.get("status") == "approval_required", answer
+    approval = McpApproval.objects.get(pk=answer["approval_id"])
+    assert approvals.decide(approval, by=admin, approve=approve), "the request was no longer open"
+    return approval
 
 
 def make_admin(email="admin@example.com", **extra):

@@ -29,7 +29,15 @@ DYNAMIC_FORMS_NOTHING_CLEANED = {
     "response_drafts": 0,
     "audit_events": 0,
 }
-MCP_NOTHING_PURGED = {"requests": 0, "codes": 0, "access_tokens": 0, "refresh_tokens": 0, "confirmations": 0}
+MCP_NOTHING_PURGED = {
+    "requests": 0,
+    "codes": 0,
+    "access_tokens": 0,
+    "refresh_tokens": 0,
+    "calls": 0,
+    "changes": 0,
+    "approvals": 0,
+}
 
 
 LOGGER_NAME = "apps.core.management.commands.run_background_worker"

@@ -35,6 +35,12 @@
             Site Settings &rarr; MCP Connections. The call log shows what the client did and which changes
             you can undo. Some actions have effects you cannot reverse.
         </p>
+        <p id="consent-levels">
+            <strong>Read only</strong> lets it look things up. <strong>Read and edit</strong> also lets it make
+            ordinary changes. Destructive changes (deleting, deactivating accounts, taking public content offline,
+            widening allowlists) need the widest level, and even then each one waits until an Admin approves it in
+            Site Settings &rarr; MCP Connections &rarr; Approvals: the client cannot approve them itself.
+        </p>
         <form method="post">
             {% csrf_token %}
             {% if form.non_field_errors %}<div class="errors">{{ form.non_field_errors }}</div>{% endif %}

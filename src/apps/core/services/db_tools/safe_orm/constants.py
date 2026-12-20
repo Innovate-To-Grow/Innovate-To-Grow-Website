@@ -31,16 +31,17 @@ DENIED_MODEL_LABELS = {
     "authn.memberimportrow",
     "core.awscredentialconfig",
     # The MCP server's grants and their trail. A written connection, authorization request or code would hand an AI
-    # client an Admin's access (or widen it); tokens and confirmation codes are bearer secrets (stored hashed, but a
-    # written hash is a known token); the call log and changes are the audit trail of every MCP write, and a change's
-    # before/after snapshots hold full rows (any field of any model a tool touched). Staff read them in MCP Server.
+    # client an Admin's access (or widen it); tokens are bearer secrets (stored hashed, but a written hash is a known
+    # token); a written approval would let a client run a destructive call no Admin approved; the call log and changes
+    # are the audit trail of every MCP write, and a change's before/after snapshots hold full rows (any field of any
+    # model a tool touched). Staff read them in MCP Server.
     # Only some names match DENIED_MODEL_NAME_PARTS ("token"), so every model is listed.
     "mcp_server.mcpaccesstoken",
+    "mcp_server.mcpapproval",
     "mcp_server.mcpauthorizationcode",
     "mcp_server.mcpauthorizationrequest",
     "mcp_server.mcpcalllog",
     "mcp_server.mcpchange",
-    "mcp_server.mcpconfirmation",
     "mcp_server.mcpconnection",
     "mcp_server.mcprefreshtoken",
     # Delivery-rate policy, live pacing state and usage: changing them would let a caller raise a rate or reopen a

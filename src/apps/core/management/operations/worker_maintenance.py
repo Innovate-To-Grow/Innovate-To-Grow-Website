@@ -149,12 +149,13 @@ def _dynamic_forms_cleanup(should_stop=None) -> None:
 
 
 def _purge_mcp_records(should_stop=None) -> None:
-    # Expired MCP authorization requests, codes, tokens and confirmation codes; connections and the call log stay.
+    # Expired MCP authorization requests, codes and tokens, and the call log, changes and approvals past retention.
     result = purge_expired_mcp_records(should_stop=should_stop)
     if any(result.values()):
         logger.info(
             "MCP cleanup: deleted %(requests)d authorization requests, %(codes)d codes, %(access_tokens)d access "
-            "tokens, %(refresh_tokens)d refresh tokens and %(confirmations)d confirmation codes",
+            "tokens and %(refresh_tokens)d refresh tokens; past retention %(calls)d calls, %(changes)d changes and "
+            "%(approvals)d approvals",
             result,
         )
 

@@ -1,7 +1,9 @@
-"""Running one ``tools/call``: access, rate limit, confirmation, the tool itself in a transaction, and the audit row.
+"""Running one ``tools/call``: access, rate limits, approval, the tool itself in a transaction, and the audit row.
 
 Every call gets an ``McpCallLog`` row, written before the tool runs (so a crash still leaves a trace) and finished
-after it. The tool and its ``McpChange`` rows share one transaction: a failed call changes nothing.
+after it. The tool and its ``McpChange`` rows share one transaction: a failed call changes nothing. A destructive call
+runs only after an Admin approved exactly that call in I2G Admin (``approvals``); until then it answers with the
+approval request and changes nothing.
 """
 
 import logging
@@ -9,18 +11,22 @@ import time
 
 from django.db import transaction
 
-from apps.mcp_server.models import McpCallLog
+from apps.mcp_server.models import McpApproval, McpCallLog
 
-from ...limits import tool_call_retry_after
-from .base import PermissionDeniedError, ToolError
-from .confirmation import consume_confirmation, issue_confirmation
+from ...limits import count_read_rows, read_rows_retry_after, tool_call_retry_after
+from . import approvals
+from .base import FULL, READ, ApprovalRequired, PermissionDeniedError, ToolError
 from .context import ToolContext
 from .registry import get_tool
-from .results import loggable_arguments, summarize, tool_result
+from .results import loggable_arguments, read_summary, summarize, tool_result
 
 logger = logging.getLogger(__name__)
 Status = McpCallLog.Status
 Reversibility = McpCallLog.Reversibility
+ROWS_LIMITED = (
+    "This connection has read its hourly share of records. Try again in {seconds} seconds. To work with more records "
+    "than that, ask the user to use the export in I2G Admin: bulk exports do not go through MCP."
+)
 
 
 class UnknownToolError(LookupError):
@@ -32,7 +38,6 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
     if tool is None:
         raise UnknownToolError(name)
     arguments = dict(arguments or {})
-    code = arguments.pop("confirmation_code", None)
     call = McpCallLog.objects.create(
         connection=connection,
         actor=user,
@@ -46,7 +51,7 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
     started = time.monotonic()
     ctx = ToolContext(connection=connection, user=user, request=request, call=call)
     try:
-        result = _run(tool, ctx, arguments, code)
+        status, payload = _run(tool, ctx, arguments)
     except ToolError as exc:
         status = Status.DENIED if isinstance(exc, PermissionDeniedError) else Status.ERROR
         _finish(call, started, status=status, error=str(exc))
@@ -58,10 +63,7 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
         logger.exception("MCP tool %s failed", name)
         _finish(call, started, status=Status.ERROR, error="Internal error.")
         return tool_result("The tool failed with an internal error. The change was not made.", is_error=True)
-    status, payload = result
-    # Only the client receives the one-time confirmation code. Keep the preview in the audit log.
-    summary = summarize(payload["preview"] if status == Status.CONFIRMATION_REQUIRED else payload)
-    _finish(call, started, status=status, summary=summary, ctx=ctx)
+    _finish(call, started, status=status, summary=_summary(tool, status, payload), ctx=ctx)
     return tool_result(payload)
 
 
@@ -69,33 +71,76 @@ class _RateLimited(Exception):
     pass
 
 
-def _run(tool, ctx: ToolContext, arguments: dict, code):
-    if not ctx.connection.allows(tool.access):
+def _run(tool, ctx: ToolContext, arguments: dict):
+    connection = ctx.connection
+    if not connection.allows(tool.access):
         raise PermissionDeniedError(
-            f"This connection was granted '{ctx.connection.get_access_level_display()}' access, which does not cover "
+            f"This connection was granted '{connection.get_access_level_display()}' access, which does not cover "
             f"{tool.name}. Reconnect in the client and choose a wider access level on the I2G Admin consent page."
         )
-    retry_after = tool_call_retry_after(ctx.connection, tool.access)
+    retry_after = tool_call_retry_after(connection, tool.access)
     if retry_after is not None:
         raise _RateLimited(f"Too many calls on this connection. Try again in {retry_after} seconds.")
-    if tool.needs_confirmation and not code:
-        preview = tool.preview(ctx, arguments)
-        raw, ttl = issue_confirmation(ctx.connection, tool.name, arguments)
-        return Status.CONFIRMATION_REQUIRED, {
-            "status": "confirmation_required",
-            "preview": preview,
-            "confirmation_code": raw,
-            "expires_in_seconds": ttl,
-            "next_step": (
-                "Nothing has changed yet. Show this preview to the user and ask them to confirm. Only after they "
-                "agree, call this tool again with exactly the same arguments plus confirmation_code."
-            ),
-        }
+    if tool.access == READ:
+        return _run_read(tool, ctx, arguments)
+    return _run_write(tool, ctx, arguments)
+
+
+def _run_read(tool, ctx: ToolContext, arguments: dict):
+    """A read; once the connection has read its hourly share of records, a read that returns records is refused
+    (its result is dropped), and reads of no records (CMS pages, model descriptions) still run."""
+    spent = read_rows_retry_after(ctx.connection)
     with transaction.atomic():
-        if tool.needs_confirmation:
-            consume_confirmation(ctx.connection, tool.name, arguments, code)
         payload = tool.handler(ctx, arguments)
+    if ctx.rows_read and spent is not None:
+        raise _RateLimited(ROWS_LIMITED.format(seconds=spent))
+    count_read_rows(ctx.connection, ctx.rows_read)
     return Status.SUCCESS, payload
+
+
+def _run_write(tool, ctx: ToolContext, arguments: dict):
+    """A write or destructive call: it runs when it needs no approval or uses one an Admin gave for exactly it."""
+    approval = approvals.find(ctx.connection, tool.name, arguments)
+    approved = approval is not None and approval.status == McpApproval.Status.APPROVED
+    if tool.needs_approval and not approved:
+        with transaction.atomic():  # a preview may lock the rows it checks, as the call itself will
+            preview = tool.preview(ctx, arguments) if tool.preview else {"arguments": loggable_arguments(arguments)}
+        reasons = [tool.approval_reason or f"{tool.title}: a destructive tool."]
+        payload = approvals.request(ctx, tool.name, arguments, reasons=reasons, preview=preview, existing=approval)
+        return Status.APPROVAL_REQUIRED, payload
+    try:
+        with transaction.atomic():
+            if approved:
+                approvals.claim(approval, ctx.call)
+                ctx.approved = True
+            payload = tool.handler(ctx, arguments)
+    except ApprovalRequired as exc:
+        if not ctx.connection.allows(FULL):
+            raise PermissionDeniedError(_needs_full_access(ctx.connection, exc.reasons)) from None
+        payload = approvals.request(
+            ctx, tool.name, arguments, reasons=exc.reasons, preview=exc.preview, existing=approval
+        )
+        return Status.APPROVAL_REQUIRED, payload
+    return Status.SUCCESS, payload
+
+
+def _needs_full_access(connection, reasons) -> str:
+    return (
+        f"Nothing was changed. This change is destructive ({' '.join(reasons)}), so it needs a connection with "
+        f"'{connection.AccessLevel.FULL.label}' access and an Admin's approval in I2G Admin. This connection has "
+        f"'{connection.get_access_level_display()}' access: ask the user to make the change in I2G Admin, or to "
+        "reconnect with the wider level."
+    )
+
+
+def _summary(tool, status, payload) -> str:
+    """What the call log keeps of the result: an approval request as stored; a read only its shape and counts (no
+    values, so what the AI read is not copied into the log); a write's result as returned."""
+    if status == Status.APPROVAL_REQUIRED:
+        return summarize({key: payload[key] for key in ("approval_id", "reason", "preview")})
+    if tool.access == READ:
+        return summarize(read_summary(payload))
+    return summarize(payload)
 
 
 def _finish(call, started, *, status, summary="", error="", ctx: ToolContext | None = None):

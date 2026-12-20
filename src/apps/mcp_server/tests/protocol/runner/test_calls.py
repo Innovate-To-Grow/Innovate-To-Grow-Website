@@ -38,7 +38,8 @@ class OutcomeTests(RunnerTestCase):
         self.assertEqual(call.arguments, {"text": "hi"})
         self.assertEqual(call.request_ip, "127.0.0.1")
         self.assertEqual(call.client_name, "Claude")
-        self.assertIn('"text": "hi"', call.result_summary)
+        # A read's log keeps the result's shape, not what it read (the member's address stays out).
+        self.assertEqual(call.result_summary, '{"echo": "{…}", "user": "…"}')
         self.assertEqual(call.reversibility, McpCallLog.Reversibility.NONE)
         self.assertGreaterEqual(call.duration_ms, 0)
 

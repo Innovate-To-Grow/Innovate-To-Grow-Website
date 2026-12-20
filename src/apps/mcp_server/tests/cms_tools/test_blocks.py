@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
+from apps.mcp_server.models import McpApproval
 
 from .base import CmsToolTestCase, make_blocks_widget, make_page, rich_text
 
@@ -20,7 +21,7 @@ class BlockToolTests(CmsToolTestCase):
         blocks = [rich_text("C2", id=self.ids[2]), rich_text("New")]
 
         with self.captureOnCommitCallbacks(execute=True):
-            data = self.call("cms_replace_blocks", slug="about", blocks=blocks)
+            data = self.approved("cms_replace_blocks", slug="about", blocks=blocks)  # it drops two blocks
 
         self.assertEqual(self.bodies(self.page), ["<p>C2</p>", "<p>New</p>"])
         self.assertEqual(self.block_ids(self.page)[0], self.ids[2])
@@ -82,7 +83,7 @@ class BlockToolTests(CmsToolTestCase):
     def test_delete_block_warns_about_a_widget_that_showed_it(self):
         widget = make_blocks_widget(self.page, sort_orders=[0])
 
-        data = self.call("cms_delete_block", slug="about", block_id=self.ids[0])
+        data = self.approved("cms_delete_block", slug="about", block_id=self.ids[0])
 
         self.assertEqual(self.bodies(self.page), ["<p>B</p>", "<p>C</p>"])
         self.assertEqual(data["summary"], "Deleted block #1 (rich_text).")
@@ -113,3 +114,4 @@ class BlockToolTests(CmsToolTestCase):
 
         self.assertIn("does not allow you to change", message)
         self.assertEqual(self.block_ids(self.page), self.ids)
+        self.assertFalse(McpApproval.objects.exists())

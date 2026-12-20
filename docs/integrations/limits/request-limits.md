@@ -65,10 +65,12 @@ and a made-up token never gets a bucket of its own. `mcp` has no per-IP flood ce
 egress addresses).
 One POST can carry any tool, so the route scope cannot tell reads from writes: before each `tools/call` the runner
 also counts the connection in `view-mcp-read` (read tools, 120 a minute) or `view-mcp-write` (write and destructive
-tools, 30 a minute), both under the `mcp` parent. A refused tool call is a tool result the AI reads ("try again in N
-seconds") and an `McpCallLog` row with status *Rate limited*, not an HTTP 429. Without a shared counter store each
-live process allows its share of these two, as the DRF per-view throttles do. See
-[MCP server](../../operations/mcp-server.md).
+tools, 30 a minute), both under the `mcp` parent. `view-mcp-rows` (1,000 an hour, also under `mcp`) caps how many
+records the read tools hand one connection: a read that returns records is refused once the hour's records are used
+up (the read that crosses the cap still returns), so a grant cannot page the member directory out. A refused tool
+call is a tool result the AI reads ("try again in N seconds") and an `McpCallLog` row with status *Rate limited*, not
+an HTTP 429. Without a shared counter store each live process allows its share of these three, as the DRF per-view
+throttles do. See [MCP server](../../operations/mcp-server.md).
 
 ## Who a request counts against
 

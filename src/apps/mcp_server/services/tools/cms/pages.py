@@ -3,10 +3,12 @@
 They drive ``CMSPageAdmin`` the way its add and change views do (``get_form`` → ``is_valid`` → ``save_form`` →
 ``save_model`` → ``log_*``), so every admin rule applies: route conflicts, a read-only slug once published, the
 redirect guard on unpublishing, ``keep_previous_url_as_redirect`` on a route change, and the admin history entry.
+Taking a published page off the site or moving it to another URL needs an Admin's approval first (``gates``).
 """
 
 from ..core import WRITE, Tool, ToolError, register
 from ..core.admin_request import collected_messages
+from . import gates
 from .blocks import BLOCK_ENTRY
 from .lookup import (
     EXPECTED_UPDATED_AT,
@@ -58,10 +60,12 @@ def update_page(ctx, arguments):
     if keep is None:  # what the change form pre-ticks: keep the old URL of a published page
         keep = form_class(instance=page).fields[KEEP_REDIRECT].initial
     current = {name: getattr(page, name) for name in form_fields}
+    was = gates.page_state(page)
     form = form_class(data=_form_data({**current, **fields}, bool(keep)), instance=page)
     if not form.is_valid():
         raise ToolError(form_error_text(form))
-    routes = (current["route"], form.cleaned_data.get("route"))
+    gates.page_change(ctx, page, was, keep)
+    routes = (was["route"], form.cleaned_data.get("route"))
     pending = ctx.begin_change("update", PAGE_LABEL, snapshot_rows(page.pk, routes), object_pk=page.pk)
     page = page_admin.save_form(request, form, change=True)
     page_admin.save_model(request, page, form, True)
@@ -101,7 +105,10 @@ register(
             "'published', 'draft' or 'archived' (a page that an active redirect points to must stay published). The "
             "slug is read-only once a page is published. When the route of a published page changes, its old URL "
             "becomes a 301 redirect unless keep_previous_url_as_redirect is false (default: as the admin form "
-            "pre-ticks it, on for a published page other than /). Blocks are edited with the cms_*_block tools."
+            "pre-ticks it, on for a published page other than /). Blocks are edited with the cms_*_block tools. "
+            "Taking a published page off the site or changing its route needs full access and an Admin's approval: "
+            "such a call first returns a preview and an approval_url, and runs when called again with the same "
+            "arguments after the approval."
         ),
         handler=update_page,
         input_schema=page_schema(

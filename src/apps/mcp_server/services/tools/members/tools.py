@@ -49,6 +49,7 @@ def find_members(ctx, arguments):
     queryset = member_admin.get_search_results(request, queryset, query)[0].distinct()
     limit = _limit(arguments.get("limit"))
     members = list(queryset[: limit + 1])
+    ctx.count_rows(min(len(members), limit))
     return {
         "members": [serialize_member(member) for member in members[:limit]],
         "more": len(members) > limit,
@@ -63,6 +64,7 @@ def get_member(ctx, arguments):
     member = member_admin.get_queryset(request).defer(*DEFERRED).filter(pk=member_id).first()
     if member is None:
         raise ToolError("No member has that id.")
+    ctx.count_rows(1)
     data = serialize_member(member)
     data["last_login"] = member.last_login
     data["event_registrations"] = member.event_registrations.count()

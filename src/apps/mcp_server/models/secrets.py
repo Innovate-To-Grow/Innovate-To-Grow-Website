@@ -1,4 +1,4 @@
-"""Opaque secrets (authorization codes, access and refresh tokens, confirmation codes): generated here, stored hashed.
+"""Opaque secrets (authorization codes, access and refresh tokens): generated here, stored hashed.
 
 Only the SHA-256 hex digest of a secret is ever written to the database; the raw value is handed to the client once.
 """

@@ -40,5 +40,34 @@ class ToolResultTests(SimpleTestCase):
 
     def test_summaries_and_logged_arguments(self):
         self.assertEqual(results.summarize("abc"), "abc")
+        self.assertEqual(len(results.summarize("x" * 5_000)), results.MAX_SUMMARY_CHARS)
         self.assertEqual(results.loggable_arguments(None), {})
-        self.assertEqual(results.loggable_arguments({"confirmation_code": "c", "a": 1}), {"a": 1})
+        self.assertEqual(results.loggable_arguments({"a": 1, "token": "t"}), {"a": 1, "token": "***"})
+
+    def test_a_read_summary_keeps_the_shape_and_identifiers_only(self):
+        data = {
+            "model": "authn.member",
+            "pk": "42",
+            "email": "someone@example.com",
+            "results": [{"name": "A"}, {"name": "B"}],
+            "record": {"phone": "555"},
+            "count": 2,
+            "has_more": False,
+            "note": None,
+        }
+
+        self.assertEqual(
+            results.read_summary(data),
+            {
+                "model": "authn.member",
+                "pk": "42",
+                "email": "…",
+                "results": "2 item(s)",
+                "record": "{…}",
+                "count": 2,
+                "has_more": False,
+                "note": None,
+            },
+        )
+        self.assertEqual(results.read_summary([1, 2, 3]), "3 item(s)")
+        self.assertEqual(results.read_summary("Someone's name"), "…")

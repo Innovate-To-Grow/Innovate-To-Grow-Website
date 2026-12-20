@@ -3,7 +3,7 @@
 from django.core.cache import cache
 from django.test import TestCase
 
-from apps.mcp_server.tests.helpers import McpTestClient, make_admin, make_connection, make_token
+from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, make_connection, make_token
 from apps.projects.models import Project, Semester
 
 
@@ -26,16 +26,20 @@ class AdminToolTestCase(TestCase):
         self.assertTrue(is_error, data)
         return data
 
-    def confirmed(self, tool: str, arguments: dict):
-        """Run a destructive tool through both steps; returns ``(preview, result)``."""
-        first = self.ok(tool, arguments)
-        self.assertEqual(first["status"], "confirmation_required")
-        return first["preview"], self.ok(tool, {**arguments, "confirmation_code": first["confirmation_code"]})
+    def grant(self, access_level: str):
+        self.connection.access_level = access_level
+        self.connection.save(update_fields=["access_level"])
 
-    def confirm_fails(self, tool: str, arguments: dict) -> str:
-        """The first step succeeds and the confirmed run is refused; returns the refusal."""
+    def approved(self, tool: str, arguments: dict):
+        """Request, let an Admin approve, then make the same call; returns ``(preview, result)``."""
         first = self.ok(tool, arguments)
-        return self.fails(tool, {**arguments, "confirmation_code": first["confirmation_code"]})
+        decide(first, self.admin)
+        return first["preview"], self.ok(tool, arguments)
+
+    def approved_fails(self, tool: str, arguments: dict) -> str:
+        """The request is approved but the approved call is refused; returns the refusal."""
+        decide(self.ok(tool, arguments), self.admin)
+        return self.fails(tool, arguments)
 
 
 def make_semester(year=2025, season=Semester.Season.FALL, **extra) -> Semester:

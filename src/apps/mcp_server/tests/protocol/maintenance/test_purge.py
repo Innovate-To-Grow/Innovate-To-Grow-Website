@@ -1,4 +1,5 @@
-"""The hourly MCP purge deletes only what can never be used again, and keeps the audit trail."""
+"""The hourly MCP purge deletes only what can never be used again, and keeps the audit trail (until its retention
+ends: ``test_retention``)."""
 
 from datetime import timedelta
 from io import StringIO
@@ -13,7 +14,6 @@ from apps.mcp_server.models import (
     McpAuthorizationCode,
     McpAuthorizationRequest,
     McpCallLog,
-    McpConfirmation,
     McpConnection,
     McpRefreshToken,
 )
@@ -59,28 +59,17 @@ class PurgeTestCase(TestCase):
             expires_at=_at(minutes),
         )
 
-    def confirmation(self, minutes):
-        return McpConfirmation.objects.create(
-            code_hash=self._hash(),
-            connection=self.connection,
-            tool="t",
-            arguments_hash="0" * 64,
-            expires_at=_at(minutes),
-        )
-
 
 class PurgeTests(PurgeTestCase):
     def test_expired_rows_go_and_live_ones_stay(self):
-        live = [self.request_row(5), self.code(1), self.token(), self.token(McpRefreshToken), self.confirmation(5)]
-        self.request_row(-1), self.code(-1), self.token(minutes=-1), self.confirmation(-1)
+        live = [self.request_row(5), self.code(1), self.token(), self.token(McpRefreshToken)]
+        self.request_row(-1), self.code(-1), self.token(minutes=-1)
         self.token(McpRefreshToken, minutes=-1)
         self.token(revoked_at=timezone.now())
 
         result = purge_expired_mcp_records()
 
-        self.assertEqual(
-            result, {"requests": 1, "codes": 1, "access_tokens": 2, "refresh_tokens": 1, "confirmations": 1}
-        )
+        self.assertEqual(result, {**NOTHING_PURGED, "requests": 1, "codes": 1, "access_tokens": 2, "refresh_tokens": 1})
         for row in live:
             with self.subTest(model=type(row).__name__):
                 self.assertTrue(type(row).objects.filter(pk=row.pk).exists())
@@ -131,4 +120,7 @@ class CleanupCommandTests(PurgeTestCase):
         call_command("mcp_server_cleanup", stdout=out)
 
         self.assertIn("Removed 1 authorization request(s), 0 authorization code(s), 1 access token(s)", out.getvalue())
-        self.assertIn("0 refresh token(s) and 0 confirmation code(s).", out.getvalue())
+        self.assertIn(
+            "0 refresh token(s); past the 90-day retention: 0 call(s), 0 change(s) and 0 approval request(s).",
+            out.getvalue(),
+        )

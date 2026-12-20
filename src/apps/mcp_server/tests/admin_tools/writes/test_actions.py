@@ -23,7 +23,7 @@ class RunAdminActionTests(AdminToolTestCase):
         }
 
     def test_preview_then_run_with_messages_and_snapshots(self):
-        preview, result = self.confirmed("run_admin_action", self.arguments)
+        preview, result = self.approved("run_admin_action", self.arguments)
         self.assertEqual(preview["description"], "Publish selected semesters")
         self.assertEqual({row["repr"] for row in preview["records"]}, {"2025-1 Spring", "2025-2 Fall"})
         self.assertEqual(result["affected"], 2)
@@ -58,7 +58,7 @@ class RunAdminActionTests(AdminToolTestCase):
 
         action = {"publish_selected": (renders_page, "publish_selected", "Pub")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=action):
-            message = self.confirm_fails("run_admin_action", self.arguments)
+            message = self.approved_fails("run_admin_action", self.arguments)
         self.assertIn("run it there", message)
         self.assertFalse(Semester.objects.filter(is_published=True).exists())
         self.assertFalse(McpChange.objects.exists())
@@ -66,7 +66,7 @@ class RunAdminActionTests(AdminToolTestCase):
     def run_with_response(self, response):
         action = {"publish_selected": (lambda modeladmin, request, queryset: response, "publish_selected", "Pub")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=action):
-            return self.confirmed("run_admin_action", self.arguments)[1]
+            return self.approved("run_admin_action", self.arguments)[1]
 
     def test_redirects_and_files_finish(self):
         self.assertNotIn("note", self.run_with_response(HttpResponseRedirect("/admin/")))
@@ -81,7 +81,7 @@ class RunAdminActionTests(AdminToolTestCase):
             "apps.mcp_server.services.tools.core.context.ToolContext.begin_change",
             side_effect=SnapshotTooLargeError("big"),
         ):
-            self.confirmed("run_admin_action", self.arguments)
+            self.approved("run_admin_action", self.arguments)
         self.assertEqual(Semester.objects.filter(is_published=True).count(), 2)
         self.assertFalse(McpChange.objects.exists())
 

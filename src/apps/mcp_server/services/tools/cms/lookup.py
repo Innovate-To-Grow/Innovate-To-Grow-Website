@@ -96,6 +96,14 @@ def block_entries(page: CMSPage) -> list[dict]:
     return [serialize_block(block) for block in page.blocks.order_by("sort_order", "created_at")]
 
 
+def block_index(entries: list[dict], block_id) -> int:
+    """Where the block ``block_id`` sits in ``entries``; ToolError when the page has no such block."""
+    for index, entry in enumerate(entries):
+        if entry["id"] == str(block_id):
+            return index
+    raise ToolError(f"The page has no block with id '{block_id}'. Read the page with cms_get_page.")
+
+
 def serialize_page(page: CMSPage, *, blocks: bool = True) -> dict:
     data = {
         "id": str(page.pk),

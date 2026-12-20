@@ -27,13 +27,12 @@ SIGN_IN_RECORD_MODELS = frozenset(
         "mail.LoginLinkToken",
         "mail.SmsLinkToken",
         "mail.TicketSms",
-        # An AI client's grant to act as this member and its secrets. The call log keeps its rows (the connection
-        # and actor are set to null), so the MCP audit trail outlives the member.
+        # An AI client's grant to act as this member and its secrets. The call log and approval requests keep their
+        # rows (the connection, actor and decider are set to null), so the MCP audit trail outlives the member.
         "mcp_server.McpConnection",
         "mcp_server.McpAuthorizationCode",
         "mcp_server.McpAccessToken",
         "mcp_server.McpRefreshToken",
-        "mcp_server.McpConfirmation",
     }
 )
 

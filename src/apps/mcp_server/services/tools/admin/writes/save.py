@@ -6,6 +6,7 @@ admin form is submitted, as a person submits the page: every field the AI did no
 shows (the record's on a change, the form's initial on an add), so a form-level ``clean``/``save`` that reads all
 its fields (Site Settings folds its token fields into ``design_tokens``) keeps what the AI did not touch. Inlines
 are not part of the form and stay untouched. Form-only fields that are not stored data are refused (``form_only``).
+A destructive change (``gates``) stops after validation, before anything is saved, until an Admin approved the call.
 """
 
 import json
@@ -18,6 +19,7 @@ from ...core.admin_request import build_admin_request
 from ..bridge.fields import is_name_denied
 from ..bridge.form_data import current_data, to_form_data
 from ..bridge.form_only import check_form_only, is_hidden, is_settable, note_side_effects
+from . import gates
 
 
 def blank_form(model_admin, request, obj):
@@ -80,8 +82,10 @@ def save_through_admin(ctx, model_admin, obj, values: dict, blank):
     request = build_admin_request(ctx, data=data)
     form_class = model_admin.get_form(request, obj, change=change)
     form = form_class(request.POST, request.FILES, instance=obj)
+    before = gates.before_values(model_admin.model, obj)
     if not form.is_valid():
         raise ToolError("I2G Admin refused the values: " + json.dumps(form_errors(form), ensure_ascii=False))
+    gates.require_approval(ctx, model_admin.model, before, form.instance, created=not change)
     try:
         with transaction.atomic():
             saved = model_admin.save_form(request, form, change=change)

@@ -1,4 +1,4 @@
-"""cms_delete_page: preview + confirmation code, the redirect guard, history and a snapshot that restores it all."""
+"""cms_delete_page: preview + an Admin's approval, the redirect guard, history and a snapshot that restores it all."""
 
 from unittest.mock import patch
 
@@ -6,8 +6,9 @@ from django.contrib.admin.models import DELETION
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
 from apps.cms.models import CMSPage, RouteRedirect
-from apps.mcp_server.models import McpCallLog
+from apps.mcp_server.models import McpApproval, McpCallLog
 
+from ..helpers import decide
 from .base import CmsToolTestCase, make_blocks_widget, make_page
 
 
@@ -20,14 +21,13 @@ class DeletePageTests(CmsToolTestCase):
     def test_first_call_previews_and_changes_nothing(self):
         data = self.call("cms_delete_page", slug="about")
 
-        self.assertEqual(data["status"], "confirmation_required")
+        self.assertEqual(data["status"], "approval_required")
         self.assertEqual((data["preview"]["blocks"], data["preview"]["embed_widgets"]), (3, 1))
+        self.assertEqual(McpApproval.objects.get().reason, "Deletes a CMS page with all its blocks.")
         self.assertTrue(CMSPage.objects.filter(pk=self.page.pk).exists())
 
-    def test_confirmed_call_deletes_logs_and_snapshots_every_row(self):
-        code = self.call("cms_delete_page", slug="about")["confirmation_code"]
-
-        data = self.call("cms_delete_page", slug="about", confirmation_code=code)
+    def test_approved_call_deletes_logs_and_snapshots_every_row(self):
+        data = self.approved("cms_delete_page", slug="about")
 
         self.assertEqual(data["id"], str(self.page.pk))
         self.assertFalse(CMSPage.objects.filter(pk=self.page.pk).exists())
@@ -40,14 +40,15 @@ class DeletePageTests(CmsToolTestCase):
         self.assertIn("cms.cmsembedwidget", models)
         self.assertEqual(self.last_call().reversibility, McpCallLog.Reversibility.FULL)
 
-    def test_a_code_for_other_arguments_is_refused(self):
+    def test_an_approval_for_other_arguments_does_not_carry_over(self):
         other = make_page("contact")
-        code = self.call("cms_delete_page", slug="about")["confirmation_code"]
+        decide(self.call("cms_delete_page", slug="about"), self.admin)
 
-        message = self.call_error("cms_delete_page", slug="contact", confirmation_code=code)
+        data = self.call("cms_delete_page", slug="contact")
 
-        self.assertIn("arguments differ", message)
+        self.assertEqual(data["status"], "approval_required")
         self.assertTrue(CMSPage.objects.filter(pk=other.pk).exists())
+        self.assertEqual(McpApproval.objects.filter(status=McpApproval.Status.PENDING).count(), 1)
 
     def test_a_page_an_active_redirect_points_to_cannot_be_deleted(self):
         RouteRedirect.objects.create(source_path="/team", destination_path="/about", is_active=True)

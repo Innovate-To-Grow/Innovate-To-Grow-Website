@@ -1,8 +1,8 @@
 """Deleting an Admin who connected an AI client: their MCP connections and its secrets go with them.
 
 A connection exists only for its owner, and its admin revokes rather than deletes, so without the sign-in record
-exception the member delete page would list it as "lacking permissions" and answer 403. The MCP call log is the audit
-trail: its rows stay, with the connection and actor set to null.
+exception the member delete page would list it as "lacking permissions" and answer 403. The MCP call log and the
+approval requests are the audit trail: their rows stay, with the connection and actor set to null.
 """
 
 from datetime import timedelta
@@ -16,9 +16,9 @@ from apps.authn.admin.members.member.deletion import SIGN_IN_RECORD_MODELS
 from apps.authn.models import Member
 from apps.authn.tests.admin.members.security.admins.fixtures import AdminPeersCase
 from apps.mcp_server.models import (
+    McpApproval,
     McpAuthorizationCode,
     McpCallLog,
-    McpConfirmation,
     McpConnection,
     McpRefreshToken,
 )
@@ -33,9 +33,7 @@ def add_mcp_records(member):
     McpAuthorizationCode.objects.create(
         code_hash="c" * 64, connection=connection, member=member, code_challenge="x" * 43, redirect_uri="https://a.b/c"
     )
-    McpConfirmation.objects.create(
-        code_hash="k" * 64, connection=connection, tool="delete_record", arguments_hash="0" * 64, expires_at=soon
-    )
+    McpApproval.objects.create(connection=connection, tool="delete_record", arguments_hash="0" * 64, expires_at=soon)
     return McpCallLog.objects.create(connection=connection, actor=member, tool="search_records", status="success")
 
 
@@ -51,7 +49,7 @@ class AdminWithMcpConnectionDeleteTests(AdminPeersCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.context["perms_lacking"]), set())
 
-    def test_delete_removes_the_connection_and_keeps_the_call_log(self):
+    def test_delete_removes_the_connection_and_keeps_the_audit_trail(self):
         url = reverse("admin:authn_member_delete", args=[self.other_admin.pk])
 
         response = self.client.post(url, {"post": "yes"})
@@ -63,6 +61,7 @@ class AdminWithMcpConnectionDeleteTests(AdminPeersCase):
         self.call.refresh_from_db()
         self.assertIsNone(self.call.connection_id)
         self.assertIsNone(self.call.actor_id)
+        self.assertIsNone(McpApproval.objects.get().connection_id)
 
 
 class SignInRecordLabelsTests(SimpleTestCase):

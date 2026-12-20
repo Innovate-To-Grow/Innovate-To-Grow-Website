@@ -2,8 +2,9 @@
 
 A field an admin form declares beyond the model's columns is an instruction to that admin, not data: what it does
 is up to ``clean``/``save_model`` (``EventRegistrationAdminForm.send_ticket_email`` queues an email). The generic
-write tools run at write access without a confirmation step and are logged as fully reversible, so such a field is
-refused unless it is listed below as one that only edits stored data. Listing is opt-in on purpose: a name-based
+write tools run at write access (only the destructive changes in ``writes.gates`` wait for an Admin's approval) and
+are logged as fully reversible, so such a field is refused unless it is listed below as one that only edits stored
+data. Listing is opt-in on purpose: a name-based
 denylist (``send_*``, ``notify*``) would let the next side-effect field through under a name nobody guessed.
 
 A listed field is reviewed by hand, so the secret-name heuristic (``is_name_denied``) does not apply to it: the
@@ -67,13 +68,13 @@ def is_settable(model, name: str, *, write: bool = True) -> bool:
 
 
 def check_form_only(model, model_admin, request, name: str) -> None:
-    """ToolError for a refused form-only field, pointing at the admin actions (full access, confirmed) instead."""
+    """ToolError for a refused form-only field, pointing at the admin actions (full access, approved) instead."""
     if not is_form_only_refused(model, name):
         return
     actions = [action for action in model_admin.get_actions(request) if action != "delete_selected"]
     hint = (
-        f" To do what it does, use run_admin_action with one of: {', '.join(actions)} (full access, after the "
-        "user confirms)."
+        f" To do what it does, use run_admin_action with one of: {', '.join(actions)} (full access, once an Admin "
+        "approved it)."
         if actions
         else " Do it in I2G Admin."
     )

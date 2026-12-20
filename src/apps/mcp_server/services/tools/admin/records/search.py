@@ -9,7 +9,9 @@ from .query import parse_filters, parse_ordering, selected_fields
 from .search_fields import safe_search_admin, safe_search_fields
 
 MAX_LIMIT = 50
-MAX_OFFSET = 100_000
+# Paging stops here: past it, narrow the search with filters or ordering. Walking a whole table out page by page is
+# a bulk export, which belongs in I2G Admin's own export (``view-mcp-rows`` caps the records per hour as well).
+MAX_OFFSET = 1_000
 
 
 @guarded
@@ -39,6 +41,7 @@ def search_records(ctx, arguments: dict) -> dict:
     offset = int_arg(arguments, "offset", default=0, low=0, high=MAX_OFFSET)
     count = queryset.count()
     results = [record_row(obj, fields) for obj in queryset[offset : offset + limit]]
+    ctx.count_rows(len(results))
     return {
         "model": model._meta.label,
         "count": count,
@@ -82,7 +85,13 @@ SEARCH_RECORDS = Tool(
                 "description": "Fields to return per result (default: the admin's list columns).",
             },
             "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "default": 20},
-            "offset": {"type": "integer", "minimum": 0, "default": 0},
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": MAX_OFFSET,
+                "default": 0,
+                "description": "Paging stops at this offset: narrow with filters or ordering to reach other records.",
+            },
         },
         "required": ["model"],
     },

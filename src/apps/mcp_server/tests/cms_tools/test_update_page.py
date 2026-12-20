@@ -6,7 +6,7 @@ from django.contrib.admin.models import CHANGE
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
 from apps.cms.models import CMSPage, RouteRedirect
-from apps.mcp_server.models import McpCallLog, McpConnection
+from apps.mcp_server.models import McpCallLog, McpChange, McpConnection
 
 from ..helpers import McpTestClient, make_connection, make_token
 from .base import CmsToolTestCase, make_page
@@ -35,7 +35,7 @@ class UpdatePageTests(CmsToolTestCase):
         self.assertEqual(self.last_call().reversibility, McpCallLog.Reversibility.FULL)
 
     def test_route_change_keeps_the_old_url_as_a_redirect_by_default_for_a_published_page(self):
-        self.call("cms_update_page", page_id=str(self.page.pk), fields={"route": "/about-us"})
+        self.approved("cms_update_page", page_id=str(self.page.pk), fields={"route": "/about-us"})
 
         self.page.refresh_from_db()
         self.assertEqual(self.page.route, "/about-us")
@@ -46,24 +46,68 @@ class UpdatePageTests(CmsToolTestCase):
         self.assertIn("cms.routeredirect", self.models_in(change.after))
 
     def test_route_change_without_redirect_when_asked(self):
-        self.call("cms_update_page", slug="about", fields={"route": "/about-us"}, keep_previous_url_as_redirect=False)
+        self.approved(
+            "cms_update_page", slug="about", fields={"route": "/about-us"}, keep_previous_url_as_redirect=False
+        )
 
+        self.assertEqual(CMSPage.objects.get(pk=self.page.pk).route, "/about-us")
         self.assertFalse(RouteRedirect.objects.filter(source_path="/about").exists())
 
     def test_inbound_redirects_follow_the_route_and_are_snapshotted(self):
         RouteRedirect.objects.create(source_path="/team", destination_path="/about", is_active=True)
 
-        self.call("cms_update_page", slug="about", fields={"route": "/about-us"}, keep_previous_url_as_redirect=False)
+        self.approved(
+            "cms_update_page", slug="about", fields={"route": "/about-us"}, keep_previous_url_as_redirect=False
+        )
 
         self.assertEqual(RouteRedirect.objects.get(source_path="/team").destination_path, "/about-us")
         before = [r for r in self.last_change().before if r["model"] == "cms.routeredirect"]
         self.assertEqual(before[0]["fields"]["destination_path"], "/about")
 
     def test_unpublishing_is_a_status_change(self):
-        self.call("cms_update_page", slug="about", fields={"status": "draft"})
+        self.approved("cms_update_page", slug="about", fields={"status": "draft"})
 
         self.page.refresh_from_db()
         self.assertEqual(self.page.status, "draft")
+
+    def test_unpublishing_or_moving_a_published_page_waits_for_an_approval(self):
+        data = self.call(
+            "cms_update_page",
+            slug="about",
+            fields={"status": "archived", "route": "/old-about"},
+            keep_previous_url_as_redirect=False,
+        )
+
+        self.assertEqual(data["status"], "approval_required")
+        self.assertIn("Takes a published page off the public site.", data["reason"])
+        self.assertIn("Moves a published page to another URL.", data["reason"])
+        changes = data["preview"]["changes"]
+        self.assertEqual(changes["status"], {"from": "published", "to": "archived"})
+        self.assertEqual(changes["route"], {"from": "/about", "to": "/old-about"})
+        self.assertFalse(data["preview"]["keep_previous_url_as_redirect"])
+        page = CMSPage.objects.get(pk=self.page.pk)
+        self.assertEqual((page.status, page.route), ("published", "/about"))
+        self.assertFalse(McpChange.objects.exists())
+
+    def test_a_write_connection_cannot_take_a_page_off_the_site(self):
+        connection = make_connection(self.admin, access_level=McpConnection.AccessLevel.WRITE)
+        data, is_error = McpTestClient(make_token(connection)).call_json(
+            "cms_update_page", {"slug": "about", "fields": {"status": "draft"}}
+        )
+
+        self.assertTrue(is_error)
+        self.assertIn("Nothing was changed. This change is destructive", data)
+        self.assertEqual(CMSPage.objects.get(pk=self.page.pk).status, "published")
+        self.assertEqual(self.last_call().status, McpCallLog.Status.DENIED)
+
+    def test_drafts_and_publishing_need_no_approval(self):
+        draft = make_page("news", status="draft")
+        self.call("cms_update_page", slug="news", fields={"route": "/latest-news"})
+        data = self.call("cms_update_page", slug="news", fields={"status": "published"})
+
+        self.assertEqual(data["page"]["status"], "published")
+        draft.refresh_from_db()
+        self.assertEqual((draft.route, draft.status), ("/latest-news", "published"))
 
     def test_form_errors_refuse_the_change(self):
         make_page("contact")

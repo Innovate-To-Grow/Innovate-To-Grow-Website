@@ -5,7 +5,7 @@ from django.test import TestCase
 
 from apps.mcp_server.models import McpConnection
 from apps.mcp_server.services.tools import all_tools
-from apps.mcp_server.services.tools.core import FULL, WRITE, Tool
+from apps.mcp_server.services.tools.core import APPROVAL_NOTE, FULL, WRITE, Tool
 from apps.mcp_server.tests.helpers import McpTestClient, make_admin, make_connection, make_token
 from apps.mcp_server.tests.protocol.runner.tools import registered
 
@@ -23,9 +23,10 @@ class ToolsListTests(TestCase):
             return {tool["name"]: tool for tool in mcp.post("tools/list").json()["result"]["tools"]}
 
     def test_each_level_sees_its_tools_in_name_order(self):
-        self.assertEqual(list(self.tools(Level.READ)), ["big", "echo"])
-        self.assertEqual(list(self.tools(Level.WRITE)), ["big", "echo", "notify", "rename_me"])
-        self.assertEqual(list(self.tools(Level.FULL)), ["big", "destroy", "echo", "notify", "rename_me"])
+        self.assertEqual(list(self.tools(Level.READ)), ["big", "echo", "records"])
+        after_echo = ["guarded_rename", "notify", "records", "rename_me"]
+        self.assertEqual(list(self.tools(Level.WRITE)), ["big", "echo", *after_echo])
+        self.assertEqual(list(self.tools(Level.FULL)), ["big", "destroy", "echo", *after_echo])
 
     def test_annotations_follow_access_preview_and_side_effects(self):
         tools = self.tools(Level.FULL)
@@ -71,15 +72,25 @@ class ToolsListTests(TestCase):
             self.assertTrue(hints[name], name)
         self.assertFalse(hints["search_records"])
 
-    def test_schemas_are_closed_objects_and_preview_tools_take_a_confirmation_code(self):
+    def test_schemas_are_closed_objects_with_no_way_to_approve_a_call(self):
         tools = self.tools(Level.FULL)
 
         echo = tools["echo"]["inputSchema"]
         self.assertEqual(
             echo, {"type": "object", "properties": {"text": {"type": "string"}}, "additionalProperties": False}
         )
-        self.assertNotIn("confirmation_code", tools["rename_me"]["inputSchema"]["properties"])
-        code = tools["destroy"]["inputSchema"]["properties"]["confirmation_code"]
-        self.assertEqual(code["type"], "string")
-        self.assertIn("Leave out on the first call", code["description"])
+        # An approval happens in I2G Admin only: no tool takes a code or anything else that could stand for one.
+        self.assertEqual(
+            tools["destroy"]["inputSchema"], {"type": "object", "properties": {}, "additionalProperties": False}
+        )
         self.assertEqual(set(tools["destroy"]), {"name", "title", "description", "inputSchema", "annotations"})
+
+    def test_every_full_access_tool_explains_its_approval(self):
+        full = [tool for tool in all_tools() if tool.access == FULL]
+
+        self.assertTrue(full)
+        for tool in full:
+            self.assertTrue(tool.needs_approval, tool.name)
+            self.assertTrue(tool.approval_reason, tool.name)
+            self.assertIn(APPROVAL_NOTE, tool.description, tool.name)
+            self.assertNotIn("confirmation_code", tool.schema()["properties"], tool.name)

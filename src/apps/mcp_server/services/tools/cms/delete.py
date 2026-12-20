@@ -1,4 +1,5 @@
-"""Deleting a CMS page: destructive, so the first call previews it and a confirmation code is needed to proceed.
+"""Deleting a CMS page: destructive, so the first call previews it and the delete runs only once an Admin approved
+exactly that call in I2G Admin (``core.approvals``).
 
 The admin's own guard applies: a page that an active redirect points to cannot be deleted (``has_delete_permission``
 and ``get_deleted_objects`` of ``CMSPageAdmin``). The page and every row that goes with it (blocks, embed widgets)
@@ -8,7 +9,7 @@ are snapshotted first, so rolling the call back brings them all back with their 
 from apps.cms.models import CMSEmbedWidget
 
 from ...audit.snapshots import rows_for_delete
-from ..core import FULL, Tool, ToolError, register
+from ..core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from ..core.admin_request import require_permission
 from .lookup import find_page, page_admin_request, page_schema, serialize_page
 from .writes import PAGE_LABEL
@@ -57,14 +58,14 @@ register(
         name="cms_delete_page",
         title="Delete a CMS page",
         description=(
-            "Delete a CMS page with all its blocks. The first call returns a preview and a confirmation code; show "
-            "the preview to the user and call again with the code only after they agree. A page that an active "
-            "redirect points to cannot be deleted. To take a page offline without deleting it, set its status to "
-            "draft or archived with cms_update_page."
+            "Delete a CMS page with all its blocks. A page that an active redirect points to cannot be deleted. To "
+            "take a page offline without deleting it, set its status to draft or archived with cms_update_page."
+            + APPROVAL_NOTE
         ),
         handler=delete_page,
         input_schema=page_schema(),
         access=FULL,
         preview=preview,
+        approval_reason="Deletes a CMS page with all its blocks.",
     ),
 )

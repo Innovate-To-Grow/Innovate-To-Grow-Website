@@ -20,7 +20,7 @@ from unfold.decorators import action, display
 from apps.core.admin import ReadOnlyModelAdmin
 from apps.mcp_server.models import McpConnection
 
-from .display import pretty_json_html
+from .display import NoExportMixin, pretty_json_html
 
 REVOKE_REASON = "Revoked in I2G Admin"
 ACCESS_COLORS = {"read": "info", "write": "warning", "full": "danger"}
@@ -45,7 +45,7 @@ class ConnectionStatusFilter(admin.SimpleListFilter):
 
 
 @admin.register(McpConnection)
-class McpConnectionAdmin(ReadOnlyModelAdmin):
+class McpConnectionAdmin(NoExportMixin, ReadOnlyModelAdmin):
     list_display = (
         "name",
         "owner",
@@ -65,7 +65,7 @@ class McpConnectionAdmin(ReadOnlyModelAdmin):
     actions_list = ["connect_client"]
     actions_detail = ["revoke_connection"]
     exclude = ("last_client_info",)
-    readonly_fields = ("status_badge", "owner_state", "client_info", "call_log_link")
+    readonly_fields = ("status_badge", "owner_state", "client_info", "call_log_link", "approvals_link")
 
     @display(description="Client")
     def client(self, obj):
@@ -101,6 +101,13 @@ class McpConnectionAdmin(ReadOnlyModelAdmin):
         url = reverse("admin:mcp_server_mcpcalllog_changelist") + f"?connection__id__exact={obj.pk}"
         return format_html(
             '<a href="{}" class="text-primary-600">{} call(s) — open the call log</a>', url, obj.calls.count()
+        )
+
+    @display(description="Approvals")
+    def approvals_link(self, obj):
+        url = reverse("admin:mcp_server_mcpapproval_changelist") + f"?connection__id__exact={obj.pk}"
+        return format_html(
+            '<a href="{}" class="text-primary-600">{} approval request(s) — open them</a>', url, obj.approvals.count()
         )
 
     @admin.action(description="Revoke selected connections")
