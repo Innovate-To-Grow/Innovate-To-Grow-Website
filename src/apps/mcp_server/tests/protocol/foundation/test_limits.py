@@ -1,32 +1,76 @@
-"""Per-bearer counting for the ``mcp`` route scope and per-connection buckets for tool calls."""
+"""Per-live-token counting for the ``mcp`` route scope and per-connection buckets for tool calls."""
 
 import hashlib
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.cache import caches
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 
 from apps.core.services.request_limits.view_limits import ViewRate
+from apps.mcp_server.models import McpAccessToken, McpConnection
 from apps.mcp_server.services.limits import bearer_key, register_limits, tool_call_retry_after, tool_calls
+from apps.mcp_server.services.limits.registration import has_live_token
+from apps.mcp_server.tests.helpers import make_admin, make_connection, make_token
 
 CONNECTION = SimpleNamespace(pk="c1")
 
 
-class BearerKeyTests(SimpleTestCase):
-    def test_the_key_is_a_hash_of_the_bearer_token(self):
-        request = RequestFactory().post("/mcp", HTTP_AUTHORIZATION="Bearer abc")
-        self.assertEqual(bearer_key(request), hashlib.sha256(b"abc").hexdigest())
+def bearer(value: str):
+    return RequestFactory().post("/mcp", HTTP_AUTHORIZATION=f"Bearer {value}")
 
-    def test_no_bearer_token_has_no_key(self):
+
+class BearerKeyTests(TestCase):
+    def setUp(self):
+        self.owner = make_admin()
+        self.token = make_token(make_connection(self.owner))
+
+    def test_the_key_is_a_hash_of_a_live_token(self):
+        request = bearer(self.token)
+        self.assertEqual(bearer_key(request), hashlib.sha256(self.token.encode()).hexdigest())
+        self.assertTrue(has_live_token(request))
+
+    def test_a_made_up_token_has_no_key_of_its_own(self):
+        # A-S3: a key per made-up bearer let one client open endless buckets and fill the aggregate cap.
+        request = bearer("i2gmcp_at_made-up")
+        self.assertIsNone(bearer_key(request))
+        self.assertFalse(has_live_token(request))
+
+    def test_a_revoked_or_expired_token_or_connection_has_no_key(self):
+        past = timezone.now() - timedelta(seconds=1)
+        for model in (McpAccessToken, McpConnection):
+            for field in ("revoked_at", "expires_at"):
+                with self.subTest(model=model.__name__, field=field):
+                    connection = make_connection(self.owner)
+                    token = make_token(connection)
+                    rows = McpConnection.objects.filter(pk=connection.pk)
+                    if model is McpAccessToken:
+                        rows = McpAccessToken.objects.filter(connection=connection)
+                    rows.update(**{field: past})
+                    self.assertIsNone(bearer_key(bearer(token)))
+        self.assertIsNotNone(bearer_key(bearer(self.token)))
+
+    def test_the_token_is_looked_up_once_per_request(self):
+        request = bearer(self.token)
+        with self.assertNumQueries(1):
+            self.assertIsNotNone(bearer_key(request))
+            self.assertTrue(has_live_token(request))
+
+    def test_no_bearer_token_has_no_key_and_no_query(self):
         for header in ("", "Basic abc", "Bearer"):
-            with self.subTest(header=header):
+            with self.subTest(header=header), self.assertNumQueries(0):
                 self.assertIsNone(bearer_key(RequestFactory().post("/mcp", HTTP_AUTHORIZATION=header)))
 
-    def test_registration_hands_the_resolver_to_the_limiter(self):
-        with patch("apps.core.services.request_limits.register_identity_resolver") as register:
+    def test_registration_hands_the_resolver_and_the_check_to_the_limiter(self):
+        with (
+            patch("apps.core.services.request_limits.register_identity_resolver") as resolver,
+            patch("apps.core.services.request_limits.register_priority_check") as check,
+        ):
             register_limits()
-        register.assert_called_once_with("mcp", bearer_key)
+        resolver.assert_called_once_with("mcp", bearer_key)
+        check.assert_called_once_with("mcp", has_live_token, unproven="mcp-public")
 
 
 class ToolCallLimitTests(SimpleTestCase):

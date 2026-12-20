@@ -62,8 +62,19 @@ P1_SCOPES = {
         "destination",
         300,
         global_cap=3_000,
-        description="MCP and OAuth discovery, grants and calls. Count by bearer token or signed-in user, with "
-        "an aggregate cap for all requests. Tool calls also count per connection.",
+        description="MCP requests with a live MCP access token (and MCP pages a signed-in person opens). Count by "
+        "token or signed-in user, with an aggregate cap only these requests reach: everything else is counted in "
+        "mcp-public. Tool calls also count per connection.",
+    ),
+    "mcp-public": _scope(
+        "MCP discovery and unauthenticated requests",
+        "p1",
+        "ip",
+        120,
+        global_cap=1_200,
+        description="MCP and OAuth requests without a live MCP token: discovery, sign-in and consent, the token and "
+        "revoke endpoints, and calls with a missing, expired or unknown token. Counted per IP with their own "
+        "aggregate cap, so anonymous floods never use up the cap live MCP connections count in.",
     ),
     "tokenized-link": _scope("Links with a token", "p1", "ip", 60, global_cap=600),
     "legacy-proxy": _scope("Legacy site viewer", "p1", "ip", 1_200, global_cap=6_000),

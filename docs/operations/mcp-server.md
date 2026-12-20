@@ -136,10 +136,14 @@ show the preview to the user and never confirm on their behalf.
 
 ## Rate limits
 
-Request limits never key on the IP (the campus shares one address). In Site Settings → Request Limits:
+Live connections are never keyed on the IP (the campus, and each AI vendor's servers, share addresses). In Site
+Settings → Request Limits:
 
-- **`mcp`** covers `POST /mcp`, OAuth and discovery at P1. It allows 300 requests a minute per bearer token
-  or signed-in user and 3,000 a minute in total. Anonymous requests count only toward the total.
+- **`mcp`** covers requests that carry a live MCP access token (and MCP pages a signed-in Admin opens) at P1. It
+  allows 300 requests a minute per token or signed-in user and 3,000 a minute in total.
+- **`mcp-public`** covers every other MCP request at P1: discovery, sign-in and consent, the token and revoke
+  endpoints, and calls with a missing, expired, revoked or made-up token. It allows 120 a minute per IP and 1,200 a
+  minute in total, so anonymous traffic can never use up the `mcp` total that live connections need.
 - **`view-mcp-read`**: 120 read tool calls a minute per connection.
 - **`view-mcp-write`**: 30 write or destructive tool calls a minute per connection.
 

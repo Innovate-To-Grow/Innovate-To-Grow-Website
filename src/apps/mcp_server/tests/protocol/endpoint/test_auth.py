@@ -26,6 +26,11 @@ class EndpointAuthTests(TestCase):
     def ping(self, token=None, **headers):
         return McpTestClient(token or self.token).post("ping", headers=headers)
 
+    def ping_from(self, ip, token):
+        body = '{"jsonrpc": "2.0", "id": 1, "method": "ping"}'
+        auth = {"HTTP_AUTHORIZATION": f"Bearer {token}", "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25"}
+        return self.client.post("/mcp", data=body, content_type="application/json", REMOTE_ADDR=ip, **auth)
+
     def assert_unauthorized(self, response, *, error=True):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json()["error"], "invalid_token")
@@ -55,16 +60,43 @@ class EndpointAuthTests(TestCase):
             self.assertEqual(self.client.get("/.well-known/oauth-authorization-server").status_code, 200)
 
     @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
-    def test_anonymous_discovery_and_calls_share_the_aggregate_across_ips(self):
+    def test_anonymous_discovery_and_calls_share_their_own_aggregate_across_ips(self):
         isolate(self)
         register_limits()
         config = limits_with(scopes={})
-        config["scopes"]["mcp"]["global_cap"] = 2
+        config["scopes"]["mcp-public"]["global_cap"] = 2
         with override_settings(REQUEST_RATE_LIMITS=config):
             self.assertEqual(self.client.get("/.well-known/oauth-authorization-server").status_code, 200)
             self.assert_unauthorized(self.client.post("/mcp"), error=False)
             response = self.client.get("/.well-known/oauth-protected-resource/mcp", REMOTE_ADDR="203.0.113.7")
             self.assertEqual(response.status_code, 429)
+            self.assertEqual(self.ping().status_code, 200)
+
+    @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
+    def test_a_flood_without_a_live_token_never_uses_up_the_live_aggregate(self):
+        # A-S3: made-up bearers (one fresh bucket each) and anonymous calls from many IPs filled the shared cap.
+        isolate(self)
+        register_limits()
+        config = limits_with(scopes={})
+        config["scopes"]["mcp"]["global_cap"] = 2
+        with override_settings(REQUEST_RATE_LIMITS=config):
+            for i in range(5):
+                self.assert_unauthorized(self.ping_from(f"203.0.113.{i}", f"i2gmcp_at_made-up-{i}"))
+                self.assert_unauthorized(self.client.post("/mcp", REMOTE_ADDR=f"198.51.100.{i}"), error=False)
+            self.assertEqual(self.client.get("/.well-known/oauth-authorization-server").status_code, 200)
+            self.assertEqual([self.ping().status_code for _ in range(3)], [200, 200, 429])
+
+    @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
+    def test_requests_without_a_live_token_count_per_ip(self):
+        isolate(self)
+        register_limits()
+        config = limits_with(scopes={})
+        config["scopes"]["mcp-public"]["requests"] = 2
+        with override_settings(REQUEST_RATE_LIMITS=config):
+            statuses = [self.ping(f"i2gmcp_at_made-up-{i}").status_code for i in range(3)]
+            self.assertEqual(statuses, [401, 401, 429])
+            self.assert_unauthorized(self.ping_from("203.0.113.9", "i2gmcp_at_other"))
+            self.assertEqual(self.ping().status_code, 200)
 
     def test_no_token_gets_a_bare_challenge(self):
         response = self.client.post("/mcp", data="{}", content_type="application/json")

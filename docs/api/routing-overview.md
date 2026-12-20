@@ -93,7 +93,7 @@ See [Assistant and AI search limits](../integrations/limits/assistant-limits.md)
 
 The remote MCP endpoint AI clients (Claude.ai, ChatGPT, Codex, Claude Code) connect to, and the OAuth 2.1 authorization server that grants them access as one Admin. Mounted at the site root without trailing slashes: clients compare these URLs as exact strings, and RFC 8414 / RFC 9728 fix the `.well-known` paths. Use the backend host (`https://api.i2g.ucmerced.edu/mcp`): on the frontend host `/.well-known/` reaches the SPA. See [MCP server](../operations/mcp-server.md).
 
-- `POST /mcp` — Streamable HTTP, stateless, one JSON-RPC message per POST, JSON responses; `GET`/`DELETE` answer 405. Bearer access token required; without one the 401 `WWW-Authenticate` names the protected-resource metadata. Request-limit scope `mcp` (per bearer token), plus `view-mcp-read` / `view-mcp-write` per connection for each tool call
+- `POST /mcp` — Streamable HTTP, stateless, one JSON-RPC message per POST, JSON responses; `GET`/`DELETE` answer 405. Bearer access token required; without one the 401 `WWW-Authenticate` names the protected-resource metadata. Request-limit scope `mcp` (per live token; requests without one are counted per IP in `mcp-public`), plus `view-mcp-read` / `view-mcp-write` per connection for each tool call
 - `/.well-known/oauth-protected-resource/mcp` (and `/.well-known/oauth-protected-resource`) — RFC 9728 protected-resource metadata
 - `/.well-known/oauth-authorization-server` — RFC 8414 authorization-server metadata
 - `/mcp/oauth/authorize` — validates the client (Client ID Metadata Document on an allowed host), then sends the Admin to sign in and to `/mcp/oauth/consent/{uuid}`, where they pick the access level and how long the grant lasts

@@ -55,9 +55,14 @@ Scope seeds, tiers and identities: `src/config/settings/base/integrations/reques
 and `view_scopes.py` (the 24 per-view limits, `view-…`, each with a `parent` route scope whose Smart factor it
 follows).
 
-**MCP server.** `POST /mcp`, OAuth and discovery share the P1 route scope `mcp` (300 a minute per bearer token
-or signed-in user, 3,000 in all). The `destination` resolver uses the SHA-256 of the bearer token. Requests without
-either identity count only toward the aggregate cap. This scope has no per-IP flood ceiling.
+**MCP server.** `POST /mcp`, OAuth and discovery name the P1 route scope `mcp`, but only requests that carry a
+live MCP access token (or come from a signed-in person, such as an Admin on the consent page) stay in it: 300 a
+minute per token or person, 3,000 in all. The `destination` resolver uses the SHA-256 of the live token, and
+`mcp_server` registers a priority check with `unproven="mcp-public"`, so every other MCP request (discovery, the
+OAuth endpoints, a missing, expired, revoked or made-up token) is counted in the P1 scope `mcp-public` instead: 120
+a minute per IP, 1,200 in all. Anonymous traffic therefore can never use up the cap the live connections count in,
+and a made-up token never gets a bucket of its own. `mcp` has no per-IP flood ceiling (connector clients share
+egress addresses).
 One POST can carry any tool, so the route scope cannot tell reads from writes: before each `tools/call` the runner
 also counts the connection in `view-mcp-read` (read tools, 120 a minute) or `view-mcp-write` (write and destructive
 tools, 30 a minute), both under the `mcp` parent. A refused tool call is a tool result the AI reads ("try again in N
@@ -73,7 +78,7 @@ Each scope's `identity` picks the bucket key (`apps/core/services/request_limits
 |----------|-----|
 | `member` | The verified member (the JWT's signature, expiry, type, audience and issuer checked offline with SimpleJWT, no query; a forged claim is never read) or the signed-in admin user. Anonymous callers count toward the aggregate cap and the per-source flood ceiling |
 | `session` | The signed-in admin user |
-| `destination` | A key an app registers with `register_identity_resolver` (`mcp` uses the bearer token hash), else the member; anonymous callers count toward the aggregate cap and any configured source ceiling |
+| `destination` | A key an app registers with `register_identity_resolver` (`mcp` uses the live MCP token's hash), else the member; anonymous callers count toward the aggregate cap and any configured source ceiling |
 | `ip` | The signed-in person if any, else the client IP (`apps.core.utils.client_ip`, `NUM_PROXIES`) |
 | `global` | No per-caller bucket, only the aggregate cap (required) and the per-source flood ceiling |
 | `view` | A per-view limit: the view keeps its own key (member, visitor token, challenge, …) |
@@ -258,7 +263,7 @@ The limiter never takes the site down with it: an error inside it is logged (`re
 | Middleware | `apps/core/middleware/request_limits.py` (after CORS, health checks and sessions, before CSRF so CSRF failures are counted too; the `core` system checks refuse another order) |
 | Pure rules | `apps/core/services/request_limits/rules/` (`limits.py` precedence and slot shares, `controller.py`) |
 | Runtime | `apps/core/services/request_limits/` (`limiter.py`, `scopes.py`, `identity.py`, `priority.py`, `view_limits.py`), `runtime/` (`store.py`, `heartbeat.py`, `registry.py`, `signals.py`, `smart.py`, `abuse.py`, `refusals.py`) |
-| App hooks | `register_scope`, `register_exemption`, `register_identity_resolver`, `register_priority_check` from `AppConfig.ready()` (authn registers the code-send proof check) |
+| App hooks | `register_scope`, `register_exemption`, `register_identity_resolver`, `register_priority_check` (optionally `unproven=` a scope of its own) from `AppConfig.ready()` (authn registers the code-send proof check, mcp_server the live-token check) |
 | Admin | `apps/core/admin/request_limits/` (`views.py`, `forms.py`, `cards.py`); templates `admin/core/request_limits/request_limits.html`, `request_limit_card.html`; `admin/js/poll-backoff.js` |
 | Clients | `pages/src/lib/api/rateLimit.ts` (SPA) |
 
