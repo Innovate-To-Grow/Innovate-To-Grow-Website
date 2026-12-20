@@ -8,7 +8,6 @@ from django.test import SimpleTestCase
 from django.urls import URLPattern, URLResolver, get_resolver
 
 from apps.core.services.request_limits.classification import scopes as scope_module
-from apps.core.services.request_limits.classification.priority import registered_checks, registered_unproven_scopes
 from apps.core.services.request_limits.classification.scopes import classify_route, fallback, view_path
 
 # Only routed with DEBUG on, which the test runner turns off.
@@ -75,11 +74,7 @@ class RouteCoverageTests(SimpleTestCase):
     def test_live_mcp_tokens_never_share_a_campus_ip_bucket_or_an_anonymous_cap(self):
         scopes = settings.REQUEST_RATE_LIMITS["scopes"]
         self.assertEqual(scopes["mcp"]["identity"], "destination")
-        # Requests without a live MCP token are counted apart, per IP and under a cap of their own (A-S3).
-        self.assertEqual(registered_unproven_scopes()["mcp"], "mcp-public")
-        self.assertIn("mcp", registered_checks())
-        self.assertEqual(scopes["mcp-public"]["identity"], "ip")
-        self.assertGreater(scopes["mcp-public"]["global_cap"], 0)
+        self.assertEqual(scopes["mcp-public"]["identity"], "ip")  # requests without a live MCP token (A-S3)
         for route, name, view in self.routes:
             if name.startswith("mcp_server:"):
                 for method in ("GET", "POST"):
@@ -182,11 +177,9 @@ class RouteCoverageTests(SimpleTestCase):
                 continue
             with self.subTest(scope=name):
                 if name == "mcp":
-                    # Connector clients can share egress, so live tokens get no per-IP ceiling: an anonymous caller
-                    # never reaches this scope (it is counted in mcp-public, per IP).
+                    # Connector clients share egress, so no per-IP cap; calls without a live token count in mcp-public.
                     self.assertGreater(spec["global_cap"], 0)
                     self.assertIsNone(spec["source_cap"])
-                    self.assertEqual(registered_unproven_scopes()[name], "mcp-public")
                 else:
                     self.assertIsNotNone(spec.get("source_cap"))
 

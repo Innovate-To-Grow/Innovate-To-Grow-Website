@@ -129,7 +129,7 @@ class StatusJsonTests(RequestLimitsAdminTestCase):
         self.assertEqual(response["Content-Type"], "application/json")
         self.assertIn("no-cache", response["Cache-Control"])
         data = response.json()
-        self.assertEqual(len(data["scopes"]), 51)
+        self.assertEqual(len(data["scopes"]), 52)
         ai = next(item for item in data["scopes"] if item["scope"] == "ai")
         self.assertEqual(
             {key: ai[key] for key in ("tier", "mode", "factor", "per_identity", "global_cap", "period_seconds")},

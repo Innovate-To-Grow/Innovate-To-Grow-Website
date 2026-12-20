@@ -9,6 +9,7 @@ from django.core.cache import caches
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
+from apps.core.services.request_limits.classification.priority import registered_checks, registered_unproven_scopes
 from apps.core.services.request_limits.view_limits import ViewRate
 from apps.mcp_server.models import McpAccessToken, McpConnection
 from apps.mcp_server.services.limits import bearer_key, register_limits, tool_call_retry_after, tool_calls
@@ -71,6 +72,11 @@ class BearerKeyTests(TestCase):
             register_limits()
         resolver.assert_called_once_with("mcp", bearer_key)
         check.assert_called_once_with("mcp", has_live_token, unproven="mcp-public")
+
+    def test_the_running_app_counts_requests_without_a_live_token_apart(self):
+        # A-S3: anonymous and stale-token requests never reach the aggregate cap live connections count in.
+        self.assertIs(registered_checks()["mcp"], has_live_token)
+        self.assertEqual(registered_unproven_scopes()["mcp"], "mcp-public")
 
 
 class ToolCallLimitTests(SimpleTestCase):
