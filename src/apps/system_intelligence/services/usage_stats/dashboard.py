@@ -1,23 +1,25 @@
-"""Compose the assistant usage dashboard context behind Django's cache."""
+"""Cache the site dashboard briefly, rolling over at midnight in the site's timezone."""
+
+import logging
 
 from django.core.cache import cache
+from django.db import DatabaseError
+from django.utils import timezone
 
-from .cloudwatch import fetch_bedrock_metrics
+from .site import compute_site_usage
 
-CLOUDWATCH_CACHE_KEY = "assistant:usage:cloudwatch"
-CLOUDWATCH_CACHE_TTL = 600
-LOCAL_CACHE_KEY = "assistant:usage:local"
+logger = logging.getLogger(__name__)
 
 
 def get_dashboard_context(force=False):
-    """Return the CloudWatch-backed dashboard context.
-
-    With ``force=True`` the cache read is skipped but the fresh value is still
-    written back so subsequent reads stay warm.
-    """
-    cloudwatch = None if force else cache.get(CLOUDWATCH_CACHE_KEY)
-    if cloudwatch is None:
-        cloudwatch = fetch_bedrock_metrics()
-        cache.set(CLOUDWATCH_CACHE_KEY, cloudwatch, CLOUDWATCH_CACHE_TTL)
-
-    return {"cloudwatch": cloudwatch}
+    today = timezone.localdate(timezone=timezone.get_default_timezone())
+    key = f"assistant:usage:site:v1:{today}"
+    usage = None if force else cache.get(key)
+    if usage is None:
+        try:
+            usage = compute_site_usage(today)
+        except DatabaseError:
+            logger.exception("Could not load site AI usage")
+            return {"usage": {"available": False}}
+        cache.set(key, usage, 60)
+    return {"usage": usage}

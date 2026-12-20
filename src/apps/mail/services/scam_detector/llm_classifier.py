@@ -13,7 +13,7 @@ import json
 import logging
 from typing import Any
 
-from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.models import DailyAIUsage, SystemIntelligenceConfig
 from apps.system_intelligence.services.agents import run_tool_free_agent
 from apps.system_intelligence.services.agents.invocation.errors import is_temperature_deprecated_error
 from apps.system_intelligence.services.agents.providers import ModelRoute, resolve_route, route_problem
@@ -78,11 +78,15 @@ def _call_model(prompt: str, route: ModelRoute) -> str:
         "provider": route.provider,
     }
     try:
-        return run_tool_free_agent(**call).text
+        result = run_tool_free_agent(**call)
     except Exception as exc:
         if not is_temperature_deprecated_error(exc):
             raise
-    return run_tool_free_agent(**call, include_temperature=False).text
+        result = run_tool_free_agent(**call, include_temperature=False)
+    DailyAIUsage.record(
+        feature=DailyAIUsage.Feature.MAIL, provider=route.provider, model_id=route.model_id, usage=result.usage
+    )
+    return result.text
 
 
 def _parse_json(text: str) -> dict[str, Any] | None:

@@ -68,23 +68,8 @@
 
   function fmt(n) { return Number(n || 0).toLocaleString(); }
 
-  function setStat(name, value) {
-    const el = root.querySelector('[data-stat="' + name + '"]');
-    if (el) el.textContent = fmt(value);
-  }
-
   function setStatText(name, value) {
     const el = root.querySelector('[data-stat="' + name + '"]');
-    if (el) el.textContent = value;
-  }
-
-  function setStatLabel(name, value) {
-    const el = root.querySelector('[data-stat-label="' + name + '"]');
-    if (el) el.textContent = value;
-  }
-
-  function setStatDetail(name, value) {
-    const el = root.querySelector('[data-stat-detail="' + name + '"]');
     if (el) el.textContent = value;
   }
 
@@ -151,4 +136,3 @@
     if (!wrap) return;
     wrap.innerHTML = '<div class="si-usage-fallback-empty">' + escapeHtml(message) + '</div>';
   }
-

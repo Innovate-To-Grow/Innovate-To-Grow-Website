@@ -229,7 +229,7 @@ The line fires only once a budget is spent. For an early warning, check
 `InputTokenCount` + `OutputTokenCount` daily sum at about 80% of the limit (that
 metric adds both features together and also includes the inbox scam review,
 which these budgets do not cover). The [usage dashboard](system-intelligence-usage.md)
-charts the same metrics.
+shows site activity across providers, including connection tests.
 
 Expired budget rows are deleted by the background worker's hourly maintenance
 (`purge_expired_public_assistant_budgets`).

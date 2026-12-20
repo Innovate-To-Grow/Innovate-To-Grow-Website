@@ -61,7 +61,7 @@ class SystemIntelligenceCustomViewGuardTests(TestCase):
 
     @patch(
         "apps.system_intelligence.admin.usage.dashboard.get_dashboard_context",
-        return_value={"cloudwatch": {}},
+        return_value={"usage": {}},
     )
     def test_every_admin_is_allowed(self, _mock_dashboard_context):
         self.client.force_login(self.allowed_user)

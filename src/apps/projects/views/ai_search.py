@@ -89,7 +89,7 @@ def _run_and_settle(turn: _SearchTurn, *, limit, prepared, reservation):
     return outcome, latency_ms
 
 
-def _results_response(turn: _SearchTurn, outcome, latency_ms) -> Response:
+def _results_response(turn: _SearchTurn, outcome, latency_ms, *, invoked) -> Response:
     # Only plausible integers are stored and returned: the raw block is provider-controlled.
     usage = sanitized_usage(outcome.get("usage"))
     # The ids come from the model too: only UUIDs reach the lookup.
@@ -100,10 +100,11 @@ def _results_response(turn: _SearchTurn, outcome, latency_ms) -> Response:
     except Exception:
         # The tokens are already charged: the turn is still audited.
         logger.exception("Past project AI search results could not be loaded")
-        turn.log(AssistantMessageLog.STATUS_ERROR, token_usage=usage, latency_ms=latency_ms)
+        turn.log(AssistantMessageLog.STATUS_ERROR, invoked=invoked, token_usage=usage, latency_ms=latency_ms)
         return Response({"detail": _ERROR_MESSAGE, "code": "ai_search_error"}, status=status.HTTP_502_BAD_GATEWAY)
     turn.log(
         AssistantMessageLog.STATUS_OK,
+        invoked=invoked,
         results=[{"id": row["id"], "project_title": row["project_title"]} for row in results],
         token_usage=usage,
         latency_ms=latency_ms,
@@ -175,4 +176,4 @@ class PastProjectAISearchAPIView(APIView):
         if isinstance(settled, Response):
             return settled
         outcome, latency_ms = settled
-        return _results_response(turn, outcome, latency_ms)
+        return _results_response(turn, outcome, latency_ms, invoked=reservation is not None)

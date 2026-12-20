@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AWSCredentialConfig
 from apps.projects.models import Semester
-from apps.system_intelligence.models import AssistantMessageLog, SystemIntelligenceConfig
+from apps.system_intelligence.models import AssistantMessageLog, DailyAIUsage, SystemIntelligenceConfig
 from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 from ..helpers.ai_search_helpers import SEARCH_URL, SERVICE_AGENT, Member, create_project
@@ -75,6 +75,15 @@ class AISearchModelOutputTests(TestCase):
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.data["code"], "ai_search_error")
         self.assertEqual(AssistantMessageLog.objects.get().status, AssistantMessageLog.STATUS_ERROR)
+
+        self.assertEqual(DailyAIUsage.objects.get(feature=DailyAIUsage.Feature.SEARCH).invocations, 1)
+
+    def test_empty_search_does_not_count_as_an_invocation(self):
+        with patch(SERVICE_AGENT) as agent:
+            response = self.client.post(SEARCH_URL, {"query": "xyznotfound"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        agent.assert_not_called()
+        self.assertFalse(DailyAIUsage.objects.exists())
 
     def test_unselected_provider_cannot_use_site_aws(self):
         self.config.provider = None

@@ -7,7 +7,7 @@ from django.test import TestCase
 
 from apps.core.models import AWSCredentialConfig
 from apps.mail.services.scam_detector.llm_classifier import llm_review
-from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.models import DailyAIUsage, SystemIntelligenceConfig
 from apps.system_intelligence.tests.services.agents.provider_runtime.helpers import ProviderStoreMixin, make_provider
 from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
@@ -44,11 +44,16 @@ class LlmReviewProviderTests(ProviderStoreMixin, TestCase):
         self.assertNotIn("include_temperature", kwargs)
 
     def test_temperature_rejection_is_retried_once_without_temperature(self):
-        effects = [Exception("Invalid temperature: only 1 is allowed for this model"), MagicMock(text=_VERDICT)]
+        effects = [
+            Exception("Invalid temperature: only 1 is allowed for this model"),
+            MagicMock(text=_VERDICT, usage={"inputTokens": 53}),
+        ]
         with patch(_AGENT_PATH, side_effect=effects) as agent:
             review = llm_review(_msg())
         self.assertEqual(review["verdict"], "scam")
         self.assertEqual(agent.call_count, 2)
+        usage = DailyAIUsage.objects.get(feature=DailyAIUsage.Feature.MAIL)
+        self.assertEqual((usage.provider_name, usage.input_tokens, usage.invocations), (self.provider.name, 53, 1))
         self.assertFalse(agent.call_args_list[1].kwargs["include_temperature"])
         self.assertEqual(agent.call_args_list[1].kwargs["provider"], self.provider)
 

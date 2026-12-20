@@ -2,4 +2,4 @@
    (later files override earlier ones at equal specificity), so do not reorder this list;
    add new rules to the file that owns them; bump a part's ?v= (and the page link's) when you change it. */
 @import './usage-dashboard-layout.css?v=1';
-@import './usage-dashboard-fallback.css?v=1';
+@import './usage-dashboard-fallback.css?v=2';

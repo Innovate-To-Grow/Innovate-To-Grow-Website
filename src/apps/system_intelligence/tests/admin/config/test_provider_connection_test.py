@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.contrib.messages import get_messages
 
 from apps.system_intelligence.admin.config.provider_keys import PROBE_PROMPT
+from apps.system_intelligence.models import DailyAIUsage
 from apps.system_intelligence.services.agents.invocation.runner import AgentTextResult
 from apps.system_intelligence.tests.admin.config.test_provider_admin import (
     RUN_PROBE,
@@ -53,6 +54,8 @@ class TestConnectionActionTests(ProviderAdminTestCase):
         result = AgentTextResult(text="  OK  ", usage={"totalTokens": 7})
         response, run = self._post(model_id="  deepseek-chat  ", return_value=result)
         self.assertEqual(_messages(response), [("success", 'Test passed. deepseek-chat replied: "OK" (7 tokens).')])
+        usage = DailyAIUsage.objects.get(feature=DailyAIUsage.Feature.TEST)
+        self.assertEqual((usage.provider_name, usage.model_id, usage.invocations), ("DeepSeek", "deepseek-chat", 1))
         kwargs = run.call_args.kwargs
         self.assertEqual(kwargs["model_id"], "deepseek-chat")
         self.assertEqual(kwargs["input_data"], PROBE_PROMPT)

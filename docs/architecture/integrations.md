@@ -204,7 +204,7 @@ Operational notes:
 
 - **Rollout:** deploy the identity stack (new secret, grant and resource policy) before installing a key in production, and confirm ECS tasks have outbound HTTPS to the provider hosts (Bedrock traffic does not prove this).
 - **Data handling:** the configured provider receives inbox mail content for the scam review and visitor questions with the public site context. Keep the config on Bedrock if that data must stay in AWS.
-- **Usage dashboard:** the CloudWatch panel shows Bedrock traffic only. Token budgets and the audit log (`AssistantMessageLog.model_id` is `<preset>/<model>` for provider calls) cover every provider.
+- The [site AI usage dashboard](../integrations/limits/system-intelligence-usage.md) counts completed calls across providers for public chat, AI search, inbox scam review, and admin connection tests.
 - **Token usage:** OpenAI-format calls request streamed usage (`stream_options.include_usage`); when a provider returns none, the public features fall back to estimates.
 
 ## AWS S3 / Cloudflare R2

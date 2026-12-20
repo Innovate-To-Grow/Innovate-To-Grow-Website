@@ -176,8 +176,10 @@ class AssistantMessageLog(ProjectControlModel):
         blank=True,
         default="",
         verbose_name="Model ID",
-        help_text="The Bedrock model/inference profile used for this turn.",
+        help_text="The provider and model used for this turn.",
     )
+    # Older workers omit this column during rollout. Their messages still supply historical usage.
+    usage_counted = models.BooleanField(default=False, db_default=False, editable=False)
     token_usage = models.JSONField(
         default=dict,
         blank=True,

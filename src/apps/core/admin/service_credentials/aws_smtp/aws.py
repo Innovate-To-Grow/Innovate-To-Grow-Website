@@ -1,6 +1,5 @@
 from django import forms
 from django.contrib import admin, messages
-from django.core.cache import cache
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -23,11 +22,6 @@ class AWSCredentialConfigForm(forms.ModelForm):
             "credentials_secret_arn",
             "default_region",
         )
-
-
-def _clear_usage_dashboard_cache():
-    cache.delete("assistant:usage:cloudwatch")
-    cache.delete("assistant:usage:local")
 
 
 @admin.register(AWSCredentialConfig)
@@ -93,13 +87,8 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
         obj = AWSCredentialConfig.objects.get(pk=object_id)
         obj.is_active = True
         obj.save()
-        _clear_usage_dashboard_cache()
         messages.success(request, f'"{obj.name}" is now the active AWS credential config.')
         return HttpResponseRedirect(reverse("admin:core_awscredentialconfig_change", args=[object_id]))
-
-    def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
-        _clear_usage_dashboard_cache()
 
     @action(description="Test Bedrock API", url_path="test-bedrock", icon="science")
     @post_only_action(
@@ -119,7 +108,7 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
             messages.error(request, "Cannot test: AWS credentials are not configured.")
             return HttpResponseRedirect(change_url)
 
-        from apps.system_intelligence.models import SystemIntelligenceConfig
+        from apps.system_intelligence.models import DailyAIUsage, SystemIntelligenceConfig
 
         si_config = SystemIntelligenceConfig.load()
         model_id = si_config.model_id.strip().removeprefix("bedrock/")
@@ -145,6 +134,12 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
                 modelId=model_id,
                 messages=[{"role": "user", "content": [{"text": "Reply with exactly: OK"}]}],
                 inferenceConfig={"maxTokens": 1024},
+            )
+            DailyAIUsage.record(
+                feature=DailyAIUsage.Feature.TEST,
+                provider=si_config.provider,
+                model_id=model_id,
+                usage=resp.get("usage"),
             )
             output_text = "".join(block.get("text", "") for block in resp["output"]["message"]["content"])
             if not output_text.strip():

@@ -16,8 +16,10 @@ from django.utils import timezone
 from apps.system_intelligence.models import (
     AssistantConversationLog,
     AssistantMessageLog,
+    DailyAIUsage,
     SystemIntelligenceConfig,
 )
+from apps.system_intelligence.services.agents.providers import resolve_route
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +83,11 @@ def _count_turn(conversation, *, ip_hash, user, spent, now) -> None:
     conversation.save(update_fields=update_fields)
 
 
+def _record_invocation(config, source, token_usage):
+    route = resolve_route(config)
+    return DailyAIUsage.record(feature=source, provider=route.provider, model_id=route.model_id, usage=token_usage)
+
+
 def log_assistant_turn(
     *,
     source,
@@ -94,9 +101,10 @@ def log_assistant_turn(
     model_id="",
     token_usage=None,
     latency_ms=0,
+    invoked=False,
     config=None,
 ) -> None:
-    """Persist one audited assistant turn. Never raises.
+    """Count a completed invocation and optionally audit the turn. Never raises.
 
     A garbage/blank ``session_id`` is treated as None (standalone
     conversation). Callers that already loaded the active config may pass it in
@@ -105,6 +113,8 @@ def log_assistant_turn(
     try:
         if config is None:
             config = SystemIntelligenceConfig.load()
+        # Usage survives both disabled logging and later deletion of the conversation.
+        counted = invoked and _record_invocation(config, source, token_usage)
         if not config.public_assistant_log_enabled:
             return
 
@@ -124,6 +134,7 @@ def log_assistant_turn(
                 status=status,
                 model_id=model_id or "",
                 token_usage=token_usage,
+                usage_counted=counted,
                 latency_ms=latency_ms,
             )
             if not created:

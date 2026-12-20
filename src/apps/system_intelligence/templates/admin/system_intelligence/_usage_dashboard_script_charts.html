@@ -1,6 +1,6 @@
-  function renderTokensChart(cloudwatch) {
+  function renderTokensChart(usage) {
     destroyChart('tokens');
-    const daily = (cloudwatch && cloudwatch.daily) || [];
+    const daily = (usage && usage.daily) || [];
     const labels = daily.map(function (d) { return shortDate(d.date); });
     const colors = palette();
     if (preferSvgCharts || !window.Chart) {
@@ -37,9 +37,9 @@
     });
   }
 
-  function renderInvocationsChart(cloudwatch) {
+  function renderInvocationsChart(usage) {
     destroyChart('invocations');
-    const daily = (cloudwatch && cloudwatch.daily) || [];
+    const daily = (usage && usage.daily) || [];
     const labels = daily.map(function (d) { return shortDate(d.date); });
     const colors = palette();
     if (preferSvgCharts || !window.Chart) {
@@ -75,20 +75,19 @@
     return td;
   }
 
-  function renderByModel(cloudwatch) {
-    const tbody = document.getElementById('si-usage-by-model');
+  function renderBreakdown(id, rows, columns) {
+    const tbody = document.getElementById(id);
     clear(tbody);
-    const rows = (cloudwatch && cloudwatch.by_model) || [];
     if (!rows.length) {
       const tr = document.createElement('tr');
-      const td = cell('No model metrics available.', 'si-usage-muted');
-      td.colSpan = 4; tr.appendChild(td); tbody.appendChild(tr);
+      const td = cell('No usage recorded.', 'si-usage-muted');
+      td.colSpan = columns.length + 3; tr.appendChild(td); tbody.appendChild(tr);
       return;
     }
     rows.forEach(function (r) {
       const tr = document.createElement('tr');
       tr.className = 'si-usage-row border-b border-base-100 dark:border-base-800';
-      tr.appendChild(cell(r.model_id, 'pr-2 truncate'));
+      columns.forEach(function (key) { tr.appendChild(cell(r[key], 'pr-2')); });
       tr.appendChild(cell(fmt(r.input_tokens), 'text-right'));
       tr.appendChild(cell(fmt(r.output_tokens), 'text-right'));
       tr.appendChild(cell(fmt(r.invocations), 'pl-2 text-right'));
@@ -98,21 +97,25 @@
 
   function renderAll(data) {
     lastRenderData = data;
-    const cloudwatch = data.cloudwatch || {};
-    renderBanner(cloudwatch);
-    renderStatCards(cloudwatch);
-    renderTokensChart(cloudwatch);
-    renderInvocationsChart(cloudwatch);
-    renderByModel(cloudwatch);
+    const usage = data.usage || {};
+    renderBanner(usage);
+    renderStatCards(usage);
+    renderTokensChart(usage);
+    renderInvocationsChart(usage);
+    renderBreakdown('si-usage-by-model', usage.by_model || [], ['provider', 'model_id']);
+    renderBreakdown('si-usage-by-feature', usage.by_feature || [], ['feature']);
   }
 
   function refresh() {
     const button = document.getElementById('si-usage-refresh');
     if (button) button.setAttribute('aria-busy', 'true');
     fetch(dataUrl + '?force=1', { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (data) { renderAll(data); })
-      .catch(function () { /* keep the last good render */ })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && data.usage && data.usage.available) renderAll(data);
+        else renderBanner({});
+      })
+      .catch(function () { renderBanner({}); })
       .finally(function () { if (button) button.removeAttribute('aria-busy'); });
   }
 
@@ -124,5 +127,5 @@
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
   // Initial render from the server-injected JSON (no fetch needed on load).
-  renderAll({ cloudwatch: readJson('si-usage-cloudwatch') });
+  renderAll({ usage: readJson('si-usage-site') });
 })();

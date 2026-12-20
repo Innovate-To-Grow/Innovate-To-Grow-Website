@@ -50,13 +50,13 @@
 .si-usage-scroll-panel {
     display: flex;
     flex-direction: column;
-    height: 24rem;
+    max-height: 24rem;
     overflow: hidden;
 }
 
 @media (min-width: 1024px) {
     .si-usage-scroll-panel {
-        height: 26rem;
+        max-height: 26rem;
     }
 }
 

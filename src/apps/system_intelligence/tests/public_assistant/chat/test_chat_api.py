@@ -10,6 +10,8 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AWSCredentialConfig
 from apps.system_intelligence.models import (
+    AssistantMessageLog,
+    DailyAIUsage,
     PublicAssistantTokenBudget,
     SystemIntelligenceConfig,
 )
@@ -67,6 +69,7 @@ class DisabledConfigTests(PublicAssistantChatTestBase):
         self.assertFalse(PublicAssistantTokenBudget.objects.exists())
         load.assert_not_called()
         answer.assert_not_called()
+        self.assertFalse(DailyAIUsage.objects.exists())
 
     def test_aws_alone_or_an_unselected_bedrock_provider_cannot_enable_chat(self):
         self.assertTrue(self.aws.is_configured)
@@ -107,6 +110,15 @@ class HappyPathTests(PublicAssistantChatTestBase):
             self.assertFalse(response.data["available"])
         agent.assert_called_once()
 
+    def test_usage_survives_disabled_audit_logging(self):
+        self.config.public_assistant_log_enabled = False
+        self.config.save()
+        with patch(INVOKE_PATH, return_value=MOCK_RESULT):
+            self.client.post(self.chat_url, {"message": "hi"}, format="json")
+        self.assertFalse(AssistantMessageLog.objects.exists())
+        usage = DailyAIUsage.objects.get(feature=DailyAIUsage.Feature.CHAT)
+        self.assertEqual((usage.input_tokens, usage.output_tokens, usage.invocations), (120, 40, 1))
+
     def test_enabled_happy_path(self):
         with patch(INVOKE_PATH, return_value=MOCK_RESULT) as mock_invoke:
             response = self.client.post(self.chat_url, {"message": "What is I2G?"}, format="json")
@@ -114,6 +126,7 @@ class HappyPathTests(PublicAssistantChatTestBase):
         self.assertTrue(response.data["available"])
         self.assertEqual(response.data["reply"], MOCK_RESULT["text"])
         self.assertEqual(response.data["usage"], MOCK_RESULT["usage"])
+        self.assertTrue(AssistantMessageLog.objects.get().usage_counted)
         mock_invoke.assert_called_once()
 
     def test_unconfigured_aws_returns_available_false(self):

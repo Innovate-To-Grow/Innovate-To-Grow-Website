@@ -18,6 +18,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from unfold.decorators import action
 
+from apps.system_intelligence.models import DailyAIUsage
 from apps.system_intelligence.services.agents.providers.keys import ProviderKeyError, install_api_key, remove_api_key
 from apps.system_intelligence.services.agents.providers.presets import suggested_models
 
@@ -105,6 +106,7 @@ class ProviderKeyActionsMixin:
             logger.warning("AI provider test failed for %s", provider.pk, exc_info=True)
             messages.error(request, f"Test failed: {provider_error_message(exc, f'The AI provider {provider.name!r}')}")
             return
+        DailyAIUsage.record(feature=DailyAIUsage.Feature.TEST, provider=provider, model_id=model_id, usage=result.usage)
         reply = (result.text or "").strip()[:80]
         if not reply:
             messages.warning(request, f"{model_id} answered with no text; check its output token limit.")

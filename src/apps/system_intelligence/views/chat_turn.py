@@ -145,5 +145,5 @@ def _answer_and_settle(turn: _ChatTurn, context, reservation) -> Response:
     # Only plausible integers are stored and returned: the raw block is provider-controlled.
     usage = sanitized_usage(raw_usage)
     reply = result.get("text", "")
-    turn.log(AssistantMessageLog.STATUS_OK, reply=reply, token_usage=usage, latency_ms=latency_ms)
+    turn.log(AssistantMessageLog.STATUS_OK, invoked=True, reply=reply, token_usage=usage, latency_ms=latency_ms)
     return turn.respond({"available": True, "reply": reply, "usage": usage}, status.HTTP_200_OK)
