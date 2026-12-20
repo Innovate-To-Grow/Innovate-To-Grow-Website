@@ -14,6 +14,7 @@ class Migration(migrations.Migration):
             model_name="mcpconnection",
             name="allow_delivery",
             field=models.BooleanField(
+                db_default=False,
                 default=False,
                 verbose_name="Allow campaign sends and registration sheet sync",
             ),

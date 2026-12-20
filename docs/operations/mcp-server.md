@@ -76,7 +76,8 @@ Version 1.1 adds five tools. A full connection with delivery enabled can discove
 
 Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
 to start an in-process sender. On the OAuth consent page, choose full access and enable campaign sends and
-registration sheet sync. Existing connections keep that capability off until the owner reconnects.
+registration sheet sync. Existing connections keep that capability off until the owner reconnects, and so do the ones
+the previous release creates during a rolling deploy: the column defaults to off in the database itself.
 
 The three tools are full-access tools, so each call waits for an **Admin's approval in I2G Admin** like the other
 destructive calls (see [Approvals](#approvals)). They also set `readOnlyHint=false`, `destructiveHint=true`,
