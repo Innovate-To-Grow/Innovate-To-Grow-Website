@@ -122,16 +122,15 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
         from apps.system_intelligence.models import SystemIntelligenceConfig
 
         si_config = SystemIntelligenceConfig.load()
-        model_id = si_config.model_id
-        if si_config.provider_id:
-            messages.info(
-                request,
-                "System Intelligence's AI model is served by another AI provider, not Bedrock. "
-                "Test it from System Intelligence → AI Providers.",
-            )
-            return HttpResponseRedirect(change_url)
+        model_id = si_config.model_id.strip().removeprefix("bedrock/")
         if not model_id:
             messages.error(request, "Cannot test: no AI model selected in System Intelligence → Assistant Settings.")
+            return HttpResponseRedirect(change_url)
+        if not si_config.is_configured or not si_config.provider.is_bedrock:
+            messages.info(
+                request,
+                "Enable Amazon Bedrock under AI Providers and select it in Assistant Settings before testing.",
+            )
             return HttpResponseRedirect(change_url)
 
         try:

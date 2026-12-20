@@ -43,23 +43,36 @@ class SystemIntelligenceConfigAdminTests(TestCase):
         obj = SystemIntelligenceConfig(name="A", model_id="")
         self.assertEqual(self.admin.model_display(obj), "—")
 
+    def test_no_provider_does_not_fetch_aws_catalog(self):
+        with patch(BEDROCK) as catalog:
+            self.assertEqual(self.admin.model_display(SystemIntelligenceConfig()), "No AI provider selected")
+        catalog.assert_not_called()
+
     def test_model_display_resolves_friendly_name(self):
-        obj = SystemIntelligenceConfig(name="A", model_id="claude-2")
+        obj = SystemIntelligenceConfig(
+            name="A", provider=LLMProviderConfig(preset="bedrock", is_enabled=True), model_id="claude-2"
+        )
         with patch(BEDROCK, return_value=GROUPED):
             self.assertEqual(self.admin.model_display(obj), "Claude Two")
 
     def test_model_display_falls_back_to_id_when_not_found(self):
-        obj = SystemIntelligenceConfig(name="A", model_id="unknown-id")
+        obj = SystemIntelligenceConfig(
+            name="A", provider=LLMProviderConfig(preset="bedrock", is_enabled=True), model_id="unknown-id"
+        )
         with patch(BEDROCK, return_value=GROUPED):
             self.assertEqual(self.admin.model_display(obj), "unknown-id")
 
     def test_model_display_falls_back_to_id_on_exception(self):
-        obj = SystemIntelligenceConfig(name="A", model_id="some-id")
+        obj = SystemIntelligenceConfig(
+            name="A", provider=LLMProviderConfig(preset="bedrock", is_enabled=True), model_id="some-id"
+        )
         with patch(BEDROCK, side_effect=RuntimeError("boom")):
             self.assertEqual(self.admin.model_display(obj), "some-id")
 
     def test_model_display_names_the_provider_without_reading_bedrock(self):
-        provider = LLMProviderConfig.objects.create(name="DeepSeek", preset=LLMProviderConfig.Preset.DEEPSEEK)
+        provider = LLMProviderConfig.objects.create(
+            name="DeepSeek", preset=LLMProviderConfig.Preset.DEEPSEEK, is_enabled=True
+        )
         obj = SystemIntelligenceConfig(name="A", provider=provider, model_id="deepseek-chat")
         with patch(BEDROCK) as catalog:
             self.assertEqual(self.admin.model_display(obj), "DeepSeek · deepseek-chat")

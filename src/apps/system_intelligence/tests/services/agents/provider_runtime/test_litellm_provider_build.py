@@ -15,6 +15,7 @@ from apps.system_intelligence.services.agents.definition.litellm import build_li
 from apps.system_intelligence.services.agents.invocation.errors import SystemIntelligenceAgentError
 from apps.system_intelligence.services.agents.invocation.runner import run_tool_free_agent, run_tool_free_agent_async
 from apps.system_intelligence.services.agents.providers import ProviderConfigurationError
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 from .helpers import (
     TEST_API_KEY,
@@ -139,9 +140,22 @@ class ProviderModelConstructionTests(ProviderStoreMixin, TestCase):
                 build_litellm_model(aws_config=AWSCredentialConfig(name="x"), model_id="m", provider=provider)
         dns.assert_not_called()
 
+    def test_missing_or_disabled_provider_never_resolves_aws_credentials(self):
+        aws = AWSCredentialConfig(is_active=True, access_key_id="test", secret_access_key="test")
+        for provider in (None, make_bedrock_provider(enabled=False)):
+            with self.subTest(provider=provider):
+                with self.assertRaises(ProviderConfigurationError):
+                    build_litellm_model(aws_config=aws, provider=provider, model_id="us.anthropic.claude-x")
+                with self.assertRaises(ProviderConfigurationError):
+                    litellm_call_args(aws, provider)
+
     def test_bedrock_route_still_requires_aws(self):
         with self.assertRaisesMessage(SystemIntelligenceAgentError, "AWS credentials are not configured"):
-            build_litellm_model(aws_config=AWSCredentialConfig(name="x"), model_id="us.anthropic.claude-sonnet-4-5")
+            build_litellm_model(
+                aws_config=AWSCredentialConfig(name="x"),
+                model_id="us.anthropic.claude-sonnet-4-5",
+                provider=make_bedrock_provider(),
+            )
 
     @skipUnless(_AGENTS_INSTALLED, "openai-agents SDK not installed")
     def test_sync_tool_free_call_threads_the_provider(self):
@@ -165,7 +179,7 @@ class ProviderModelConstructionTests(ProviderStoreMixin, TestCase):
             name="AWS", is_active=True, access_key_id="AKIA", secret_access_key="S", default_region="us-west-2"
         )
         self.assertEqual(
-            litellm_call_args(aws),
+            litellm_call_args(aws, make_bedrock_provider()),
             {"aws_access_key_id": "AKIA", "aws_secret_access_key": "S", "aws_region_name": "us-west-2"},
         )
 
@@ -180,7 +194,9 @@ class ProviderModelConstructionTests(ProviderStoreMixin, TestCase):
 
         anthropic = make_provider(name="DeepSeek A", preset="deepseek_anthropic")
         self.assertIsNone(build_model_settings(**common, model_id="deepseek-chat", provider=anthropic).include_usage)
-        bedrock = build_model_settings(**common, model_id="us.anthropic.claude-sonnet-4-20250514-v1:0")
+        bedrock = build_model_settings(
+            **common, model_id="us.anthropic.claude-sonnet-4-20250514-v1:0", provider=make_bedrock_provider()
+        )
         self.assertIsNone(bedrock.include_usage)
 
     @skipUnless(_AGENTS_INSTALLED, "openai-agents SDK not installed")

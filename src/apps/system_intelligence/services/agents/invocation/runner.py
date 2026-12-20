@@ -31,15 +31,15 @@ def run_tool_free_agent(
     *,
     system_text: str,
     input_data: str | list[dict[str, str]],
-    aws_config: AWSCredentialConfig,
+    aws_config: AWSCredentialConfig | None,
     model_id: str,
     max_tokens: int,
     temperature: float | None,
     include_temperature: bool = True,
     agent_name: str = "system_intelligence_tool_free",
-    provider=None,
+    provider,
 ) -> AgentTextResult:
-    """One tool-free model call. *provider* ``None`` calls Bedrock with *aws_config*; otherwise that provider."""
+    """One tool-free model call using the selected provider."""
     return asyncio.run(
         run_tool_free_agent_async(
             system_text=system_text,
@@ -59,13 +59,13 @@ async def run_tool_free_agent_async(
     *,
     system_text: str,
     input_data: str | list[dict[str, str]],
-    aws_config: AWSCredentialConfig,
+    aws_config: AWSCredentialConfig | None,
     model_id: str,
     max_tokens: int,
     temperature: float | None,
     include_temperature: bool = True,
     agent_name: str = "system_intelligence_tool_free",
-    provider=None,
+    provider,
 ) -> AgentTextResult:
     from agents import Agent
 

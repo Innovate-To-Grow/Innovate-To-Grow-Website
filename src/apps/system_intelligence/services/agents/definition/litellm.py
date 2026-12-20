@@ -6,26 +6,33 @@ from apps.core.services.aws.credentials import AwsCredentialsError, resolve_aws_
 from apps.system_intelligence.services.bedrock import normalize_bedrock_model_id
 
 from ..invocation.errors import SystemIntelligenceAgentError
+from ..providers.routing import DISABLED, NO_AWS, NO_PROVIDER, ProviderConfigurationError
 
 logger = logging.getLogger("apps.system_intelligence.services.agents.litellm")
 
 
-def build_litellm_model(*, aws_config: AWSCredentialConfig, model_id: str, provider=None):
-    """The LiteLLM model for one call: Bedrock when *provider* is ``None``, else the API-key provider."""
+def _require_enabled_provider(provider):
+    if provider is None:
+        raise ProviderConfigurationError(NO_PROVIDER)
+    if not provider.is_enabled:
+        raise ProviderConfigurationError(DISABLED.format(name=provider.name))
+
+
+def build_litellm_model(*, aws_config: AWSCredentialConfig | None, model_id: str, provider):
+    """Build the model only for the explicitly selected provider."""
+    _require_enabled_provider(provider)
     configure_litellm_bedrock_transport()
     configure_agents_tracing()
     from agents.extensions.models.litellm_model import LitellmModel
 
-    if provider is not None:
+    if not provider.is_bedrock:
         from ..providers.http_clients import no_redirect_model
         from ..providers.litellm_args import provider_model_kwargs
 
         kwargs = provider_model_kwargs(provider, model_id)
         return no_redirect_model(provider, **kwargs) if provider.is_custom else LitellmModel(**kwargs)
-    if not aws_config.is_configured:
-        raise SystemIntelligenceAgentError(
-            "AWS credentials are not configured. Add an active AWS Credential Config first."
-        )
+    if aws_config is None or not aws_config.is_configured:
+        raise SystemIntelligenceAgentError(NO_AWS)
     return LitellmModel(model=to_litellm_bedrock_model(model_id))
 
 
@@ -36,16 +43,17 @@ def to_litellm_bedrock_model(model_id: str) -> str:
     return f"bedrock/{normalized_model_id}"
 
 
-def litellm_call_args(aws_config: AWSCredentialConfig, provider=None) -> dict:
+def litellm_call_args(aws_config: AWSCredentialConfig | None, provider) -> dict:
     """Per-call ``litellm.acompletion`` arguments: Bedrock's AWS keys, or an API-key provider's timeout."""
-    if provider is not None:
+    _require_enabled_provider(provider)
+    if not provider.is_bedrock:
         from ..providers.litellm_args import provider_call_args
 
         return provider_call_args(provider)
     return bedrock_litellm_credentials(aws_config)
 
 
-def bedrock_litellm_credentials(aws_config: AWSCredentialConfig) -> dict[str, str]:
+def bedrock_litellm_credentials(aws_config: AWSCredentialConfig | None) -> dict[str, str]:
     """Per-call AWS credentials for LiteLLM's Bedrock provider.
 
     Returned dict is threaded through ``ModelSettings.extra_args`` ->
@@ -55,10 +63,8 @@ def bedrock_litellm_credentials(aws_config: AWSCredentialConfig) -> dict[str, st
     in the same process (S3/SES/SNS) and forced a process-wide lock to be held
     across the entire Bedrock network round-trip, serializing all inference.
     """
-    if not aws_config.is_configured:
-        raise SystemIntelligenceAgentError(
-            "AWS credentials are not configured. Add an active AWS Credential Config first."
-        )
+    if aws_config is None or not aws_config.is_configured:
+        raise SystemIntelligenceAgentError(NO_AWS)
     try:
         credentials = resolve_aws_credentials("bedrock", config=aws_config)
     except AwsCredentialsError as exc:

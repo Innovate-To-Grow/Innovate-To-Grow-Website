@@ -13,6 +13,7 @@ from django.test import TestCase
 from apps.system_intelligence.admin.config.forms import MODEL_REQUIRED, NOT_IN_BEDROCK, SystemIntelligenceConfigForm
 from apps.system_intelligence.admin.config.provider_forms import ModelIdInput
 from apps.system_intelligence.models import LLMProviderConfig, SystemIntelligenceConfig
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 BEDROCK = "apps.system_intelligence.services.bedrock.get_available_models"
 USAGE_FIELD = "public_assistant_global_usage"
@@ -32,6 +33,7 @@ def _form_data(instance, **overrides):
 class ConfigFormSuggestionTests(TestCase):
     def setUp(self):
         cache.clear()
+        self.bedrock = make_bedrock_provider()
         self.deepseek = LLMProviderConfig.objects.create(name="DeepSeek", preset=LLMProviderConfig.Preset.DEEPSEEK)
         LLMProviderConfig.objects.create(
             name="Gateway", preset=LLMProviderConfig.Preset.CUSTOM, base_url="https://gateway.example.com/v1"
@@ -39,7 +41,7 @@ class ConfigFormSuggestionTests(TestCase):
 
     def test_model_fields_are_free_text_with_bedrock_and_provider_suggestions(self):
         with patch(BEDROCK, return_value=GROUPED):
-            form = SystemIntelligenceConfigForm()
+            form = SystemIntelligenceConfigForm(initial={"provider": self.bedrock.pk})
         for field in MODEL_FIELDS:
             widget = form.fields[field].widget
             self.assertIsInstance(widget, ModelIdInput)
@@ -56,7 +58,9 @@ class ConfigFormSuggestionTests(TestCase):
 
     def test_widget_renders_a_text_input_bound_to_a_datalist(self):
         with patch(BEDROCK, return_value=GROUPED):
-            form = SystemIntelligenceConfigForm(instance=SystemIntelligenceConfig(name="C", model_id="m-1"))
+            form = SystemIntelligenceConfigForm(
+                instance=SystemIntelligenceConfig(name="C", model_id="m-1", provider=self.bedrock)
+            )
         html = str(form["model_id"])
         self.assertIn('list="id_model_id_suggestions"', html)
         self.assertIn('value="m-1"', html)
@@ -74,8 +78,9 @@ class ConfigFormSuggestionTests(TestCase):
         self.assertIn('<option value="&lt;m&gt;">A &amp; B</option>', html)
 
     def test_catalog_fetch_failure_keeps_only_provider_suggestions(self):
-        with patch(BEDROCK, side_effect=RuntimeError("aws down")):
-            form = SystemIntelligenceConfigForm()
+        with patch(BEDROCK, side_effect=RuntimeError("aws down")) as catalog:
+            form = SystemIntelligenceConfigForm(initial={"provider": self.bedrock.pk})
+        catalog.assert_called_once()
         self.assertEqual(
             form.fields["model_id"].widget.suggestions,
             [("deepseek-chat", "DeepSeek · deepseek-chat"), ("deepseek-reasoner", "DeepSeek · deepseek-reasoner")],
@@ -86,6 +91,15 @@ class ConfigFormSuggestionTests(TestCase):
         with patch(BEDROCK, return_value=[]), patch(names, side_effect=lambda preset: ("m", "m")):
             form = SystemIntelligenceConfigForm()
         self.assertEqual(form.fields["model_id"].widget.suggestions, [("m", "DeepSeek · m"), ("m", "Gateway · m")])
+
+    def test_no_catalog_lookup_without_enabled_bedrock_selection(self):
+        with patch(BEDROCK) as catalog:
+            SystemIntelligenceConfigForm()
+            SystemIntelligenceConfigForm(initial={"provider": self.deepseek.pk})
+            self.bedrock.is_enabled = False
+            self.bedrock.save()
+            SystemIntelligenceConfigForm(initial={"provider": self.bedrock.pk})
+        catalog.assert_not_called()
 
     def test_no_catalog_and_no_providers_suggests_nothing(self):
         LLMProviderConfig.objects.all().delete()
@@ -99,7 +113,9 @@ class ConfigFormValidationTests(TestCase):
     def setUp(self):
         cache.clear()
         self.provider = LLMProviderConfig.objects.create(name="DeepSeek", preset=LLMProviderConfig.Preset.DEEPSEEK)
-        self.config = SystemIntelligenceConfig.objects.create(name="Cfg", model_id="claude-1")
+        self.config = SystemIntelligenceConfig.objects.create(
+            name="Cfg", model_id="claude-1", provider=make_bedrock_provider()
+        )
 
     def _form(self, *, catalog=GROUPED, instance=None, **overrides):
         instance = instance or self.config
@@ -119,7 +135,9 @@ class ConfigFormValidationTests(TestCase):
         self.assertEqual(form.errors["model_id"], [NOT_IN_BEDROCK])
 
     def test_unchanged_unknown_value_is_accepted(self):
-        config = SystemIntelligenceConfig.objects.create(name="Legacy", model_id="retired-model")
+        config = SystemIntelligenceConfig.objects.create(
+            name="Legacy", model_id="retired-model", provider=self.config.provider
+        )
         form = self._form(instance=config)
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data["model_id"], "retired-model")
@@ -132,10 +150,9 @@ class ConfigFormValidationTests(TestCase):
         form = self._form(catalog=[], model_id="anything-goes")
         self.assertTrue(form.is_valid(), form.errors)
 
-    def test_blank_bedrock_model_is_accepted(self):
+    def test_blank_bedrock_model_is_rejected(self):
         form = self._form(model_id="   ")
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data["model_id"], "")
+        self.assertEqual(form.errors["model_id"], [MODEL_REQUIRED])
 
     def test_any_model_name_is_accepted_with_a_provider(self):
         form = self._form(provider=str(self.provider.pk), model_id="kimi-k2-thinking")

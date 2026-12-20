@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 from apps.core.models import AWSCredentialConfig
 from apps.projects.models import Semester
 from apps.system_intelligence.models import AssistantMessageLog, SystemIntelligenceConfig
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 from ..helpers.ai_search_helpers import SEARCH_URL, SERVICE_AGENT, Member, create_project
 
@@ -20,6 +21,7 @@ class AISearchModelOutputTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(user=Member.objects.create_user(email="member@example.com", password="pw"))
         self.config = SystemIntelligenceConfig.objects.create(
+            provider=make_bedrock_provider(),
             name="AI",
             is_active=True,
             model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
@@ -74,6 +76,15 @@ class AISearchModelOutputTests(TestCase):
         self.assertEqual(response.data["code"], "ai_search_error")
         self.assertEqual(AssistantMessageLog.objects.get().status, AssistantMessageLog.STATUS_ERROR)
 
+    def test_unselected_provider_cannot_use_site_aws(self):
+        self.config.provider = None
+        self.config.save()
+        with patch.object(AWSCredentialConfig, "load") as load, patch(SERVICE_AGENT) as agent:
+            response = self.client.post(SEARCH_URL, {"query": "solar"}, format="json")
+        self.assertFalse(response.data["available"])
+        load.assert_not_called()
+        agent.assert_not_called()
+
     def test_unconfigured_ai_search_tells_members_without_operator_detail(self):
         AWSCredentialConfig.objects.all().delete()
 
@@ -83,4 +94,4 @@ class AISearchModelOutputTests(TestCase):
         self.assertFalse(response.data["available"])
         self.assertNotIn("Bedrock", response.data["message"])
         self.assertNotIn("AWS", response.data["message"])
-        self.assertIn("Bedrock", "\n".join(logs.output))
+        self.assertIn("AWS credentials", "\n".join(logs.output))

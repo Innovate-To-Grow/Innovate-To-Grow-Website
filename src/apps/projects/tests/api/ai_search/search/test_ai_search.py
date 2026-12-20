@@ -16,6 +16,7 @@ from apps.system_intelligence.services.public_assistant import (
     member_actor,
     record_usage,
 )
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 from ..helpers.ai_search_helpers import BUDGET_MESSAGE, Member, create_project
 
@@ -28,6 +29,7 @@ class _PastProjectAISearchAPIViewCase(TestCase):
         self.member = Member.objects.create_user(email="member@example.com", password="pw")
 
         self.config = SystemIntelligenceConfig.objects.create(
+            provider=make_bedrock_provider(),
             name="AI",
             is_active=True,
             public_assistant_enabled=True,

@@ -10,7 +10,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from apps.event.tests.helpers import make_admin, make_member
-from apps.system_intelligence.admin.config.forms import MODEL_REQUIRED, NOT_IN_BEDROCK, SystemIntelligenceConfigForm
+from apps.system_intelligence.admin.config.forms import MODEL_REQUIRED, SystemIntelligenceConfigForm
 from apps.system_intelligence.models import SystemIntelligenceConfig
 
 from .test_model_admin import BEDROCK, GROUPED, _form_data
@@ -137,10 +137,11 @@ class ConfigFormProviderChangeTests(ProviderAdminTestCase):
             form.is_valid()
         return form
 
-    def test_clearing_the_provider_but_keeping_its_model_is_checked_against_bedrock(self):
+    def test_clearing_the_provider_leaves_the_model_unconfigured(self):
         config = SystemIntelligenceConfig.objects.create(name="Cfg", provider=make_provider(), model_id="deepseek-chat")
         form = self._form(config, provider=None)
-        self.assertEqual(form.errors["model_id"], [NOT_IN_BEDROCK])
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.save().provider)
 
     def test_a_provider_field_left_off_the_form_keeps_the_saved_provider(self):
         config = SystemIntelligenceConfig.objects.create(name="Cfg", provider=make_provider(), model_id="deepseek-chat")

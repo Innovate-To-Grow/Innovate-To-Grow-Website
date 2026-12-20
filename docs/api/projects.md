@@ -145,8 +145,8 @@ skipped as well. The name is never a row's project title.
 
 ### `POST /projects/past-ai-search/`
 
-Ranks past projects against a free-text `query` with the Bedrock model (`limit` 1-10, default 10). Answers `200` with
-`available`, `query`, `results` and `usage`; `available: false` when Bedrock is not configured.
+Ranks past projects against a free-text `query` with the configured AI model (`limit` 1-10, default 10). Answers `200` with
+`available`, `query`, `results` and `usage`. The response includes `available: false` if the selected provider or model is unavailable.
 
 `scope` is optional: `"past"` (the default) ranks the published archive; `"all"` ranks what `/projects/all/` lists
 (up to 20 not-yet-archived current projects first, then the archive, at most 80 candidates). Each result carries

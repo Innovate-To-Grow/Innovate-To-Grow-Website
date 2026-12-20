@@ -9,16 +9,16 @@ from apps.system_intelligence.services.agents import providers
 from apps.system_intelligence.services.agents.invocation.errors import SystemIntelligenceAgentError
 from apps.system_intelligence.services.agents.providers.presets import PRESETS, suggested_models
 from apps.system_intelligence.services.agents.providers.routing import (
-    BEDROCK_LABEL,
     NO_AWS,
     NO_MODEL,
+    NO_PROVIDER,
     ModelRoute,
     ProviderConfigurationError,
     resolve_route,
     route_problem,
 )
 
-from . import make_keyed_provider, make_provider
+from . import make_bedrock_provider, make_keyed_provider, make_provider
 
 AWS_LOAD = "apps.core.models.AWSCredentialConfig.load"
 
@@ -28,11 +28,11 @@ class ModelRouteTests(TestCase):
         cache.clear()
 
     def test_bedrock_route_properties(self):
-        route = ModelRoute(None, "us.anthropic.claude-sonnet-4-20250514-v1:0")
+        route = ModelRoute(make_bedrock_provider(), "us.anthropic.claude-sonnet-4-20250514-v1:0")
         self.assertTrue(route.is_bedrock)
-        self.assertEqual(route.label, BEDROCK_LABEL)
+        self.assertEqual(route.label, "Amazon Bedrock")
         self.assertEqual(route.log_model_id, "us.anthropic.claude-sonnet-4-20250514-v1:0")
-        self.assertEqual(route.cache_key, "us.anthropic.claude-sonnet-4-20250514-v1:0")
+        self.assertEqual(route.cache_key, f"provider:{route.provider.pk}:{route.model_id}")
 
     def test_provider_route_properties(self):
         provider = make_provider(name="My DeepSeek")
@@ -63,9 +63,11 @@ class ResolveRouteTests(TestCase):
         cache.clear()
 
     def test_bedrock_route_normalizes_model_id(self):
-        config = SystemIntelligenceConfig(model_id="  bedrock/us.anthropic.claude-x-v1:0 ")
+        config = SystemIntelligenceConfig(
+            provider=make_bedrock_provider(), model_id="  bedrock/us.anthropic.claude-x-v1:0 "
+        )
         route = resolve_route(config)
-        self.assertEqual(route, ModelRoute(None, "us.anthropic.claude-x-v1:0"))
+        self.assertEqual(route, ModelRoute(config.provider, "us.anthropic.claude-x-v1:0"))
 
     def test_provider_route_strips_model_id(self):
         provider = make_provider()
@@ -86,21 +88,37 @@ class RouteProblemTests(TestCase):
         self.assertEqual(route_problem(ModelRoute(None, "")), NO_MODEL)
         self.assertEqual(route_problem(ModelRoute(make_provider(), "")), NO_MODEL)
 
+    @patch(AWS_LOAD)
+    def test_only_selected_enabled_bedrock_can_load_site_credentials(self, load):
+        provider = make_bedrock_provider()
+        config = SystemIntelligenceConfig(is_active=True, model_id="bedrock/us.anthropic.claude-x")
+        route = resolve_route(config)
+        self.assertFalse(config.is_configured)
+        self.assertFalse(route.is_bedrock)
+        self.assertEqual(route_problem(route), NO_PROVIDER)
+        self.assertIsNone(route.aws_config)
+        config.provider = provider
+        provider.is_enabled = False
+        route = resolve_route(config)
+        self.assertIn("disabled", route_problem(route))
+        self.assertIsNone(route.aws_config)
+        load.assert_not_called()
+
     def test_bedrock_uses_given_aws_config(self):
-        route = ModelRoute(None, "model")
+        route = ModelRoute(make_bedrock_provider(), "model")
         self.assertEqual(route_problem(route, aws_config=SimpleNamespace(is_configured=True)), "")
         self.assertEqual(route_problem(route, aws_config=SimpleNamespace(is_configured=False)), NO_AWS)
 
     def test_bedrock_loads_aws_config_when_not_given(self):
-        route = ModelRoute(None, "model")
+        route = ModelRoute(make_bedrock_provider(), "model")
         with patch(AWS_LOAD, return_value=SimpleNamespace(is_configured=False)) as load:
             self.assertEqual(route_problem(route), NO_AWS)
         load.assert_called_once_with()
         with patch(AWS_LOAD, return_value=SimpleNamespace(is_configured=True)):
-            self.assertEqual(route_problem(route), "")
+            self.assertEqual(route_problem(ModelRoute(route.provider, "model")), "")
 
     def test_bedrock_without_any_aws_config_row(self):
-        self.assertEqual(route_problem(ModelRoute(None, "model")), NO_AWS)
+        self.assertEqual(route_problem(ModelRoute(make_bedrock_provider(), "model")), NO_AWS)
 
     @patch(AWS_LOAD)
     def test_provider_checks_never_load_aws_config(self, load):
@@ -122,6 +140,6 @@ class RouteForTests(TestCase):
         config = SystemIntelligenceConfig(provider=provider, model_id="deepseek-chat")
         self.assertEqual(config.route_for(), (provider, "deepseek-chat"))
 
-    def test_bedrock(self):
+    def test_no_provider_is_unconfigured(self):
         config = SystemIntelligenceConfig(model_id="us.anthropic.claude-x")
         self.assertEqual(config.route_for(), (None, "us.anthropic.claude-x"))

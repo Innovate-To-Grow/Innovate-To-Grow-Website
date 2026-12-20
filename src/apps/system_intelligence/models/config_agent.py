@@ -1,5 +1,5 @@
 """The first fields of ``SystemIntelligenceConfig``: the config's name and active flag, and the one AI provider and
-model every System Intelligence feature calls (blank provider = Amazon Bedrock). An abstract base, so the model keeps
+model every System Intelligence feature calls. An abstract base, so the model keeps
 its fields in the same order: Django orders fields by creation, and these are created before the model's own."""
 
 from django.db import models
@@ -7,7 +7,6 @@ from django.db import models
 from apps.core.models import ProjectControlModel
 
 PROVIDER_FIELDS = ("provider",)
-BEDROCK_HELP = "Blank uses Amazon Bedrock with the active AWS Credential Config."
 
 
 class ModelConfigFields(ProjectControlModel):
@@ -30,7 +29,7 @@ class ModelConfigFields(ProjectControlModel):
         related_name="+",
         verbose_name="AI Provider",
         help_text="Provider of the AI Model, for every System Intelligence feature (public assistant, past-project "
-        f"AI search, inbox scam review). {BEDROCK_HELP}",
+        "AI search, inbox scam review). Leave blank to stop all model calls.",
     )
     model_id = models.CharField(
         max_length=256,
@@ -45,5 +44,5 @@ class ModelConfigFields(ProjectControlModel):
         abstract = True
 
     def route_for(self):
-        """The ``(provider, model_id)`` pair every feature calls; ``provider`` is ``None`` for Amazon Bedrock."""
+        """The ``(provider, model_id)`` pair every feature calls; ``provider`` is ``None`` when unconfigured."""
         return self.provider, self.model_id

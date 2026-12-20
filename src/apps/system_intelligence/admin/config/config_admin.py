@@ -89,8 +89,10 @@ class SystemIntelligenceConfigAdmin(BaseModelAdmin):
     def model_display(self, obj):
         if not obj.model_id:
             return "—"
-        if obj.provider_id:
-            return f"{obj.provider.name} · {obj.model_id}"
+        if not obj.provider_id:
+            return "No AI provider selected"
+        if not obj.provider.is_bedrock or not obj.provider.is_enabled:
+            return f"{obj.provider} · {obj.model_id}"
         try:
             from apps.system_intelligence.services.bedrock import get_available_models
 

@@ -12,8 +12,8 @@ CONFIG_FIELDSETS = (
             "classes": TAB,
             "description": "The one AI provider and model every System Intelligence feature uses: the public "
             "assistant, past-project AI search and the inbox scam review. This is the only place the model is set. "
-            "A blank provider means Amazon Bedrock through the active AWS Credential Config; other providers are "
-            "managed under AI Providers.",
+            "Add and enable a provider under AI Providers, then select it here. A blank provider disables all model "
+            "calls. Only Amazon Bedrock uses the site AWS credentials.",
             "fields": ("provider", "model_id"),
         },
     ),

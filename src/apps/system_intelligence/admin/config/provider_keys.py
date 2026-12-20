@@ -31,6 +31,13 @@ PROBE_PROMPT = "Reply with exactly: OK"
 class ProviderKeyActionsMixin:
     actions_detail = ["install_key_action", "test_connection_action", "remove_key_action"]
 
+    def get_actions_detail(self, request, object_id=None):
+        if object_id is not None:
+            provider = self.get_object(request, unquote(str(object_id)))
+            if provider and provider.is_bedrock:
+                return []
+        return super().get_actions_detail(request, object_id)
+
     @action(description="Install API key", url_path="install-key", icon="key", permissions=["change"])
     @method_decorator(csrf_protect)
     @method_decorator(sensitive_post_parameters(API_KEY_FIELD))
@@ -110,7 +117,7 @@ class ProviderKeyActionsMixin:
         if request.method not in {"GET", "POST"}:
             raise Http404("Unsupported method.")
         provider = self.get_object(request, unquote(str(object_id)))
-        if provider is None:
+        if provider is None or provider.is_bedrock:
             raise Http404("AI provider not found.")
         return provider, request.method == "POST"
 

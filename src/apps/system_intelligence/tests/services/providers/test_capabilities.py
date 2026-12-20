@@ -15,11 +15,12 @@ class SupportsTemperatureTests(SimpleTestCase):
         self.provider = LLMProviderConfig(preset=Preset.ANTHROPIC)
 
     def test_bedrock_delegates_to_bedrock_rules(self):
-        self.assertFalse(supports_temperature("us.anthropic.claude-opus-4-7-v1:0"))
-        self.assertTrue(supports_temperature("us.anthropic.claude-sonnet-4-20250514-v1:0"))
+        bedrock = LLMProviderConfig(preset=Preset.BEDROCK)
+        self.assertFalse(supports_temperature("us.anthropic.claude-opus-4-7-v1:0", bedrock))
+        self.assertTrue(supports_temperature("us.anthropic.claude-sonnet-4-20250514-v1:0", bedrock))
         # Bedrock rules need the "anthropic." vendor prefix; a bare name is not a Bedrock id.
-        self.assertTrue(supports_temperature("claude-opus-4-7"))
-        self.assertTrue(supports_temperature(None))
+        self.assertTrue(supports_temperature("claude-opus-4-7", bedrock))
+        self.assertTrue(supports_temperature(None, bedrock))
 
     def test_fixed_sampling_claude_families(self):
         for model in (

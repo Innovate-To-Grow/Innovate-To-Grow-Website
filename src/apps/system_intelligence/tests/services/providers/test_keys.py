@@ -16,7 +16,7 @@ from apps.system_intelligence.services.agents.providers.keys import (
     validate_api_key,
 )
 
-from . import make_provider
+from . import make_bedrock_provider, make_provider
 
 API_KEY = "fake-fake-fake-cdef"
 
@@ -49,6 +49,13 @@ class ProviderKeyTests(TestCase):
                 with self.assertRaises(ProviderKeyError) as ctx:
                     validate_api_key(value)
                 self.assertEqual(str(ctx.exception), KEY_FORMAT)
+
+    def test_bedrock_does_not_accept_a_provider_api_key(self):
+        provider = make_bedrock_provider()
+        with self.assertRaisesMessage(ProviderKeyError, "site AWS credentials"):
+            install_api_key(provider, API_KEY)
+        provider.refresh_from_db()
+        self.assertFalse(provider.key_configured)
 
     def test_install_pins_version_and_read_returns_key(self):
         install_api_key(self.provider, f" {API_KEY} ")

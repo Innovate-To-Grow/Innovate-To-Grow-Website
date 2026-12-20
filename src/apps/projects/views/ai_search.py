@@ -6,7 +6,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.models import AWSCredentialConfig
 from apps.projects.serializers import PastProjectAISearchResultSerializer, PastProjectAISearchSerializer
 from apps.projects.services.ai_search import (
     ai_search_results,
@@ -148,9 +147,9 @@ class PastProjectAISearchAPIView(APIView):
             model_id=route.log_model_id,
             scope=scope,
         )
-        if route_problem(route, aws_config=AWSCredentialConfig.load()):
+        if problem := route_problem(route):
             turn.log(AssistantMessageLog.STATUS_UNAVAILABLE)
-            return _unavailable_response(config, query)
+            return _unavailable_response(problem, query)
 
         # Build the prompt first so its size is known, then reserve before spending
         # anything. No candidates -> no model call and nothing to reserve.

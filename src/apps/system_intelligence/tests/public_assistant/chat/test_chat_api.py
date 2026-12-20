@@ -1,5 +1,6 @@
 """API-level tests for the public assistant chat + config endpoints."""
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -9,9 +10,11 @@ from rest_framework.test import APIClient
 
 from apps.core.models import AWSCredentialConfig
 from apps.system_intelligence.models import (
+    PublicAssistantTokenBudget,
     SystemIntelligenceConfig,
 )
 from apps.system_intelligence.services.public_assistant.chat import actors
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 MOCK_RESULT = {
     "text": "Innovate to Grow connects student teams with industry partners.",
@@ -35,6 +38,7 @@ class PublicAssistantChatTestBase(TestCase):
         self.chat_url = reverse("system_intelligence:public-assistant-chat")
         self.config_url = reverse("system_intelligence:public-assistant-config")
         self.config = SystemIntelligenceConfig.objects.create(
+            provider=make_bedrock_provider(),
             name="Test",
             is_active=True,
             public_assistant_enabled=True,
@@ -52,6 +56,32 @@ class PublicAssistantChatTestBase(TestCase):
 
 
 class DisabledConfigTests(PublicAssistantChatTestBase):
+    def assert_unavailable_without_aws(self):
+        with patch.object(AWSCredentialConfig, "load") as load, patch(INVOKE_PATH, return_value=MOCK_RESULT) as answer:
+            config = self.client.get(self.config_url)
+            response = self.client.post(self.chat_url, {"message": "hi"}, format="json")
+        self.assertFalse(config.data["enabled"])
+        self.assertNotIn("visitor_token", config.data)
+        self.assertFalse(response.data["available"])
+        self.assertEqual(response.data["message"], self.config.public_assistant_unavailable_message)
+        self.assertFalse(PublicAssistantTokenBudget.objects.exists())
+        load.assert_not_called()
+        answer.assert_not_called()
+
+    def test_aws_alone_or_an_unselected_bedrock_provider_cannot_enable_chat(self):
+        self.assertTrue(self.aws.is_configured)
+        provider = self.config.provider
+        self.config.provider = None
+        self.config.save()
+        self.assert_unavailable_without_aws()
+        provider.delete()
+        self.assert_unavailable_without_aws()
+
+    def test_disabled_bedrock_does_not_load_aws(self):
+        self.config.provider.is_enabled = False
+        self.config.provider.save()
+        self.assert_unavailable_without_aws()
+
     def test_disabled_returns_available_false(self):
         self.config.public_assistant_enabled = False
         self.config.save()
@@ -64,6 +94,19 @@ class DisabledConfigTests(PublicAssistantChatTestBase):
 
 
 class HappyPathTests(PublicAssistantChatTestBase):
+    def test_only_explicit_bedrock_selection_reaches_the_agent_with_aws(self):
+        agent_path = "apps.system_intelligence.services.public_assistant.chat.invoke.run_tool_free_agent"
+        with patch(agent_path, return_value=SimpleNamespace(**MOCK_RESULT)) as agent:
+            response = self.client.post(self.chat_url, {"message": "hi"}, format="json")
+            self.assertTrue(response.data["available"])
+            self.assertEqual(agent.call_args.kwargs["provider"], self.config.provider)
+            self.assertEqual(agent.call_args.kwargs["aws_config"], self.aws)
+            self.config.provider = None
+            self.config.save()
+            response = self.client.post(self.chat_url, {"message": "hi again"}, format="json")
+            self.assertFalse(response.data["available"])
+        agent.assert_called_once()
+
     def test_enabled_happy_path(self):
         with patch(INVOKE_PATH, return_value=MOCK_RESULT) as mock_invoke:
             response = self.client.post(self.chat_url, {"message": "What is I2G?"}, format="json")

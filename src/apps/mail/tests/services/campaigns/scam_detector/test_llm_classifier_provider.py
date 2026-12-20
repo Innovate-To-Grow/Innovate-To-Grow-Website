@@ -9,6 +9,7 @@ from apps.core.models import AWSCredentialConfig
 from apps.mail.services.scam_detector.llm_classifier import llm_review
 from apps.system_intelligence.models import SystemIntelligenceConfig
 from apps.system_intelligence.tests.services.agents.provider_runtime.helpers import ProviderStoreMixin, make_provider
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 _MODULE = "apps.mail.services.scam_detector.llm_classifier"
 _AGENT_PATH = f"{_MODULE}.run_tool_free_agent"
@@ -76,7 +77,7 @@ class LlmReviewProviderTests(ProviderStoreMixin, TestCase):
 
 
 class LlmReviewBedrockRouteTests(TestCase):
-    def test_bedrock_route_uses_the_tool_free_agent_without_a_provider(self):
+    def test_bedrock_requires_explicit_selection_even_with_aws(self):
         AWSCredentialConfig.objects.create(
             name="AWS",
             is_active=True,
@@ -84,18 +85,21 @@ class LlmReviewBedrockRouteTests(TestCase):
             secret_access_key="test",
             default_region="us-west-2",
         )
-        SystemIntelligenceConfig.objects.create(name="SI", is_active=True, model_id="us.anthropic.claude-x")
+        config = SystemIntelligenceConfig.objects.create(name="SI", is_active=True, model_id="us.anthropic.claude-x")
+        with patch(_AGENT_PATH) as agent:
+            self.assertIsNone(llm_review(_msg()))
+        agent.assert_not_called()
+        config.provider = make_bedrock_provider()
+        config.save()
         with patch(_AGENT_PATH, return_value=MagicMock(text=_VERDICT)) as agent:
             review = llm_review(_msg())
         self.assertEqual(review["verdict"], "scam")
         kwargs = agent.call_args.kwargs
-        self.assertIsNone(kwargs["provider"])
+        self.assertEqual(kwargs["provider"], config.provider)
         self.assertEqual(kwargs["model_id"], "us.anthropic.claude-x")
         self.assertEqual(kwargs["temperature"], 0.0)
 
     def test_an_unconfigured_config_is_never_called(self):
-        from apps.mail.services.scam_detector.llm_classifier import _call_model
-
         with patch(_AGENT_PATH) as agent:
-            self.assertEqual(_call_model("prompt"), "")
+            self.assertIsNone(llm_review(_msg()))
         agent.assert_not_called()

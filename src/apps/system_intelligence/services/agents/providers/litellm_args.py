@@ -44,4 +44,4 @@ def provider_call_args(provider) -> dict:
 def wants_stream_usage(provider) -> bool:
     """OpenAI-compatible hosts other than api.openai.com stream token usage only when asked (stream_options);
     LiteLLM's Anthropic route rejects that option."""
-    return provider is not None and provider.effective_api_format != ANTHROPIC_FORMAT
+    return provider is not None and not provider.is_bedrock and provider.effective_api_format != ANTHROPIC_FORMAT

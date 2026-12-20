@@ -10,6 +10,7 @@ from apps.core.admin.service_credentials.aws_smtp.aws import AWSCredentialConfig
 from apps.core.models import AWSCredentialConfig, GmailAccessAccount
 from apps.event.tests.helpers import make_superuser
 from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 
 @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
@@ -73,8 +74,9 @@ class AWSCredentialConfigAdminTests(TestCase):
         )
         self.chat_config = SystemIntelligenceConfig.objects.create(
             name="System Intelligence",
+            provider=make_bedrock_provider(),
             is_active=True,
-            model_id="new.runtime-model-v1:0",
+            model_id="bedrock/new.runtime-model-v1:0",
         )
 
     def _request(self):
