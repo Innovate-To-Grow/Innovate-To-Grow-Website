@@ -17,7 +17,7 @@ DEACTIVATED = "Owner deactivated"
 REACTIVATED = "Owner reactivated"
 DEMOTED = "Owner is no longer an Admin"
 PROMOTED = "Owner made an Admin again"
-PASSWORD_CHANGED = "Owner's password changed or reset"
+CREDENTIALS_CHANGED = "Owner's password changed or reset"
 NOT_ADMIN = "Owner is no longer an active Admin"
 BULK_REASONS = {"deactivated": DEACTIVATED, "demoted": DEMOTED}
 WATCHED = frozenset({"is_active", "is_staff", "password"})
@@ -56,7 +56,7 @@ def account_change(stored: dict, member, update_fields=None) -> str | None:
     if "is_staff" in written and stored["is_staff"] != member.is_staff:
         return PROMOTED if member.is_staff else DEMOTED
     if "password" in written and stored["password"] != member.password and not _hash_upgrade(member, update_fields):
-        return PASSWORD_CHANGED
+        return CREDENTIALS_CHANGED
     return None
 
 

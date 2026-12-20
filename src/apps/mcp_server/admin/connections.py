@@ -3,7 +3,7 @@
 A connection is created only on the consent page (OAuth), so there is no "add" here and nothing secret to show: its
 tokens are separate tables that are never registered in the admin. Any Admin may view and revoke every connection;
 revoking ends every token the client holds at once. "Owner now" shows the owner's account today: deactivating it,
-removing its Admin access or changing its password revokes its connections (``services.oauth.owners``).
+removing its Admin access or changing its password revokes its connections (``services.owners``).
 """
 
 from urllib.parse import urlsplit
@@ -73,7 +73,7 @@ class McpConnectionAdmin(ReadOnlyModelAdmin):
 
     @display(description="Owner now", label=True)
     def owner_state(self, obj):
-        """The owner's account today: a grant only works while it is an active Admin (``services.oauth.owners``)."""
+        """The owner's account today: a grant only works while it is an active Admin (``services.owners``)."""
         if not obj.owner.is_active:
             return "Deactivated", "danger"
         if not obj.owner.is_staff:

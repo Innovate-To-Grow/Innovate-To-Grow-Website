@@ -19,9 +19,9 @@ from apps.core.utils.access import user_is_admin
 from apps.mcp_server.models import McpAccessToken, McpAuthorizationCode, McpRefreshToken
 from apps.mcp_server.models.secrets import generate_secret, hash_secret
 
+from ..owners import NOT_ADMIN, revoke_owner_grants
 from .errors import OAuthError
 from .grants import resource_matches
-from .owners import NOT_ADMIN, revoke_owner_grants
 from .urls import SCOPE
 
 ACCESS_TOKEN_TTL = timedelta(hours=1)

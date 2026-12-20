@@ -10,7 +10,7 @@ class McpServerConfig(AppConfig):
     def ready(self):
         from .admin.urls import patch_admin_urls
         from .services.limits import register_limits
-        from .services.oauth.owners import connect_receivers
+        from .services.owners import connect_receivers
 
         register_limits()
         # Deactivating an owner, removing their Admin access or changing their password revokes their grants.

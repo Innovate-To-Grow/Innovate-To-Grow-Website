@@ -10,51 +10,26 @@ import uuid
 from datetime import timedelta
 
 from django.contrib.auth.forms import SetPasswordForm
-from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.authn.models import Member
-from apps.mcp_server.models import McpAccessToken, McpConnection, McpRefreshToken
-from apps.mcp_server.services.oauth.owners import (
+from apps.mcp_server.services.owners.revocation import (
+    CREDENTIALS_CHANGED,
     DEACTIVATED,
     DEMOTED,
     NOT_ADMIN,
-    PASSWORD_CHANGED,
     PROMOTED,
     REACTIVATED,
     account_change,
     remember_account,
 )
-from apps.mcp_server.services.oauth.tokens import issue_tokens
 from apps.mcp_server.tests.helpers import CLAUDE_CIMD, McpTestClient, make_admin, make_connection
+
+from .base import OwnerRevocationTestCase
 
 NEW_PASSWORD = "Fresh-Owner-Pass-917!"
 MEMBERS = reverse("admin:authn_member_changelist")
-
-
-class OwnerRevocationTestCase(TestCase):
-    def setUp(self):
-        self.owner = make_admin("owner@example.com")
-        self.connection = make_connection(self.owner)
-        self.pair = issue_tokens(self.connection)
-        self.bystander = make_connection(make_admin("bystander@example.com"))
-        issue_tokens(self.bystander)
-
-    def assert_revoked(self, reason):
-        self.connection.refresh_from_db()
-        self.assertEqual((self.connection.is_revoked, self.connection.revoke_reason), (True, reason))
-        for model in (McpAccessToken, McpRefreshToken):
-            with self.subTest(model=model.__name__):
-                live = model.objects.filter(connection=self.connection, revoked_at__isnull=True)
-                self.assertFalse(live.exists())
-        self.assertFalse(McpConnection.objects.get(pk=self.bystander.pk).is_revoked)
-        self.assertTrue(McpAccessToken.objects.filter(connection=self.bystander, revoked_at__isnull=True).exists())
-
-    def assert_kept(self):
-        self.connection.refresh_from_db()
-        self.assertFalse(self.connection.is_revoked)
-        self.assertTrue(McpAccessToken.objects.filter(connection=self.connection, revoked_at__isnull=True).exists())
 
 
 class AccountChangeRevokesTest(OwnerRevocationTestCase):
@@ -74,14 +49,14 @@ class AccountChangeRevokesTest(OwnerRevocationTestCase):
         self.owner.set_password(NEW_PASSWORD)
         self.owner.save(update_fields=["password"])
 
-        self.assert_revoked(PASSWORD_CHANGED)
+        self.assert_revoked(CREDENTIALS_CHANGED)
 
     def test_a_password_reset(self):
         form = SetPasswordForm(self.owner, {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD})
         self.assertTrue(form.is_valid(), form.errors)
         form.save()
 
-        self.assert_revoked(PASSWORD_CHANGED)
+        self.assert_revoked(CREDENTIALS_CHANGED)
 
     def test_the_bearer_token_stops_working_at_once(self):
         self.owner.is_active = False
@@ -196,7 +171,7 @@ class BulkMemberActionsTest(OwnerRevocationTestCase):
 
 
 class RevokedGrantsAreFinalTest(OwnerRevocationTestCase):
-    def test_an_already_revoked_or_expired_grant_keeps_its_own_reason(self):
+    def test_a_revoked_grant_keeps_its_reason_and_an_expired_one_is_revoked_too(self):
         self.connection.revoke(reason="Revoked in I2G Admin")
         expired = make_connection(self.owner, expires_at=timezone.now() - timedelta(hours=1))
 
