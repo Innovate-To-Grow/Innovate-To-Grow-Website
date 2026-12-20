@@ -5,9 +5,11 @@ those rows (``conflicts``) and changes nothing when it finds any. Then, in one t
 call created (children first) and saves every ``before`` record back (parents first, many-to-many included: from the
 row's own list on an update, from the snapshotted link rows on a delete, never both). A redirect the call created is
 switched off instead of deleted (redirects cannot be deleted). Rows the audit trail never restores (credentials,
-MCP-only data) are refused, and a restored row that points at a row gone since the call stops the rollback. Each
-row it touches needs the same I2G Admin permission a person would need to make that edit by hand, and each leaves a
-history line ("Rolled back MCP call …"), so a rollback is audited like any other admin edit.
+MCP-only data, rows only their own admin pages change) are refused, and a restored row that points at a row gone
+since the call stops the rollback. The security fields (``policies.security_fields``) are never written, forced or
+not: an existing row keeps its own, a recreated row gets them closed. Each row it touches needs the same I2G Admin
+permission a person would need to make that edit by hand, and each leaves a history line ("Rolled back MCP call …"),
+so a rollback is audited like any other admin edit.
 """
 
 from django.apps import apps
@@ -15,7 +17,7 @@ from django.contrib import admin
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.core import serializers
 from django.core.serializers.base import DeserializationError
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, connection, models, transaction
 from django.db.models import ProtectedError
 from django.http import HttpRequest
 from django.utils import timezone
@@ -24,7 +26,7 @@ from apps.core.utils.access import user_is_admin
 from apps.mcp_server.models import McpCallLog
 
 from .conflicts import RollbackError, changed_fields, current_row, find_conflicts, record_key
-from .policies import DEACTIVATE_ON_REMOVE, deactivate, is_restorable, run_after_rollback
+from .policies import DEACTIVATE_ON_REMOVE, closed_value, deactivate, is_restorable, run_after_rollback, security_fields
 
 __all__ = ["RollbackError", "open_changes", "rollback_call"]
 
@@ -34,6 +36,29 @@ def _permission_request(actor) -> HttpRequest:
     request.method = "POST"
     request.user = actor
     return request
+
+
+def write_back(deserialized, record, *, existing: bool, save_m2m: bool) -> None:
+    """Save one ``before`` record raw without its security fields: an existing row gets only the record's other
+    fields written (it keeps its current password, status, flags and permissions); a recreated row gets them closed.
+    A record taken before snapshots left these fields out still never writes them."""
+    obj = deserialized.object
+    model = type(obj)
+    secured = security_fields(model)
+    if existing:
+        saved = record.get("fields", {})
+        names = [f.name for f in model._meta.concrete_fields if f.name in saved and f.name not in secured]
+        if names:
+            models.Model.save_base(obj, raw=True, update_fields=names)
+    else:
+        for field in model._meta.concrete_fields:
+            if field.name in secured:
+                setattr(obj, field.attname, closed_value(field))
+        models.Model.save_base(obj, raw=True)
+    if save_m2m:
+        for name, values in (deserialized.m2m_data or {}).items():
+            if name not in secured:
+                getattr(obj, name).set(values)
 
 
 class _Restorer:
@@ -101,7 +126,7 @@ class _Restorer:
             self._require(type(obj), "add")
         else:
             self._require(type(obj), "change", existing)
-        deserialized.save(save_m2m=save_m2m)
+        write_back(deserialized, record, existing=existing is not None, save_m2m=save_m2m)
         self._log(obj, ADDITION if existing is None else CHANGE)
         self._note("recreated" if existing is None else "restored", obj)
 

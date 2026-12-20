@@ -1,9 +1,14 @@
 """Rolling back deletes: many-to-many links, rows the delete only changed (SET_NULL), rows it never keeps
 (credentials, MCP data), and restored links to rows deleted since the call."""
 
+import json
+
+from django.core import serializers
+from django.core.serializers.json import DjangoJSONEncoder
+
 from apps.cms.models import CMSAsset, Sponsor
 from apps.mail.models import EmailCampaign
-from apps.mcp_server.models import McpConnection
+from apps.mcp_server.models import McpChange, McpConnection
 from apps.mcp_server.services.audit.display import describe_change, rollback_plan
 from apps.mcp_server.services.audit.policies import LEFT_OUT_NOTE
 from apps.mcp_server.services.audit.rollback import RollbackError, rollback_call
@@ -96,13 +101,17 @@ class DeleteLeavesOutCredentialsTest(RollbackCase):
         self.assertTrue(type(member).objects.filter(pk=pk).exists())
         self.assertFalse(McpConnection.objects.filter(pk=connection.pk).exists())
 
-    def test_a_snapshotted_credential_row_is_never_written_back(self):
+    def test_a_credential_row_is_never_snapshotted_nor_written_back(self):
         member = make_admin("owner@example.com")
         connection = make_connection(member)
+        # What a snapshot taken before rows were left out could hold.
+        older = json.loads(json.dumps(serializers.serialize("python", [connection]), cls=DjangoJSONEncoder))
         pending = self.ctx.begin_change("delete", "mcp_server.mcpconnection", [connection], object_pk=connection.pk)
         connection.delete()
-        self.ctx.finish_change(pending, [])
+        change = self.ctx.finish_change(pending, [])
+        self.assertEqual(change.before, [])
 
+        McpChange.objects.filter(pk=change.pk).update(before=older)
         with self.assertRaisesMessage(RollbackError, "never writes"):
             rollback_call(self.call, actor=self.admin)
         self.assertFalse(McpConnection.objects.filter(pk=connection.pk).exists())

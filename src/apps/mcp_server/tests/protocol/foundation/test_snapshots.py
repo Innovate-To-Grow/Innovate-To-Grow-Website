@@ -1,4 +1,5 @@
-"""Rollback snapshots: serializer records of full rows, fresh reloads, inline children and everything a delete takes."""
+"""Rollback snapshots: serializer records of what a rollback may write back, fresh reloads, inline children and
+everything a delete takes."""
 
 from unittest.mock import patch
 
@@ -29,21 +30,29 @@ class SnapshotTestCase(TestCase):
 
 
 class SerializeTests(SnapshotTestCase):
-    def test_records_are_json_safe_full_rows_and_skip_unsaved_ones(self):
+    def test_records_are_json_safe_rows_without_security_fields_and_skip_unsaved_ones(self):
         records = serialize_rows([self.owner, None, Member(pk=None, email="new@example.com")])
 
         self.assertEqual(len(records), 1)
         self.assertEqual((records[0]["model"], records[0]["pk"]), ("authn.member", str(self.owner.pk)))
         self.assertEqual(records[0]["fields"]["first_name"], "Ada")
         self.assertIsInstance(records[0]["fields"]["created_at"], str)
-        self.assertIn("groups", records[0]["fields"])
+        # A-S1: a snapshot never holds the password hash, account state or permissions.
+        secured = {"password", "last_login", "is_active", "registration_pending", "is_staff", "is_superuser"}
+        self.assertFalse((secured | {"groups", "user_permissions"}) & set(records[0]["fields"]))
+
+    def test_rows_a_rollback_never_writes_are_not_snapshotted(self):
+        records = serialize_rows([self.owner, self.email, self.connection])
+
+        self.assertEqual([record["model"] for record in records], ["authn.member"])
 
     def test_nothing_serializes_to_an_empty_list(self):
         self.assertEqual(serialize_rows(None), [])
 
     def test_too_many_rows_is_refused(self):
+        other = make_admin(email="other@example.com")
         with patch.object(snapshots, "MAX_SNAPSHOT_ROWS", 1), self.assertRaises(SnapshotTooLargeError):
-            serialize_rows([self.owner, self.email])
+            serialize_rows([self.owner, other])
 
 
 class ReloadTests(SnapshotTestCase):
@@ -77,9 +86,11 @@ class DeleteRowsTests(SnapshotTestCase):
         kinds = [type(row) for row in rows]
 
         self.assertEqual(kinds[0], Member)
-        # MCP grants and tokens go with the member but are never snapshotted (a rollback never writes them back).
-        self.assertEqual(set(kinds), {Member, ContactEmail})
-        self.assertEqual(set(rows.left_out), {"mcp_server.mcpconnection", "mcp_server.mcpaccesstoken"})
+        # Sign-in contacts, MCP grants and tokens go with the member but are never snapshotted (a rollback never
+        # writes them back).
+        self.assertEqual(set(kinds), {Member})
+        left_out = {"authn.contactemail", "mcp_server.mcpconnection", "mcp_server.mcpaccesstoken"}
+        self.assertEqual(set(rows.left_out), left_out)
         self.assertEqual(Member.objects.filter(pk=self.owner.pk).count(), 1)
 
     def test_restorable_cascades_keep_parents_first(self):

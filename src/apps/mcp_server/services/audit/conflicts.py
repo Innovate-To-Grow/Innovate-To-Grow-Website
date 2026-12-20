@@ -10,8 +10,8 @@ Conflicts name fields, never values, so a conflict list is safe to show whatever
 from django.apps import apps
 from django.db import models
 
-from .policies import system_fields
-from .snapshots import SET_BY_DELETE, serialize_rows
+from .policies import security_fields, system_fields
+from .snapshots import SET_BY_DELETE, row_fields
 
 
 class RollbackError(Exception):
@@ -50,10 +50,11 @@ def _comparable(value):
 
 
 def changed_fields(record, row) -> list[str]:
-    """The fields whose stored value differs from the snapshot ``record`` (timestamps ignored)."""
-    current = serialize_rows([row])[0]["fields"]
+    """The fields whose stored value differs from the snapshot ``record`` (timestamps, and the security fields a
+    rollback never writes, ignored)."""
+    current = row_fields(row)
     saved = record.get("fields", {})
-    ignored = _auto_timestamp_fields(type(row)) | system_fields(type(row))
+    ignored = _auto_timestamp_fields(type(row)) | system_fields(type(row)) | security_fields(type(row))
     names = (set(current) | set(saved)) - ignored
     return sorted(name for name in names if _comparable(current.get(name)) != _comparable(saved.get(name)))
 

@@ -1,6 +1,6 @@
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 
-from apps.helpdesk.models import AssignmentGroup
+from apps.mail.models import EmailCampaign
 from apps.mcp_server.services.audit.rollback import rollback_call
 from apps.mcp_server.tests.helpers import make_admin
 from apps.projects.models import Project, Semester
@@ -66,17 +66,17 @@ class RollbackRestoresRowsTest(RollbackCase):
 
     def test_many_to_many_members_are_restored(self):
         first, second = make_admin("first@example.com"), make_admin("second@example.com")
-        group = AssignmentGroup.objects.create(name="Desk")
-        group.members.set([first])
+        campaign = EmailCampaign.objects.create(subject="Hello")
+        campaign.selected_members.set([first])
 
         def mutate(obj):
-            obj.members.set([second])
+            obj.selected_members.set([second])
 
-        self.record_update(group, mutate)
+        self.record_update(campaign, mutate)
 
         rollback_call(self.call, actor=self.admin)
 
-        self.assertEqual(list(group.members.all()), [first])
+        self.assertEqual(list(campaign.selected_members.all()), [first])
 
     def test_a_child_row_the_update_added_is_removed(self):
         semester = self.semester()

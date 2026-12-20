@@ -1,5 +1,5 @@
 """Calls with recorded changes, built the way tools build them (``ToolContext.begin_change`` / ``finish_change``),
-on simple real models: semesters with their projects, and helpdesk assignment groups for many-to-many."""
+on simple real models: semesters with their projects, and email campaigns for many-to-many."""
 
 from django.test import TestCase
 

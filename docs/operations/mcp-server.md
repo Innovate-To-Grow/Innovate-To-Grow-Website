@@ -108,8 +108,12 @@ error, denied, awaiting confirmation, rate limited), a result summary or error, 
 also leave the usual Django admin history (`LogEntry`) entries, as if the Admin had made them by hand.
 
 The tool and its records run in **one transaction**: a call that fails changes nothing. Each changed object gets an
-**`McpChange`** row with full before/after snapshots of the object and the rows that change with it (inline children,
-cascade-deleted rows, CMS blocks). A call is marked:
+**`McpChange`** row with before/after snapshots of the object and the rows that change with it (inline children,
+cascade-deleted rows, CMS blocks). Snapshots never hold what a rollback must never write back
+(`services/audit/policies.py`): rows the safe_orm denylist keeps from the tools (dynamic forms, step-up grants,
+staged member imports, the helpdesk, mail and delivery state), sign-in rows (contacts, challenges, invitations, keys,
+tokens, MCP grants), and on every other row the password, account status (`is_active`, `registration_pending`,
+`last_login`), verified flags and staff, superuser, group and permission fields. A call is marked:
 
 | Reversibility | Meaning |
 |---|---|
@@ -121,9 +125,12 @@ cascade-deleted rows, CMS blocks). A call is marked:
 *Roll back* on a call restores the `before` snapshots and deletes what the call created, under the rolling-back
 Admin's own permissions. If a record changed again since the call, or removing a created record would also delete or
 unlink rows added later, the rollback lists the conflicts and asks before overwriting them. A redirect the call created
-by moving a CMS page is deactivated, not deleted. A delete that cascades into sign-in or MCP credential rows never
-writes them back (the call is marked partly reversible), and a call that touched event registrations is marked partly
-reversible because the registration Sheet is not re-synced by a rollback.
+by moving a CMS page is deactivated, not deleted. A rollback never writes those rows or fields back, forced or not:
+an existing row keeps its current password, status, flags and permissions, and a row it recreates gets them closed
+(no usable password, inactive, unverified, no permissions), so a recreated account is reactivated in the Members
+admin. A call that changed any of them (a delete that cascades into such rows, a deactivation, a password change) is
+marked partly reversible with a note naming the rows and fields, and so is a call that touched event registrations,
+because the registration Sheet is not re-synced by a rollback.
 
 ## Two-step confirmation
 

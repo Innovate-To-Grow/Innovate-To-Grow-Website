@@ -5,8 +5,8 @@ from typing import Any
 
 from apps.mcp_server.models import McpCallLog, McpChange
 
-from ...audit.policies import rollback_notes
-from ...audit.snapshots import serialize_rows
+from ...audit.policies import WITHHELD_NOTE, lost_on_rollback, rollback_notes
+from ...audit.snapshots import serialize_rows, withheld
 
 
 @dataclass
@@ -16,6 +16,8 @@ class PendingChange:
     object_pk: str
     object_repr: str
     before: list
+    # What the snapshot leaves out (``snapshots.withheld``): compared after the write, never stored.
+    withheld: dict = field(default_factory=dict, repr=False)
 
 
 @dataclass
@@ -40,14 +42,18 @@ class ToolContext:
         rollback cannot fully undo (``policies.rollback_notes``) makes the call partial, with the reason noted."""
         before = serialize_rows(rows)
         for note in rollback_notes(rows):
-            self.mark_partial()
-            if note not in self.side_effects:
-                self.note_side_effect(note)
-        return PendingChange(operation, model_label, str(object_pk or ""), str(object_repr or "")[:300], before)
+            self._partial_because(note)
+        repr_ = str(object_repr or "")[:300]
+        return PendingChange(operation, model_label, str(object_pk or ""), repr_, before, withheld(rows))
 
     def finish_change(self, pending: PendingChange, rows, *, object_pk=None, object_repr=None) -> McpChange:
-        """Snapshot ``rows`` after the write and store the change (inside the call's transaction)."""
+        """Snapshot ``rows`` after the write and store the change (inside the call's transaction). A write that
+        changed what snapshots leave out (``policies.lost_on_rollback``) makes the call partial, with what it was."""
         self._changes += 1
+        after = serialize_rows(rows)
+        lost = lost_on_rollback(pending.withheld, withheld(rows))
+        if lost:
+            self._partial_because(WITHHELD_NOTE.format(items="; ".join(lost)))
         return McpChange.objects.create(
             call=self.call,
             operation=pending.operation,
@@ -55,8 +61,13 @@ class ToolContext:
             object_pk=str(object_pk if object_pk is not None else pending.object_pk)[:255],
             object_repr=str(object_repr if object_repr is not None else pending.object_repr)[:300],
             before=pending.before,
-            after=serialize_rows(rows),
+            after=after,
         )
+
+    def _partial_because(self, note: str) -> None:
+        self.mark_partial()
+        if note not in self.side_effects:
+            self.note_side_effect(note)
 
     def note_side_effect(self, text: str) -> None:
         """Record an effect outside the database (an email sent, a Sheet written): the call cannot be fully undone."""
