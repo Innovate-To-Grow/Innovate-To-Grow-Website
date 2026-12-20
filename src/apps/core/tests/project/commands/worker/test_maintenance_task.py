@@ -6,6 +6,7 @@ from apps.core.tests.project.commands.worker.test_run_background_worker import (
     HELPDESK_NOTHING_PURGED,
     LOGGER_NAME,
     MAINTENANCE_SERVICES,
+    MCP_NOTHING_PURGED,
     NO_IMPORTS_PURGED,
     NOTHING_CLEANED,
     NOTHING_COUNTED,
@@ -60,6 +61,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             ensure_inbox_poll_scheduled=record("inbox poll", False),
             purge_finished_inbox_polls=record("inbox poll jobs", 0),
             run_dynamic_form_cleanup=record("dynamic forms", DYNAMIC_FORMS_NOTHING_CLEANED),
+            purge_expired_mcp_records=record("mcp cleanup", MCP_NOTHING_PURGED),
         )
 
         self.assertEqual(
@@ -90,6 +92,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
                 "helpdesk intake scans",
                 "inbox poll",
                 "inbox poll jobs",
+                "mcp cleanup",
                 "dynamic forms",
             ],
         )
@@ -114,6 +117,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
                 "Helpdesk SLA and auto-close",
                 "Helpdesk retention",
                 "Inbox poll scheduling",
+                "MCP cleanup",
                 "Dynamic forms cleanup",
             ],
         )

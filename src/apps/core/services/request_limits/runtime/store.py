@@ -59,19 +59,20 @@ def window_key(bucket: str, period: int, now: float) -> str:
     return key("hit", bucket, str(period), str(math.floor(now / period)))
 
 
-def hit(bucket: str, period: int, now: float, *, keep: int | None = None) -> int:
-    """Count one request in ``bucket``'s current window; return the window's count including it (0 on a cache
-    error, which therefore never refuses). The counter lives ``keep`` seconds (default: the window and one more)."""
+def hit(bucket: str, period: int, now: float, *, keep: int | None = None, amount: int = 1) -> int:
+    """Count one request (or ``amount`` units) in ``bucket``'s current window; return the window's count including
+    it (0 on a cache error, which therefore never refuses). The counter lives ``keep`` seconds (default: the window
+    and one more)."""
     name = window_key(bucket, period, now)
     timeout = period + 1 if keep is None else keep
     cache = _cache()
     try:
         cache.add(name, 0, timeout=timeout)
-        return cache.incr(name)
+        return cache.incr(name, amount)
     except ValueError:
         # The entry expired or was culled between add and incr: this request opens it again.
-        cache.set(name, 1, timeout=timeout)
-        return 1
+        cache.set(name, amount, timeout=timeout)
+        return amount
     except Exception:
         logger.warning("request_limits.store_unavailable", exc_info=True)
         return 0

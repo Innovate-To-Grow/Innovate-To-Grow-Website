@@ -54,6 +54,8 @@ class SeedTests(TestCase):
             "view-contact-email-create": (5, 3600),
             "view-past-project-share": (10, 60),
             "view-past-project-share-update": (120, 60),
+            "view-mcp-read": (120, 60),
+            "view-mcp-write": (30, 60),
             "view-pageview-visitor": (120, 60),
             "view-pageview-legacy": (600, 60),
             "view-pageview-total": (3000, 60),
@@ -73,6 +75,7 @@ class SeedTests(TestCase):
         self.assertEqual(view_rate("view-ticket-email-resend"), ViewRate(10, 3600))
         self.assertEqual(view_rate("view-maintenance-bypass"), ViewRate(20, 900))
         self.assertEqual(view_rate("view-ses-rejected"), ViewRate(60, 60))
+        self.assertEqual(view_rate("view-mcp-rows"), ViewRate(1000, 3600))
 
     def test_no_query_while_the_limiter_is_off(self):
         with self.assertNumQueries(0):

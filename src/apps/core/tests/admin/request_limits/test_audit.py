@@ -84,7 +84,7 @@ class CardFieldTests(RequestLimitsAdminTestCase):
         response = self.client.get(self.url)
         count = RequestRateLimitPolicy.objects.count()
 
-        self.assertEqual(count, 48)
+        self.assertEqual(count, 53)
         self.assertContains(response, '<article id="limit-card-', count=count)
         self.assertContains(response, escape(SMART_LIMIT_HELP), count=count)
         self.assertContains(response, escape(MANUAL_LIMIT_HELP), count=count)

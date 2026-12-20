@@ -47,10 +47,17 @@ class StoreTests(TestCase):
         self.assertTrue(name.startswith("rl:"))
         self.assertNotIn("10.1.2.3", name)
 
+    def test_a_hit_can_count_several_units(self):
+        self.assertEqual(store.hit("rows", 3600, START, amount=40), 40)
+        self.assertEqual(store.hit("rows", 3600, START + 1, amount=2), 42)
+        self.assertEqual(store.get(store.window_key("rows", 3600, START)), 42)
+
     def test_a_vanished_entry_is_opened_again(self):
         with patch.object(caches["throttle"], "incr", side_effect=ValueError):
             self.assertEqual(store.hit("b", 60, START), 1)
+            self.assertEqual(store.hit("rows", 60, START, amount=5), 5)
         self.assertEqual(caches["throttle"].get(store.window_key("b", 60, START)), 1)
+        self.assertEqual(caches["throttle"].get(store.window_key("rows", 60, START)), 5)
 
     def test_cache_errors_fail_open(self):
         throttle = caches["throttle"]

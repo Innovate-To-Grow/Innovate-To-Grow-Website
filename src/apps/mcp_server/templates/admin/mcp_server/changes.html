@@ -1,0 +1,32 @@
+{% for item in changes %}
+<div class="mb-4 rounded-default border border-base-200 p-3 dark:border-base-700">
+    <div class="mb-2 text-sm">
+        <strong>{{ item.change.get_operation_display }}</strong>
+        {{ item.change.model_label }} <code>{{ item.change.object_pk }}</code> {{ item.change.object_repr }}
+        {% if item.change.rolled_back_at %}<span class="ml-2 text-xs text-base-400">rolled back {{ item.change.rolled_back_at }}</span>{% endif %}
+    </div>
+    {% for row in item.rows %}
+    <div class="mb-2">
+        <div class="text-xs font-medium uppercase text-base-400">{{ row.action }} · {{ row.model }} {{ row.pk }}</div>
+        {% if row.fields %}
+        <table class="w-full text-xs">
+            <thead><tr><th class="text-left">Field</th><th class="text-left">Before</th><th class="text-left">After</th></tr></thead>
+            <tbody>
+            {% for field in row.fields %}
+            <tr>
+                <td class="pr-2 align-top font-mono">{{ field.name }}</td>
+                <td class="pr-2 align-top break-all">{{ field.before }}</td>
+                <td class="align-top break-all">{{ field.after }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="text-xs text-base-400">No field changed.</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% empty %}
+<div class="text-sm text-base-400">This call changed no database rows.</div>
+{% endfor %}

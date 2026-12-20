@@ -55,18 +55,18 @@ class SaveBlocksFromJsonTests(TestCase):
         save_blocks_from_json(_FakeRequest("{not json"), self.page, messages)
         self.assertEqual(messages.errors, ["Invalid blocks JSON: could not parse input."])
 
-    def test_non_dict_block_is_skipped_with_warning(self):
+    def test_non_dict_block_refuses_the_save_with_a_warning(self):
         messages = _MessageCollector()
         save_blocks_from_json(_FakeRequest(json.dumps(["not-a-dict"])), self.page, messages)
-        self.assertTrue(any("invalid format, skipped" in w for w in messages.warnings))
+        self.assertTrue(any("invalid format" in w for w in messages.warnings))
         self.assertEqual(self.page.blocks.count(), 0)
 
-    def test_validation_error_block_skipped_with_warning(self):
+    def test_validation_error_block_refuses_the_save_with_a_warning(self):
         from django.core.exceptions import ValidationError
 
         messages = _MessageCollector()
         with patch(
-            "apps.cms.admin.cms.page_admin.editor.blocks.validate_block_data",
+            "apps.cms.services.pages.blocks.validate.validate_block_data",
             side_effect=ValidationError(["bad data here"]),
         ):
             save_blocks_from_json(
@@ -77,10 +77,10 @@ class SaveBlocksFromJsonTests(TestCase):
         self.assertTrue(any("bad data here" in w for w in messages.warnings))
         self.assertEqual(self.page.blocks.count(), 0)
 
-    def test_type_error_block_skipped_with_warning(self):
+    def test_type_error_block_refuses_the_save_with_a_warning(self):
         messages = _MessageCollector()
         with patch(
-            "apps.cms.admin.cms.page_admin.editor.blocks.validate_block_data",
+            "apps.cms.services.pages.blocks.validate.validate_block_data",
             side_effect=KeyError("missing"),
         ):
             save_blocks_from_json(

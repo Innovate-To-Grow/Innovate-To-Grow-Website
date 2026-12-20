@@ -14,7 +14,8 @@
 │   │   ├── mail/           # Campaigns, recipient logs, login links
 │   │   ├── helpdesk/       # Tickets from the i2g@ mailbox (ServiceNow-style service desk)
 │   │   ├── system_intelligence/  # Admin AI assistant (agents, actions, exports)
-│   │   └── cli_admin/      # Migration-only compatibility package of the retired i2g-admin CLI (see below)
+│   │   ├── cli_admin/      # Migration-only compatibility package of the retired i2g-admin CLI (see below)
+│   │   └── mcp_server/     # Remote MCP server: AI clients (Claude, ChatGPT) operate I2G Admin over OAuth 2.1
 │   ├── config/             # Django settings (base/, production/ overrides, environments/ entrypoints), routing/, deploy/ (ASGI/WSGI)
 │   ├── assets/             # Pinned third-party static libs (vendor/), app-agnostic
 │   ├── docker/             # Container pieces: runtime/entrypoint.sh and security/debian/ (Debian package floors + their installer)
@@ -97,7 +98,7 @@ that names no business app:
 | Subsystem | Path | Importing apps |
 |---|---|---|
 | Durable job queue | `core/services/background_jobs/` | `authn`, `cms`, `event`, `mail` (each registers its job kinds in `AppConfig.ready()`) |
-| Read-only ORM sandbox | `core/services/db_tools/safe_orm/` | `system_intelligence` |
+| Read-only ORM sandbox | `core/services/db_tools/safe_orm/` | `mcp_server`, `system_intelligence` |
 | AWS credentials, SMS sending and AWS limit reads | `core/services/aws/` | `authn`, `event`, `mail` |
 | Email delivery (MIME, SES/SMTP/Graph/Gmail API) | `core/services/email/` | `authn`, `event`, `mail` |
 | Delivery-rate limiter (Smart rate, budgets, stops) | `core/services/delivery_rates/` | `authn`, `event`, `mail` (job kinds declare a delivery family and lane in `register_job_kind`) |

@@ -51,7 +51,7 @@ def _middleware_problems(enabled: bool) -> list:
 
 
 def _registration_problems() -> list:
-    from ..services.request_limits.classification.priority import registered_checks
+    from ..services.request_limits.classification.priority import registered_checks, registered_unproven_scopes
     from ..services.request_limits.classification.scopes import registered
 
     known = {name for name, spec in settings.REQUEST_RATE_LIMITS["scopes"].items() if spec.get("identity") != "view"}
@@ -62,23 +62,17 @@ def _registration_problems() -> list:
         for scope in (value.values() if isinstance(value, dict) else [value])
         if scope not in known
     )
-    problems = []
-    if unknown:
-        problems.append(
-            Error(
-                f"register_scope names a scope REQUEST_RATE_LIMITS does not define, for: {', '.join(unknown)}.",
-                id="core.E009",
-            )
-        )
     unchecked = sorted(scope for scope in registered_checks() if scope not in known)
-    if unchecked:
-        problems.append(
-            Error(
-                f"register_priority_check names a scope REQUEST_RATE_LIMITS does not define: {', '.join(unchecked)}.",
-                id="core.E011",
-            )
-        )
-    return problems
+    # An unknown unproven scope would leave those requests unlimited: the limiter skips a scope it has no policy for.
+    unproven = registered_unproven_scopes()
+    targets = sorted(f"{scope} -> {target}" for scope, target in unproven.items() if target not in known)
+    undefined = "a scope REQUEST_RATE_LIMITS does not define"
+    found = (
+        (unknown, f"register_scope names {undefined}, for", "core.E009"),
+        (unchecked, f"register_priority_check names {undefined}", "core.E011"),
+        (targets, f"register_priority_check counts unproven requests in {undefined}", "core.E013"),
+    )
+    return [Error(f"{message}: {', '.join(names)}.", id=check_id) for names, message, check_id in found if names]
 
 
 @register()

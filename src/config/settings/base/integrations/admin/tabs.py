@@ -2,6 +2,7 @@
 
 from .dynamic_forms import DYNAMIC_FORMS_TABS
 from .helpdesk import HELPDESK_TABS
+from .mcp_server import MCP_SERVER_TABS
 from .system_intelligence import SYSTEM_INTELLIGENCE_TABS
 
 _DELIVERY_RATES_PATH = "/admin/mail/settings/rates/"
@@ -171,4 +172,5 @@ TABS = [
         ],
     },
     *SYSTEM_INTELLIGENCE_TABS,
+    *MCP_SERVER_TABS,
 ]

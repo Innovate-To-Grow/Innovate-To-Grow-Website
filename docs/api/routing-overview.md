@@ -23,6 +23,7 @@ URL organization for the Django backend, defined in `src/config/routing/urls.py`
 | `/projects/` | `apps.projects.urls` | Past project archives and the all-projects list |
 | `/assistant/` | `apps.system_intelligence.urls` | Public assistant (tool-free, read-only chat) |
 | `/mail/` | `apps.mail.urls` | Login links, subscription links, and SES delivery events |
+| `/mcp`, `/mcp/oauth/*`, `/.well-known/oauth-*` | `apps.mcp_server.urls` | Remote MCP server for AI clients and its OAuth 2.1 authorization server (no trailing slashes) |
 | `/ckeditor5/` | CKEditor 5 | Rich text editor file uploads |
 
 ## Route groups by domain
@@ -87,6 +88,16 @@ See [Assistant and AI search limits](../integrations/limits/assistant-limits.md)
 - `/mail/unsubscribe/{token}/` — Newsletter unsubscribe page and RFC 8058 one-click target: `GET` only asks for confirmation, `POST` unsubscribes every address of the member (link valid 365 days, idempotent)
 - `/mail/resubscribe/{token}/` — `POST`-only undo of that unsubscribe (1 hour); see [Auth & Mail](auth-and-mail.md#one-click-unsubscribe-and-resubscribe)
 - `/mail/ses/events/` — Signed SES delivery-event webhook
+
+### MCP server (`/mcp`, `/mcp/oauth/`, `/.well-known/`)
+
+The remote MCP endpoint AI clients (Claude.ai, ChatGPT, Codex, Claude Code) connect to, and the OAuth 2.1 authorization server that grants them access as one Admin. Mounted at the site root without trailing slashes: clients compare these URLs as exact strings, and RFC 8414 / RFC 9728 fix the `.well-known` paths. Use the backend host (`https://api.i2g.ucmerced.edu/mcp`): on the frontend host `/.well-known/` reaches the SPA. See [MCP server](../operations/mcp-server.md).
+
+- `POST /mcp` — Streamable HTTP, stateless, one JSON-RPC message per POST, JSON responses; `GET`/`DELETE` answer 405. Bearer access token required; without one the 401 `WWW-Authenticate` names the protected-resource metadata. Request-limit scope `mcp` (per live token; requests without one are counted per IP in `mcp-public`), plus `view-mcp-read` / `view-mcp-write` per connection for each tool call and `view-mcp-rows` for the records the read tools return
+- `/.well-known/oauth-protected-resource/mcp` (and `/.well-known/oauth-protected-resource`) — RFC 9728 protected-resource metadata
+- `/.well-known/oauth-authorization-server` — RFC 8414 authorization-server metadata
+- `/mcp/oauth/authorize` — validates the client (Client ID Metadata Document on an allowed host), then sends the Admin to sign in and to `/mcp/oauth/consent/{uuid}`, where they pick the access level and how long the grant lasts
+- `/mcp/oauth/token` — authorization-code (PKCE S256) and refresh-token grants; `/mcp/oauth/revoke` — RFC 7009 revocation
 
 ## Frontend route mapping
 
