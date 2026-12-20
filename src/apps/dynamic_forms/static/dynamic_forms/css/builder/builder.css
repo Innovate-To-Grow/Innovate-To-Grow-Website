@@ -1,0 +1,9 @@
+/* Dynamic form builder (admin DynamicForm change page): the stylesheet the template links. Its parts are imported
+   in cascade order; bump a part's ?v= (and this file's link ?v= in the template) whenever the part changes.
+   Colours come from the admin's Material tokens (--md-sys-color-*), which switch for dark mode (.dark). */
+@import "./tabs.css?v=2";
+@import "./layout.css?v=2";
+@import "./actions.css?v=1";
+@import "./cards.css?v=2";
+@import "./fields.css?v=2";
+@import "./preview.css?v=1";

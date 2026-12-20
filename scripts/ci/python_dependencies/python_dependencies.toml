@@ -10,7 +10,7 @@ composition = ["apps.core.management.commands.*", "apps.core.management.operatio
 
 # What each app may import besides itself. An entry is an app label or a
 # module path inside that app (its public interface). Layers, lowest first:
-#   core < authn < event < cms < mail < helpdesk ; projects (content) ; system_intelligence
+#   core < authn < event < cms < mail < helpdesk ; cms < dynamic_forms ; projects (content) ; system_intelligence
 # system_intelligence sits on top (its public assistant's site context reads the
 # content apps), but it also owns the AI platform other apps use: its config
 # model, the Bedrock client, the public-assistant budget/actors, the tool-free
@@ -39,6 +39,8 @@ mail = [
 ]
 # The helpdesk sits above mail (it reads campaigns and the scam checks); mail never imports it.
 helpdesk = ["core", "authn", "event", "mail"]
+# Dynamic forms sit above cms: cms never imports them, it calls the block extension they register from ready().
+dynamic_forms = ["core", "authn", "cms"]
 system_intelligence = ["core", "authn", "cms", "event", "projects"]
 # cli_admin is the migration-only compatibility package of the retired i2g-admin CLI: Django only.
 cli_admin = []

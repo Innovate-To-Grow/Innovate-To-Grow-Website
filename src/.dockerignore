@@ -14,3 +14,4 @@ staticfiles/
 .ruff_cache/
 .pytest_cache/
 node_modules/
+private_form_files/

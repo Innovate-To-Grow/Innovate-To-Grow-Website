@@ -1,5 +1,6 @@
 """Unfold sidebar navigation. Its request-dependent visibility callbacks are in ``visibility``."""
 
+from .dynamic_forms import FORMS_LINK, is_dynamic_forms
 from .mcp_server import MCP_SIDEBAR_ITEM
 from .system_intelligence import SYSTEM_INTELLIGENCE_SECTION
 from .visibility import (
@@ -27,6 +28,7 @@ SIDEBAR = {
                 },
                 {"title": "News Management", "link": "/admin/cms/newsarticle/", "permission": _is_admin},
                 {"title": "Page Analytics", "link": "/admin/cms/pageview/", "permission": _is_admin},
+                {"title": "Dynamic Forms", "link": FORMS_LINK, "permission": _is_admin, "active": is_dynamic_forms},
             ],
         },
         {

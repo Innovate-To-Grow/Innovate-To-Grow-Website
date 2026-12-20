@@ -119,12 +119,18 @@ def _check_phone_verification(
 
 def _candidate_challenges(*, phone_number, challenge_id, purpose, member, context_identifier):
     """Locked verifiable challenges for the input, or None when the input names none (or a malformed id)."""
+    if purpose in PhoneVerificationChallenge.GUEST_PURPOSES and not context_identifier:
+        # Like the email side (``require_guest_scope``): a form-scoped code is checked within its form context only.
+        raise ValueError("A form-scoped phone challenge needs its context_identifier.")
     queryset = PhoneVerificationChallenge.objects.select_for_update().filter(
         purpose=purpose,
         status__in=VERIFIABLE_STATUSES,
     )
     if member is not None:
         queryset = queryset.filter(member=member)
+    elif purpose in PhoneVerificationChallenge.GUEST_PURPOSES:
+        # A guest's form-scoped check matches guest rows only, never a signed-in member's code.
+        queryset = queryset.filter(member__isnull=True)
     if context_identifier is not None:
         queryset = queryset.filter(context_identifier=str(context_identifier))
     if challenge_id:

@@ -9,6 +9,7 @@ from apps.authn.services.security.login_guard import purge_expired_failure_windo
 from apps.authn.services.security.rsa.rsa_manager import purge_retired_auth_keypairs
 from apps.authn.services.send_verification import cleanup_expired_records, clear_expired_sessions
 from apps.core.services.delivery_rates import run_maintenance as run_delivery_rate_maintenance
+from apps.dynamic_forms.services.exports.upkeep import run_cleanup as run_dynamic_form_cleanup
 from apps.helpdesk.services.ingest.pipeline.jobs import ensure_scheduled as ensure_helpdesk_ingest_scheduled
 from apps.helpdesk.services.ingest.pipeline.jobs import purge_finished_jobs as purge_finished_helpdesk_ingests
 from apps.helpdesk.services.intake.jobs import ensure_scheduled as ensure_helpdesk_intake_scheduled
@@ -135,6 +136,18 @@ def _helpdesk_automation(should_stop=None) -> None:
         )
 
 
+def _dynamic_forms_cleanup(should_stop=None) -> None:
+    # Dynamic forms retention: abandoned and removed uploads, expired exports, stale drafts, two-year-old audit events.
+    result = run_dynamic_form_cleanup(should_stop=should_stop)
+    if any(result.values()):
+        logger.info(
+            "Dynamic forms cleanup: deleted %(temporary_uploads)d temporary and %(rejected_uploads)d rejected uploads; "
+            "failed %(stalled_exports)d stalled and expired %(expired_exports)d exports; deleted %(export_rows)d "
+            "export rows, %(export_jobs)d export jobs, %(response_drafts)d drafts and %(audit_events)d audit events",
+            result,
+        )
+
+
 def _purge_mcp_records(should_stop=None) -> None:
     # Expired MCP authorization requests, codes, tokens and confirmation codes; connections and the call log stay.
     result = purge_expired_mcp_records(should_stop=should_stop)
@@ -149,10 +162,10 @@ def _purge_mcp_records(should_stop=None) -> None:
 # Periodic maintenance, run in this order every ``--maintenance-seconds`` (hourly by default). Each entry is
 # ``(name, callable)``; ``run_maintenance`` isolates every call, so one failure never stops the worker or the rest.
 # Every callable takes the stop check: the batched tasks (the three cleanups, the member import purge, the
-# bounced-address counting, the email telemetry retention, the helpdesk retention and the MCP cleanup) hand it to their batch loops, so
-# a stop request ends them after the batch in flight; the two single-statement purges, the delivery-rate upkeep, the
-# certificate expiry check, the scan, trace and ingest scheduling and the SMS opt-out sync ignore it; the helpdesk automation checks it
-# between tickets.
+# bounced-address counting, the email telemetry retention, the helpdesk retention, the dynamic forms cleanup and the
+# MCP cleanup) hand it to their batch loops, so a stop request ends them after the batch in flight; the two
+# single-statement purges, the delivery-rate upkeep, the certificate expiry check, the scan, trace and ingest
+# scheduling and the SMS opt-out sync ignore it; the helpdesk automation checks it between tickets.
 MAINTENANCE_TASKS = (
     ("Retired RSA key purge", _purge_retired_keys),
     ("Public assistant budget purge", _purge_public_assistant_budgets),
@@ -172,5 +185,6 @@ MAINTENANCE_TASKS = (
     ("Helpdesk SLA and auto-close", _helpdesk_automation),
     ("Helpdesk retention", _purge_helpdesk),
     ("Inbox poll scheduling", _schedule_inbox_poll),
+    ("Dynamic forms cleanup", _dynamic_forms_cleanup),
     ("MCP cleanup", _purge_mcp_records),
 )

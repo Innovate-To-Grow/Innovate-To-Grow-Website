@@ -27,6 +27,8 @@ ROUTES = {
     "admin:jsi18n": "staff-polling",
     # A schedule's Winners display live preview: a few database reads per edit, no Google reads (unlike Manage sync).
     "admin:event_currentprojectschedule_winners_display_preview": "staff-polling",
+    # The CMS page editor's dynamic form block preview re-reads the draft while the page is edited.
+    "admin:dynamic_forms_dynamicform_preview_definition": "staff-polling",
     # --- P3: admin heavy, bulk, AI, external calls -----------------------------------------------------------------
     "admin:search": "staff-bulk",
     "admin:authn_member_import_excel": "staff-bulk",
@@ -47,6 +49,10 @@ ROUTES = {
     "admin:mail_emailcampaign_send_confirm": "staff-bulk",
     "admin:mail_smscampaign_send_confirm": "staff-bulk",
     "admin:helpdesk_ticket_attachment": "staff-bulk",
+    # Dynamic Forms: attachment downloads (file streaming) and the design file import/export.
+    "admin:dynamic_forms_dynamicformresponse_attachment": "staff-bulk",
+    "admin:dynamic_forms_dynamicform_import": "staff-bulk",
+    "admin:dynamic_forms_dynamicform_export_design": "staff-bulk",
     # Email Monitoring → Bounced addresses: the action POSTs, bulk actions, the counts rebuild and the export.
     "admin:mail_email_monitoring_address_action": "staff-bulk",
     "admin:mail_email_monitoring_addresses_bulk": "staff-bulk",

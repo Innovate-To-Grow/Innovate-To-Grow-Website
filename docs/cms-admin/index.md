@@ -12,6 +12,7 @@ Content management, Django admin operations, and member/mail tooling for the Inn
 - [Theme: design tokens and custom CSS](theme-and-custom-css.md) — Site-wide CSS changes without a deploy
 - [Legacy event pages](legacy-event-pages-cms-html.md) — Copy-paste CMS HTML for the legacy event pages
 - [Staff handbook](../staff/README.md) — Step-by-step admin tasks for non-developer staff
+- [Dynamic forms (staff guide)](../staff/09-dynamic-forms.md) — Building forms, placing them on pages, responses, exports and per-form rights; design notes in [Dynamic Forms architecture](../architecture/dynamic-forms.md)
 
 ## Who this is for
 

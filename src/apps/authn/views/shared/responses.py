@@ -6,9 +6,9 @@ from collections.abc import Mapping
 
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authn.constants import VERIFICATION_INVALID, VERIFICATION_THROTTLED
+from apps.authn.security.tokens import SessionRefreshToken
 from apps.authn.services import (
     AuthChallengeDeliveryError,
     AuthChallengeInvalid,
@@ -67,7 +67,7 @@ def build_auth_success_payload(
         else bool(getattr(member, "requires_profile_completion", False))
     )
     resolved_next_step = next_step or ("complete_profile" if resolved_requires_profile_completion else "account")
-    refresh = RefreshToken.for_user(member)
+    refresh = SessionRefreshToken.for_user(member)
     payload = {
         "message": message,
         "access": str(refresh.access_token),

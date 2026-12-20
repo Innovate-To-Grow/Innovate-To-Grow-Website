@@ -1,0 +1,55 @@
+/* Live preview panel: device width toggles and the frontend iframe (builder-panels/preview.js). */
+.df-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--md-sys-color-on-surface, #202124);
+}
+
+.df-preview__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.df-preview__devices {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.df-preview .df-button[aria-pressed="true"] {
+    border-color: var(--md-sys-color-primary, #305f9d);
+    background: var(--md-sys-color-primary-container, #d5e3ff);
+    color: var(--md-sys-color-on-primary-container, #001b3c);
+}
+
+.df-preview__stage {
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+    overflow-x: auto;
+    border: 1px solid var(--md-sys-color-outline-variant, #c4c7ca);
+    border-radius: var(--md-sys-shape-corner-small, 8px);
+    background: var(--md-sys-color-surface-container, #f6f3f3);
+}
+
+.df-preview__frame {
+    flex: 0 0 auto;
+    max-width: 100%;
+    transition: width 0.2s ease;
+}
+
+.df-preview__frame[data-df-device-active="desktop"] {
+    flex: 1 1 auto;
+}
+
+.df-preview__iframe {
+    display: block;
+    width: 100%;
+    min-height: 480px;
+    border: 1px solid var(--md-sys-color-outline-variant, #c4c7ca);
+    border-radius: var(--md-sys-shape-corner-extra-small, 4px);
+    background: #fff;
+}

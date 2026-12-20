@@ -12,6 +12,9 @@ export type SendVerificationOperation =
   | 'contact_phone.request_verification'
   | 'event.send_phone_code'
   | 'event.send_secondary_email_code'
+  | 'dynamic_form.send_email_code'
+  | 'dynamic_form.send_phone_code'
+  | 'account_update.request_code'
   | 'admin.login.request_code'
   | 'admin.login.remembered_code'
   | 'admin.login.resend';

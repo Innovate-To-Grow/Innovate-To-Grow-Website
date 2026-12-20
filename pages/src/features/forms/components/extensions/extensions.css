@@ -1,0 +1,199 @@
+@layer itg.components {
+/* Account-linked questions and inline verification. */
+
+.dynamic-form-inline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--itg-color-border);
+  border-inline-start: 3px solid var(--itg-color-secondary);
+  border-radius: var(--itg-radius-input);
+  background: var(--itg-color-bg-panel);
+}
+
+.dynamic-form-inline-panel:focus {
+  outline: 2px solid var(--itg-color-primary);
+  outline-offset: 2px;
+}
+
+.dynamic-form-inline-title {
+  margin: 0;
+  color: var(--itg-color-primary);
+  font-weight: 600;
+}
+
+.dynamic-form-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dynamic-form-inline-error,
+.dynamic-form-account-notice,
+.dynamic-form-account-success,
+.dynamic-form-preview-hint,
+.dynamic-form-profile-conflict,
+.dynamic-form-code-status {
+  margin: 0;
+}
+
+.dynamic-form-account-success,
+.dynamic-form-verified-note--ok {
+  color: var(--itg-color-success);
+}
+
+.dynamic-form-account-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.dynamic-form-account-value > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+@container (min-width: 220px) {
+  .dynamic-form-account-value:has(> .dynamic-form-inline-actions) > input {
+    grid-column: 1;
+  }
+
+  .dynamic-form-account-value > .dynamic-form-inline-actions {
+    grid-area: 1 / 2;
+  }
+}
+
+.dynamic-form-profile-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+}
+
+.dynamic-form-profile-part,
+.dynamic-form-add-contact,
+.dynamic-form-step-up-channels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dynamic-form-step-up-channels {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dynamic-form-contact-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dynamic-form-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--itg-color-border);
+  background-color: var(--itg-color-bg-page);
+}
+
+.dynamic-form-contact + .dynamic-form-contact {
+  margin-block-start: -1px;
+}
+
+.dynamic-form-contact:has(input:checked) {
+  z-index: 1;
+  box-shadow: inset 3px 0 var(--itg-color-secondary);
+  background: color-mix(in srgb, var(--itg-color-secondary) 5%, var(--itg-color-bg-page));
+  border-color: var(--itg-color-secondary);
+}
+
+.dynamic-form-contact:has(input:focus-visible) {
+  z-index: 2;
+  outline: 2px solid var(--itg-color-secondary);
+  outline-offset: 2px;
+}
+
+.dynamic-form-contact > .dynamic-form-choice {
+  flex: 1 1 250px;
+  align-items: center;
+  min-height: 49px;
+}
+
+.dynamic-form-contact > .dynamic-form-choice > input {
+  margin: 0;
+}
+
+.dynamic-form-contact:has(input:disabled) .dynamic-form-choice {
+  cursor: default;
+}
+
+.dynamic-form-contact-text {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-form-contact-value {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.dynamic-form-contact .itg-tag-saved {
+  color: color-mix(in srgb, var(--itg-color-success) 80%, var(--itg-color-primary));
+}
+
+.dynamic-form-contact-note {
+  flex-basis: 100%;
+}
+
+.dynamic-form-contact-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  gap: 6px;
+}
+
+.dynamic-form-tag-plain {
+  background: var(--itg-color-bg-panel);
+  color: var(--itg-color-text-secondary);
+}
+
+.dynamic-form-tag-unverified {
+  background: var(--itg-color-highlight);
+  color: var(--itg-color-text);
+}
+
+@container (max-width: 560px) {
+  .dynamic-form-contact-value {
+    flex-basis: 100%;
+  }
+
+  .dynamic-form-contact {
+    row-gap: 8px;
+  }
+}
+
+@container (max-width: 440px) {
+  .dynamic-form-inline-panel {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .dynamic-form-inline-actions .itg-btn,
+  .dynamic-form-contact-actions .itg-btn,
+  .dynamic-form-file-actions .itg-btn {
+    min-height: 44px;
+  }
+}
+}

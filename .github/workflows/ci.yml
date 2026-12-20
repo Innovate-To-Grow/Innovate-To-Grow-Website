@@ -354,7 +354,7 @@ jobs:
         # to src/apps/* and scripts/ci/coverage/backend_coverage_floors.json. cli_admin is the
         # migration-only compatibility package left behind by the retired i2g-admin CLI; its job
         # tests the retirement migration. The safe_orm 100% gate runs on the core entry.
-        app: [authn, core, system_intelligence, cms, event, projects, mail, helpdesk, cli_admin, mcp_server]
+        app: [authn, core, system_intelligence, cms, event, projects, mail, helpdesk, dynamic_forms, cli_admin, mcp_server]
     services:
       postgres:
         image: postgres:16
@@ -1371,6 +1371,8 @@ jobs:
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
       PLAYWRIGHT_API_BASE_URL: http://127.0.0.1:8000
       ADMIN_REQUIRE_CONFIRMATION: "true"
+      # The admin's live previews (CMS blocks, the Dynamic Form builder) frame the preview server.
+      FRONTEND_URL: http://127.0.0.1:4173
       # One browser and one IP drive every spec: the request limiter stays off here (the test settings' default,
       # stated so a settings change cannot switch it on unnoticed); its own tests switch it on.
       REQUEST_RATE_LIMITS_ENABLED: "false"

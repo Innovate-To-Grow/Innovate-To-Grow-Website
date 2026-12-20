@@ -22,6 +22,8 @@ EXPECTED_KINDS = {
     "core.email_bounce_scan",
     # The opt-in Message Trace sync of Graph delivery status (apps.core.services.email.graph.tracing.jobs).
     "core.email_delivery_trace",
+    # Dynamic form response exports (apps.dynamic_forms.services.exports.jobs); it sends nothing.
+    "dynamic_forms.export_responses",
     "event.registration_sheet_sync",
     "event.ticket_email",
     # The helpdesk's import of inbound mail (apps.helpdesk.services.ingest.pipeline.jobs) and its own Inbox scan

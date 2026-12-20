@@ -1,0 +1,23 @@
+{% if export_actions %}
+<div class="mt-6 flex flex-wrap items-center gap-3" data-export-actions>
+    {% if export_actions.download_url %}
+        <a href="{{ export_actions.download_url }}" class="i2g-admin-action i2g-admin-action--primary">
+            <span class="material-symbols-outlined">download</span>
+            Download
+        </a>
+    {% endif %}
+    {% if export_actions.retry_url %}
+        <form method="post" action="{{ export_actions.retry_url }}">
+            {% csrf_token %}
+            <button type="submit" class="i2g-admin-action">
+                <span class="material-symbols-outlined">refresh</span>
+                Retry
+            </button>
+        </form>
+    {% endif %}
+    <a href="{{ export_actions.delete_url }}" class="i2g-admin-action">
+        <span class="material-symbols-outlined">delete</span>
+        Delete
+    </a>
+</div>
+{% endif %}

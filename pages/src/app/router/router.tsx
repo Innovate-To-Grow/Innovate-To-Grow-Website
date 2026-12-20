@@ -71,6 +71,7 @@ const LoginLinkPage = React.lazy(() => import('@/routes/auth/LoginLinkPage').the
 const SmsLinkPage = React.lazy(() => import('@/routes/auth/SmsLinkPage').then(m => ({default: m.SmsLinkPage})));
 const EmailAuthLinkPage = React.lazy(() => import('@/routes/auth/EmailAuthLinkPage').then(m => ({default: m.EmailAuthLinkPage})));
 const ImpersonateLoginPage = React.lazy(() => import('@/routes/auth/ImpersonateLoginPage').then(m => ({default: m.ImpersonateLoginPage})));
+const DynamicFormPage = React.lazy(() => import('@/routes/forms/DynamicFormPage').then(m => ({default: m.DynamicFormPage})));
 
 // Every page inside the site layout (menu, footer, content column).
 const pageRoutes = (): RouteObject[] => [
@@ -125,6 +126,7 @@ const pageRoutes = (): RouteObject[] => [
 
     // Subscribe
     {path: 'subscribe', element: lazyRoute(<SubscribePage/>), ...titled('Subscriptions')},
+    {path: 'forms/:formSlug', element: lazyRoute(<DynamicFormPage/>), ...titled('Form', {noindex: true})},
 
     // Auto-login from email links
     {path: 'login-link', element: lazyRoute(<LoginLinkPage/>), ...titled('Sign In')},

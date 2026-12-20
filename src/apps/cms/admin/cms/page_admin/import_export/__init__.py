@@ -126,6 +126,9 @@ def _block_errors(blocks, block_type_keys) -> list[str]:
             continue
         try:
             validate_block_data(block_type, block_data.get("data", {}))
+        except ValidationError as exc:
+            # The plain messages ("No dynamic form found with slug ... import it first"), not the list repr.
+            errors.append(f"Block #{index + 1} ({block_type}): {' '.join(exc.messages)}")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"Block #{index + 1} ({block_type}): {exc}")
     return errors

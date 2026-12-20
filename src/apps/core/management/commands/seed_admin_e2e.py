@@ -9,6 +9,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.authn.models import ContactEmail
+from apps.core.management.operations.e2e_dynamic_forms import DynamicFormSampleMixin
 from apps.core.management.operations.e2e_sample_content import SampleContentMixin
 
 DEFAULT_EMAIL = "admin-e2e@example.com"
@@ -19,7 +20,7 @@ DEFAULT_FIRST_NAME = "Admin"
 DEFAULT_LAST_NAME = "E2E"
 
 
-class Command(SampleContentMixin, BaseCommand):
+class Command(SampleContentMixin, DynamicFormSampleMixin, BaseCommand):
     help = "Create deterministic admin E2E credentials and sample admin data."
 
     def add_arguments(self, parser):
@@ -59,12 +60,13 @@ class Command(SampleContentMixin, BaseCommand):
             semester = self._upsert_sample_semester()
             project = self._upsert_sample_project(semester)
             event = self._upsert_sample_event()
+            dynamic_form = self._upsert_sample_dynamic_form(member)
 
         self.stdout.write(
             self.style.SUCCESS(
                 "Seeded admin E2E data: "
                 f"email={email}, member={member.pk}, semester={semester.label}, "
-                f"project={project.project_title}, event={event.name}"
+                f"project={project.project_title}, event={event.name}, form={dynamic_form.slug}"
             )
         )
 

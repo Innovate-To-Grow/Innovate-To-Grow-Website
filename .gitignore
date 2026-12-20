@@ -283,3 +283,5 @@ archive/page/service_account.json
 # AWS SAM build output
 /.aws-sam/
 /src/private_exports/
+# Dynamic form uploads and exports (private storage in development)
+/src/private_form_files/

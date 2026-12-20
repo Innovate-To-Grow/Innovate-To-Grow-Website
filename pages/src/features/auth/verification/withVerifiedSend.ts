@@ -29,6 +29,10 @@ const MEMBER_BOUND: Record<SendVerificationOperation, boolean> = {
   'contact_phone.request_verification': true,
   'event.send_phone_code': true,
   'event.send_secondary_email_code': true,
+  // Form-scoped codes are bound to the browser session (guests may verify), the account step-up to the member.
+  'dynamic_form.send_email_code': false,
+  'dynamic_form.send_phone_code': false,
+  'account_update.request_code': true,
   'admin.login.request_code': false,
   'admin.login.remembered_code': false,
   'admin.login.resend': false,

@@ -8,6 +8,7 @@ from ..rules.constants import (
     AUTHENTICATED_OPERATIONS,
     KIND_EMAIL,
     KIND_PHONE,
+    OP_ACCOUNT_UPDATE_REQUEST_CODE,
     OP_ADMIN_LOGIN_REMEMBERED_CODE,
     OP_ADMIN_LOGIN_REQUEST_CODE,
     OP_ADMIN_LOGIN_RESEND,
@@ -16,11 +17,14 @@ from ..rules.constants import (
     OP_CONTACT_EMAIL_REQUEST_VERIFICATION,
     OP_CONTACT_PHONE_REQUEST_VERIFICATION,
     OP_DELETE_ACCOUNT_REQUEST_CODE,
+    OP_DYNAMIC_FORM_SEND_EMAIL_CODE,
+    OP_DYNAMIC_FORM_SEND_PHONE_CODE,
     OP_EVENT_SEND_PHONE_CODE,
     OP_PASSWORD_RESET_REQUEST_CODE,
     SMS_OPERATIONS,
 )
 from ..rules.exceptions import SendVerificationInvalid
+from ..rules.normalization import normalize_dynamic_form_destination
 
 
 def _parse_uuid(value) -> UUID | None:
@@ -46,6 +50,11 @@ def resolve_operation_destination(request, *, operation: str, data: dict) -> tup
         OP_ADMIN_LOGIN_RESEND,
     }:
         return KIND_EMAIL, _resolve_admin_login(request, operation, data)
+    if operation == OP_ACCOUNT_UPDATE_REQUEST_CODE:
+        return _resolve_account_update(request, data)
+    if operation in {OP_DYNAMIC_FORM_SEND_EMAIL_CODE, OP_DYNAMIC_FORM_SEND_PHONE_CODE}:
+        kind = KIND_PHONE if operation == OP_DYNAMIC_FORM_SEND_PHONE_CODE else KIND_EMAIL
+        return kind, normalize_dynamic_form_destination(kind, data.get("destination"))
 
     if operation in SMS_OPERATIONS or operation == OP_CONTACT_PHONE_REQUEST_VERIFICATION:
         return KIND_PHONE, _resolve_phone(request, operation, data)
@@ -122,6 +131,19 @@ def _resolve_change_password(request, data: dict) -> tuple[str, str]:
     if selected.channel == "sms":
         return KIND_PHONE, selected.e164
     return KIND_EMAIL, selected.target_email
+
+
+def _resolve_account_update(request, data: dict) -> tuple[str, str]:
+    """A VERIFIED email or phone of the signed-in member (``contact_kind`` + ``contact_id``), as the send will name it."""
+    from apps.authn.services.account.step_up import CONTACT_INVALID, StepUpContactError, resolve_step_up_target
+
+    try:
+        target = resolve_step_up_target(
+            request.user, contact_kind=data.get("contact_kind"), contact_id=data.get("contact_id")
+        )
+    except StepUpContactError:
+        raise ValidationError({"contact_id": CONTACT_INVALID}) from None
+    return target.kind, target.destination
 
 
 def _resolve_admin_login(request, operation: str, data: dict) -> str:
