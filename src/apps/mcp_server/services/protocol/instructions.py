@@ -25,6 +25,11 @@ arguments within ten minutes. If the request is denied, do not ask again.
 5. Email, SMS and registration sheet sync: get the status first and pass its send_arguments or sync_arguments \
 unchanged. These calls need an Admin's approval like the destructive ones. Never retry a stale request \
 automatically. Check status again for completion.
+6. Google Sheet syncs and background jobs: read get_member_sheet_status, preview_schedule_sync or \
+preview_past_projects_sync first and show the user what changes (counts, deletions, warnings). Then call the sync \
+with the returned sync_arguments; like every full-access call it waits for an Admin's approval first. A refused \
+revision means the data moved on: preview again, never reuse old arguments. Follow a queued job with \
+get_background_job_status; call retry_background_job only with the retry_arguments it returns.
 
 Secrets, credentials, sign-in records and the admin's own security tables are never available. If a tool says the \
 connection's access level is too narrow, ask the user to reconnect and choose a wider level. Records are capped per \

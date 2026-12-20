@@ -19,7 +19,18 @@ MCP_DENIED_APP_LABELS = frozenset({"mcp_server", "admin", "auth", "contenttypes"
 # Single models that are sign-in credentials in all but name (an impersonation or login link signs in as a member).
 MCP_DENIED_MODEL_LABELS = frozenset({"authn.impersonationtoken", "mail.loginlinktoken"})
 # Models the generic tools leave out because hand-written tools own them (and keep their invariants).
-DEDICATED_TOOLS = {"cms.cmspage": "the cms_* tools", "cms.cmsblock": "the cms_* tools"}
+DEDICATED_TOOLS = {
+    "cms.cmspage": "the cms_* tools",
+    "cms.cmsblock": "the cms_* tools",
+    # A job row holds its raw payload (addresses, message ids); its retry has a kind allowlist and duplicate checks.
+    "core.backgroundjob": "get_background_job_status and retry_background_job",
+}
+# Fields that choose where a dedicated sync tool reads from: an MCP client never re-points them at another sheet.
+SOURCE_FIELDS = {"event.currentprojectschedule": frozenset({"sheet_id", "tracks_gid", "projects_gid"})}
+
+
+def is_source_field(model, name: str) -> bool:
+    return name in SOURCE_FIELDS.get(model._meta.label_lower, ())
 
 
 def is_exposed_target(model) -> bool:
@@ -34,6 +45,8 @@ def is_exposed(model, *, write: bool = False) -> bool:
     """Whether the generic tools may read (or, with ``write``, change) ``model`` at all."""
     if model not in admin.site._registry or not is_exposed_target(model):
         return False
+    if model._meta.label_lower in DEDICATED_TOOLS:
+        return False
     return not (write and is_model_denied(model, write=True))
 
 
@@ -43,6 +56,8 @@ def is_exposed(model, *, write: bool = False) -> bool:
 # ticket email resend and the full member sheet rewrite, which both run inside the request instead of queueing, and
 # the redirects' Amplify edge-sync retry, which pushes to the hosting provider. Every other action is offered, so
 # tests/admin_tools/bridge/test_action_review.py fails on an action nobody has reviewed for MCP yet.
+# The background job retry is not listed: core.backgroundjob is a dedicated model (DEDICATED_TOOLS), so the generic
+# tools never reach it or its actions; retry_background_job replaces them with a kind allowlist and duplicate checks.
 DELIVERY_ACTIONS = frozenset(
     {
         ("mail.emailcampaign", "resume_paused_recipients_action"),

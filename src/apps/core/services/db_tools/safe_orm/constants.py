@@ -43,6 +43,7 @@ DENIED_MODEL_LABELS = {
     "mcp_server.mcpcalllog",
     "mcp_server.mcpchange",
     "mcp_server.mcpconnection",
+    "mcp_server.mcpjoblink",
     "mcp_server.mcprefreshtoken",
     # Delivery-rate policy, live pacing state and usage: changing them would let a caller raise a rate or reopen a
     # provider breaker outside Mail → Delivery Rates. None of their names matches DENIED_MODEL_NAME_PARTS.

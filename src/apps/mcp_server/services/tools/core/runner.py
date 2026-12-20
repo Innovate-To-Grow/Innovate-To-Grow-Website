@@ -54,6 +54,7 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
         status, payload = _run(tool, ctx, arguments)
     except ToolError as exc:
         status = Status.DENIED if isinstance(exc, PermissionDeniedError) else Status.ERROR
+        ctx.run_after_failure()
         _finish(call, started, status=status, error=str(exc))
         return tool_result(str(exc), is_error=True)
     except _RateLimited as exc:
@@ -61,6 +62,7 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
         return tool_result(str(exc), is_error=True)
     except Exception:
         logger.exception("MCP tool %s failed", name)
+        ctx.run_after_failure()
         _finish(call, started, status=Status.ERROR, error="Internal error.")
         return tool_result("The tool failed with an internal error. The change was not made.", is_error=True)
     _finish(call, started, status=status, summary=_summary(tool, status, payload), ctx=ctx)
@@ -77,6 +79,11 @@ def _run(tool, ctx: ToolContext, arguments: dict):
         if tool.requires_delivery:
             raise PermissionDeniedError(
                 "Reconnect with full access and enable campaign sends and registration sheet sync."
+            )
+        if tool.requires_sheet_sync:
+            raise PermissionDeniedError(
+                "Reconnect with full access and enable Google Sheet syncs and background job retries on the I2G "
+                "Admin consent page."
             )
         raise PermissionDeniedError(
             f"This connection was granted '{connection.get_access_level_display()}' access, which does not cover "

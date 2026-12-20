@@ -38,6 +38,12 @@ def schedule_immediate_sync() -> None:
         _schedule_in_process_sync(delay=0)
 
 
+def enqueue_member_sheet_sync():
+    """Queue an immediate full sync on the background worker and return its job. Queued work is coalesced (an already
+    queued job is moved up and returned); the caller checks ``jobs_enabled()`` first."""
+    return _enqueue_durable_sync(immediate=True)
+
+
 def _schedule_in_process_sync(*, delay: float) -> None:
     """Use the pre-outbox debounce timer without blocking the request thread."""
 

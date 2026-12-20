@@ -37,6 +37,11 @@ class ConsentForm(forms.Form):
         required=False,
         label="Allow email and SMS campaign sends and registration sheet sync (requires full access).",
     )
+    allow_sheet_sync = forms.BooleanField(
+        required=False,
+        label="Allow Google Sheet syncs (member sheet, project schedule, past projects) and safe background job "
+        "retries (requires full access).",
+    )
     duration = forms.ChoiceField(
         label="Allow for", choices=[(key, label) for key, (label, _) in DURATIONS.items()], initial=DEFAULT_DURATION
     )
@@ -45,6 +50,8 @@ class ConsentForm(forms.Form):
         data = super().clean()
         if data.get("allow_delivery") and data.get("access_level") != McpConnection.AccessLevel.FULL:
             self.add_error("allow_delivery", "Choose full access or uncheck this option.")
+        if data.get("allow_sheet_sync") and data.get("access_level") != McpConnection.AccessLevel.FULL:
+            self.add_error("allow_sheet_sync", "Choose full access or uncheck this option.")
         return data
 
 

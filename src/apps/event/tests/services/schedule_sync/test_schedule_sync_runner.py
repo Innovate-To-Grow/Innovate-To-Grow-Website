@@ -93,7 +93,8 @@ class SyncScheduleRunnerTest(TestCase):
         sync_schedule(archived, tracks_records=tracks, projects_records=projects)
         self.assertEqual(cache.get("event:current-projects"), {"cached": True})
 
-        sync_schedule(self.config, tracks_records=tracks, projects_records=projects)
+        with self.captureOnCommitCallbacks(execute=True):  # the cache is cleared once the sync has committed
+            sync_schedule(self.config, tracks_records=tracks, projects_records=projects)
         self.assertIsNone(cache.get("event:current-projects"))
 
     def test_generic_exception_wrapped_in_schedule_sync_error(self):

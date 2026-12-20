@@ -1,13 +1,19 @@
 """What a running tool knows: who it acts as, through which connection, and where it records what it changed."""
 
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+
+from django.db import transaction
 
 from apps.mcp_server.models import McpCallLog, McpChange
 
 from ...audit.policies import WITHHELD_NOTE, rollback_notes
 from ...audit.snapshots import lost_on_rollback, serialize_rows, withheld
 from .base import ApprovalRequired
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -36,6 +42,7 @@ class ToolContext:
     approved: bool = False
     rows_read: int = 0
     _changes: int = 0
+    _after_failure: list[Callable[[], None]] = field(default_factory=list)
 
     @property
     def client_ip(self) -> str | None:
@@ -63,8 +70,8 @@ class ToolContext:
     def finish_change(self, pending: PendingChange, rows, *, object_pk=None, object_repr=None) -> McpChange:
         """Snapshot ``rows`` after the write and store the change (inside the call's transaction). A write that
         changed what snapshots leave out (``snapshots.lost_on_rollback``) makes the call partial, with what it was."""
+        after = serialize_rows(rows)  # first: a snapshot too large to keep stores no change
         self._changes += 1
-        after = serialize_rows(rows)
         lost = lost_on_rollback(pending.withheld, withheld(rows))
         if lost:
             self._partial_because(WITHHELD_NOTE.format(items="; ".join(lost)))
@@ -90,6 +97,19 @@ class ToolContext:
     def mark_partial(self) -> None:
         """A rollback of this call restores the recorded rows only (an admin action may have done more)."""
         self.partial = True
+
+    def after_failure(self, hook: Callable[[], None]) -> None:
+        """Run ``hook`` if the call fails, after its transaction rolled back: a sync's failure log, written inside
+        the call's transaction, would otherwise be rolled back with everything else."""
+        self._after_failure.append(hook)
+
+    def run_after_failure(self) -> None:
+        for hook in self._after_failure:
+            try:
+                with transaction.atomic():
+                    hook()
+            except Exception:  # noqa: BLE001 - a failure log that cannot be written must not hide the call's error.
+                logger.exception("An MCP after-failure hook failed")
 
     @property
     def changed(self) -> bool:
