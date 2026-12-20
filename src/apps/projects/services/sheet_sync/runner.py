@@ -32,7 +32,7 @@ def sync_past_projects(
     try:
         return _sync_past_projects(config, records=records, sync_type=sync_type)
     except Exception as exc:
-        _record_sync_failure(config, exc, sync_type)
+        record_sync_failure(config, exc, sync_type)
         if isinstance(exc, SheetSyncError):
             raise
         raise SheetSyncError(str(exc)) from exc
@@ -87,6 +87,8 @@ def _sync_past_projects(
     # Parse + upsert inside one transaction so the semester auto-publish done by
     # resolve_project_row rolls back if the project write phase fails.
     with transaction.atomic():
+        # One sync at a time per config: the admin's Pull, the cron command and MCP all take this row lock first.
+        PastProjectsSheetConfig.objects.select_for_update().filter(pk=config.pk).first()
         parsed, seen, touched_semester_pks = _parse_records(records, stats)
         if not parsed:
             raise SheetSyncError("The configured sheet contained no importable past-project rows.")
@@ -115,7 +117,7 @@ def _sync_past_projects(
     )
 
     # Bulk writes do not fire post_save, so clear the cache explicitly (post-commit).
-    _clear_project_caches()
+    transaction.on_commit(_clear_project_caches)
 
     _record_sync_success(config, stats, sync_type)
     return stats
@@ -139,7 +141,8 @@ def _record_sync_success(
     )
 
 
-def _record_sync_failure(config: PastProjectsSheetConfig, exc: Exception, sync_type: str) -> None:
+def record_sync_failure(config: PastProjectsSheetConfig, exc: Exception, sync_type: str) -> None:
+    """Record a failed sync on the config and in the sync log (also after a caller's transaction rolled back)."""
     error_message = str(exc)
     if not config.pk or config._state.adding:
         return
