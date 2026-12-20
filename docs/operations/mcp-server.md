@@ -72,6 +72,21 @@ Version 1.1 adds five tools. A full connection with delivery enabled can discove
 | Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply. |
 | Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`. Only the event's configured managed table is in scope. |
 
+Version 1.2 adds eight Google Sheet and background job tools (see
+[Google Sheet syncs and background jobs](#google-sheet-syncs-and-background-jobs)). A full connection with both
+opt-ins can discover all **35** tools.
+
+| Minimum grant | Tool | Inputs | What it does |
+|---|---|---|---|
+| Read | `get_member_sheet_status` | none | Member sheet sync settings (sheet hint only), last run, rows written, latest job, redacted error, impact and `sync_arguments` |
+| Read | `preview_schedule_sync` | none | Reads the active schedule's sheet; projects created/updated/deleted, sections, tracks, slots, skipped, duplicate and conflicting rows; `sync_arguments` |
+| Read | `preview_past_projects_sync` | none | Reads the Project Resources sheet; projects created/updated/deleted, new or republished semesters, skipped and duplicate rows, large-deletion warning; `sync_arguments` |
+| Read | `get_background_job_status` | `job_id` | State, timing, attempts, redacted failure of a member or registration sheet sync job; whether a retry is safe; `retry_arguments` |
+| Full with sheet sync | `sync_member_sheet` | `revision` | Queues a full rewrite of the configured member sheet on the worker |
+| Full with sheet sync | `sync_project_schedule` | `schedule_id`, `revision` | Rebuilds the active schedule from its sheet (not rollbackable) |
+| Full with sheet sync | `sync_past_projects` | `config_id`, `revision` | Creates, updates and deletes sheet-synced past projects (rollbackable) |
+| Full with sheet sync | `retry_background_job` | `job_id`, `revision` | Requeues one failed or uncertain sheet sync job |
+
 ## Admin approval and delivery
 
 Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
@@ -108,6 +123,82 @@ a model the tools can change has been reviewed as changing only this site's data
 `run_admin_action` does not deliver), and `tests/admin_tools/bridge/test_action_review.py` fails on a new action until
 someone reviews it. The Connections list marks grants with delivery enabled "+ campaign sends and sheet sync".
 
+## Google Sheet syncs and background jobs
+
+These tools reuse the services I2G Admin's own buttons run: the member sheet job (`authn`), `sync_schedule`
+(`event`) and `sync_past_projects` (`projects`), plus the durable background job queue (`core`). No tool takes a
+spreadsheet id, URL, worksheet, job kind or payload: the sheet is the one saved in I2G Admin, and the generic
+`update_record` cannot re-point the schedule's `sheet_id`, `tracks_gid` or `projects_gid`.
+
+**Setup.** On the consent page choose full access and enable *Google Sheet syncs and safe background job retries*
+(`McpConnection.allow_sheet_sync`, off by default; existing connections keep it off until the owner reconnects).
+Without it the four writes are hidden and refused. A registration sheet job retry also needs the campaign sends and
+registration sheet sync opt-in. Sheet writes run on the background worker, so `BACKGROUND_JOBS_ENABLED` must be on
+for the member sync and retries.
+
+**Flow: read, preview, one approved write.**
+
+1. Call the read tool (`get_member_sheet_status`, `preview_schedule_sync`, `preview_past_projects_sync` or
+   `get_background_job_status`) and show the user what would change. It writes nothing. The two previews read the
+   sheet; a repeat within 20 seconds reuses that read, because previews are open to read grants and every read spends
+   the shared Google quota.
+2. Call the write with the returned `sync_arguments` / `retry_arguments`. The arguments carry an opaque **revision**:
+   an HMAC bound to the connection over the sheet's rows and every column of the rows the sync would change (the
+   member sync: only the destination, since members signing up while an Admin approves change what is written, not
+   where; a job retry: the job's state and where it writes). The write is a full-access tool, so the first call
+   changes nothing and files an [approval request](#approvals) whose preview the server builds again from a fresh read
+   of the sheet, after checking the Admin's change permission and the revision. There is no confirmation code.
+3. After an Admin approves, repeat exactly the same call. The server reads the sheet again, takes a row lock on the
+   config, re-plans and checks the revision under the lock, then runs the service in the call's transaction. A
+   revision that no longer matches is refused with "changed since … ran": preview again. A replayed call is refused
+   the same way, or as already queued.
+
+**Example.**
+
+```text
+preview_schedule_sync {}
+  -> {"changes": {"projects": {"created": 1, "updated": 1, "deleted": 1, "unchanged": 4}, ...},
+      "sync_arguments": {"schedule_id": "…", "revision": "…"}}
+sync_project_schedule {"schedule_id": "…", "revision": "…"}
+  -> {"status": "approval_required", "preview": {...}, "approval_url": "…"}
+(an Admin approves in I2G Admin)
+sync_project_schedule {"schedule_id": "…", "revision": "…"}
+  -> {"status": "synced", "summary": "…", "rollback": "…"}
+```
+
+**What each write keeps.**
+
+- `sync_member_sheet` queues the existing member sheet job (one at a time: a queued, retrying or running member job
+  blocks it, including a debounced auto-sync). The worker clears the worksheet and writes every member's row with the
+  sync's own formula-safe values. Logged as not reversible; the call is linked to the job (`McpJobLink`).
+- `sync_project_schedule` runs `sync_schedule` (validation, one transaction, the sync log, the current-projects cache
+  cleared after commit). A plan with duplicate tracks or slot orders, or no tracks or slots, is refused before
+  anything changes. It **cannot be rolled back**: current projects, sections, tracks and slots belong to the sync and
+  cannot be added or deleted in I2G Admin, so a snapshot could never be applied. The call says so; to undo it, restore
+  the sheet from its version history and sync again.
+- `sync_past_projects` runs `sync_past_projects` (manual and CSV projects untouched). It needs config change and
+  Project add, change and delete plus Semester add and change. The projects and semesters it creates, updates or
+  deletes are snapshotted, so the call can be rolled back (partly: the sync log and the config's last-sync time stay).
+  A sync touching more rows than a snapshot keeps (500) still runs and is marked not reversible.
+- A failed sync changes nothing; its failure is written to the sync log and the config after the call's transaction
+  rolls back, as I2G Admin's own pull would, including a sheet that cannot be read at sync time.
+
+**Background jobs.** `get_background_job_status` and `retry_background_job` reach only member sheet sync and event
+registration sheet sync jobs, and only for an owner who may view background jobs and the job's target (the member
+sheet settings, the event). Other kinds (email, SMS, notifications, redirects, inbox polling) are "not available";
+a retry of one says why: a failed or uncertain delivery may already have reached people. The status never shows the
+payload, dedupe key, claim token or stack trace; the error is masked (links, addresses, ids, long numbers) and cut.
+A retry uses the queue's own `retry_job` on a failed or uncertain job only. It is refused for jobs that succeeded,
+are queued, running or cancelled, while another job for the same sheet is queued or running (checked under the lock
+the queueing tools take), while the event's sync is blocked or running, and for a revision whose job or destination
+changed. Attempts are not reset, so a rerun that fails again usually stops at once. The generic tools never reach
+`core.BackgroundJob`, and `run_admin_action` never offers its *retry selected jobs* action.
+
+**Limitations.** The Google read happens before the row lock, but the sheet itself can change between the approval
+and the sync (refused by the revision). Rows edited in I2G Admin between the revision check and the save, a window
+of one transaction, are overwritten as with an Admin's own pull. Client approval prompts (`readOnlyHint`,
+`destructiveHint`, `openWorldHint`, `idempotentHint`) are the client's own UI; the server never relies on them.
+
 ## Security model
 
 **OAuth 2.1 with PKCE, no registration.** Authorization requires PKCE `S256` (`plain` is refused) and an exact
@@ -129,6 +220,8 @@ name and redirect host. They choose:
   the client's tool list and refused if called anyway, and a destructive change made with an editing tool is refused
   below the widest level.
 - **Campaign sends and registration sheet sync** are optional and require full access; each such call
+  still waits for an Admin's approval.
+- **Google Sheet syncs and safe background job retries** are optional and require full access; each such call
   still waits for an Admin's approval.
 - **Duration**: 1 hour, 8 hours, 24 hours (default), 7 days or 30 days.
 
@@ -197,7 +290,7 @@ tokens, MCP grants), and on every other row the password, account status (`is_ac
 | No changes | A read, or nothing was written |
 | Reversible | Every change is snapshotted; *Roll back* restores it exactly |
 | Partly reversible | An admin action may have done more than the snapshots hold, or the call also had an effect outside the database |
-| Not reversible | Outbound jobs and external effects such as campaign delivery and sheet writes |
+| Not reversible | Outbound jobs and external effects such as campaign delivery and sheet writes, and the project schedule sync |
 
 *Roll back* on a call restores the `before` snapshots and deletes what the call created, under the rolling-back
 Admin's own permissions. If a record changed again since the call, or removing a created record would also delete or
@@ -216,7 +309,8 @@ not), so clients can ask the user first. A **destructive** call goes further: it
 in I2G Admin, out of the AI's reach. Destructive means:
 
 - the full-access tools: `delete_record`, `run_admin_action`, `cms_delete_page`, `cms_delete_block`, and the
-  outbound `send_email_campaign`, `send_sms_campaign` and `sync_registration_sheet`;
+  outbound `send_email_campaign`, `send_sms_campaign` and `sync_registration_sheet`, and the sheet writes
+  `sync_member_sheet`, `sync_project_schedule`, `sync_past_projects` and `retry_background_job`;
 - a `cms_replace_blocks` that drops existing blocks (an empty list blanks the page), and a `cms_update_page` that
   takes a published page off the site or changes its route;
 - an `update_record` / `create_record` that deactivates or reactivates a member, puts the site into or out of
@@ -283,7 +377,8 @@ kept: they name only the Admin and the client.
 |---|---|
 | Endpoint and protocol | `views/endpoint.py`, `services/protocol/` (versions, JSON-RPC framing, dispatch, server instructions) |
 | OAuth | `views/{authorize,consent,token,metadata}.py`, `services/oauth/` (CIMD, grants, tokens, bearer check, Origin check) |
-| Tools | `services/tools/core/` (Tool, registry, runner, approvals, results, admin request bridge), `services/tools/{admin,cms,delivery,members}/` |
+| Tools | `services/tools/core/` (Tool, registry, runner, approvals, results, admin request bridge), `services/tools/{admin,cms,delivery,members,sheets,jobs}/` |
+| Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
 | Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, `admin/approvals.py`, `admin/approval_view.py` |
 | Audit and rollback | `models/audit.py`, `services/audit/`, `admin/` |
 | Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/` |
