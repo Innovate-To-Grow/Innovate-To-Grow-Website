@@ -243,7 +243,9 @@ defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 narrow them. Tools drive the registered ModelAdmins (`has_view/add/change/delete_permission`, `get_form`,
 `save_model`, admin actions), so a model or field the admin hides or makes read-only stays so. The shared `safe_orm`
 denylist applies on top: credentials, secrets, sign-in records, the request-limit and delivery-rate tables, the
-helpdesk, the assistant's data and every `mcp_server` table are out of reach, as are `is_staff` / `is_superuser`.
+helpdesk, the assistant's settings and every `mcp_server` table are out of reach, as are `is_staff` / `is_superuser`.
+The site assistant's conversation and message logs (visitors' and members' own chats) are kept from MCP clients too,
+even a superuser's: Admins read them in I2G Admin only (`services/tools/admin/bridge/exposure.py`).
 CMS pages and blocks are edited only through the `cms_*` tools. Searches use only the admin's `search_fields` the
 denylist allows. A write submits the whole admin form (current values plus the AI's changes), so form-level `clean()`
 never resets fields the AI did not name; admin-form fields that are not model fields are refused unless they are known
@@ -251,9 +253,9 @@ to be harmless (design tokens, campaign recipients), so a form field can never t
 actions can, and saving an event or registration can start the event's automatic Sheet sync.)
 
 **Reads are capped.** Search pages hold at most 50 rows and paging stops at offset 1,000 (narrow with filters
-instead), member lookups return at most 50, and `view-mcp-rows` caps the records one connection reads per hour (see
-[Rate limits](#rate-limits)). Bulk exports belong in I2G Admin's own export, where they are audited, not in an AI
-conversation.
+instead), member lookups return at most 50, and `view-mcp-rows` caps the records one Admin's connections read per
+hour, together (see [Rate limits](#rate-limits)). Bulk exports belong in I2G Admin's own export, where they are
+audited, not in an AI conversation.
 
 **Revoking.** Revoke a connection in Site Settings → MCP Connections (or the client revokes it); every token it holds
 stops working at once. Deleting a member deletes their connections and tokens; their call log rows stay, with the
@@ -266,6 +268,19 @@ the account or making it an Admin again also revokes whatever is left, so access
 back with the account. Django re-hashing the same password at sign-in does not count. A request through a grant whose
 owner is no longer an active Admin, by whatever path, is refused and revokes the owner's grants too. The connections
 list shows each owner's account now (*Owner now*: Active Admin, Not an Admin, Deactivated).
+
+**Admin accounts are deactivated in I2G Admin only.** No MCP call deactivates or deletes an active Admin's account,
+at any access level and even after an approval: an `update_record` that sets `is_active` to false, the Members
+*Deactivate* action on a selection that includes an Admin, and a `delete_record` of an Admin are refused and name the
+Admins ("Deactivate Admins in I2G Admin"), with nothing changed (`services/tools/members/admin_accounts.py`).
+Deactivating a member who is not an Admin still works at full access with an approval.
+
+**Reconnecting replaces the old grant.** Approving a connection revokes the Admin's other live connections from the
+same client and redirect URI, with every token they hold, so reconnecting to change the access level or the duration
+never leaves the earlier grant alive. The consent page names each one before approving ("Replaces your current
+Claude connection (… Read and edit, expires …). Approving ends it at once."), and the approval's admin history entry
+lists them. Denying keeps them; a connection from another client (Claude Code next to Claude) or another Admin is
+never touched.
 
 ## Audit and rollback
 
@@ -347,10 +362,20 @@ Settings → Request Limits:
   minute in total, so anonymous traffic can never use up the `mcp` total that live connections need.
 - **`view-mcp-read`**: 120 read tool calls a minute per connection.
 - **`view-mcp-write`**: 30 write or destructive tool calls a minute per connection.
-- **`view-mcp-rows`**: 1,000 records an hour per connection, counted over everything the read tools return (search
-  rows, member rows, a record and its inline rows). Once spent, a read that returns records is refused until the hour
-  ends (reads of CMS pages and model descriptions still run); the read that crosses the cap still returns. Bulk
-  exports belong in I2G Admin's own export, not in an AI conversation.
+- **`view-mcp-rows`**: 1,050 records an hour per Admin, over all of their connections together, counted over
+  everything the read tools return (search rows, member rows, a record and its inline rows). That is the search paging
+  cap (offset 1,000) plus one 50-row page, so a client paging through one search reaches the "paging stops" note
+  before the budget. Once spent, a read that returns records is refused until enough of the last hour's reads age out
+  (reads of CMS pages and model descriptions still run, and so do `get_record` and `get_member`, which read one record
+  at a time, so a task can finish); the read that crosses the cap still returns. Bulk exports belong in I2G Admin's
+  own export, not in an AI conversation.
+
+These three are counted from the call log, not from a cache: every `McpCallLog` row records its connection, acting
+Admin, access level and (for a successful read) the records it returned, so the counts are exact across every worker
+and server, and each limit is a sliding window over the last minute or hour. Every tool call counts toward its
+connection's read or write limit (a failed or refused call too), except a call refused by the rate itself, so a
+client that retries too early does not push its own wait further out. Smart limits scale these seeds like any other
+view scope; with Smart limits off, the values set in Request Limits apply as they are.
 
 A refused tool call is a tool result telling the AI how long to wait, logged with status *Rate limited*. See
 [Request limits](../integrations/limits/request-limits.md).
