@@ -91,4 +91,8 @@ class MemberSheetTests(SheetCase):
         arguments = {"model": "authn.Member", "action": "sync_all_members_to_sheet", "pks": [str(member.pk)]}
         self.assertIn("No admin action", self.fails("run_admin_action", arguments))
         self.assertNotIn("sync_all_members_to_sheet", str(self.ok("describe_model", {"model": "authn.Member"})))
-        self.assertIn("not available", self.fails("get_record", {"model": "authn.MemberSheetSyncConfig", "pk": "x"}))
+        # D-6: the sync settings are readable, never writable, over MCP.
+        edit = {"model": "authn.MemberSheetSyncConfig", "pk": str(self.config.pk), "values": {"google_sheet_id": "x"}}
+        self.assertIn("read-only over MCP", self.fails("update_record", edit))
+        self.config.refresh_from_db()
+        self.assertEqual(self.config.google_sheet_id, SHEET_ID)

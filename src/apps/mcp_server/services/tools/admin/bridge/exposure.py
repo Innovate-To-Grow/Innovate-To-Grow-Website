@@ -1,9 +1,9 @@
 """Which registered ModelAdmins the generic tools reach, and turning a ``"app_label.ModelName"`` into one.
 
 A model is reachable only when I2G Admin registers it (the tools drive its ModelAdmin), the shared safe_orm
-denylist allows reading it (the same list the assistant obeys), and it is not on the MCP-only list below.
-Writing additionally needs the safe_orm write rules. Permissions are never decided here: every tool still asks the
-ModelAdmin's own ``has_*_permission`` through ``require_permission``.
+denylist allows reading it (the same list the assistant obeys) or it is one of the read-only settings below, and it is
+not on the MCP-only list below. Writing additionally needs the safe_orm write rules. Permissions are never decided
+here: every tool still asks the ModelAdmin's own ``has_*_permission`` through ``require_permission``.
 """
 
 from django.contrib import admin
@@ -27,6 +27,18 @@ MCP_DENIED_MODEL_LABELS = frozenset(
         "system_intelligence.assistantmessagelog",
     }
 )
+# Settings safe_orm denies by the "config" name rule although they hold no secret (D-6). The generic tools may read
+# them, so an Agent can check SMS quiet hours and link rules, the sheet syncs' auto-sync, or the verification limits
+# before it acts, but never change them: they choose where outbound syncs write and how sign-in codes are sent.
+# Secret-looking fields (the verification HMAC keys) stay hidden like everywhere else.
+READ_ONLY_CONFIG_LABELS = frozenset(
+    {
+        "authn.membersheetsyncconfig",
+        "core.sendverificationconfig",
+        "mail.smsconfig",
+        "projects.pastprojectssheetconfig",
+    }
+)
 # Models the generic tools leave out because hand-written tools own them (and keep their invariants).
 DEDICATED_TOOLS = {
     "cms.cmspage": "the cms_* tools",
@@ -47,7 +59,16 @@ def is_exposed_target(model) -> bool:
     opts = model._meta
     if opts.app_label in MCP_DENIED_APP_LABELS or opts.label_lower in MCP_DENIED_MODEL_LABELS:
         return False
-    return not is_model_denied(model, write=False)
+    return opts.label_lower in READ_ONLY_CONFIG_LABELS or not is_model_denied(model, write=False)
+
+
+def is_writable_target(model) -> bool:
+    """Whether rows of ``model`` may be written at all, registered or not: as records of its own admin, or as inline
+    rows of a parent's change page (D-1). Sign-in contacts, credentials, logs and the read-only settings stay out."""
+    label = model._meta.label_lower
+    if not is_exposed_target(model) or label in DEDICATED_TOOLS or label in READ_ONLY_CONFIG_LABELS:
+        return False
+    return not is_model_denied(model, write=True)
 
 
 def is_exposed(model, *, write: bool = False) -> bool:
@@ -56,7 +77,7 @@ def is_exposed(model, *, write: bool = False) -> bool:
         return False
     if model._meta.label_lower in DEDICATED_TOOLS:
         return False
-    return not (write and is_model_denied(model, write=True))
+    return not write or is_writable_target(model)
 
 
 # Admin actions that deliver email or SMS to real recipients. They stay out of the generic action path unless the
