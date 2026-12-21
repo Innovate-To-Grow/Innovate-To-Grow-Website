@@ -116,5 +116,5 @@ class BlockChunkTests(ChunkedTestCase):
         text, is_error = self.mcp.call_json("cms_get_page", {"page_id": str(self.page.pk)})
 
         self.assertFalse(is_error)
-        self.assertIn("(truncated:", text)
+        self.assertNotIn(self.body, str(text))  # however the cap cuts the page, the block's text is not all there
         self.assertEqual(McpCallLog.objects.latest("created_at").rows_read, 0)

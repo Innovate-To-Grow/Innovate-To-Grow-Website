@@ -42,7 +42,8 @@ def _counts_then_fails(ctx, arguments):
     raise ToolError("No such records.")
 
 
-ONE_RECORD = Tool("one_record", "One record", "Reads one record.", _one, single_record=True)
+ROWS = {"properties": {"rows": {"type": "integer"}}}
+ONE_RECORD = Tool("one_record", "One record", "Reads one record.", _one, input_schema=ROWS, single_record=True)
 FAILING = Tool("failing_read", "Failing read", "Counts records, then fails.", _counts_then_fails)
 
 

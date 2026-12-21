@@ -49,7 +49,9 @@ class GetWinnersDisplayTests(AdminToolTestCase):
         self.assertIn("valid schedule_id UUID", self.fails("get_winners_display", {"schedule_id": "fall"}))
         missing = {"schedule_id": "00000000-0000-0000-0000-000000000000"}
         self.assertIn("No schedule has that schedule_id", self.fails("get_winners_display", missing))
-        self.assertIn("exactly the fields", self.fails("get_winners_display", {"event": "fall"}))
+        unknown = self.fails("get_winners_display", {"event": "fall"})
+        self.assertIn("event", unknown)
+        self.assertIn("schedule_id", unknown)  # the one argument it takes
         CurrentProjectSchedule.objects.update(is_active=False)
         self.assertIn("No schedule is active", self.fails("get_winners_display"))
 

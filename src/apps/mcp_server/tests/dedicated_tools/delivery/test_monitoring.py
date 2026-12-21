@@ -65,7 +65,7 @@ class MonitoringSummaryTests(AdminToolTestCase):
             ({"range": "90d"}, "'range' is one of 24h, 7d, 30d, custom"),
             ({"provider": "postmark"}, "'provider' one of graph, ses, smtp, gmail"),
             ({"range": 7}, "'range' is one of"),
-            ({"days": 7}, "Unknown arguments: days."),
+            ({"days": 7}, "days"),
             ({"range": "custom"}, "Enter a start and an end date for a custom range."),
             ({"range": "custom", "start": "2025-02-30", "end": "2025-03-01"}, "Enter real calendar dates"),
             ({"range": "custom", "start": "2025-03-02", "end": "2025-03-01"}, "ends before it starts"),

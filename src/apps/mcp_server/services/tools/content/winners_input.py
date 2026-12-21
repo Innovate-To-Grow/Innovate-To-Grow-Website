@@ -87,7 +87,8 @@ def form_data(form, schedule, arguments: dict) -> dict:
             data[name] = _flag(arguments[name], name)
     if "heading" in arguments:
         data["heading"] = _text(arguments["heading"], "heading")
-    for group, fields in GROUPS.items():
+    for group in ("grand", "tracks"):  # GROUPS' keys, named here so each argument read is spelled out
+        fields = GROUPS[group]
         for key, value in _known(arguments.get(group), group, fields).items():
             data[fields[key]] = _flag(value, f"{group}.{key}") if key == "show" else _text(value, f"{group}.{key}")
     for code, label in _known(arguments.get("award_labels"), "award_labels", form.label_codes).items():

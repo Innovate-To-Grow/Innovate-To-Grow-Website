@@ -35,7 +35,7 @@ def monitoring_summary(ctx, arguments: dict) -> dict:
         raise ToolError(f"'range' is one of {', '.join(RANGES)}; 'provider' one of {', '.join(scope.PROVIDERS)}.")
     if not user_can_access_app(ctx.user, "mail"):
         raise PermissionDeniedError("I2G Admin does not allow you to view Email Monitoring.")
-    current = scope.parse_scope({key: value for key, value in arguments.items() if value is not None})
+    current = scope.parse_scope(arguments)  # range, provider, and start and end for a custom range
     if current.errors:
         raise ToolError(" ".join(current.errors))
     figures = overview.overview(current)

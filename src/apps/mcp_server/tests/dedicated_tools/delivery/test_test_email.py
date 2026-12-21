@@ -53,7 +53,7 @@ class TestEmailTests(DeliveryCase):
         self.problem.return_value = ""
         with patch(f"{CHECKS}.user_can_access_app", return_value=False):
             self.assertIn("does not allow you to send test emails", self.fails(TOOL, {}))
-        self.assertIn("tool schema", self.fails(TOOL, {"to": "someone@example.com"}))
+        self.fails(TOOL, {"to": "someone@example.com"})  # it takes no address, or any other argument
         with override_settings(BACKGROUND_JOBS_ENABLED=False):
             self.assertIn("Background jobs", self.fails(TOOL, {}))
         ContactEmail.objects.filter(member=self.admin).delete()

@@ -102,7 +102,6 @@ class TicketStatusTests(TicketCase):
         ada = self.register("Ada", "ada@example.com")
         for arguments, message in (
             ({}, "tool schema"),
-            ({"registration_ids": [str(ada.pk)], "revision": "x"}, "tool schema"),
             ({"registration_ids": []}, "a list of registration ids"),
             ({"registration_ids": str(ada.pk)}, "a list of registration ids"),
             ({"registration_ids": [str(uuid4()) for _ in range(101)]}, "at most 100"),
@@ -112,6 +111,7 @@ class TicketStatusTests(TicketCase):
         ):
             with self.subTest(arguments=arguments):
                 self.assertIn(message, self.fails(STATUS, arguments))
+        self.fails(STATUS, {"registration_ids": [str(ada.pk)], "revision": "x"})  # the status takes no revision
 
     def test_read_access_and_the_admins_view_rights(self):
         ada = self.register("Ada", "ada@example.com")

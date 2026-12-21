@@ -28,7 +28,7 @@ from ..admin.records.chunks import CHUNK_JSON_BUDGET
 from ..core import WRITE, Tool, ToolError, register
 from ..core.admin_request import collected_messages
 from ..core.results import to_json
-from ..sheets.common import check_fields, require_admin, uuid_arg
+from ..sheets.common import check_optional, require_admin, uuid_arg
 from .winners_input import CHOICES, SCHEDULE_ID, UPDATE_SCHEMA, form_data, form_errors
 
 REVEAL_REASONS = {
@@ -42,7 +42,7 @@ LONG_HTML_NOTE = (
 
 
 def get_winners_display(ctx, arguments: dict) -> dict:
-    check_fields(arguments, set(arguments) & {"schedule_id"})
+    check_optional(arguments, {"schedule_id"})
     schedule, _model_admin, _request = _schedule(ctx, arguments, "view")
     display = normalize_winners_display(schedule.winners_display)
     form = WinnersDisplayForm(schedule=schedule)

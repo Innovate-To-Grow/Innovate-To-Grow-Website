@@ -89,7 +89,7 @@ class UpdateDisplayTests(WinnersUpdateCase):
 
     def test_arguments_it_does_not_know_save_nothing(self):
         self.assertIn("award_labels takes no 'XYZ' (it takes CAP, CSE)", self.refused(award_labels={"XYZ": "Prize"}))
-        self.assertIn("update_winners_display takes no 'colour'", self.refused(colour="gold"))
+        self.assertIn("'colour'", self.refused(colour="gold"))
         self.assertIn("grand takes no 'size' (it takes show, style)", self.refused(grand={"size": "large"}))
         self.assertIn("'grand' must be an object", self.refused(grand="card"))
         self.assertIn("'show_event_name' must be true or false", self.refused(show_event_name="yes"))

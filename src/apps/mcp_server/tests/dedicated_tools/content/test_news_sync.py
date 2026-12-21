@@ -54,7 +54,9 @@ class SyncNewsFeedsTests(AdminToolTestCase):
             missing = {"source_id": "00000000-0000-0000-0000-000000000000"}
             self.assertIn("No news feed has that source_id", self.fails("cms_sync_news_feeds", missing))
             self.assertIn("valid source_id UUID", self.fails("cms_sync_news_feeds", {"source_id": "campus"}))
-            self.assertIn("exactly the fields", self.fails("cms_sync_news_feeds", {"feed": "campus"}))
+            unknown = self.fails("cms_sync_news_feeds", {"feed": "campus"})
+            self.assertIn("feed", unknown)
+            self.assertIn("source_id", unknown)  # the one argument it takes
             with patch.object(NewsFeedSourceAdmin, "has_change_permission", return_value=False):
                 self.assertIn("does not allow you to change", self.fails("cms_sync_news_feeds"))
             NewsFeedSource.objects.update(is_active=False)

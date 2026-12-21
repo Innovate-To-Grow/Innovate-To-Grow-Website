@@ -7,14 +7,14 @@ from apps.cms.models import NewsFeedSource
 from apps.cms.services.news import sync_feed_sources
 
 from ..core import WRITE, Tool, ToolError, register
-from ..sheets.common import check_fields, require_admin, uuid_arg
+from ..sheets.common import check_optional, require_admin, uuid_arg
 
 SOURCE_ID = {"type": "string", "format": "uuid", "description": "One active feed; leave out to sync every active feed."}
 NOT_UNDONE = "Synced the news feeds: a rollback leaves the articles the sync created or updated as they are."
 
 
 def sync_news_feeds(ctx, arguments: dict) -> dict:
-    check_fields(arguments, set(arguments) & {"source_id"})
+    check_optional(arguments, {"source_id"})
     require_admin(ctx, NewsFeedSource, "change")
     if arguments.get("source_id"):
         source = NewsFeedSource.objects.filter(pk=uuid_arg(arguments, "source_id")).first()
