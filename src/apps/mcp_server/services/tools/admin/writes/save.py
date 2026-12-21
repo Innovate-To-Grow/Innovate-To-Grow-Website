@@ -8,7 +8,7 @@ its fields (Site Settings folds its token fields into ``design_tokens``) keeps w
 the call names (``inlines``, D-1) are submitted as their tables would be and saved by ``save_related`` with the
 record; the others stay untouched. Form-only fields that are not stored data are refused (``form_only``).
 A destructive change (``gates``, or deleting an inline row) stops after validation, before anything is saved, until
-an Admin approved the call.
+an Admin approved the call. A save that starts an outbound sync says so (``write_syncs``, D-8).
 """
 
 import json
@@ -20,6 +20,7 @@ from apps.core.services.db_tools.safe_orm import record_repr
 from ...core import ToolError
 from ...core.admin_request import build_admin_request
 from ...members import admin_accounts
+from ...sheets import write_syncs
 from ..bridge.fields import is_name_denied
 from ..bridge.form_data import current_data, form_errors, form_name, to_form_data
 from ..bridge.form_only import check_form_only, is_hidden, is_settable, note_side_effects
@@ -100,8 +101,8 @@ def save_through_admin(ctx, model_admin, obj, values: dict, blank, inlines=None)
                 model_admin.log_addition(request, saved, message)
     except IntegrityError as exc:
         raise ToolError(f"The database refused the change (a duplicate or a missing required value): {exc}") from exc
-    if written:
-        written.report(request)
+    rows = [saved, *(written.report(request) if written else [])]
+    write_syncs.note_write_syncs(ctx, request, rows, was_live=bool(before.get("is_active")))
     return saved, request
 
 
