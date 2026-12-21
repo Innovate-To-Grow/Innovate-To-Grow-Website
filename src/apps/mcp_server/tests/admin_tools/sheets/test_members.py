@@ -89,6 +89,7 @@ class MemberSheetTests(SheetCase):
     def test_generic_admin_action_cannot_write_the_sheet(self):
         member = Member.objects.first()
         arguments = {"model": "authn.Member", "action": "sync_all_members_to_sheet", "pks": [str(member.pk)]}
-        self.assertIn("No admin action", self.fails("run_admin_action", arguments))
-        self.assertNotIn("sync_all_members_to_sheet", str(self.ok("describe_model", {"model": "authn.Member"})))
+        self.assertIn("use sync_member_sheet", self.fails("run_admin_action", arguments))
+        described = self.ok("describe_model", {"model": "authn.Member"})
+        self.assertNotIn("sync_all_members_to_sheet", {action["name"] for action in described["actions"]})
         self.assertIn("not available", self.fails("get_record", {"model": "authn.MemberSheetSyncConfig", "pk": "x"}))

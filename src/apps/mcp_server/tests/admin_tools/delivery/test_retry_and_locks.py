@@ -35,6 +35,17 @@ class RetryDraftTests(DeliveryCase):
         self.assert_queued("send_email_campaign", args)
         self.assertEqual(RecipientLog.objects.filter(campaign=self.retry).count(), 1)
 
+    def test_a_retry_the_policy_refuses_says_why(self):
+        """The status names the policy's own reason (F-23), not a generic 'retry or SMS link settings' hint."""
+        BouncedAddress.objects.update(suppressed_at=timezone.now())
+        status = self.ok("get_campaign_status", self.target)
+        self.assertEqual(
+            status["blocked"],
+            "This retry campaign cannot be sent: The retry address is no longer eligible. Review its retry settings "
+            "in I2G Admin.",
+        )
+        self.assertNotIn("send_arguments", status)
+
     def test_a_retry_audience_change_after_approval_is_refused_in_the_lock(self):
         args = self.ok("get_campaign_status", self.target)["send_arguments"]
         decide(self.ok("send_email_campaign", args), self.admin)

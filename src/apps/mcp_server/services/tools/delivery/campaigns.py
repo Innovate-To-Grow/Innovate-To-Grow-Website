@@ -80,8 +80,12 @@ def campaign_status(ctx, arguments):
         else:
             eligibility = assert_retry_campaign_eligible(campaign)
             assert_retry_recipients(campaign, recipients, eligibility=eligibility)
-    except (RetryRefused, SmsSendRefused):
-        result["blocked"] = "Review the campaign's retry or SMS link settings in Admin."
+    except RetryRefused as exc:
+        # The policy's own reason (no addresses in it), so the user knows what to fix.
+        result["blocked"] = f"This retry campaign cannot be sent: {exc} Review its retry settings in I2G Admin."
+        return result
+    except SmsSendRefused as exc:
+        result["blocked"] = f"This SMS campaign cannot be sent: {exc} Review the campaign in I2G Admin."
         return result
     if not recipients:
         result["blocked"] = "No eligible recipients."

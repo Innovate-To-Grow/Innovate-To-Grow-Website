@@ -20,7 +20,6 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
 from ...core import ToolError
-from .exposure import exposed_actions
 from .fields import is_name_denied
 
 # model label (lower case) → {form field name pattern: side-effect note ("" when it only edits stored data)}.
@@ -68,20 +67,16 @@ def is_settable(model, name: str, *, write: bool = True) -> bool:
     return not is_hidden(model, name, write=write) and not is_form_only_refused(model, name)
 
 
-def check_form_only(model, model_admin, request, name: str) -> None:
-    """ToolError for a refused form-only field, pointing at the admin actions (full access, approved) instead."""
+def check_form_only(model, name: str) -> None:
+    """ToolError for a refused form-only field. No admin action does what such a field does (the only one today,
+    a registration's send_ticket_email, has none either), so the refusal names no action: it sends the user to the
+    form in I2G Admin."""
     if not is_form_only_refused(model, name):
         return
-    actions = [action for action in exposed_actions(model_admin, request) if action != "delete_selected"]
-    hint = (
-        f" To do what it does, use run_admin_action with one of: {', '.join(actions)} (full access, once an Admin "
-        "approved it)."
-        if actions
-        else " Do it in I2G Admin."
-    )
     raise ToolError(
         f"'{name}' is an option of the admin form, not a stored field: saving with it can do more than change the "
-        f"record (send an email, for example), so it cannot be set over MCP.{hint}"
+        "record (send an email, for example), so it cannot be set over MCP, and no MCP tool does what it does. Leave "
+        "it out; if its effect is needed, ask the user to save the record with it in I2G Admin."
     )
 
 

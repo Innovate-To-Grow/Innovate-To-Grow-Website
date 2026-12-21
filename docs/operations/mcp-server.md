@@ -87,6 +87,17 @@ opt-ins can discover all **35** tools.
 | Full with sheet sync | `sync_past_projects` | `config_id`, `revision` | Creates, updates and deletes sheet-synced past projects (rollbackable) |
 | Full with sheet sync | `retry_background_job` | `job_id`, `revision` | Requeues one failed or uncertain sheet sync job |
 
+**What the generic tools tell the AI.** Beside a model's form, filters and actions, `describe_model` lists
+`unavailable_actions` (each admin action the connection cannot run, with the reason), `admin_only` (the buttons and
+pages only I2G Admin has, such as member imports, campaign previews, the check-in scanner and the winners display;
+`over_mcp` names a tool that does the same where one exists) and `notes` (rows a Google Sheet sync rewrites, members
+created without an email). `create_record` and `update_record` repeat the note that applies to the row they wrote,
+and `run_admin_action` returns the ids of the rows an action created (`created`, for models the tools can read).
+`get_record` and `search_records` show a CMS asset's `public_url`, `extension` and `is_image` (`get_record` also its
+`size`) and the Site Settings `design_tokens`. A search offers no `next_offset` past offset 1,000. The CMS block tools
+take block ids in any case, and a block write warns about sponsors a `sponsor_custom_wall` block picks that the
+sponsor wall will not show (hidden, or with no visible sponsor year).
+
 ## Admin approval and delivery
 
 Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
@@ -118,10 +129,15 @@ update. The registration sync action is excluded from `run_admin_action` so it c
 the campaigns' *resume paused recipients* actions (which deliver messages) are offered through `run_admin_action`
 only to a full connection with delivery enabled while background jobs are on. The registrations' *resend ticket
 email* action and the members' *sync all members to sheet* action run inside the request, so they are never offered;
-neither is the redirects' *retry Amplify edge sync*, which pushes to the hosting provider. Every other admin action of
-a model the tools can change has been reviewed as changing only this site's data (or as a file download, which
-`run_admin_action` does not deliver), and `tests/admin_tools/bridge/test_action_review.py` fails on a new action until
-someone reviews it. The Connections list marks grants with delivery enabled "+ campaign sends and sheet sync".
+neither is the redirects' *retry Amplify edge sync*, which pushes to the hosting provider. Actions that always open
+their own page or only download a file are never offered either (`export_data`, the sponsors' *merge*, the members'
+Excel and vCard exports, the pages' export): over MCP they could only fail, and only after an Admin approved them.
+Every other admin action of a model the tools can change has been reviewed as changing only this site's data, and
+`tests/admin_tools/bridge/test_action_review.py` fails on a new action until someone reviews it. `describe_model`
+lists the actions a connection cannot run under `unavailable_actions`, each with its reason (the delivery opt-in,
+background jobs being off, its own page or file, a read-only model), and `run_admin_action` refuses one with that
+reason before any approval is requested. The Connections list marks grants with delivery enabled "+ campaign sends and
+sheet sync".
 
 ## Google Sheet syncs and background jobs
 
@@ -243,12 +259,15 @@ defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 narrow them. Tools drive the registered ModelAdmins (`has_view/add/change/delete_permission`, `get_form`,
 `save_model`, admin actions), so a model or field the admin hides or makes read-only stays so. The shared `safe_orm`
 denylist applies on top: credentials, secrets, sign-in records, the request-limit and delivery-rate tables, the
-helpdesk, the assistant's data and every `mcp_server` table are out of reach, as are `is_staff` / `is_superuser`.
-CMS pages and blocks are edited only through the `cms_*` tools. Searches use only the admin's `search_fields` the
-denylist allows. A write submits the whole admin form (current values plus the AI's changes), so form-level `clean()`
-never resets fields the AI did not name; admin-form fields that are not model fields are refused unless they are known
-to be harmless (design tokens, campaign recipients), so a form field can never trigger, say, a ticket email. (Admin
-actions can, and saving an event or registration can start the event's automatic Sheet sync.)
+helpdesk, Dynamic Forms (forms, responses, uploads and exports), staged member imports, the assistant's settings,
+provider keys and usage budgets, and every `mcp_server` table are out of reach, as are `is_staff` / `is_superuser`.
+The assistant's conversation and message logs, the public site assistant's included, can be read (as in I2G Admin,
+where they are read-only). CMS pages and blocks are edited only through the `cms_*` tools. Searches use only the
+admin's `search_fields` the denylist allows. A write submits the whole admin form (current values plus the AI's
+changes), so form-level `clean()` never resets fields the AI did not name; admin-form fields that are not model fields
+are refused unless they are known to be harmless (design tokens, campaign recipients), so a form field can never
+trigger, say, a ticket email. (Admin actions can, and saving an event or registration can start the event's automatic
+Sheet sync.)
 
 **Reads are capped.** Search pages hold at most 50 rows and paging stops at offset 1,000 (narrow with filters
 instead), member lookups return at most 50, and `view-mcp-rows` caps the records one connection reads per hour (see

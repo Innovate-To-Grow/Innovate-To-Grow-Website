@@ -52,9 +52,7 @@ def is_exposed(model, *, write: bool = False) -> bool:
 
 # Admin actions that deliver email or SMS to real recipients. They stay out of the generic action path unless the
 # connection opted in to delivery (full access + allow_delivery) and background jobs are on, so no in-process sender
-# starts from a web request. Never offered: the registration sheet export (sync_registration_sheet replaces it), the
-# ticket email resend and the full member sheet rewrite, which both run inside the request instead of queueing, and
-# the redirects' Amplify edge-sync retry, which pushes to the hosting provider. Every other action is offered, so
+# starts from a web request. Every action not withheld below is offered, so
 # tests/admin_tools/bridge/test_action_review.py fails on an action nobody has reviewed for MCP yet.
 # The background job retry is not listed: core.backgroundjob is a dedicated model (DEDICATED_TOOLS), so the generic
 # tools never reach it or its actions; retry_background_job replaces them with a kind allowlist and duplicate checks.
@@ -64,32 +62,56 @@ DELIVERY_ACTIONS = frozenset(
         ("mail.smscampaign", "resume_paused_recipients_action"),
     }
 )
-NEVER_EXPOSED_ACTIONS = frozenset(
-    {"sync_registrations_to_sheet", "resend_ticket_email", "sync_all_members_to_sheet", "retry_edge_sync"}
+# Never offered, with the reason describe_model shows and run_admin_action refuses with: the two sheet rewrites run
+# inside the request instead of queueing (a dedicated tool queues them), the ticket resend sends mail inside the
+# request, and the redirects' edge-sync retry pushes to the hosting provider.
+NEVER_EXPOSED_ACTIONS = {
+    "sync_registrations_to_sheet": "It rewrites the registration sheet in the request; use sync_registration_sheet.",
+    "resend_ticket_email": "It sends ticket emails inside the request; resend tickets in I2G Admin.",
+    "sync_all_members_to_sheet": "It rewrites the member sheet inside the request; use sync_member_sheet.",
+    "retry_edge_sync": "It pushes the redirects to the hosting provider; retry it in I2G Admin.",
+}
+# Actions that always open their own page (they ask for more input) or only download a file. Over MCP they could only
+# fail, and only after an Admin approved them, so they are never offered either.
+ADMIN_PAGE_ACTIONS = {
+    "export_data": (
+        "It opens its own page to choose columns and a format, then downloads a file; read rows with search_records."
+    ),
+    "merge_selected": "It opens its own page to choose the record to keep; merge in I2G Admin.",
+    "export_members_to_excel": "It only downloads a file; read members with search_records or find_members.",
+    "export_members_to_vcard": "It only downloads a file; read members with search_records or find_members.",
+    "export_pages": "It only downloads a file; read pages with cms_get_page.",
+}
+NO_DELIVERY = (
+    "It sends email or SMS. Reconnect with full access and enable campaign sends and registration sheet sync on the "
+    "I2G Admin consent page."
 )
+NO_JOBS = "It sends email or SMS, and background jobs are off on this site; run it in I2G Admin."
 
 
-def _delivery_allowed(request) -> bool:
+def _delivery_refusal(request) -> str:
+    """Why this connection may not run a delivery action ("" when it may)."""
     ctx = getattr(request, "mcp_context", None)
     connection = getattr(ctx, "connection", None)
-    return bool(connection and connection.allow_delivery and connection.allows(FULL) and jobs_enabled())
+    if not (connection and connection.allow_delivery and connection.allows(FULL)):
+        return NO_DELIVERY
+    return "" if jobs_enabled() else NO_JOBS
 
 
-def exposed_actions(model_admin, request):
-    """The admin's actions the generic tools may list and run for this request's connection."""
+def split_actions(model_admin, request) -> tuple[dict, dict]:
+    """``(offered, withheld)``: the admin's actions the generic tools may list and run for this request's
+    connection (``{name: action}``), and the others as ``{name: (action, reason)}``."""
     label = model_admin.model._meta.label_lower
-    delivery_allowed = None
-    exposed = {}
+    offered, withheld = {}, {}
     for name, action in model_admin.get_actions(request).items():
-        if name in NEVER_EXPOSED_ACTIONS:
-            continue
-        if (label, name) in DELIVERY_ACTIONS:
-            if delivery_allowed is None:
-                delivery_allowed = _delivery_allowed(request)
-            if not delivery_allowed:
-                continue
-        exposed[name] = action
-    return exposed
+        reason = NEVER_EXPOSED_ACTIONS.get(name) or ADMIN_PAGE_ACTIONS.get(name)
+        if not reason and (label, name) in DELIVERY_ACTIONS:
+            reason = _delivery_refusal(request)
+        if reason:
+            withheld[name] = (action, reason)
+        else:
+            offered[name] = action
+    return offered, withheld
 
 
 def exposed_admins():
