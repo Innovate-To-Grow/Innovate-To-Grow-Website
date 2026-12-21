@@ -17,8 +17,9 @@ filters and admin actions. CMS pages and blocks have their own cms_* tools; memb
 from a search over guessing.
 3. Act: create_record / update_record change only the fields you pass. Read validation errors and fix the input \
 rather than retrying blindly.
-4. Approval: destructive calls (deleting, running admin actions, removing blocks, deactivating accounts, taking \
-public content offline, widening allowlists or sign-in settings) change nothing at first. They return \
+4. Approval: destructive calls (deleting, running admin actions other than duplicate_campaigns_action and \
+publish_selected, removing blocks, deactivating accounts, taking public content offline, widening allowlists or \
+sign-in settings) change nothing at first. They return \
 status "approval_required", a preview and an approval_url. Show the user the preview and the link: an Admin must \
 approve the request in I2G Admin, and you cannot. Once they have, call the tool again with exactly the same \
 arguments within ten minutes. If the request is denied, do not ask again.

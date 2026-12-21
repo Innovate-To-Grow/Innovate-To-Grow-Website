@@ -10,7 +10,8 @@ both ways.
 
 A gate compares one stored value (an attname, so a foreign key compares pks) before the admin form ran and after
 it; a gate without a field covers every new record of the model. Gates check changes only, unless ``on_create``
-also checks a new record against the field's default. Deleting records and admin actions are full-access tools.
+also checks a new record against the field's default. Deleting records needs full access, and so does every admin
+action but the two in ``actions.WRITE_LEVEL_ACTIONS`` (D-5).
 """
 
 from collections.abc import Callable

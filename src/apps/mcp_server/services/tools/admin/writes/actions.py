@@ -4,11 +4,14 @@ The action runs with the request the changelist would send (``action``, ``_selec
 actions that read the POST behave as in the browser. Selected rows and their inline children are snapshotted
 before and after, but an action may do more than change those rows (send mail, queue jobs, write elsewhere), so the
 call is marked partly reversible with a note saying so.
+
+The tool is open at *Read and edit* for the actions in ``WRITE_LEVEL_ACTIONS`` only (D-5); every other action asks
+for full access and an Admin's approval of the exact call (``ctx.require_approval``), as every action did before.
 """
 
 from apps.core.services.db_tools.safe_orm import record_repr
 
-from ...core import APPROVAL_NOTE, FULL, Tool, ToolError, register
+from ...core import WRITE, Tool, ToolError, register
 from ...core.admin_request import build_admin_request, collected_messages, require_permission
 from ...members import admin_accounts
 from ..bridge.exposure import exposed_actions
@@ -22,6 +25,18 @@ MAX_PKS = 100
 SIDE_EFFECT_NOTE = (
     "Admin actions may have effects outside the database (emails, exports, jobs) that a rollback does not undo."
 )
+# D-5: actions that only add or publish inside this site, each undone at the same level (archive the duplicated draft,
+# unpublish the semester), so they run at 'Read and edit' without an approval, like the create_record and
+# update_record calls they match. Nothing they do leaves the system.
+WRITE_LEVEL_ACTIONS = frozenset(
+    {("mail.emailcampaign", "duplicate_campaigns_action"), ("projects.semester", "publish_selected")}
+)
+APPROVAL_REASON = "Runs an I2G Admin action on the listed records; it may change them all at once or send mail."
+
+
+def needs_approval(model, name: str) -> bool:
+    """Whether running ``name`` on ``model`` needs full access and an Admin's approval (every action but D-5's)."""
+    return (model._meta.label_lower, name) not in WRITE_LEVEL_ACTIONS
 
 
 def _prepare(ctx, arguments: dict):
@@ -66,6 +81,8 @@ def preview_action(ctx, arguments: dict) -> dict:
 @guarded
 def run_admin_action(ctx, arguments: dict) -> dict:
     model, model_admin, (func, name, _description), pks, queryset = _prepare(ctx, arguments)
+    if needs_approval(model, name):
+        ctx.require_approval([APPROVAL_REASON], preview_action(ctx, arguments))
     selected = list(queryset)
     data = {"action": name, "_selected_action": pks, "post": "yes", "index": "0"}
     request = build_admin_request(ctx, data=data)
@@ -86,10 +103,13 @@ RUN_ADMIN_ACTION = Tool(
     title="Run an admin action",
     description=(
         "Run one of a model's I2G Admin actions (describe_model lists them) on selected records, as the changelist "
-        "does. Actions that need their own page must be run in I2G Admin." + APPROVAL_NOTE
+        "does. Actions that need their own page must be run in I2G Admin. Two actions run at 'Read and edit' "
+        "without an approval: duplicate_campaigns_action on mail.EmailCampaign and publish_selected on "
+        "projects.Semester. Every other action needs full access, and its first call changes nothing: it returns "
+        "status 'approval_required' with a preview and an approval_url; once an Admin has approved it in I2G Admin, "
+        "call again with exactly the same arguments."
     ),
     handler=run_admin_action,
-    preview=preview_action,
     input_schema={
         "properties": {
             "model": MODEL_PARAM,
@@ -104,9 +124,8 @@ RUN_ADMIN_ACTION = Tool(
         },
         "required": ["model", "action", "pks"],
     },
-    access=FULL,
+    access=WRITE,
     side_effects="Admin actions may send emails, queue jobs or write outside the database.",
-    approval_reason="Runs an I2G Admin action on the listed records; it may change them all at once or send mail.",
 )
 
 register(RUN_ADMIN_ACTION)
