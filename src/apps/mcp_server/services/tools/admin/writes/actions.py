@@ -10,6 +10,7 @@ from apps.core.services.db_tools.safe_orm import record_repr
 
 from ...core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from ...core.admin_request import build_admin_request, collected_messages, require_permission
+from ...members import admin_accounts
 from ..bridge.exposure import exposed_actions
 from ..bridge.guard import guarded, list_arg, text_arg
 from ..bridge.lookup import MODEL_PARAM, open_admin
@@ -39,6 +40,7 @@ def _prepare(ctx, arguments: dict):
     missing = [pk for pk in pks if pk not in found]
     if missing:
         raise ToolError(f"No {model._meta.verbose_name} with pk {', '.join(missing)} (or you cannot see it).")
+    admin_accounts.refuse_action(model, name, pks)
     return model, model_admin, available[name], pks, queryset
 
 

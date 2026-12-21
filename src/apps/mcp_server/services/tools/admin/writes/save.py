@@ -16,6 +16,7 @@ from django.db import IntegrityError, transaction
 
 from ...core import ToolError
 from ...core.admin_request import build_admin_request
+from ...members import admin_accounts
 from ..bridge.fields import is_name_denied
 from ..bridge.form_data import current_data, to_form_data
 from ..bridge.form_only import check_form_only, is_hidden, is_settable, note_side_effects
@@ -85,6 +86,8 @@ def save_through_admin(ctx, model_admin, obj, values: dict, blank):
     before = gates.before_values(model_admin.model, obj)
     if not form.is_valid():
         raise ToolError("I2G Admin refused the values: " + json.dumps(form_errors(form), ensure_ascii=False))
+    if change:
+        admin_accounts.refuse_deactivation(model_admin.model, before, form.instance)
     gates.require_approval(ctx, model_admin.model, before, form.instance, created=not change)
     try:
         with transaction.atomic():

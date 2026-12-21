@@ -17,6 +17,7 @@ from apps.core.services.db_tools.safe_orm import record_repr
 from ....audit.snapshots import SnapshotTooLargeError, rows_for_delete
 from ...core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from ...core.admin_request import collected_messages, require_permission
+from ...members import admin_accounts
 from ..bridge.guard import guarded
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
 
@@ -27,6 +28,7 @@ def _prepare(ctx, arguments: dict):
     model, model_admin, request = open_admin(ctx, arguments, write=True)
     require_permission(model_admin, request, "delete")
     obj = load_object(model_admin, request, pk_arg(arguments), permission="delete")
+    admin_accounts.refuse_admins(model, [obj.pk], deleting=True)
     deleted, model_count, perms_needed, protected = model_admin.get_deleted_objects([obj], request)
     if perms_needed or protected:
         blocked = {
