@@ -45,7 +45,10 @@ def find_page(arguments: dict, *, lock: bool = False) -> CMSPage:
             raise ToolError(f"'{arguments['page_id']}' is not a page id (a UUID).")
         page = queryset.filter(pk=page_id).first()
     elif arguments.get("slug"):
-        page = queryset.filter(slug=str(arguments["slug"]).strip()).first()
+        slug = str(arguments["slug"]).strip()
+        page = queryset.filter(slug=slug).first()
+        if page is None and "/" in slug:  # a slug never holds "/": this is a path
+            raise ToolError(f"No CMS page has the slug '{slug}'. A path such as /about goes in route, not slug.")
     elif arguments.get("route"):
         page = queryset.filter(route=normalize_cms_route(str(arguments["route"]))).first()
     else:

@@ -68,9 +68,12 @@ class AccessTests(DeliveryCase):
     def test_cross_connection_revision_and_invalid_target(self):
         args = self.ok("get_campaign_status", self.target)["send_arguments"]
         other = self.client_for(allow_delivery=True)
-        self.assertTrue(other.call("send_email_campaign", args)["isError"])
+        refusal, is_error = other.call_json("send_email_campaign", args)
+        # Nothing changed: the revision is bound to the connection that read it, and the answer says so (R2-F-13).
+        self.assertTrue(is_error)
+        self.assertIn("or this revision came from another connection. Run get_campaign_status on this", refusal)
         self.assertIn("changed", self.fails("send_email_campaign", {**args, "revision": []}))
-        self.assertIn("schema", self.fails("send_email_campaign", {**args, "override": True}))
+        self.assertIn("Unknown argument 'override'", self.fails("send_email_campaign", {**args, "override": True}))
         self.assertIn("UUID", self.fails("send_email_campaign", {**args, "campaign_id": False}))
         self.assertIn("unavailable", self.fails("send_email_campaign", {**args, "campaign_id": str(uuid4())}))
         self.assertFalse(BackgroundJob.objects.exists())

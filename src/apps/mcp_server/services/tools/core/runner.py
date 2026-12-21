@@ -15,10 +15,11 @@ from apps.mcp_server.models import McpApproval, McpCallLog
 
 from ...limits import count_read_rows, read_rows_retry_after, tool_call_retry_after
 from . import approvals
+from .arguments import check_arguments
 from .base import FULL, READ, ApprovalRequired, PermissionDeniedError, ToolError
 from .context import ToolContext
 from .registry import get_tool
-from .results import loggable_arguments, read_summary, summarize, tool_result
+from .results import cut_hint, loggable_arguments, read_summary, summarize, tool_result
 
 logger = logging.getLogger(__name__)
 Status = McpCallLog.Status
@@ -66,7 +67,7 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
         _finish(call, started, status=Status.ERROR, error="Internal error.")
         return tool_result("The tool failed with an internal error. The change was not made.", is_error=True)
     _finish(call, started, status=status, summary=_summary(tool, status, payload), ctx=ctx)
-    return tool_result(payload)
+    return tool_result(payload, hint=cut_hint(tool))
 
 
 class _RateLimited(Exception):
@@ -90,6 +91,7 @@ def _run(tool, ctx: ToolContext, arguments: dict):
             f"This connection was granted '{connection.get_access_level_display()}' access, which does not cover "
             f"{tool.name}. Reconnect in the client and choose a wider access level on the I2G Admin consent page."
         )
+    check_arguments(tool, arguments)  # before the rate limit: a refused misspelling spends none of the budget
     retry_after = tool_call_retry_after(connection, tool.access)
     if retry_after is not None:
         raise _RateLimited(f"Too many calls on this connection. Try again in {retry_after} seconds.")

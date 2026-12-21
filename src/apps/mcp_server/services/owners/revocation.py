@@ -7,11 +7,15 @@ direction revokes: access a bulk admin action removed without saving each member
 ``members_access_removed``) then never comes back when the account is reactivated or made an Admin again. Django's
 own password-hash upgrade on sign-in (the same password, re-hashed) is not a change. Whatever path changed the
 account, the bearer and token checks refuse, and revoke, a grant whose owner is no longer an active Admin.
+
+An approval works the same way for the Admin who gave it: when they are deactivated or stop being an Admin, every
+approval they gave that no call has used yet ends at once (it shows as lapsed). Whatever path changed the account,
+an approval whose Admin is no longer an active one is never used (``core.approvals``).
 """
 
 from django.utils import timezone
 
-from apps.mcp_server.models import McpAccessToken, McpConnection, McpRefreshToken
+from apps.mcp_server.models import McpAccessToken, McpApproval, McpConnection, McpRefreshToken
 
 DEACTIVATED = "Owner deactivated"
 REACTIVATED = "Owner reactivated"
@@ -20,6 +24,7 @@ PROMOTED = "Owner made an Admin again"
 CREDENTIALS_CHANGED = "Owner's password changed or reset"
 NOT_ADMIN = "Owner is no longer an active Admin"
 BULK_REASONS = {"deactivated": DEACTIVATED, "demoted": DEMOTED}
+LOST_ADMIN = frozenset({DEACTIVATED, DEMOTED})
 WATCHED = frozenset({"is_active", "is_staff", "password"})
 _STORED = "_mcp_stored_account"
 
@@ -39,6 +44,15 @@ def revoke_owner_grants(owner_ids, *, reason: str) -> int:
     for model in (McpAccessToken, McpRefreshToken):
         model.objects.filter(connection_id__in=ids, revoked_at__isnull=True).update(revoked_at=now)
     return revoked
+
+
+def end_unused_approvals(approver_ids) -> int:
+    """End every approval the Admins in ``approver_ids`` gave that no call has used yet. Returns how many."""
+    now = timezone.now()
+    unused = McpApproval.objects.filter(
+        decided_by_id__in=list(approver_ids), status=McpApproval.Status.APPROVED, expires_at__gt=now
+    )
+    return unused.update(expires_at=now, updated_at=now)
 
 
 def _hash_upgrade(member, update_fields) -> bool:
@@ -82,11 +96,14 @@ def revoke_on_account_change(sender, instance, created=False, raw=False, update_
     reason = account_change(stored, instance, update_fields)
     if reason:
         revoke_owner_grants([instance.pk], reason=reason)
+    if reason in LOST_ADMIN:
+        end_unused_approvals([instance.pk])
 
 
 def revoke_on_bulk_removal(sender, member_ids=(), reason="", **kwargs):
     """authn's ``members_access_removed``: a bulk admin action deactivated or demoted members without saving each."""
     revoke_owner_grants(member_ids, reason=BULK_REASONS.get(reason, NOT_ADMIN))
+    end_unused_approvals(member_ids)
 
 
 def connect_receivers() -> None:

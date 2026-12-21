@@ -61,6 +61,9 @@ class BlockToolTests(CmsToolTestCase):
         self.assertIn("no block with id", missing)
         invalid = self.call_error("cms_update_block", slug="about", block_id=self.ids[0], data={"heading": "x"})
         self.assertIn("nothing changed", invalid)
+        text = self.call_error("cms_update_block", slug="about", block_id=self.ids[0], data='{"body_html": "<p>x</p>"}')
+        self.assertIn("data must be a JSON object, not text.", text)  # R2-F-03: text that spells the object
+        self.assertEqual(self.bodies(self.page), ["<p>A</p>", "<p>B</p>", "<p>C</p>"])
 
     def test_insert_block_at_an_index_or_the_end(self):
         self.call("cms_insert_block", slug="about", index=0, block=rich_text("First", id=self.ids[2]))
@@ -73,6 +76,8 @@ class BlockToolTests(CmsToolTestCase):
         self.assertIn("block must be an object", self.call_error("cms_insert_block", slug="about", block="x"))
         message = self.call_error("cms_insert_block", slug="about", index=9, block=rich_text("x"))
         self.assertIn("from 0 to 3", message)
+        listed = self.call_error("cms_insert_block", slug="about", block={"block_type": "rich_text", "data": []})
+        self.assertIn("data must be a JSON object, not a list.", listed)
 
     def test_move_blocks_is_a_permutation(self):
         self.call("cms_move_blocks", slug="about", order=[self.ids[2], self.ids[0], self.ids[1]])
@@ -108,6 +113,22 @@ class BlockToolTests(CmsToolTestCase):
 
         message = self.call_error("cms_delete_block", slug="about", block_id=self.ids[0], expected_updated_at=stale)
         self.assertIn("changed since you read it", message)
+
+    def test_a_replacement_needs_the_version_its_list_was_built_from(self):
+        """R2-F-02: a whole list built from an older read would put back the old text of every block edited since."""
+        stale = self.page.updated_at.isoformat()
+        self.call("cms_update_block", slug="about", block_id=self.ids[1], data={"body_html": "<p>B2</p>"})
+        old_read = [rich_text(body, id=pk) for body, pk in zip("ABC", self.ids, strict=True)]
+
+        missing, is_error = self.mcp.call_json("cms_replace_blocks", {"slug": "about", "blocks": old_read})
+        message = self.call_error("cms_replace_blocks", slug="about", blocks=old_read, expected_updated_at=stale)
+
+        self.assertTrue(is_error)
+        self.assertIn("Nothing was changed. Pass expected_updated_at", missing)
+        self.assertIn("changed since you read it", message)
+        self.assertEqual(self.bodies(self.page), ["<p>A</p>", "<p>B2</p>", "<p>C</p>"])
+        listed = {tool["name"]: tool for tool in self.mcp.post("tools/list").json()["result"]["tools"]}
+        self.assertEqual(listed["cms_replace_blocks"]["inputSchema"]["required"], ["blocks", "expected_updated_at"])
 
     def test_refused_without_change_permission(self):
         with patch.object(CMSPageAdmin, "has_change_permission", return_value=False):

@@ -82,9 +82,10 @@ class MemberSheetTests(SheetCase):
             self.assertIn("Background jobs", self.status()["blocked"])
 
     def test_arguments_are_exact(self):
-        self.assertIn("exactly", self.fails("get_member_sheet_status", {"sheet": "x"}))
+        self.assertIn("takes no arguments", self.fails("get_member_sheet_status", {"sheet": "x"}))
         arguments = self.status()["sync_arguments"]
-        self.assertIn("exactly", self.fails("sync_member_sheet", {**arguments, "google_sheet_id": "x"}))
+        refusal = self.fails("sync_member_sheet", {**arguments, "google_sheet_id": "x"})
+        self.assertIn("Unknown argument 'google_sheet_id'", refusal)
 
     def test_generic_admin_action_cannot_write_the_sheet(self):
         member = Member.objects.first()

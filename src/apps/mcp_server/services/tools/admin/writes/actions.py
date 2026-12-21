@@ -13,6 +13,7 @@ from ...core.admin_request import build_admin_request, collected_messages, requi
 from ..bridge.exposure import split_actions
 from ..bridge.guard import guarded, list_arg, text_arg
 from ..bridge.lookup import MODEL_PARAM, open_admin
+from ..bridge.members import action_review, record_details
 from ..catalog.admin_parts import action_description
 from . import snapshot
 from .action_response import created_rows, created_summary, interpret
@@ -55,12 +56,14 @@ def _pks(model, values) -> list[str]:
 @guarded
 def preview_action(ctx, arguments: dict) -> dict:
     model, _admin, (_func, name, description), pks, queryset = _prepare(ctx, arguments)
+    selected = list(queryset)
     return {
         "action": name,
         "description": action_description(model, description),
         "model": model._meta.label,
-        "records": [{"pk": str(obj.pk), "repr": record_repr(obj)} for obj in queryset],
+        "records": [{"pk": str(obj.pk), "repr": record_repr(obj), **record_details(model, obj)} for obj in selected],
         "note": SIDE_EFFECT_NOTE,
+        **action_review(model, name, selected),
     }
 
 

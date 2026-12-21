@@ -1,4 +1,5 @@
-"""Read campaign progress and enqueue reviewed drafts through the normal per-recipient outbox."""
+"""Read campaign progress and enqueue reviewed drafts through the normal per-recipient outbox (``campaign_read``
+finds the campaign, versions the draft and counts progress)."""
 
 from functools import partial
 
@@ -20,33 +21,21 @@ from apps.mail.services.sms.policy import quiet_hours
 from apps.mail.services.sms.policy.errors import SmsSendRefused
 
 from ..core import APPROVAL_NOTE, FULL, Tool, ToolError, register
+from .campaign_read import campaign_revision, delivery_counts, find_campaign
 from .common import (
+    CAMPAIGN_JOBS_OFF,
     IDENTIFIER,
     REVISION,
     check_fields,
     check_revision,
     inputs,
+    jobs_off,
     require_change,
     require_jobs,
-    revision,
-    target,
 )
 
 CHANNELS = {"email": EMAIL, "sms": SMS}
 SEND_FIELDS = {"campaign_id", "recipient_count", "revision"}
-
-
-def _revision(ctx, campaign, recipients, channel):
-    # Membership, exclusions and suppressions can change without touching the campaign's updated_at.
-    audience = sorted((row[channel.recipient_address_key], str(row["member_id"])) for row in recipients)
-    return revision(
-        ctx,
-        {
-            "model": campaign._meta.label,
-            "draft": {field.attname: field.value_from_object(campaign) for field in campaign._meta.concrete_fields},
-            "audience": audience,
-        },
-    )
 
 
 def campaign_status(ctx, arguments):
@@ -54,7 +43,7 @@ def campaign_status(ctx, arguments):
     if not isinstance(name, str) or name not in CHANNELS:
         raise ToolError("Choose email or sms.")
     channel = CHANNELS[name]
-    campaign, _, _ = target(ctx, arguments, channel.campaign_model, "campaign_id", extra=("channel",))
+    campaign, _, _ = find_campaign(ctx, arguments, channel, extra=("channel",))
     result = {
         "campaign_id": str(campaign.pk),
         # The admin label only: subjects and message text stay out of status results.
@@ -66,7 +55,7 @@ def campaign_status(ctx, arguments):
         "failed": campaign.failed_count,
     }
     if campaign.status != "draft":
-        return result
+        return {**result, **delivery_counts(channel, campaign)}
 
     recipients = channel.recipients(campaign)
     result.update(total=len(recipients), skipped=len(recipients.skipped), audience=campaign.get_audience_type_display())
@@ -90,10 +79,12 @@ def campaign_status(ctx, arguments):
     if not recipients:
         result["blocked"] = "No eligible recipients."
         return result
+    if blocked := jobs_off(CAMPAIGN_JOBS_OFF):
+        return {**result, "blocked": blocked}
     result["send_arguments"] = {
         "campaign_id": str(campaign.pk),
         "recipient_count": len(recipients),
-        "revision": _revision(ctx, campaign, recipients, channel),
+        "revision": campaign_revision(ctx, campaign, recipients, channel),
     }
     return result
 
@@ -102,7 +93,7 @@ def preview_send(ctx, arguments, *, channel):
     """The approval preview: what will be sent and to how many, checked against the current state. The Admin who
     approves sees the content, so a draft rewritten just before the request cannot pass as the one they know."""
     check_fields(arguments, SEND_FIELDS)
-    require_jobs()
+    require_jobs(CAMPAIGN_JOBS_OFF)
     name = next(key for key, value in CHANNELS.items() if value is channel)
     status = campaign_status(ctx, {"channel": name, "campaign_id": arguments["campaign_id"]})
     if status["status"] != "draft":
@@ -138,8 +129,8 @@ def preview_send(ctx, arguments, *, channel):
 
 
 def send_campaign(ctx, arguments, *, channel):
-    campaign, model_admin, request = target(
-        ctx, arguments, channel.campaign_model, "campaign_id", write=True, extra=("recipient_count", "revision")
+    campaign, model_admin, request = find_campaign(
+        ctx, arguments, channel, write=True, extra=("recipient_count", "revision")
     )
     if campaign.status != "draft":
         raise ToolError("Only drafts can be sent. Check get_campaign_status for progress.")
@@ -148,7 +139,9 @@ def send_campaign(ctx, arguments, *, channel):
         count = arguments["recipient_count"]
         if type(count) is not int or count <= 0 or count != len(recipients):
             raise ToolError("The recipient count must match the non-empty audience in get_campaign_status.")
-        check_revision(arguments["revision"], _revision(ctx, locked, recipients, channel), "get_campaign_status")
+        check_revision(
+            arguments["revision"], campaign_revision(ctx, locked, recipients, channel), "get_campaign_status"
+        )
 
     try:
         campaign.full_clean()
@@ -172,6 +165,7 @@ register(
         name="get_campaign_status",
         title="Check an email or SMS campaign",
         description="Get aggregate delivery progress or a draft's eligible audience size and send arguments. "
+        "Progress counts uncertain deliveries (they may have reached the person) apart from failed ones. "
         "Identify the draft with get_record before requesting approval. No messages are sent.",
         handler=campaign_status,
         input_schema=inputs(channel={"type": "string", "enum": list(CHANNELS)}, campaign_id=IDENTIFIER),
