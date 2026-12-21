@@ -15,8 +15,9 @@ How to work:
 filters and admin actions. CMS pages and blocks have their own cms_* tools; member lookups have find_members.
 2. Find: search_records (the admin's own search and filters) or get_record before changing anything. Prefer ids \
 from a search over guessing.
-3. Act: create_record / update_record change only the fields you pass. Read validation errors and fix the input \
-rather than retrying blindly.
+3. Act: create_record / update_record change only the fields you pass; their inlines argument adds, changes or \
+deletes inline rows (ticket types, questions, sponsor years, agenda items) in the same save. Read validation errors \
+and fix the input rather than retrying blindly.
 4. Approval: destructive calls (deleting, running admin actions other than duplicate_campaigns_action and \
 publish_selected, removing blocks, deactivating accounts, taking public content offline, widening allowlists or \
 sign-in settings) change nothing at first. They return \
