@@ -3,7 +3,8 @@
 Saving an event, a registration, a ticket type or a question marks the event's registration Google Sheet out of date
 (``event.signals``) and, with automatic sync on, the worker rewrites the sheet. Saving a member, an email or a phone
 queues the member Google Sheet sync when it is on (``authn.signals``). Saving a redirect that is or was live, or one
-the hosting already manages, pushes the redirect rules to AWS Amplify (``cms.signals``). Those syncs stay: suppressing
+the hosting already manages, pushes the redirect rules to AWS Amplify (``cms.signals``). ``delete_record`` starts the
+same sheet syncs for the rows it removes, cascades included, but no redirect push. Those syncs stay: suppressing
 them would leave the sheets stale, and gating them would break ordinary edits at *Read and edit*. So each sync a write
 starts is noted on the call (``ctx.note_side_effect``: the call log keeps it and the call counts as partly
 reversible) and added to the write result's messages. The checks mirror each signal's own tests (a connected sheet,
@@ -40,16 +41,18 @@ MEMBER_ROWS = frozenset({"authn.member", "authn.contactemail", "authn.contactpho
 REDIRECT = "cms.routeredirect"
 
 
-def note_write_syncs(ctx, request, rows, *, was_live: bool = False) -> list[str]:
+def note_write_syncs(ctx, request, rows, *, was_live: bool = False, deleted: bool = False) -> list[str]:
     """Note every outbound sync that saving ``rows`` (the record and its inline children) started; ``was_live``:
-    the redirect being changed was active before the write. Returns the notes."""
+    the redirect being changed was active before the write. ``deleted``: ``rows`` are what a ``delete_record``
+    removed, cascades included (an event's own rows start nothing once the event is gone, and deleting a redirect
+    pushes nothing). Returns the notes."""
     labels = {row._meta.label_lower for row in rows}
     notes = []
     if _registration_sheet_connected(rows):
         notes.append(REGISTRATION_SHEET)
     if labels & MEMBER_ROWS and _member_sheet_on():
         notes.append(MEMBER_SHEET)
-    if REDIRECT in labels and _redirect_pushed(rows, was_live):
+    if REDIRECT in labels and not deleted and _redirect_pushed(rows, was_live):
         notes.append(AMPLIFY)
     for note in notes:
         ctx.note_side_effect(note)

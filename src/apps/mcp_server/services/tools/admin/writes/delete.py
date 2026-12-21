@@ -18,6 +18,7 @@ from ....audit.snapshots import SnapshotTooLargeError, rows_for_delete
 from ...core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from ...core.admin_request import collected_messages, require_permission
 from ...members import admin_accounts
+from ...sheets import write_syncs
 from ..bridge.guard import guarded
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
 
@@ -78,6 +79,7 @@ def delete_record(ctx, arguments: dict) -> dict:
     except IntegrityError as exc:
         raise ToolError(f"The database refused the delete: {exc}") from exc
     ctx.finish_change(pending, [])
+    write_syncs.note_write_syncs(ctx, request, rows, deleted=True)
     return {"deleted": text, "pk": pk, "model_count": counts, "messages": collected_messages(request)}
 
 

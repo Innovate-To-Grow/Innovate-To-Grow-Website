@@ -10,7 +10,7 @@ from django.test import override_settings
 
 from apps.authn.models import Member, MemberSheetSyncConfig
 from apps.cms.models import RouteRedirect
-from apps.event.models import Event
+from apps.event.models import Event, EventRegistration, Ticket
 from apps.mcp_server.models import McpCallLog
 from apps.mcp_server.services.tools.core.admin_request import build_admin_request, collected_messages
 from apps.mcp_server.services.tools.sheets import write_syncs
@@ -84,13 +84,41 @@ class WriteSyncNoteTests(AdminToolTestCase):
         self.assertIn(write_syncs.AMPLIFY, messages)
 
 
+class DeleteSyncNoteTests(AdminToolTestCase):
+    """delete_record names the syncs its delete starts, for the cascaded rows too."""
+
+    def delete(self, model: str, obj) -> list[str]:
+        _preview, result = self.approved("delete_record", {"model": model, "pk": str(obj.pk)})
+        return [entry["message"] for entry in result["messages"]]
+
+    def setUp(self):
+        super().setUp()
+        event = make_event(registration_sheet_id="sheet-registrations")
+        self.member = Member.objects.create_user(email="sam@example.com", password="pw-Member-123!", first_name="Sam")
+        ticket = Ticket.objects.create(event=event, name="VIP")
+        self.registration = EventRegistration.objects.create(member=self.member, event=event, ticket=ticket)
+
+    def test_deleting_a_registration_names_the_sheet_rewrite(self):
+        self.assertIn(write_syncs.REGISTRATION_SHEET, self.delete("event.EventRegistration", self.registration))
+        call = McpCallLog.objects.filter(tool="delete_record").latest("created_at")
+        self.assertIn(write_syncs.REGISTRATION_SHEET, call.side_effects)
+
+    def test_deleting_a_member_names_both_sheets_its_cascade_rewrites(self):
+        MemberSheetSyncConfig.objects.create(is_enabled=True, google_sheet_id="sheet-members", auto_sync_enabled=True)
+
+        messages = self.delete("authn.Member", self.member)
+
+        self.assertIn(write_syncs.REGISTRATION_SHEET, messages)
+        self.assertIn(write_syncs.MEMBER_SHEET, messages)
+
+
 class RedirectRuleTests(AdminToolTestCase):
     """The Amplify note follows the redirect signal's own test: live now, live before, or managed at the edge."""
 
-    def notes(self, redirect, *, was_live=False) -> tuple[list, list]:
+    def notes(self, redirect, *, was_live=False, deleted=False) -> tuple[list, list]:
         ctx = Mock()
         request = build_admin_request(SimpleNamespace(user=self.admin, client_ip=""))
-        notes = write_syncs.note_write_syncs(ctx, request, [redirect], was_live=was_live)
+        notes = write_syncs.note_write_syncs(ctx, request, [redirect], was_live=was_live, deleted=deleted)
         return notes, [entry["message"] for entry in collected_messages(request)]
 
     @override_settings(**AMPLIFY_ON)
@@ -100,6 +128,8 @@ class RedirectRuleTests(AdminToolTestCase):
         self.assertEqual(self.notes(quiet, was_live=True), ([write_syncs.AMPLIFY], [write_syncs.AMPLIFY]))
         managed = RouteRedirect(source_path="/old", destination_path="/new", is_active=False, edge_rule_managed=True)
         self.assertEqual(self.notes(managed)[0], [write_syncs.AMPLIFY])
+        # No signal pushes the rules when a redirect is deleted.
+        self.assertEqual(self.notes(managed, was_live=True, deleted=True), ([], []))
 
     @override_settings(AMPLIFY_APP_ID="", BACKGROUND_JOBS_ENABLED=True)
     def test_nothing_is_pushed_without_amplify(self):

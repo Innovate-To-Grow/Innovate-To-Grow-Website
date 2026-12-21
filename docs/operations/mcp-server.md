@@ -275,9 +275,10 @@ an approval together with the record's own changes (`services/tools/admin/inline
 **Outbound syncs a write starts.** Admin actions can send mail or write elsewhere. A plain save can too, through the
 apps' own signals: saving an event, a registration, a ticket type or a question marks the event's registration Sheet
 for a sync; saving a member, an email or a phone queues the member Sheet sync when its auto-sync is on; saving a
-redirect that is or was live (or one the hosting manages) pushes the redirect rules to Amplify. These stay at *Read and
-edit* (gating them would break ordinary edits), and each write that starts one says so: a message in its result and a
-side-effect note on its call log, which marks the call partly reversible (`services/tools/sheets/write_syncs.py`).
+redirect that is or was live (or one the hosting manages) pushes the redirect rules to Amplify. Deleting one of those
+rows with `delete_record` (cascades included) starts the same Sheet syncs. These stay at *Read and edit* (gating them
+would break ordinary edits), and each write that starts one says so: a message in its result and a side-effect note on
+its call log, which marks the call partly reversible (`services/tools/sheets/write_syncs.py`).
 
 **Reads are capped.** Search pages hold at most 50 rows and paging stops at offset 1,000 (narrow with filters
 instead), member lookups return at most 50, and `view-mcp-rows` caps the records one Admin's connections read per
