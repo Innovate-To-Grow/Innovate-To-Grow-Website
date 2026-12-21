@@ -3,7 +3,7 @@
 Each one edits the page's current block list in memory, ids included, and stores the whole list through
 ``replace_page_blocks``, exactly as the page editor does. Kept ids keep embed widgets that show a block pointing at
 it; a widget that loses a block is reported in ``warnings``. Removing blocks needs an Admin's approval (``gates``):
-``cms_delete_block`` is a full-access tool, and a replacement that drops blocks asks for one.
+``cms_delete_block`` is a full-access tool, and a replacement that removes blocks (``removal``) asks for one.
 """
 
 from apps.cms.models import BLOCK_TYPE_CHOICES
@@ -16,7 +16,11 @@ from .writes import edit_blocks
 BLOCK_ENTRY = {
     "type": "object",
     "properties": {
-        "id": {"type": "string", "description": "An existing block's id, to keep it (and widgets showing it)."},
+        "id": {
+            "type": "string",
+            "description": "An existing block's id (from cms_get_page). Send it with every block you keep or edit, so "
+            "the block keeps its id and embed widgets showing it keep showing it.",
+        },
         "block_type": {"type": "string", "enum": [key for key, _label in BLOCK_TYPE_CHOICES]},
         "data": {"type": "object", "description": "The block's content; see cms_block_types for its keys."},
         "admin_label": {"type": "string"},
@@ -109,10 +113,12 @@ register(
     Tool(
         name="cms_replace_blocks",
         title="Replace a CMS page's blocks",
-        description="Replace all blocks of a CMS page with the given list, in order. Include each kept block's id "
-        "(from cms_get_page) so embed widgets showing it keep working. A list that drops existing blocks removes "
-        "them, which needs full access and an Admin's approval: that call first returns a preview and an "
-        "approval_url, and runs when called again with the same arguments after the approval."
+        description="Replace all blocks of a CMS page with the given list, in order. Send the id (from "
+        "cms_get_page) of every block you keep or edit, so embed widgets showing it keep working; in a list without "
+        "any ids, a block whose type and data are unchanged keeps its id. Removing blocks (a list with fewer blocks "
+        "than the page has, or one that stores a block an embed widget shows under a new id) needs full access and "
+        "an Admin's approval, except on a draft page that was never published: that call first returns a preview and "
+        "an approval_url, and runs when called again with the same arguments after the approval."
         + _STORED_LIKE_THE_EDITOR,
         handler=replace_blocks,
         input_schema=page_schema(

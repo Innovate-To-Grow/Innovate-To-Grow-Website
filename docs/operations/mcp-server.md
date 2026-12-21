@@ -311,8 +311,12 @@ in I2G Admin, out of the AI's reach. Destructive means:
 - the full-access tools: `delete_record`, `run_admin_action`, `cms_delete_page`, `cms_delete_block`, and the
   outbound `send_email_campaign`, `send_sms_campaign` and `sync_registration_sheet`, and the sheet writes
   `sync_member_sheet`, `sync_project_schedule`, `sync_past_projects` and `retry_background_job`;
-- a `cms_replace_blocks` that drops existing blocks (an empty list blanks the page), and a `cms_update_page` that
-  takes a published page off the site or changes its route;
+- a `cms_replace_blocks` that removes blocks: a list with fewer blocks than the page has (an empty list blanks the
+  page), or one that stores a block an embed widget shows under a new id. Blocks are matched the way the save keeps
+  them: by `id` (upper or lower case), or, in a list without any ids, by unchanged type and data. So a list of the same
+  length that edits blocks is a plain write, and so is any block list on a draft page that was never published. Below
+  full access the refusal names the blocks and says what works instead (resending the ids, or `cms_update_block`);
+- a `cms_update_page` that takes a published page off the site or changes its route;
 - an `update_record` / `create_record` that deactivates or reactivates a member, puts the site into or out of
   maintenance mode, unpublishes a semester, hides a sponsor, takes a menu, footer, header link or the project schedule
   off the site (or empties a menu or the footer, or hides the schedule's winners), switches a redirect on or off or
