@@ -16,8 +16,17 @@ from ...core import FULL, ToolError
 # Whole apps an AI client never reaches through the generic tools: the MCP server's own grants and audit trail,
 # Django's admin log, groups/permissions, content types, sessions and JWT blacklists.
 MCP_DENIED_APP_LABELS = frozenset({"mcp_server", "admin", "auth", "contenttypes", "sessions", "token_blacklist"})
-# Single models that are sign-in credentials in all but name (an impersonation or login link signs in as a member).
-MCP_DENIED_MODEL_LABELS = frozenset({"authn.impersonationtoken", "mail.loginlinktoken"})
+# Single models that are sign-in credentials in all but name (an impersonation or login link signs in as a member),
+# and the AI assistant's conversation logs (D-7): visitors' and staff's own chats with the site assistant, read only by
+# Admins in I2G Admin -> AI usage, never handed to another AI client.
+MCP_DENIED_MODEL_LABELS = frozenset(
+    {
+        "authn.impersonationtoken",
+        "mail.loginlinktoken",
+        "system_intelligence.assistantconversationlog",
+        "system_intelligence.assistantmessagelog",
+    }
+)
 # Models the generic tools leave out because hand-written tools own them (and keep their invariants).
 DEDICATED_TOOLS = {
     "cms.cmspage": "the cms_* tools",
