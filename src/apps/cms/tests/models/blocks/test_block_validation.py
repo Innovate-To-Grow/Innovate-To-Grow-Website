@@ -186,3 +186,5 @@ class SponsorCustomWallNormalizationTests(SimpleTestCase):
     def test_malformed_data_is_left_as_it_is(self):
         data = {"years": [[2025]], "sponsor_ids": ["not-an-id", {"x": 1}]}
         self.assertEqual(normalize_block_data_for_storage("sponsor_custom_wall", data), data)
+        # The assistant's page preview normalizes data before validation refuses anything but an object.
+        self.assertEqual(normalize_block_data_for_storage("sponsor_custom_wall", '{"years": []}'), '{"years": []}')
