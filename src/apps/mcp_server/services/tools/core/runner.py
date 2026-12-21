@@ -127,7 +127,7 @@ def _run_write(tool, ctx: ToolContext, arguments: dict):
             payload = tool.handler(ctx, arguments)
     except ApprovalRequired as exc:
         if not ctx.connection.allows(FULL):
-            raise PermissionDeniedError(_needs_full_access(ctx.connection, exc.reasons)) from None
+            raise PermissionDeniedError(_needs_full_access(ctx.connection, exc.reasons, exc.guidance)) from None
         payload = approvals.request(
             ctx, tool.name, arguments, reasons=exc.reasons, preview=exc.preview, existing=approval
         )
@@ -135,11 +135,18 @@ def _run_write(tool, ctx: ToolContext, arguments: dict):
     return Status.SUCCESS, payload
 
 
-def _needs_full_access(connection, reasons) -> str:
-    return (
+def _needs_full_access(connection, reasons, guidance="") -> str:
+    """The refusal of a destructive call below full access. A tool's ``guidance`` (what works at this level instead)
+    comes before the advice to have the change made in I2G Admin or to reconnect."""
+    needs = (
         f"Nothing was changed. This change is destructive ({' '.join(reasons)}), so it needs a connection with "
         f"'{connection.AccessLevel.FULL.label}' access and an Admin's approval in I2G Admin. This connection has "
-        f"'{connection.get_access_level_display()}' access: ask the user to make the change in I2G Admin, or to "
+        f"'{connection.get_access_level_display()}' access"
+    )
+    if not guidance:
+        return f"{needs}: ask the user to make the change in I2G Admin, or to reconnect with the wider level."
+    return (
+        f"{needs}. {guidance} To make the destructive change itself, ask the user to make it in I2G Admin, or to "
         "reconnect with the wider level."
     )
 

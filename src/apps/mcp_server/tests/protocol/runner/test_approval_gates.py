@@ -46,9 +46,19 @@ class NarrowerConnectionTests(RunnerTestCase):
         self.assertTrue(result["isError"])
         text = result["content"][0]["text"]
         self.assertIn("Nothing was changed. This change is destructive (Renames the owner to Eve.)", text)
-        self.assertIn("'Read and edit' access", text)
+        self.assertIn("'Read and edit' access: ask the user to make the change in I2G Admin, or to reconnect", text)
         self.assertEqual((self.first_name(), self.last_call().status), ("Ada", Status.DENIED))
         self.assertFalse(McpApproval.objects.exists())
+
+    def test_the_tools_guidance_comes_before_the_advice_to_reconnect(self):
+        text = self.mcp.call("guarded_rename", {"name": "Mallory"})["content"][0]["text"]
+
+        self.assertIn(
+            "'Read and edit' access. Rename the owner to someone else instead. To make the destructive change itself, "
+            "ask the user to make it in I2G Admin, or to reconnect with the wider level.",
+            text,
+        )
+        self.assertEqual((self.first_name(), self.last_call().status), ("Ada", Status.DENIED))
 
     def test_harmless_calls_and_plain_writes_still_run(self):
         self.assertFalse(self.mcp.call("guarded_rename", {"name": "Bob"})["isError"])

@@ -4,7 +4,7 @@
 both the audit row and whether the transaction rolled back. Its arguments steer it: ``fail`` raises a ``ToolError``
 (``"tool"``), a ``PermissionDeniedError`` (``"denied"``) or a crash (``"crash"``) after the write; ``partial`` and
 ``side_effect`` mark the call as only partly reversible. ``destroy`` (full access) and ``guarded_rename`` (a write
-that asks for an approval when the new name is Eve) do the same once an Admin approved the call.
+that asks for an approval when the new name is Eve or Mallory) do the same once an Admin approved the call.
 """
 
 from contextlib import contextmanager
@@ -58,9 +58,12 @@ def _preview_delete(ctx, arguments):
 
 
 def _guarded_rename(ctx, arguments):
-    """A write whose call needs an approval only when it renames the owner to Eve."""
-    if arguments.get("name") == "Eve":
-        ctx.require_approval(["Renames the owner to Eve."], {"would_rename": "Eve"})
+    """A write whose call needs an approval only when it renames the owner to Eve or Mallory (Mallory's request also
+    says what works without one)."""
+    name = arguments.get("name")
+    if name in ("Eve", "Mallory"):
+        guidance = "Rename the owner to someone else instead." if name == "Mallory" else ""
+        ctx.require_approval([f"Renames the owner to {name}."], {"would_rename": name}, guidance=guidance)
     return _rename(ctx, arguments)
 
 
