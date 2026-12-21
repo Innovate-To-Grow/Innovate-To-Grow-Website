@@ -36,6 +36,7 @@ GET_RECORD = Tool(
     ),
     handler=get_record,
     input_schema={"properties": {"model": MODEL_PARAM, "pk": PK_PARAM}, "required": ["model", "pk"]},
+    single_record=True,
 )
 
 register(GET_RECORD)

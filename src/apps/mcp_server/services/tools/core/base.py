@@ -45,7 +45,8 @@ class Tool:
     overwrites); any other writing tool is advertised as destructive, as the MCP spec reads ``destructiveHint``.
     ``requires_delivery`` / ``requires_sheet_sync`` name the connection opt-in (full access only) a tool also needs.
     ``open_world`` and ``idempotent`` override the hints derived from ``side_effects`` and ``access`` (a read that
-    contacts Google is open-world; no write is idempotent unless it says so).
+    contacts Google is open-world; no write is idempotent unless it says so). ``single_record`` marks a read of one
+    record: it still runs once the Admin's hourly records budget is spent, so a task can finish.
     """
 
     name: str
@@ -62,6 +63,7 @@ class Tool:
     requires_sheet_sync: bool = False
     open_world: bool | None = None
     idempotent: bool | None = None
+    single_record: bool = False
 
     def available_to(self, connection) -> bool:
         if self.requires_delivery and not (connection.allow_delivery and connection.allows(FULL)):
