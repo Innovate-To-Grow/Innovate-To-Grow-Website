@@ -28,8 +28,8 @@ class SheetAccessTests(SheetCase):
     def names(self, client):
         return {tool["name"] for tool in client.post("tools/list").json()["result"]["tools"]}
 
-    def test_there_are_41_tools_and_the_writes_need_the_opt_in(self):
-        self.assertEqual(len(all_tools()), 41)
+    def test_there_are_43_tools_and_the_writes_need_the_opt_in(self):
+        self.assertEqual(len(all_tools()), 43)
         self.assertLessEqual(set(READS + WRITES), self.names(self.mcp))
         for kwargs in ({}, {"allow_delivery": True}, {"access_level": "write", "allow_sheet_sync": True}):
             client = McpTestClient(make_token(make_connection(self.admin, **kwargs)))
