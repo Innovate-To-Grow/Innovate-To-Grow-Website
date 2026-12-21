@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.core.cache import cache
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
+from apps.cms.models import Sponsor, SponsorYear
 from apps.mcp_server.models import McpApproval
 
 from .base import CmsToolTestCase, make_blocks_widget, make_page, rich_text
@@ -115,3 +116,48 @@ class BlockToolTests(CmsToolTestCase):
         self.assertIn("does not allow you to change", message)
         self.assertEqual(self.block_ids(self.page), self.ids)
         self.assertFalse(McpApproval.objects.exists())
+
+    def test_block_ids_match_in_any_case(self):
+        """A UUID is the same id in upper case (F-21): update, move and delete (its preview included) all find it."""
+        upper = [block_id.upper() for block_id in self.ids]
+
+        self.call("cms_update_block", slug="about", block_id=upper[1], admin_label="Middle")
+        self.assertEqual(self.page.blocks.get(pk=self.ids[1]).admin_label, "Middle")
+        self.call("cms_move_blocks", slug="about", order=[upper[2], upper[0], upper[1]])
+        self.assertEqual(self.block_ids(self.page), [self.ids[2], self.ids[0], self.ids[1]])
+        data = self.approved("cms_delete_block", slug="about", block_id=upper[0])
+
+        self.assertEqual(data["summary"], "Deleted block #2 (rich_text).")
+        self.assertEqual(self.block_ids(self.page), [self.ids[2], self.ids[1]])
+        # A deleted block stays unknown in any case, and the error quotes the id as it was sent.
+        gone = self.call_error("cms_update_block", slug="about", block_id=upper[0], admin_label="x")
+        self.assertIn(f"no block with id '{upper[0]}'", gone)
+
+    def test_a_sponsor_wall_block_names_the_sponsors_it_will_not_show(self):
+        """The wall shows a picked sponsor only under a visible year of a sponsor that is not hidden (F-03)."""
+        shown = Sponsor.objects.create(name="Shown Co")
+        SponsorYear.objects.create(sponsor=shown, year=2026)
+        yearless = Sponsor.objects.create(name="Yearless Co")
+        hidden = Sponsor.objects.create(name="Hidden Co", is_hidden=True)
+        SponsorYear.objects.create(sponsor=hidden, year=2026)
+        hidden_year = Sponsor.objects.create(name="Hidden Year Co")
+        SponsorYear.objects.create(sponsor=hidden_year, year=2025, is_hidden=True)
+        unknown = "00000000-0000-4000-8000-000000000000"
+        picked = [str(sponsor.pk).upper() for sponsor in (shown, yearless, hidden, hidden_year)] + [unknown]
+        block = {"block_type": "sponsor_custom_wall", "data": {"sponsor_ids": picked}}
+
+        warnings = self.call("cms_insert_block", slug="about", block=block)["warnings"]
+
+        prefix = "Block #4 (sponsor_custom_wall) will not show sponsor"
+        self.assertEqual(len(warnings), 4, warnings)
+        self.assertIn(f"{prefix} {yearless.pk}: 'Yearless Co' has no visible sponsor year.", warnings[0])
+        self.assertIn("sponsor years are read-only over MCP", warnings[0])
+        self.assertIn(f"{prefix} {hidden.pk}: 'Hidden Co' is hidden. Unhide it with update_record", warnings[1])
+        self.assertIn(f"{prefix} {hidden_year.pk}: 'Hidden Year Co' has no visible sponsor year.", warnings[2])
+        self.assertIn(f"{prefix} {unknown}: no sponsor has this id", warnings[3])
+        # Every later block write on the page repeats them, until the block picks only sponsors the wall shows.
+        data = self.call("cms_update_block", slug="about", block_id=self.ids[0], admin_label="A")
+        self.assertEqual(data["warnings"], warnings)
+        wall = self.block_ids(self.page)[3]
+        data = self.call("cms_update_block", slug="about", block_id=wall, data={"sponsor_ids": [str(shown.pk)]})
+        self.assertEqual(data["warnings"], [])

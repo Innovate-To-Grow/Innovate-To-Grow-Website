@@ -1,9 +1,12 @@
 """Sync an event's managed registration table. Never accept a client-supplied destination or mapping."""
 
+from django.urls import reverse
+
 from apps.event.admin.registration_sheet.form import configuration_fingerprint
 from apps.event.models import Event, RegistrationSheetSyncConfig
 from apps.event.services.registration_sheet_sync import schedule_registration_sync
 
+from ...oauth.urls import issuer
 from ..core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from .common import (
     IDENTIFIER,
@@ -44,9 +47,16 @@ def _revision(ctx, event, config):
     )
 
 
+def _connect_url(event) -> str:
+    return issuer() + reverse("admin:event_event_sheet_sync", args=[event.pk])
+
+
 def _blocked(event, config):
     if not event.registration_sheet_id:
-        return "Connect a registration sheet in I2G Admin first."
+        return (
+            "Connect a registration sheet in I2G Admin first: open the event's page and use Registration Google Sheet "
+            "> Manage sync. No MCP tool can connect one."
+        )
     if config.state == State.BLOCKED:
         return "Resolve the sheet conflict in I2G Admin first."
     if config.state == State.RUNNING:
@@ -74,6 +84,8 @@ def sheet_status(ctx, arguments):
         result["blocked"] = reason
     else:
         result["sync_arguments"] = {"event_id": str(event.pk), "revision": _revision(ctx, event, config)}
+    if not event.registration_sheet_id:
+        result["connect_url"] = _connect_url(event)
     return result
 
 

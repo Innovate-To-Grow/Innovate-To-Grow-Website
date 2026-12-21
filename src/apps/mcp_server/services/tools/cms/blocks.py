@@ -10,7 +10,7 @@ from apps.cms.models import BLOCK_TYPE_CHOICES
 
 from ..core import APPROVAL_NOTE, FULL, WRITE, Tool, ToolError, register
 from . import gates
-from .lookup import EXPECTED_UPDATED_AT, block_index, page_schema
+from .lookup import EXPECTED_UPDATED_AT, block_index, canonical_block_id, page_schema
 from .writes import edit_blocks
 
 BLOCK_ENTRY = {
@@ -83,7 +83,7 @@ def insert_block(ctx, arguments):
 
 
 def move_blocks(ctx, arguments):
-    order = [str(block_id) for block_id in arguments.get("order") or []]
+    order = [canonical_block_id(block_id) for block_id in arguments.get("order") or []]
 
     def edit(entries):
         by_id = {entry["id"]: entry for entry in entries}

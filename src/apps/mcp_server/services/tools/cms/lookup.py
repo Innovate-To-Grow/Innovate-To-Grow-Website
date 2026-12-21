@@ -96,10 +96,18 @@ def block_entries(page: CMSPage) -> list[dict]:
     return [serialize_block(block) for block in page.blocks.order_by("sort_order", "created_at")]
 
 
+def canonical_block_id(value) -> str:
+    """A block id as ``block_entries`` gives it (lower-case UUID text), in whatever case the AI sent it, like the
+    page save matches ids; text that is no UUID stays as given, so an error can quote it."""
+    parsed = as_uuid(value)
+    return str(parsed) if parsed is not None else str(value)
+
+
 def block_index(entries: list[dict], block_id) -> int:
-    """Where the block ``block_id`` sits in ``entries``; ToolError when the page has no such block."""
+    """Where the block ``block_id`` (any case) sits in ``entries``; ToolError when the page has no such block."""
+    wanted = canonical_block_id(block_id)
     for index, entry in enumerate(entries):
-        if entry["id"] == str(block_id):
+        if entry["id"] == wanted:
             return index
     raise ToolError(f"The page has no block with id '{block_id}'. Read the page with cms_get_page.")
 

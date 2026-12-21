@@ -79,9 +79,22 @@ class SheetTests(DeliveryCase):
         self.assertIn("Connect", self.fails("sync_registration_sheet", args))
         self.assertFalse(BackgroundJob.objects.exists())
 
+    def test_a_disconnected_event_says_where_to_connect_a_sheet(self):
+        self.assertNotIn("connect_url", self.status())
+        Event.objects.filter(pk=self.event.pk).update(registration_sheet_id="")
+        status = self.status()
+        self.assertIn("Registration Google Sheet > Manage sync", status["blocked"])
+        self.assertIn("No MCP tool can connect one", status["blocked"])
+        self.assertTrue(status["connect_url"].endswith(f"/admin/event/event/{self.event.pk}/sheet-sync/"))
+        self.assertNotIn("sync_arguments", status)
+
     def test_generic_action_cannot_bypass_the_managed_sync(self):
         model = {"model": "event.Event"}
         action = "sync_registrations_to_sheet"
-        self.assertNotIn(action, str(self.ok("describe_model", model)))
+        described = self.ok("describe_model", model)
+        self.assertNotIn(action, {entry["name"] for entry in described["actions"]})
+        reasons = {entry["name"]: entry["reason"] for entry in described["unavailable_actions"]}
+        self.assertIn("use sync_registration_sheet", reasons[action])
         message = self.fails("run_admin_action", {**model, "action": action, "pks": [str(self.event.pk)]})
         self.assertIn("No admin action", message)
+        self.assertIn("use sync_registration_sheet", message)
