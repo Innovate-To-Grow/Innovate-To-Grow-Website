@@ -1,10 +1,11 @@
 """The "Approve or deny" page of one MCP approval request: the link an AI client hands its user.
 
 GET shows what the client asks to do (the tool, why it needs an approval, the preview and the arguments) and who asks
-(the connection, its owner and client). Only the POST (CSRF-checked) decides. Approving asks the Admin to type
-"approve" whenever I2G Admin asks for typed confirmations (``ADMIN_REQUIRE_CONFIRMATION``, on in production), as its
-own add, change and delete pages do, so this path is never weaker than the admin's. Each decision is written to the
-admin history.
+(the connection, its owner and client), plus any note the preview keeps for the approving Admin alone (such as that a
+member the call deactivates is an Admin, which the AI client is never told). Only the POST (CSRF-checked) decides.
+Approving asks the Admin to type "approve" (in any letter case) whenever I2G Admin asks for typed confirmations
+(``ADMIN_REQUIRE_CONFIRMATION``, on in production), as its own add, change and delete pages do, so this path is never
+weaker than the admin's. Each decision is written to the admin history.
 """
 
 from django.conf import settings
@@ -22,6 +23,8 @@ from .display import pretty_json_html
 
 TEMPLATE = "admin/mcp_server/approval.html"
 CONFIRMATION_WORD = "approve"
+# The check ignores letter case and surrounding spaces, so the message does not say "exactly".
+TYPE_TO_APPROVE = f'To approve, type "{CONFIRMATION_WORD}" in the box (any letter case).'
 TOO_LATE = "Not recorded: this request was already decided, has lapsed, or its connection has ended."
 
 
@@ -45,7 +48,8 @@ def decision_page(model_admin, request, object_id):
         "title": "Approve or deny an MCP call",
         "approval": approval,
         "connection": approval.connection,
-        "preview_html": pretty_json_html(approval.preview),
+        "preview_html": pretty_json_html(approvals.for_client(approval.preview)),
+        "approver_note": approvals.approver_note(approval.preview),
         "arguments_html": pretty_json_html(approval.arguments),
         "typing_required": typing_required(),
         "confirmation_word": CONFIRMATION_WORD,
@@ -62,7 +66,7 @@ def _decide(model_admin, request, approval, change_url):
     approve = decision == "approve"
     typed = request.POST.get("confirmation_word", "").strip().lower()
     if approve and typing_required() and typed != CONFIRMATION_WORD:
-        messages.error(request, f'Type "{CONFIRMATION_WORD}" exactly to approve.')
+        messages.error(request, TYPE_TO_APPROVE)
         return HttpResponseRedirect(request.path)
     if not approvals.decide(approval, by=request.user, approve=approve):
         messages.error(request, TOO_LATE)

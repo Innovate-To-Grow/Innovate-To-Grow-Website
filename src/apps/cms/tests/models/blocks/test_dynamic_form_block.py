@@ -5,6 +5,7 @@ from django.test import SimpleTestCase
 
 from apps.cms.models import BLOCK_SCHEMAS, BLOCK_TYPE_CHOICES, BLOCK_TYPE_KEYS, CMSBlock, validate_block_data
 from apps.cms.models.content.cms.block_types import normalize_block_data_for_storage
+from apps.cms.models.content.cms.block_types.dynamic_form import validate_dynamic_form_block
 from apps.cms.models.content.cms.block_types.extensions import (
     BlockExtension,
     extension_editor_context,
@@ -90,9 +91,12 @@ class DynamicFormBlockValidationTests(SimpleTestCase):
         self.assertInvalid({"form_slug": "apply", "show_title": "yes"}, "'show_title' must be true or false")
         self.assertInvalid({"form_slug": "apply", "show_progress": 1}, "'show_progress' must be true or false")
         self.assertInvalid({"form_slug": "apply", "width": "full"}, "'width' must be one of narrow, standard, wide")
-        self.assertInvalid(["apply"], "requires field 'form_slug'")
-        # Non-object data that still "contains" the required key never reaches the extension.
-        self.assertInvalid(["form_slug"], "block data must be an object")
+        # Non-object data is refused before any key check, also when it "contains" the required key, so it never
+        # reaches the extension; the block's own guard still refuses it for a direct caller.
+        self.assertInvalid(["apply"], "data must be a JSON object, not a list")
+        self.assertInvalid(["form_slug"], "data must be a JSON object, not a list")
+        with self.assertRaisesMessage(ValidationError, "block data must be an object"):
+            validate_dynamic_form_block(["form_slug"])
         self.assertEqual(self.fake.validated, [])
 
     def test_without_a_registered_extension_the_block_is_unavailable(self):

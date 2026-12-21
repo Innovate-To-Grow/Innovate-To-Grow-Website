@@ -50,7 +50,8 @@ class JobStatusTests(JobCase):
             self.assertIn("not available over MCP", message)
             self.assertNotIn("someone@", message)
         self.assertIn("UUID", self.fails("get_background_job_status", {"job_id": "1"}))
-        self.assertIn("exactly", self.fails("get_background_job_status", {"job_id": str(email.pk), "kind": "x"}))
+        refusal = self.fails("get_background_job_status", {"job_id": str(email.pk), "kind": "x"})
+        self.assertIn("Unknown argument 'kind'", refusal)
 
     def test_the_generic_tools_never_reach_background_jobs(self):
         job = self.job()

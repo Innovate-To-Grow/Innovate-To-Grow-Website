@@ -31,6 +31,10 @@ def replace_blocks(ctx, arguments):
     blocks = arguments.get("blocks")
     if not isinstance(blocks, list):
         raise ToolError("blocks must be a list of blocks (see cms_block_types); [] removes them all.")
+    if not arguments.get("expected_updated_at"):
+        # A whole list cannot tell "keep this old text" from "I never saw the new text": without the version it was
+        # built from, it would silently undo every edit made since.
+        raise ToolError(REPLACE_NEEDS_VERSION)
 
     def edit(current):
         gates.block_removal(ctx, arguments, current, blocks)
@@ -100,6 +104,19 @@ def delete_block(ctx, arguments):
 
 
 _CONCURRENCY = {"expected_updated_at": EXPECTED_UPDATED_AT}
+REPLACE_NEEDS_VERSION = (
+    "Nothing was changed. Pass expected_updated_at (the page's updated_at from cms_get_page, or from your last CMS "
+    "write's result): replacing the whole list must know which version of the page you edited, so that an edit made "
+    "since is never reverted."
+)
+_REPLACE_CONCURRENCY = {
+    "expected_updated_at": {
+        "type": "string",
+        "description": "Required: the page's updated_at from the cms_get_page read (or the last CMS write's result) "
+        "the list is based on. The call is refused if the page changed since, so another person's edit is never "
+        "reverted.",
+    }
+}
 _STORED_LIKE_THE_EDITOR = (
     " The whole block list is validated and stored like the page editor saves it; one invalid block refuses the "
     "change. Embed widgets that lose a block are reported in warnings."
@@ -116,7 +133,8 @@ register(
         + _STORED_LIKE_THE_EDITOR,
         handler=replace_blocks,
         input_schema=page_schema(
-            {"blocks": {"type": "array", "items": BLOCK_ENTRY}, **_CONCURRENCY}, required=["blocks"]
+            {"blocks": {"type": "array", "items": BLOCK_ENTRY}, **_REPLACE_CONCURRENCY},
+            required=["blocks", "expected_updated_at"],
         ),
         access=WRITE,
     ),

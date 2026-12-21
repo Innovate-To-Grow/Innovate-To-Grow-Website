@@ -1,6 +1,7 @@
 """What removing a row the call created would also do: a later row that points at it is deleted with it (cascade),
-loses its link (``SET_NULL``), or keeps it from being removed at all (``PROTECT``). A rollback must not take such a
-row with it silently, so each one is a conflict."""
+loses its link (``SET_NULL``), or keeps it from being removed at all (``PROTECT``). So is a row the call snapshotted
+but left as it was and someone linked to the created row since: the rollback neither checks nor restores that row
+(``conflicts.unchanged_keys``). A rollback must not take such a row with it silently, so each one is a conflict."""
 
 from django.db import DEFAULT_DB_ALIAS, router
 from django.db.models import ProtectedError, RestrictedError
@@ -10,9 +11,9 @@ from .conflicts import conflict_entry, current_row, record_key
 from .policies import DEACTIVATE_ON_REMOVE
 from .snapshots import MAX_SNAPSHOT_ROWS
 
-DELETED_WITH = "added since the call; removing a row the call created would delete it"
-UNLINKED = "added since the call; removing a row the call created would clear its link"
-BLOCKS = "added since the call; it uses a row the call created, which then cannot be removed"
+DELETED_WITH = "added or linked since the call; removing a row the call created would delete it"
+UNLINKED = "added or linked since the call; removing a row the call created would clear its link"
+BLOCKS = "added or linked since the call; it uses a row the call created, which then cannot be removed"
 
 
 def _record(row) -> dict:
@@ -38,7 +39,8 @@ def _collected(row) -> list[tuple[object, str, list[str]]]:
 
 
 def removal_conflicts(changes, known: set) -> list[dict]:
-    """Conflicts for the rows outside ``known`` (every row the call recorded) that the rollback's removals reach."""
+    """Conflicts for the rows outside ``known`` (every row the call created, changed or deleted) that the rollback's
+    removals reach."""
     conflicts, reported = [], set()
     for change in changes:
         before_keys = {record_key(record) for record in change.before}

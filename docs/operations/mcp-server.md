@@ -62,15 +62,23 @@ The original 22 tools have three minimum access levels. Each call also checks th
 | Write (8) | `create_record`, `update_record`, `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks` |
 | Full (4) | `delete_record`, `cms_delete_page`, `cms_delete_block`, `run_admin_action` |
 
+**What some calls need or say.** `cms_replace_blocks` requires `expected_updated_at`: the page's `updated_at` from
+`cms_get_page`, or from the last CMS write's result. A whole block list built from an older read would put back the
+old text of every block edited since, so a replace against a page that changed since is refused (the other block tools
+and `cms_update_page` take it too, optionally). A page looked up by a slug holding "/" is answered with a hint that a
+path such as /about goes in `route`. `update_record` on a news article a news feed sync rewrites says so: the feed's
+next sync (*Sync this feed* or *Sync all active feeds*) puts back its title, link, summary, image, author and date, and
+the article page's text and hero image, so the edit belongs at the source.
+
 Version 1.1 adds five tools. A full connection with delivery enabled can discover all 27.
 
 | Minimum grant | Tool | How to use it |
 |---|---|---|
-| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress. |
-| Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations and conflicts locally. |
+| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). |
+| Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations, conflicts and the latest sync job (`latest_job`) locally. |
 | Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. |
 | Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply. |
-| Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`. Only the event's configured managed table is in scope. |
+| Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`; the answer's `job_id` follows it. Only the event's configured managed table is in scope. |
 
 Version 1.2 adds eight Google Sheet and background job tools (see
 [Google Sheet syncs and background jobs](#google-sheet-syncs-and-background-jobs)). A full connection with both
@@ -92,7 +100,9 @@ opt-ins can discover all **35** tools.
 Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
 to start an in-process sender. On the OAuth consent page, choose full access and enable campaign sends and
 registration sheet sync. Existing connections keep that capability off until the owner reconnects, and so do the ones
-the previous release creates during a rolling deploy: the column defaults to off in the database itself.
+the previous release creates during a rolling deploy: the column defaults to off in the database itself. With
+background jobs off, the status tools say so under `blocked` and the send and sync tools refuse with the same words:
+the work can then only be done in I2G Admin.
 
 The three tools are full-access tools, so each call waits for an **Admin's approval in I2G Admin** like the other
 destructive calls (see [Approvals](#approvals)). They also set `readOnlyHint=false`, `destructiveHint=true`,
@@ -106,11 +116,16 @@ and the request's `approval_url`. Only the same call repeated after an Admin app
 2. Call the write tool with the returned `send_arguments` or `sync_arguments`. Show the preview and the approval link
    to the user; once an Admin has approved, call again with exactly the same arguments. The opaque revision is specific to
    this connection and the saved state: when the request is made and again at enqueue time the server checks the actual
-   audience and draft, or the event, sheet destination and column settings. If these change, read status again and
-   ask again. (New registrations arriving meanwhile do not invalidate a sync.)
-3. A `queued` response means the worker has work to do. Read status again to check progress. A sync can coalesce
-   changes and uses the live registrations and configured destination when the worker runs. Keep sheet settings
-   stable until it finishes. Manage destinations, conflicts and structural sheet operations in Admin.
+   audience and draft, or the event, sheet destination and column settings. If these change, or the revision was read
+   on another connection, read status again (on this connection) and ask again. (New registrations arriving meanwhile
+   do not invalidate a sync.)
+3. A `queued` response means the worker has work to do. Read status again to check progress. A campaign's progress
+   counts `uncertain` deliveries apart from `failed` ones, with a note: the provider call ended without a clear
+   answer, so they may have reached the person; review them in I2G Admin before any resend. SMS opt-outs count as
+   `skipped`. A registration sync answers with its `job_id` (follow it with `get_background_job_status`), and the sheet
+   status shows the event's `latest_job`. A sync can coalesce changes and uses the live registrations and configured
+   destination when the worker runs. Keep sheet settings stable until it finishes. Manage destinations, conflicts and
+   structural sheet operations in Admin.
 
 MCP and Admin use the same application database. Queue creation and Admin history share a transaction. Successful
 outbound calls are audited as irreversible. Rolling back a database edit cannot recall messages or undo a sheet
@@ -141,7 +156,8 @@ for the member sync and retries.
 1. Call the read tool (`get_member_sheet_status`, `preview_schedule_sync`, `preview_past_projects_sync` or
    `get_background_job_status`) and show the user what would change. It writes nothing. The two previews read the
    sheet; a repeat within 20 seconds reuses that read, because previews are open to read grants and every read spends
-   the shared Google quota.
+   the shared Google quota. The schedule preview lists each project it would update with its `current_title` and the
+   sheet's `new_title`.
 2. Call the write with the returned `sync_arguments` / `retry_arguments`. The arguments carry an opaque **revision**:
    an HMAC bound to the connection over the sheet's rows and every column of the rows the sync would change (the
    member sync: only the destination, since members signing up while an Admin approves change what is written, not
@@ -255,6 +271,16 @@ instead), member lookups return at most 50, and `view-mcp-rows` caps the records
 [Rate limits](#rate-limits)). Bulk exports belong in I2G Admin's own export, where they are audited, not in an AI
 conversation.
 
+**Arguments are checked, long answers are cut safely.** Every tool's input schema is published closed
+(`additionalProperties: false`) and the runner holds each call to it: an argument the tool does not declare is refused
+with the list of those it takes, before anything runs or counts against the rate limits, never ignored (a misspelled
+`filters` would otherwise list every row, an invented `dry_run` would still write).
+`tests/protocol/foundation/test_handler_keys.py` checks that every key a handler reads is declared and every declared
+one is read. An answer over 60,000 characters stays valid JSON: its long texts are cut first, then its long lists;
+each cut value ends with `[cut by MCP: … more characters]` and is named in `truncated_fields`, and
+`truncation_hint` says what to do instead (narrower filters, fewer fields, the page in I2G Admin). A write whose
+arguments hold that mark is refused, so a cut copy is never stored over the whole value.
+
 **Revoking.** Revoke a connection in Site Settings → MCP Connections (or the client revokes it); every token it holds
 stops working at once. Deleting a member deletes their connections and tokens; their call log rows stay, with the
 connection and actor set to empty.
@@ -294,7 +320,11 @@ tokens, MCP grants), and on every other row the password, account status (`is_ac
 
 *Roll back* on a call restores the `before` snapshots and deletes what the call created, under the rolling-back
 Admin's own permissions. If a record changed again since the call, or removing a created record would also delete or
-unlink rows added later, the rollback lists the conflicts and asks before overwriting them. A redirect the call created
+unlink rows added later, the rollback lists the conflicts and asks before overwriting them. Rows a call snapshotted but
+left as they were (a block write snapshots the whole page, yet changes one block) are neither checked nor written
+back, so a later edit to them stays (unless it linked one to a record the call created: removing that record would
+take it along, so that is a conflict too); a rollback that wrote rows also moves the main object's `updated_at` (a
+page's), so a read taken before it no longer passes `expected_updated_at`. A redirect the call created
 by moving a CMS page is deactivated, not deleted. A rollback never writes those rows or fields back, forced or not:
 an existing row keeps its current password, status, flags and permissions, and a row it recreates gets them closed
 (no usable password, inactive, unverified, no permissions), so a recreated account is reactivated in the Members
@@ -326,14 +356,22 @@ in I2G Admin, out of the AI's reach. Destructive means:
 Below *Read, edit and destructive* such a call is refused. At that level its first call changes nothing: it stores an
 **approval request** (Site Settings → MCP Connections → *Approvals*) with a preview of what the call would do, and
 answers with the preview and the request's `approval_url`, never with anything the client could approve the call
-with. An Admin opens the request, checks the preview and the exact arguments, and approves (typing *approve* whenever
-I2G Admin asks for typed confirmations, as in production) or denies it; the decision is written to the admin history.
+with. An Admin opens the request, checks the preview and the exact arguments, and approves (typing *approve*, in any
+letter case, whenever I2G Admin asks for typed confirmations, as in production) or denies it; the decision is written
+to the admin history.
 The client then repeats exactly the same call (same connection, tool and arguments, matched by a SHA-256 of the
 arguments), which claims the approval inside its own transaction and runs once. Each step lasts **ten minutes**: a
 request nobody decides lapses, an approval nobody uses lapses, and a denial refuses the same call for ten minutes.
 Nothing runs by default. A call that fails after its approval leaves the approval unused. A request on a revoked or
 expired connection can no longer be approved. Each approval keeps the trail: the call that asked, who decided and
 when, and the call that ran.
+
+An approval counts only while the Admin who gave it is still an active Admin: deactivating or demoting them (on their
+page or with a Members bulk action) ends every approval they gave that no call has used yet. The client's next call
+then files a new request whose `next_step` says why, as it does for an approval that lapsed unused. A member's preview
+names each account by name and email; when the call deactivates an Admin, the decision page also shows a note only the
+deciding Admin sees (it is never sent to the client): deactivating an Admin also removes its Admin access, ends its
+MCP connections and ends the approvals it gave that no call has used yet.
 
 ## Rate limits
 
@@ -377,9 +415,9 @@ kept: they name only the Admin and the client.
 |---|---|
 | Endpoint and protocol | `views/endpoint.py`, `services/protocol/` (versions, JSON-RPC framing, dispatch, server instructions) |
 | OAuth | `views/{authorize,consent,token,metadata}.py`, `services/oauth/` (CIMD, grants, tokens, bearer check, Origin check) |
-| Tools | `services/tools/core/` (Tool, registry, runner, approvals, results, admin request bridge), `services/tools/{admin,cms,delivery,members,sheets,jobs}/` |
+| Tools | `services/tools/core/` (Tool, registry, runner, argument checks, approvals, results and their safe cut, admin request bridge), `services/tools/{admin,cms,delivery,members,sheets,jobs}/`; campaign lookup, revision and progress in `services/tools/delivery/campaign_read.py`; the news feed note in `services/tools/admin/writes/feed_note.py` |
 | Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
-| Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, `admin/approvals.py`, `admin/approval_view.py` |
-| Audit and rollback | `models/audit.py`, `services/audit/`, `admin/` |
+| Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, member previews and the approver-only note in `services/tools/admin/bridge/members.py`, `admin/approvals.py`, `admin/approval_view.py`; approvals end with their Admin's access in `services/owners/revocation.py` |
+| Audit and rollback | `models/audit.py`, `services/audit/` (conflicts, `restorer.py` writing one rollback), `admin/` |
 | Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/` |
 | Cleanup | `services/maintenance/`, `management/commands/mcp_server_cleanup.py` |

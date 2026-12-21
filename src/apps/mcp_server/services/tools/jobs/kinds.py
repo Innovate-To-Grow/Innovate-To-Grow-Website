@@ -88,6 +88,12 @@ def _event_id(job) -> UUID | None:
         return None
 
 
+def latest_registration_job(event):
+    """``event``'s newest registration sheet sync job (any status), or None."""
+    jobs = BackgroundJob.objects.filter(kind=REGISTRATION_SHEET_JOB_KIND, payload__event_id=str(event.pk))
+    return jobs.order_by("-created_at").first()
+
+
 KINDS = {MEMBER_SHEET_JOB_KIND: MemberSheetKind(), REGISTRATION_SHEET_JOB_KIND: RegistrationSheetKind()}
 
 

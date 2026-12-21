@@ -9,6 +9,7 @@ from ..bridge.guard import dict_arg, guarded
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
 from ..bridge.serialize import admin_url, record_data
 from . import snapshot
+from .feed_note import with_feed_note
 from .save import check_values, missing_required, save_through_admin
 
 VALUES_PARAM = {
@@ -101,7 +102,7 @@ UPDATE_RECORD = Tool(
         "a person). Only the fields in values change. Pass expected (field → value you read) to refuse the update "
         "when someone changed those fields meanwhile."
     ),
-    handler=update_record,
+    handler=with_feed_note(update_record),
     input_schema={
         "properties": {
             "model": MODEL_PARAM,

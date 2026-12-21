@@ -11,12 +11,16 @@ both ways.
 A gate compares one stored value (an attname, so a foreign key compares pks) before the admin form ran and after
 it; a gate without a field covers every new record of the model. Gates check changes only, unless ``on_create``
 also checks a new record against the field's default. Deleting records and admin actions are full-access tools.
+A member's preview also names the account, and tells only the approving Admin when it is an Admin
+(``bridge.members``).
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from apps.core.services.db_tools.safe_orm import json_safe, record_repr
+
+from ..bridge.members import update_review
 
 SHOWN_CHARS = 500
 
@@ -163,4 +167,6 @@ def require_approval(ctx, model, before: dict, instance, *, created: bool) -> No
         "pk": None if created else str(instance.pk),
         "changes": hits,
     }
+    if not created:
+        preview.update(update_review(model, instance, hits))
     ctx.require_approval([f"{hit['reason']}." for hit in hits], preview)

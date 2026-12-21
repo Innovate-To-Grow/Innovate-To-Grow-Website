@@ -67,6 +67,8 @@ class GetPageTests(CmsToolTestCase):
         self.assertIn("page_id, slug or route", self.call_error("cms_get_page"))
         self.assertIn("is not a page id", self.call_error("cms_get_page", page_id="nope"))
         self.assertIn("No CMS page matches", self.call_error("cms_get_page", slug="missing"))
+        path = self.call_error("cms_get_page", slug="/about")  # a path sent as the slug
+        self.assertEqual(path, "No CMS page has the slug '/about'. A path such as /about goes in route, not slug.")
 
 
 class BlockTypesTests(CmsToolTestCase):

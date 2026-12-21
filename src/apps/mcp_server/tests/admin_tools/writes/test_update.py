@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.utils import timezone
 
-from apps.cms.models import NewsArticle
+from apps.cms.models import NewsArticle, NewsFeedSource
 from apps.mcp_server.models import McpCallLog, McpChange
 from apps.mcp_server.services.tools.admin.writes import snapshot
 from apps.projects.admin.semester import SemesterAdmin
@@ -93,3 +93,29 @@ class UpdateRecordTests(AdminToolTestCase):
         ):
             self.ok("update_record", self.update({"is_published": True}))
         self.assertIn("cannot be rolled back", McpCallLog.objects.get(tool="update_record").side_effects)
+
+
+class FeedArticleNoteTests(AdminToolTestCase):
+    """R2-F-09: an edit to an article that a news feed's sync rewrites says the next sync undoes it."""
+
+    access_level = "write"
+
+    def setUp(self):
+        super().setUp()
+        NewsFeedSource.objects.create(name="Campus News", feed_url="https://news.example.org/rss", source_key="campus")
+
+    def edit(self, **fields) -> dict:
+        values = {"source_guid": "g1", "title": "Old", "source_url": "https://news.example.org/a", **fields}
+        article = NewsArticle.objects.create(published_at=timezone.now(), **values)
+        return self.ok("update_record", {"model": "cms.NewsArticle", "pk": str(article.pk), "values": {"title": "New"}})
+
+    def test_an_article_from_a_feed_says_its_next_sync_undoes_the_edit(self):
+        note = self.edit(source="campus", raw_payload={"guid": "g1"})["note"]
+
+        self.assertIn("This article comes from the news feed 'Campus News'.", note)
+        self.assertIn("an edit to those fields lasts only until the next sync", note)
+
+    def test_no_note_for_an_article_written_by_hand_or_from_a_feed_no_longer_set_up(self):
+        self.assertNotIn("news feed", self.edit(source="campus").get("note") or "")
+        gone = self.edit(source_guid="g2", source="gone", raw_payload={"guid": "g2"})
+        self.assertNotIn("news feed", gone.get("note") or "")
