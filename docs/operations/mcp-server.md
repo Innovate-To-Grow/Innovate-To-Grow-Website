@@ -95,11 +95,31 @@ opt-ins can discover all **35** tools.
 | Full with sheet sync | `sync_past_projects` | `config_id`, `revision` | Creates, updates and deletes sheet-synced past projects (rollbackable) |
 | Full with sheet sync | `retry_background_job` | `job_id`, `revision` | Requeues one failed or uncertain sheet sync job |
 
+Ten dedicated tools run admin pages and buttons the generic tools cannot drive (see
+[Dedicated content and delivery tools](#dedicated-content-and-delivery-tools)). A full connection with both opt-ins
+can discover all **45** tools.
+
+| Minimum grant | Tool | Inputs | What it does |
+|---|---|---|---|
+| Read | `get_winners_display` | `schedule_id` (optional) | The schedule page's winners section as its admin form shows it, with each setting's choices |
+| Read | `get_ticket_email_status` | `registration_ids` | Where each registration's ticket email stands; `send_arguments` for those that may be emailed again |
+| Read | `get_email_monitoring_summary` | `range`, `provider`, `start`, `end` (optional) | Email Monitoring's Overview figures, without addresses or message text |
+| Write | `update_winners_display` | `schedule_id`, the settings to change | Saves the winners section through its admin form; Show winners on or off needs full access and an approval |
+| Write | `cms_duplicate_page` | `page_id`, `slug` or `route` | The page list's *Duplicate*: a draft copy at a free `<slug>-copy` route (rollbackable) |
+| Write | `cms_upload_asset` | `filename`, `content_base64`, `name` (optional) | Uploads a file to the CMS assets through the model's own validation, at most 5 MB |
+| Write | `cms_sync_news_feeds` | `source_id` (optional) | The news feeds' *Sync now*: reads the public feeds, creates or updates articles (not rollbackable) |
+| Write | `cms_scan_project_sponsors` | none | The Sponsors list's *Scan projects*: adds missing sponsors and sponsor years (only adds; not rollbackable) |
+| Full with delivery | `send_ticket_emails` | `registration_ids`, `revision` | Queues the ticket email again for the registrations the status offers |
+| Full with delivery | `send_test_email` | none | Queues one test email to the caller's own primary address |
+
+`get_record` and `cms_get_page` also read a value longer than a result holds in chunks (`field` or `block_id` with
+`offset`); see [Long values in chunks](#dedicated-content-and-delivery-tools).
+
 ## Admin approval and delivery
 
 Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
-to start an in-process sender. On the OAuth consent page, choose full access and enable campaign sends and
-registration sheet sync. Existing connections keep that capability off until the owner reconnects, and so do the ones
+to start an in-process sender. On the OAuth consent page, choose full access and enable campaign sends, ticket and
+test emails, and registration sheet sync. Existing connections keep that capability off until the owner reconnects, and so do the ones
 the previous release creates during a rolling deploy: the column defaults to off in the database itself.
 
 The three tools are full-access tools, so each call waits for an **Admin's approval in I2G Admin** like the other
@@ -125,7 +145,8 @@ outbound calls are audited as irreversible. Rolling back a database edit cannot 
 update. The registration sync action is excluded from `run_admin_action` so it cannot bypass the dedicated tool, and
 the campaigns' *resume paused recipients* actions (which deliver messages) are offered through `run_admin_action`
 only to a full connection with delivery enabled while background jobs are on. The registrations' *resend ticket
-email* action and the members' *sync all members to sheet* action run inside the request, so they are never offered;
+email* action and the members' *sync all members to sheet* action run inside the request, so they are never offered
+(`send_ticket_emails` queues the ticket email on the worker instead);
 neither is the redirects' *retry Amplify edge sync*, which pushes to the hosting provider. Every other admin action of
 a model the tools can change has been reviewed as changing only this site's data (or as a file download, which
 `run_admin_action` does not deliver), and `tests/admin_tools/bridge/test_action_review.py` fails on a new action until
@@ -206,6 +227,71 @@ changed. Attempts are not reset, so a rerun that fails again usually stops at on
 and the sync (refused by the revision). Rows edited in I2G Admin between the revision check and the save, a window
 of one transaction, are overwritten as with an Admin's own pull. Client approval prompts (`readOnlyHint`,
 `destructiveHint`, `openWorldHint`, `idempotentHint`) are the client's own UI; the server never relies on them.
+
+## Dedicated content and delivery tools
+
+These tools do what an admin page's own form or button does where the generic record tools cannot reach: a form that
+is not a model form, a file upload, a button that reads outside the database, or a send. Each checks the Admin
+permission the page checks (`services/tools/content/`, `services/tools/delivery/`).
+
+**Winners display.** `get_winners_display` reads the schedule page's winners section as its admin form shows it (the
+active schedule unless `schedule_id` names another): Show winners, the heading, the event name, the grand awards and
+their style, track winners, each award's label, the text sizes, the custom HTML blocks and the placeholders they may
+use, with the choices and limits of each setting. `update_winners_display` takes the `schedule_id` and only the
+settings to change (`heading`, `show_event_name`, `grand` `show`/`style`, `tracks` `show`, `award_labels` by award
+code, `sizes` by target, and `custom_html` as the whole list of blocks in order, a block keeping its saved values by
+its `id`). The changes are laid over the saved values and bound to the admin's own form, so its validation (lengths,
+choices, at most 10 custom HTML blocks of 20,000 characters each, unknown keys) refuses a bad value with nothing
+saved; the result and the admin history list the changes. Text and styles save at *Read and edit*. Turning **Show
+winners** on or off needs full access and an Admin's approval every time, as I2G Admin asks for the typed phrase.
+Custom HTML longer than a result holds is read as its length; `get_record event.CurrentProjectSchedule` with `field`
+`winners_display` reads it in chunks.
+
+**Ticket emails.** `get_ticket_email_status` takes up to 100 `registration_ids` and says where each ticket email
+stands: `sent`, `queued`, `sending`, `failed`, `uncertain`, `cancelled`, `not_sent`, or `skipped` (no email address:
+a phone-only registrant). The latest `event.ticket_email` job decides while it is newer than the last successful
+send; otherwise the registration's own record does. **Uncertain** means the provider may have taken the email, so it
+may have reached the person: it is never counted as failed, and a send refuses it (review it in I2G Admin first) as
+it refuses queued, sending and skipped registrations. The status gives `send_arguments` for the rest (and `left_out`,
+each held registration with its reason), or `blocked` when nothing may be sent: background jobs off, no active email
+channel, or more registrations than one request may send at the email channel's current rate (`inline_batch_limit`,
+the bound of I2G Admin's resend). `send_ticket_emails` (full access with delivery, an Admin's approval) queues one
+`event.ticket_email` job per registration on the worker, never retried after a lost claim, writes "Queued the ticket
+email over MCP." to each registration's history and links the jobs to the call; follow them with the status. No
+address appears in a result or a preview. *Send All Tickets* stays in I2G Admin.
+
+**Test email.** `send_test_email` takes no input: it queues one notification email to the calling Admin's own
+primary address (shown masked, as `a…@example.com`) through the email sending method in use, as Notification
+Delivery's *Send Test Email* does. It needs full access with delivery and an approval, and a sending method I2G Admin
+reports a problem with is refused with that problem.
+
+**Email Monitoring summary.** `get_email_monitoring_summary` returns the Overview's figures for a `range` (`24h`,
+`7d` by default, `30d`, or `custom` with `start` and `end` dates) and optionally one `provider`: messages, attempts,
+bounce reports, the latest error's time, category, kind, code and HTTP status, the email channel's delivery rate now,
+and whether telemetry and bounce processing run. Addresses, mailboxes, subjects, provider messages and request ids
+stay out. The account, credential, provider, rate and inbox pages stay in I2G Admin.
+
+**CMS buttons.** `cms_duplicate_page` is the page list's *Duplicate*: a draft copy with every block at a free
+`<slug>-copy` route, in the admin history; a rollback removes it. `cms_sync_news_feeds` is the news feeds' *Sync
+now*, for every active feed or one `source_id`: it reads the public feeds, creates or updates articles and writes the
+sync log, as the button does; a rollback cannot undo it, and the call log says so. `cms_scan_project_sponsors` is the
+Sponsors list's *Scan projects*: it reads the database only and only adds sponsors, their spellings and years (it
+never deletes, renames, un-hides or changes a logo). A rollback cannot remove what it added either, as I2G Admin never
+deletes a sponsor (a project that still names it would bring it back): hide one with `update_record`.
+
+**Asset upload.** `cms_upload_asset` takes a `filename` with its extension and the file as `content_base64` (a
+`data:` URL prefix and line breaks are fine) and saves a CMS asset through the model's own validation: the allowed
+extensions, content that matches the extension, and an SVG free of scripts and external references, as in I2G Admin.
+Nothing is fetched from a URL. The cap is **5 MB**, below I2G Admin's 20 MB; the `MCP_ASSET_UPLOAD_MAX_BYTES` setting
+changes it (never above 20 MB). Only this call may send a request body over the endpoint's 1 MB limit: up to the cap
+as base64 plus 64 KB. A proxy or firewall in front of the backend with a lower body limit refuses a larger upload
+before it arrives. A rollback deletes the asset record; the uploaded file stays in media storage.
+
+**Long values in chunks.** A result holds at most 60,000 characters; a longer one is cut and loses its structured
+content. `get_record` with `field` (and `offset`, 0 first) returns that field's value in chunks of at most 50,000
+characters, as text or, for any other value, as its JSON; `cms_get_page` with `block_id` returns one block's data the
+same way. Each chunk names its `next_offset` (null after the last) and counts as one record against `view-mcp-rows`;
+both reads still run once the hourly budget is spent.
 
 ## Security model
 
@@ -352,8 +438,10 @@ not), so clients can ask the user first. A **destructive** call goes further: it
 in I2G Admin, out of the AI's reach. Destructive means:
 
 - the full-access tools: `delete_record`, `cms_delete_page`, `cms_delete_block`, and the
-  outbound `send_email_campaign`, `send_sms_campaign` and `sync_registration_sheet`, and the sheet writes
-  `sync_member_sheet`, `sync_project_schedule`, `sync_past_projects` and `retry_background_job`;
+  outbound `send_email_campaign`, `send_sms_campaign`, `sync_registration_sheet`, `send_ticket_emails` and
+  `send_test_email`, and the sheet writes `sync_member_sheet`, `sync_project_schedule`, `sync_past_projects` and
+  `retry_background_job`;
+- an `update_winners_display` that turns a schedule's Show winners on or off;
 - every `run_admin_action` except *duplicate campaigns* and *publish selected* semesters, which run at *Read and edit*
   without an approval (deleting stays destructive even for a never-published draft: archiving covers that case);
 - deleting an inline row through `update_record`'s `inlines`;
@@ -398,8 +486,8 @@ Settings → Request Limits:
   everything the read tools return (search rows, member rows, a record and its inline rows). That is the search paging
   cap (offset 1,000) plus one 50-row page, so a client paging through one search reaches the "paging stops" note
   before the budget. Once spent, a read that returns records is refused until enough of the last hour's reads age out
-  (reads of CMS pages and model descriptions still run, and so do `get_record` and `get_member`, which read one record
-  at a time, so a task can finish); the read that crosses the cap still returns. Bulk exports belong in I2G Admin's
+  (reads of CMS pages and model descriptions still run, and so do `get_record`, `get_member` and `get_winners_display`,
+  which read one record at a time, so a task can finish); the read that crosses the cap still returns. Bulk exports belong in I2G Admin's
   own export, not in an AI conversation.
 
 These three are counted from the call log, not from a cache: every `McpCallLog` row records its connection, acting
@@ -434,7 +522,8 @@ kept: they name only the Admin and the client.
 |---|---|
 | Endpoint and protocol | `views/endpoint.py`, `services/protocol/` (versions, JSON-RPC framing, dispatch, server instructions) |
 | OAuth | `views/{authorize,consent,token,metadata}.py`, `services/oauth/` (CIMD, grants, tokens, bearer check, Origin check) |
-| Tools | `services/tools/core/` (Tool, registry, runner, approvals, results, admin request bridge), `services/tools/{admin,cms,delivery,members,sheets,jobs}/` |
+| Tools | `services/tools/core/` (Tool, registry, runner, approvals, results, admin request bridge), `services/tools/{admin,cms,content,delivery,members,sheets,jobs}/` |
+| Dedicated tools | `services/tools/content/` (winners display, page copy, asset upload, news sync, sponsor scan), `services/tools/delivery/` (ticket emails, test email, Email Monitoring summary, campaigns), `services/tools/admin/records/chunks.py` (chunked reads) |
 | Generic record writes | `services/tools/admin/writes/` (forms, gates, snapshots, actions), `services/tools/admin/inlines/` (inline rows through the admin's formsets) |
 | Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots, the sync notes of plain writes in `write_syncs.py`), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
 | Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, `admin/approvals.py`, `admin/approval_view.py` |
