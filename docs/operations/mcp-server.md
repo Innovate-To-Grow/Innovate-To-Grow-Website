@@ -59,8 +59,16 @@ The original 22 tools have three minimum access levels. Each call also checks th
 | Minimum grant | Tools |
 |---|---|
 | Read (10) | `list_models`, `describe_model`, `search_records`, `get_record`, `find_members`, `get_member`, `cms_list_pages`, `cms_get_page`, `cms_check_route`, `cms_block_types` |
-| Write (8) | `create_record`, `update_record`, `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks` |
-| Full (4) | `delete_record`, `cms_delete_page`, `cms_delete_block`, `run_admin_action` |
+| Write (9) | `create_record`, `update_record`, `run_admin_action` (see below), `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks` |
+| Full (3) | `delete_record`, `cms_delete_page`, `cms_delete_block` |
+
+`run_admin_action` is open at *Read and edit* for two actions only: *duplicate campaigns* (`mail.EmailCampaign`,
+it only adds a draft) and *publish selected* semesters (`projects.Semester`), the same changes `create_record` and
+`update_record` make at that level. Every other action still needs full access and an Admin's approval of the exact
+call ([Approvals](#approvals)); a *Read and edit* connection is refused before anything runs.
+`create_record` and `update_record` also write the inline rows of the change page (an event's ticket types and
+questions, a sponsor's years and spellings, a schedule's agenda items) through their `inlines` argument; see
+[Security model](#security-model).
 
 Version 1.1 adds five tools. A full connection with delivery enabled can discover all 27.
 
@@ -246,11 +254,30 @@ denylist applies on top: credentials, secrets, sign-in records, the request-limi
 helpdesk, the assistant's settings and every `mcp_server` table are out of reach, as are `is_staff` / `is_superuser`.
 The site assistant's conversation and message logs (visitors' and members' own chats) are kept from MCP clients too,
 even a superuser's: Admins read them in I2G Admin only (`services/tools/admin/bridge/exposure.py`).
+Four settings the denylist's "config" name rule would hide hold no secret, so the generic tools **read** them but never
+change them, at any access level: the SMS settings (quiet hours, link rules), the Project Resources sheet configs, the
+member sheet sync settings and the send-verification limits (`READ_ONLY_CONFIG_LABELS`). Their secret-looking fields
+(the verification keys) stay hidden; their sheet ids and last sync errors show as an event's do.
 CMS pages and blocks are edited only through the `cms_*` tools. Searches use only the admin's `search_fields` the
 denylist allows. A write submits the whole admin form (current values plus the AI's changes), so form-level `clean()`
 never resets fields the AI did not name; admin-form fields that are not model fields are refused unless they are known
-to be harmless (design tokens, campaign recipients), so a form field can never trigger, say, a ticket email. (Admin
-actions can, and saving an event or registration can start the event's automatic Sheet sync.)
+to be harmless (design tokens, campaign recipients), so a form field can never trigger, say, a ticket email.
+
+**Inline rows.** `create_record` / `update_record` take an `inlines` argument: an inline's model label (as
+`describe_model` lists it) → row operations (`{"values"}` adds a row, `{"pk", "values"}` changes one, `{"pk",
+"delete": true}` deletes one). Each named inline is submitted as its table would be (every row it shows, the AI's
+changes over them) and the admin's own inline formset validates and saves it with the record (`save_related`), so the
+inline's fields, `clean()` and permissions decide as on the page; inlines the call does not name stay untouched. Only
+children the generic tools could write on their own are written this way: sign-in contacts (a member's emails and
+phones) and other denied rows stay read-only. Deleting a row, or a change a gate lists (hiding a sponsor's year), needs
+an approval together with the record's own changes (`services/tools/admin/inlines/`).
+
+**Outbound syncs a write starts.** Admin actions can send mail or write elsewhere. A plain save can too, through the
+apps' own signals: saving an event, a registration, a ticket type or a question marks the event's registration Sheet
+for a sync; saving a member, an email or a phone queues the member Sheet sync when its auto-sync is on; saving a
+redirect that is or was live (or one the hosting manages) pushes the redirect rules to Amplify. These stay at *Read and
+edit* (gating them would break ordinary edits), and each write that starts one says so: a message in its result and a
+side-effect note on its call log, which marks the call partly reversible (`services/tools/sheets/write_syncs.py`).
 
 **Reads are capped.** Search pages hold at most 50 rows and paging stops at offset 1,000 (narrow with filters
 instead), member lookups return at most 50, and `view-mcp-rows` caps the records one Admin's connections read per
@@ -323,13 +350,17 @@ Every tool that changes or removes data carries the MCP `destructiveHint` annota
 not), so clients can ask the user first. A **destructive** call goes further: it runs only after a person approves it
 in I2G Admin, out of the AI's reach. Destructive means:
 
-- the full-access tools: `delete_record`, `run_admin_action`, `cms_delete_page`, `cms_delete_block`, and the
+- the full-access tools: `delete_record`, `cms_delete_page`, `cms_delete_block`, and the
   outbound `send_email_campaign`, `send_sms_campaign` and `sync_registration_sheet`, and the sheet writes
   `sync_member_sheet`, `sync_project_schedule`, `sync_past_projects` and `retry_background_job`;
+- every `run_admin_action` except *duplicate campaigns* and *publish selected* semesters, which run at *Read and edit*
+  without an approval (deleting stays destructive even for a never-published draft: archiving covers that case);
+- deleting an inline row through `update_record`'s `inlines`;
 - a `cms_replace_blocks` that drops existing blocks (an empty list blanks the page), and a `cms_update_page` that
   takes a published page off the site or changes its route;
 - an `update_record` / `create_record` that deactivates or reactivates a member, puts the site into or out of
-  maintenance mode, unpublishes a semester, hides a sponsor, takes a menu, footer, header link or the project schedule
+  maintenance mode, unpublishes a semester, hides a sponsor or one of its years on the sponsor wall, takes a menu,
+  footer, header link or the project schedule
   off the site (or empties a menu or the footer, or hides the schedule's winners), switches a redirect on or off or
   changes a live redirect's destination, changes the homepage or the site-wide CSS, edits the embed allowlist or the
   news feed sources, closes an event's registration, stops a check-in point, stops an event verifying phones or
@@ -403,7 +434,8 @@ kept: they name only the Admin and the client.
 | Endpoint and protocol | `views/endpoint.py`, `services/protocol/` (versions, JSON-RPC framing, dispatch, server instructions) |
 | OAuth | `views/{authorize,consent,token,metadata}.py`, `services/oauth/` (CIMD, grants, tokens, bearer check, Origin check) |
 | Tools | `services/tools/core/` (Tool, registry, runner, approvals, results, admin request bridge), `services/tools/{admin,cms,delivery,members,sheets,jobs}/` |
-| Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
+| Generic record writes | `services/tools/admin/writes/` (forms, gates, snapshots, actions), `services/tools/admin/inlines/` (inline rows through the admin's formsets) |
+| Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots, the sync notes of plain writes in `write_syncs.py`), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
 | Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, `admin/approvals.py`, `admin/approval_view.py` |
 | Audit and rollback | `models/audit.py`, `services/audit/`, `admin/` |
 | Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/` |
