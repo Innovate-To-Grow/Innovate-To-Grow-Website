@@ -57,6 +57,13 @@
                     <strong><bdi>{{ authorization.client_name }}</bdi></strong> will act on behalf of this account.
                     Every action must be allowed by both the account’s current admin permissions and the access you grant here.
                 </p>
+                {% for connection in replaces %}
+                    <p class="replaces">
+                        Replaces your current <bdi>{{ authorization.client_name }}</bdi> connection
+                        (<bdi>{{ connection.name }}</bdi>: {% if connection.access_level == "full" %}Full access{% else %}{{ connection.get_access_level_display }}{% endif %},
+                        expires {{ connection.expires_at|date:"M j, Y H:i" }}). Approving ends it at once.
+                    </p>
+                {% endfor %}
             </section>
         </header>
 
