@@ -79,7 +79,8 @@ def _run(tool, ctx: ToolContext, arguments: dict):
     if not tool.available_to(connection):
         if tool.requires_delivery:
             raise PermissionDeniedError(
-                "Reconnect with full access and enable campaign sends and registration sheet sync."
+                "Reconnect with full access and enable campaign sends, ticket and test emails, and registration "
+                "sheet sync on the I2G Admin consent page."
             )
         if tool.requires_sheet_sync:
             raise PermissionDeniedError(

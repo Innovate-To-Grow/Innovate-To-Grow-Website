@@ -42,7 +42,8 @@ class ConsentForm(forms.Form):
     )
     allow_delivery = forms.BooleanField(
         required=False,
-        label="Allow email and SMS campaign sends and registration sheet sync (requires full access).",
+        label="Allow email and SMS campaign sends, ticket and test emails, and registration sheet sync (requires full "
+        "access).",
     )
     allow_sheet_sync = forms.BooleanField(
         required=False,
