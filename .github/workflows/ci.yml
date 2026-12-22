@@ -798,13 +798,10 @@ jobs:
         run: pip install "pip-audit==2.7.3"
 
       - name: Audit Python dependencies
+        working-directory: .
         run: |
           set -o pipefail
-          pip-audit \
-            --requirement requirements.txt \
-            --progress-spinner off \
-            --format columns \
-            | tee "$GITHUB_STEP_SUMMARY"
+          python -m scripts.ci.dependencies.audit_python | tee "$GITHUB_STEP_SUMMARY"
 
       # A report, not a gate: pip-audit exits non-zero when it finds a
       # vulnerability, and the audit step above already decided on those.
@@ -1443,8 +1440,12 @@ jobs:
         working-directory: pages
         run: npx playwright test --project="$PW_PROJECT"
 
+      # Playwright's exit status gates the device. Uploads are diagnostics
+      # for the optional E2E Report and can lose their connection after a pass.
       - name: Upload blob report
+        id: upload-blob
         if: ${{ always() }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blob-${{ matrix.project }}
@@ -1452,7 +1453,9 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload server logs
+        id: upload-logs
         if: ${{ always() }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-logs-${{ matrix.project }}
@@ -1460,6 +1463,10 @@ jobs:
             backend-e2e.log
             frontend-e2e.log
           if-no-files-found: warn
+
+      - name: Warn about missing E2E diagnostics
+        if: ${{ always() && (steps.upload-blob.outcome == 'failure' || steps.upload-logs.outcome == 'failure') }}
+        run: echo "::warning::E2E diagnostics for $PW_PROJECT are incomplete. Check the device job for test results."
 
   e2e-report:
     name: E2E Report

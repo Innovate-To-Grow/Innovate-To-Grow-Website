@@ -60,6 +60,16 @@ stable release, and expire. Any other moderate-or-higher finding still fails
 immediately; a new package release or changed dependency path also fails so
 the exception cannot silently outlive its justification.
 
+CI and the scheduled Python audit both run `scripts/ci/dependencies/audit_python.py`.
+They report every finding and fail on an incomplete scan. Through 2027-01-15,
+only [GHSA-rr9w-vmjp-9cg9](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+on Pillow 13.0.0 can pass with a warning, provided the scanner lists no fix and
+the backend still has no ImageMath references. The SBOM remains unfiltered.
+Once Pillow 13.1.0 is available, raise the minimum in `src/requirements/base.txt`
+and remove the exception. Update Ruff in `src/requirements/local.txt`,
+`lint.yml` and `.pre-commit-config.yaml` together. TypeScript major upgrades
+also need a compatible `typescript-eslint` release.
+
 Semgrep fails the job on error-severity findings and on a Semgrep failure.
 Warnings and notes do not block; push runs upload every finding to the
 repository's Security tab, as does the backend image's Trivy scan (the archive
@@ -84,8 +94,9 @@ finding starts.
 - Specs build their API mocks from typed factories in `pages/e2e/helpers/`
   (for example `scheduleSection`/`scheduleTrack`/`scheduleSlot`), and the spec
   type-check fails when a mock drifts from the API types in `pages/src`
-- `E2E Report` (the merged HTML/JUnit report) stays `continue-on-error`: a flaky
-  artifact download must not be able to block a merge
+- The device job warns if its blob report or server logs fail to upload.
+  This can leave the optional merged `E2E Report` incomplete. Each device's
+  Playwright step still gates the merge, even when its report is missing.
 - The backend runs the test settings with `REQUEST_RATE_LIMITS_ENABLED: "false"`
   stated in the job: one browser on one IP drives every spec, so the request
   limiter stays off (as in the backend container smoke, which sets
