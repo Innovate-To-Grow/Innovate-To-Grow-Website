@@ -16,6 +16,7 @@ from django.views.decorators.csrf import csrf_protect
 from unfold.decorators import action, display
 
 from apps.core.admin.common.base import BaseModelAdmin
+from apps.core.admin.common.controls import activate_config
 from apps.system_intelligence.models import SystemIntelligenceConfig
 from apps.system_intelligence.services.public_assistant import global_budget_usage
 
@@ -126,9 +127,8 @@ class SystemIntelligenceConfigAdmin(BaseModelAdmin):
                     "change_url": change_url,
                 },
             )
-        obj.is_active = True
         try:
-            obj.save(update_fields=["is_active", "updated_at"])
+            activate_config(obj, update_fields=["is_active", "updated_at"])
         except IntegrityError:
             messages.error(request, "Another configuration was activated at the same time. Try again.")
             return HttpResponseRedirect(change_url)

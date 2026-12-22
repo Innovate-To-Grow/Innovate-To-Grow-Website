@@ -47,7 +47,14 @@ class WithheldActionTests(AdminToolTestCase):
         """Offered again (as before this fix), both pages render from AdminSite.each_context: a clear refusal now."""
         offered = {name: reason for name, reason in exposure.ADMIN_PAGE_ACTIONS.items() if name != "export_data"}
         offered.pop("merge_selected")
-        with mock.patch.dict(exposure.ADMIN_PAGE_ACTIONS, offered, clear=True):
+        with (
+            mock.patch.dict(exposure.ADMIN_PAGE_ACTIONS, offered, clear=True),
+            mock.patch.object(
+                exposure,
+                "REVIEWED_ACTIONS",
+                exposure.REVIEWED_ACTIONS | {("projects.semester", "export_data"), ("cms.sponsor", "merge_selected")},
+            ),
+        ):
             for call in (
                 arguments("projects.Semester", "export_data", [self.semester]),
                 arguments("cms.Sponsor", "merge_selected", self.sponsors),
@@ -78,7 +85,9 @@ class CreatedRowsTests(AdminToolTestCase):
 
         actions = {"publish_selected": (creates_rows, "publish_selected", "Pub")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=actions):
-            result = self.ok("run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()]))
+            _, result = self.approved(
+                "run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()])
+            )
         semester = Semester.objects.get(year=2031)
         project = Project.objects.get(project_title="Made by the action")
         self.assertEqual(
@@ -93,14 +102,16 @@ class CreatedRowsTests(AdminToolTestCase):
             mock.patch.object(action_response, "MAX_CREATED", 1),
         ):
             semester.delete()
-            result = self.ok(
+            _, result = self.approved(
                 "run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester(2026)])
             )
         self.assertEqual((len(result["created"]), result["created_total"]), (1, 2))
         self.assertTrue(LogEntry.objects.filter(object_repr=str(Semester.objects.get(year=2031))).exists())
 
     def test_an_action_that_creates_nothing_reports_nothing(self):
-        result = self.ok("run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()]))
+        _, result = self.approved(
+            "run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()])
+        )
         self.assertNotIn("created", result)
 
         def saves_rows(modeladmin, request, queryset):
@@ -110,7 +121,7 @@ class CreatedRowsTests(AdminToolTestCase):
 
         actions = {"publish_selected": (saves_rows, "publish_selected", "Pub")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=actions):
-            result = self.ok(
+            _, result = self.approved(
                 "run_admin_action", arguments("projects.Semester", "publish_selected", list(Semester.objects.all()))
             )
         self.assertNotIn("created", result)

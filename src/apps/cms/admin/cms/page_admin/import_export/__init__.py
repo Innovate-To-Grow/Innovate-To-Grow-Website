@@ -38,7 +38,7 @@ def render_json_import(
         error_count = sum(1 for result in results if result.get("errors"))
         if success_count:
             messages.success(request, f"Successfully imported {success_count} page(s).")
-            transaction.on_commit(lambda: cache.delete("layout:data"))
+
         if error_count:
             messages.warning(request, f"{error_count} page(s) had errors.")
         for result in results:
@@ -111,6 +111,8 @@ def process_page_data(pages_data, *, action, default_status, validate_required):
             except Exception as exc:  # noqa: BLE001
                 result["errors"].append(str(exc))
         results.append(result)
+    if any(row.get("success") for row in results):
+        transaction.on_commit(lambda: cache.delete("layout:data"))
     return results
 
 

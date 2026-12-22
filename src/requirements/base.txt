@@ -5,6 +5,9 @@ Django>=5.2.20,<5.3
 djangorestframework==3.18.3
 djangorestframework-simplejwt>=5.5.1
 
+# Validate closed, server-defined MCP adapter input schemas (also used by the MCP SDK).
+jsonschema>=4.26.0,<5
+
 # Environment Variables
 python-dotenv>=1.2.4
 

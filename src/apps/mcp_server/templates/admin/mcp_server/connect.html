@@ -15,14 +15,15 @@
         <button type="button" data-copy-target="mcp-url" class="rounded-md border border-base-300 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-primary-50 dark:border-base-600 dark:text-primary-300">Copy</button>
     </div>
     <p class="mt-3 text-sm">
-        Paste this URL into your AI client and sign in with your I2G Admin account. There is no key or secret to
-        create: the client opens an I2G Admin page where you choose what it may do (read only, read and edit, or
-        also destructive changes) and for how long (1 hour to 30 days). It then acts as you, with your Admin permissions.
+        Paste this URL into your AI client and sign in with your I2G Admin account. Choose read only, read and edit,
+        or full access for 1 hour to 30 days. The client acts as you within those limits. Keep passwords and tokens
+        out of chat.
     </p>
     <ul class="mt-3 list-disc pl-5 text-sm">
         <li>Review each tool call in the <a href="{{ call_log_url }}" class="text-primary-600 hover:underline">MCP call log</a> and roll back eligible changes there.</li>
-        <li>Destructive calls (deletes, admin actions, deactivating accounts, taking content offline) wait until an Admin approves them under <a href="{{ approvals_url }}" class="text-primary-600 hover:underline">Approvals</a>. The client gets a link to the request; it cannot approve it.</li>
-        <li>To send campaigns or sync registration sheets, select full access and opt in when connecting. Each send or sync also waits for an Admin's approval, and cannot be undone.</li>
+        <li>Publishing, account access changes, uploads, exports, deletions and admin workflows wait until an Admin approves them under <a href="{{ approvals_url }}" class="text-primary-600 hover:underline">Approvals</a>. Ordinary form saves follow the same confirmation rules as I2G Admin. Only a signed-in Admin can approve a request.</li>
+        <li>For delivery, registration sheet sync or other Google Sheets operations, choose full access and the relevant opt-ins. Sends and syncs cannot be undone.</li>
+        <li>For read-only tool lists, check your connection under Connections and compare <code>whoami</code> with the tools your client enables. Use <code>list_admin_capabilities</code> to find named workflows.</li>
         <li>Revoke a client any time under <a href="{{ connections_url }}" class="text-primary-600 hover:underline">Connections</a>.</li>
     </ul>
 </section>

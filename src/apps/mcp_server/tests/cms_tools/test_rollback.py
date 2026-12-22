@@ -49,7 +49,7 @@ class RouteChangeRollbackTests(CmsToolTestCase):
 class BlockEditRollbackTests(CmsToolTestCase):
     def setUp(self):
         super().setUp()
-        self.page = make_page("about")
+        self.page = make_page("about", status="draft")
         self.ids = self.block_ids(self.page)
         self.call("cms_update_block", slug="about", block_id=self.ids[1], data={"body_html": "<p>B2</p>"})
         self.mcp_call = self.last_call()

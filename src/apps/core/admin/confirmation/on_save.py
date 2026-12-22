@@ -40,6 +40,11 @@ class ConfirmOnSaveMixin(PendingChangeMixin, ChangeConfirmationPageMixin, Confir
             diff = diff + compute_formsets_diff(formsets)
         return diff
 
+    def save_confirmation(self, request, obj, form, formsets, action_type):
+        """Return the review rows, or None when Admin would proceed without a confirmation page."""
+        diff = self.get_confirmation_diff(request, obj, form, formsets, action_type)
+        return diff if diff or action_type == "add" else None
+
     def get_urls(self):
         custom = [
             path(
@@ -93,9 +98,9 @@ class ConfirmOnSaveMixin(PendingChangeMixin, ChangeConfirmationPageMixin, Confir
             action_type = "change"
             object_repr = str(obj)
 
-        diff = self.get_confirmation_diff(request, obj, form, formsets, action_type)
+        diff = self.save_confirmation(request, obj, form, formsets, action_type)
 
-        if not diff and action_type == "change":
+        if diff is None:
             return super().changeform_view(request, object_id, form_url, extra_context)
 
         self._stash_pending_change(

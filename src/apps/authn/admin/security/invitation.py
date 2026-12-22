@@ -126,7 +126,9 @@ class AdminInvitationAdmin(BaseModelAdmin):
         except Exception:
             logger.exception("Failed to send admin invitation email for %s", invitation.email)
             created_text = "created, but " if created else ""
-            if invitation.invited_by_id == request.user.pk:
+            if not getattr(request, "allow_private_links", True):
+                fallback = "The inviting Admin can review delivery and retrieve the link in I2G Admin."
+            elif invitation.invited_by_id == request.user.pk:
                 fallback = f"Copy the invitation link manually: {invitation.get_acceptance_url(request)}"
             else:
                 fallback = "Its link is shown only to the Admin who sent it."

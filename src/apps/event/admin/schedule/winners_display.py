@@ -113,16 +113,9 @@ class WinnersDisplayAdminMixin:
         return JsonResponse(_preview_answer(draft))
 
     def _save_winners_display(self, request, schedule, form):
-        before_shown, before_stored = schedule.show_winners, schedule.winners_display
-        before = normalize_winners_display(before_stored)
-        form.apply(schedule)
-        changes = describe_changes(before_shown, before, schedule.show_winners, form.display())
-        if not changes and schedule.winners_display == before_stored:
+        if not save_winners_display(self, request, schedule, form):
             messages.info(request, "Nothing changed, so nothing was saved.")
             return redirect(PAGE_URL_NAME, schedule.pk)
-        # Only these columns: a sheet sync writing grand_winners at the same moment is never overwritten.
-        schedule.save(update_fields=["show_winners", "winners_display", "updated_at"])
-        self.log_change(request, schedule, "Winners display: " + ("; ".join(changes) or "stored settings normalized"))
         link = format_html(
             '<a href="{}" target="_blank" rel="noopener">View the schedule ↗</a>', _public_schedule_url(schedule)
         )
@@ -155,6 +148,21 @@ class WinnersDisplayAdminMixin:
             "change_url": reverse("admin:event_currentprojectschedule_change", args=[schedule.pk]),
             "public_url": _public_schedule_url(schedule),
         }
+
+
+def save_winners_display(model_admin, request, schedule, form):
+    """Apply a validated, confirmed winners display and record the same history for each interface."""
+    before_shown, before_stored = schedule.show_winners, schedule.winners_display
+    before = normalize_winners_display(before_stored)
+    form.apply(schedule)
+    changes = describe_changes(before_shown, before, schedule.show_winners, form.display())
+    if not changes and schedule.winners_display == before_stored:
+        return False
+    schedule.save(update_fields=["show_winners", "winners_display", "updated_at"])
+    model_admin.log_change(
+        request, schedule, "Winners display: " + ("; ".join(changes) or "stored settings normalized")
+    )
+    return True
 
 
 def _preview_answer(schedule) -> dict:

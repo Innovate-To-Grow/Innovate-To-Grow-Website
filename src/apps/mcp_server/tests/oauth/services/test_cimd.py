@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, override_settings
 from apps.mcp_server.services.oauth import cimd
 from apps.mcp_server.services.oauth.errors import UntrustedRequestError
 from apps.mcp_server.tests.helpers import CLAUDE_CIMD
-from apps.mcp_server.tests.oauth.support import CLAUDE_DOCUMENT, CODE_CIMD
+from apps.mcp_server.tests.oauth.support import CHATGPT_DOCUMENT, CLAUDE_DOCUMENT, CODE_CIMD
 
 # Copies of the vendors' live documents (fetched 2026-12-19), trimmed to the fields that matter here.
 REAL_DOCUMENTS = (
@@ -24,12 +24,7 @@ REAL_DOCUMENTS = (
         "application_type": "native",
         "token_endpoint_auth_method": "none",
     },
-    {
-        "client_id": "https://chatgpt.com/oauth/client.json",
-        "client_name": "ChatGPT",
-        "redirect_uris": ["https://chatgpt.com/connector_platform_oauth_redirect"],
-        "token_endpoint_auth_method": "private_key_jwt",
-    },
+    CHATGPT_DOCUMENT,
 )
 
 

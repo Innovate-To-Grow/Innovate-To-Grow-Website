@@ -18,7 +18,7 @@ class UpdatePageTests(CmsToolTestCase):
         self.page = make_page("about")
 
     def test_changes_fields_and_writes_history_and_a_rollback_snapshot(self):
-        data = self.call("cms_update_page", slug="about", fields={"title": "About I2G", "sort_order": 4})
+        data = self.approved("cms_update_page", slug="about", fields={"title": "About I2G", "sort_order": 4})
 
         self.page.refresh_from_db()
         self.assertEqual((self.page.title, self.page.sort_order), ("About I2G", 4))
@@ -100,10 +100,10 @@ class UpdatePageTests(CmsToolTestCase):
         self.assertEqual(CMSPage.objects.get(pk=self.page.pk).status, "published")
         self.assertEqual(self.last_call().status, McpCallLog.Status.DENIED)
 
-    def test_drafts_and_publishing_need_no_approval(self):
+    def test_editing_drafts_is_ordinary_and_publication_needs_approval(self):
         draft = make_page("news", status="draft")
         self.call("cms_update_page", slug="news", fields={"route": "/latest-news"})
-        data = self.call("cms_update_page", slug="news", fields={"status": "published"})
+        data = self.approved("cms_update_page", slug="news", fields={"status": "published"})
 
         self.assertEqual(data["page"]["status"], "published")
         draft.refresh_from_db()

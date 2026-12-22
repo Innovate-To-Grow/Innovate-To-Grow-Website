@@ -8,9 +8,11 @@ from unittest.mock import patch
 from django.test import override_settings
 
 from apps.cms.models import CMSAsset
+from apps.mcp_server.models import McpConnection
 from apps.mcp_server.services.protocol import jsonrpc
 from apps.mcp_server.services.tools.content.assets import max_upload_body_bytes
 
+from ...helpers import decide
 from .test_transport import TransportTestCase
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 6_000  # about 8,000 characters as base64
@@ -28,6 +30,7 @@ def upload(content: bytes = PNG) -> str:
 # Small limits, so a few kilobytes stand for megabytes: request.body would refuse every body below.
 @override_settings(DATA_UPLOAD_MAX_MEMORY_SIZE=1_000)
 @patch("apps.mcp_server.views.endpoint.MAX_BODY_BYTES", 2_000)
+@override_settings(STORAGES={"default": {"BACKEND": "django.core.files.storage.InMemoryStorage"}})
 class UploadBodyTests(TransportTestCase):
     def assert_too_large(self, response):
         self.assertEqual(response.status_code, 413)
@@ -38,6 +41,9 @@ class UploadBodyTests(TransportTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["result"]["isError"], response.json())
+        self.assertFalse(CMSAsset.objects.exists())
+        decide(response.json()["result"]["structuredContent"], McpConnection.objects.get().owner)
+        self.assertFalse(self.raw(upload()).json()["result"]["isError"])
         self.assertEqual(CMSAsset.objects.get().file.size, len(PNG))
 
     def test_any_other_call_of_that_size_is_refused(self):

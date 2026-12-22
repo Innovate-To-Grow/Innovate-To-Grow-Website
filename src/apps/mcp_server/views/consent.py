@@ -42,13 +42,12 @@ class ConsentForm(forms.Form):
     )
     allow_delivery = forms.BooleanField(
         required=False,
-        label="Allow email and SMS campaign sends, ticket and test emails, and registration sheet sync (requires full "
-        "access).",
+        label="Allow email and SMS campaign sends, ticket and test emails, replies, provider changes, retries and "
+        "registration sheet sync (requires full access).",
     )
     allow_sheet_sync = forms.BooleanField(
         required=False,
-        label="Allow Google Sheet syncs (member sheet, project schedule, past projects) and safe background job "
-        "retries (requires full access).",
+        label="Allow Google Sheets configuration, syncs and sync job retries (full access).",
     )
     duration = forms.ChoiceField(
         label="Allow for", choices=[(key, label) for key, (label, _) in DURATIONS.items()], initial=DEFAULT_DURATION

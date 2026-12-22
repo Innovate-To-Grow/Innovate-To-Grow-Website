@@ -34,14 +34,18 @@ def bounce_processing_view(request):
     A scan and a rescan need a mailbox the processor can read (the time a rescan sets is read by the next scan); the
     lookback, like pause and resume, needs only the mailbox."""
     require_mail_access(request)
+    apply_control(request)
+    return HttpResponseRedirect(reverse("admin:mail_email_monitoring"))
+
+
+def apply_control(request):
     action = request.POST.get("action")
-    target = reverse("admin:mail_email_monitoring")
     if action == "trace":
         _sync_trace_now(request)
-        return HttpResponseRedirect(target)
+        return
     if action == "permissions":
         _check_permissions(request)
-        return HttpResponseRedirect(target)
+        return
     reader, mailbox, problem = active_reader()
     if action == "scan" and reader is not None:
         _scan_now(request, mailbox)
@@ -55,7 +59,6 @@ def bounce_processing_view(request):
         controls.lookback(request, mailbox)
     else:
         messages.error(request, problem or "Unknown bounce processing action.")
-    return HttpResponseRedirect(target)
 
 
 def _scan_now(request, mailbox: str) -> None:

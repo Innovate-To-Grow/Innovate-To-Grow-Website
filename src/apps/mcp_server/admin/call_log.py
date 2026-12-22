@@ -15,12 +15,12 @@ from apps.core.admin import ReadOnlyModelAdmin
 from apps.mcp_server.models import McpApproval, McpCallLog
 from apps.mcp_server.services.audit.rollback import RollbackError, rollback_call
 
-from .display import REVERSIBILITY_COLORS, STATUS_COLORS, NoExportMixin, admin_link, changes_html, pretty_json_html
+from .display import REVERSIBILITY_COLORS, STATUS_COLORS, WorkflowAuditMixin, admin_link, changes_html, pretty_json_html
 from .rollback_view import rollback_page
 
 
 @admin.register(McpCallLog)
-class McpCallLogAdmin(NoExportMixin, ReadOnlyModelAdmin):
+class McpCallLogAdmin(WorkflowAuditMixin, ReadOnlyModelAdmin):
     list_display = (
         "created_at",
         "tool",
@@ -87,7 +87,7 @@ class McpCallLogAdmin(NoExportMixin, ReadOnlyModelAdmin):
 
     def get_actions_detail(self, request, object_id=None):
         actions = super().get_actions_detail(request, object_id)
-        call = McpCallLog.objects.filter(pk=object_id).first() if object_id else None
+        call = self.get_queryset(request).filter(pk=object_id).first() if object_id else None
         if call is None or not call.can_roll_back:
             return [item for item in actions if not item.action_name.endswith("roll_back_call")]
         return actions

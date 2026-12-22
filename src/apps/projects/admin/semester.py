@@ -79,9 +79,7 @@ class SemesterAdmin(BaseModelAdmin):
                 if confirmation_text.lower() != "publish all":
                     messages.error(request, 'Confirmation text does not match. Type "publish all" to confirm.')
                     return redirect(reverse("admin:projects_semester_changelist"))
-            updated = Semester.objects.filter(is_published=False).update(is_published=True)
-            transaction.on_commit(_clear_project_caches)
-            self.message_user(request, f"{updated} semester(s) published.", messages.SUCCESS)
+            self.publish_selected(request, Semester.objects.all())
         return redirect(reverse("admin:projects_semester_changelist"))
 
     def import_csv_view(self, request):
@@ -103,7 +101,7 @@ class SemesterAdmin(BaseModelAdmin):
                     messages.error(request, 'Confirmation text does not match. Type "import" to confirm.')
                     return redirect(reverse("admin:projects_import_csv"))
 
-            result = import_projects_from_csv(csv_file, dry_run=dry_run, publish=publish)
+            result = import_catalog(csv_file, dry_run=dry_run, publish=publish)
 
             prefix = "[DRY RUN] " if dry_run else ""
             self.message_user(
@@ -113,8 +111,6 @@ class SemesterAdmin(BaseModelAdmin):
             )
             for error in result.errors[:20]:
                 self.message_user(request, error, messages.WARNING)
-            if not dry_run and result.created:
-                transaction.on_commit(_clear_project_caches)
 
             return redirect(reverse("admin:projects_semester_changelist"))
 
@@ -132,3 +128,10 @@ class SemesterAdmin(BaseModelAdmin):
         extra_context["publish_all_url"] = reverse("admin:projects_publish_all")
         extra_context["import_csv_url"] = reverse("admin:projects_import_csv")
         return super().changelist_view(request, extra_context=extra_context)
+
+
+def import_catalog(csv_file, *, dry_run, publish):
+    result = import_projects_from_csv(csv_file, dry_run=dry_run, publish=publish)
+    if not dry_run and result.created:
+        transaction.on_commit(_clear_project_caches)
+    return result

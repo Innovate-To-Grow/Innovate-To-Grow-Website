@@ -1,9 +1,4 @@
-"""Mail → SMS Opt-outs: the numbers no text goes to, the AWS sync's state and "Sync with AWS now".
-
-AWS rows (a person replied STOP) are read-only here: AWS lists them until the person opts back in, and the sync
-follows. Staff may add a number a person asked them to stop texting, and lift only such a staff opt-out. Every add,
-lift and sync writes an admin history line.
-"""
+"""Mail → SMS Opt-outs. AWS records follow the provider. Staff can only lift staff opt-outs."""
 
 from django import forms
 from django.contrib import admin, messages
@@ -175,14 +170,7 @@ class SmsOptOutAdmin(BaseModelAdmin):
             raise PermissionDenied
         if request.method != "POST":
             return HttpResponseNotAllowed(["POST"])
-        result = sync_opt_outs()
-        LogEntry.objects.log_actions(
-            user_id=request.user.pk,
-            queryset=[SmsOptOutSyncState.load()],
-            action_flag=CHANGE,
-            change_message=f"Synced SMS opt-outs with AWS: {result.status}",
-            single_object=True,
-        )
+        result = sync_with_history(request)
         failed = result.status in (SmsOptOutSyncState.Status.FAILED, SmsOptOutSyncState.Status.NOT_CONFIGURED)
         level = messages.ERROR if failed else messages.SUCCESS
         detail = f" {result.message}" if result.message else ""
@@ -197,3 +185,15 @@ class SmsOptOutAdmin(BaseModelAdmin):
     def changelist_view(self, request, extra_context=None):
         extra_context = {**(extra_context or {}), "sync_state": SmsOptOutSyncState.load()}
         return super().changelist_view(request, extra_context=extra_context)
+
+
+def sync_with_history(request):
+    result = sync_opt_outs()
+    LogEntry.objects.log_actions(
+        user_id=request.user.pk,
+        queryset=[SmsOptOutSyncState.load()],
+        action_flag=CHANGE,
+        change_message=f"Synced SMS opt-outs with AWS: {result.status}",
+        single_object=True,
+    )
+    return result

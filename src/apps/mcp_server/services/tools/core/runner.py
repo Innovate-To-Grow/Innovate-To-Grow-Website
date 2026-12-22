@@ -1,9 +1,6 @@
-"""Running one ``tools/call``: access, rate limits, approval, the tool itself in a transaction, and the audit row.
-
-Every call gets an ``McpCallLog`` row, written before the tool runs (so a crash still leaves a trace) and finished
-after it. The tool and its ``McpChange`` rows share one transaction: a failed call changes nothing. A destructive call
-runs only after an Admin approved exactly that call in I2G Admin (``approvals``); until then it answers with the
-approval request and changes nothing.
+"""Run a tool with a grant, limits, approval and durable audit row.
+Transactional work and its snapshots commit together. Workflows with possible network effects
+consume their decision before the attempt, so a lost provider response cannot replay a send.
 """
 
 import logging
@@ -16,7 +13,7 @@ from apps.mcp_server.models import McpApproval, McpCallLog
 from ...limits import read_rows_retry_after, tool_call_retry_after
 from . import approvals
 from .arguments import check_arguments
-from .base import FULL, READ, ApprovalRequired, PermissionDeniedError, ToolError
+from .base import READ, ApprovalRequired, PermissionDeniedError, ToolError
 from .context import ToolContext
 from .registry import get_tool
 from .results import cut_hint, loggable_arguments, read_summary, summarize, tool_result
@@ -27,7 +24,7 @@ Reversibility = McpCallLog.Reversibility
 ROWS_LIMITED = (
     "This Admin's MCP connections have read their hourly share of records. Try again in {seconds} seconds; "
     "get_record and get_member still read one record at a time meanwhile. To work with more records than that, ask "
-    "the user to use the export in I2G Admin: bulk exports do not go through MCP."
+    "the user to use the export in I2G Admin or an approved export workflow."
 )
 
 
@@ -66,6 +63,10 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
         logger.exception("MCP tool %s failed", name)
         ctx.run_after_failure()
         _finish(call, started, status=Status.ERROR, error="Internal error.")
+        if ctx.approved and name == "execute_admin_operation":
+            return tool_result(
+                "The operation failed. Check external effects in I2G Admin before retrying.", is_error=True
+            )
         return tool_result("The tool failed with an internal error. The change was not made.", is_error=True)
     _finish(call, started, status=status, summary=_summary(tool, status, payload), ctx=ctx)
     return tool_result(payload, hint=cut_hint(tool))
@@ -92,8 +93,7 @@ def _run(tool, ctx: ToolContext, arguments: dict):
             f"This connection was granted '{connection.get_access_level_display()}' access, which does not cover "
             f"{tool.name}. Reconnect in the client and choose a wider access level on the I2G Admin consent page."
         )
-    # Before the rate limit, so a misspelling is named even once the rate is spent. The refused call still counts
-    # toward the rate, as every call but a rate refusal does (``limits.tool_calls``, D-13).
+    # Even a malformed call counts toward the rate. Only a rate refusal does not.
     check_arguments(tool, arguments)
     retry_after = tool_call_retry_after(connection, tool.access)
     if retry_after is not None:
@@ -122,17 +122,19 @@ def _run_write(tool, ctx: ToolContext, arguments: dict):
     if tool.needs_approval and not approved:
         with transaction.atomic():  # a preview may lock the rows it checks, as the call itself will
             preview = tool.preview(ctx, arguments) if tool.preview else {"arguments": loggable_arguments(arguments)}
+            transaction.set_rollback(True)
         reasons = [tool.approval_reason or f"{tool.title}: a destructive tool."]
         payload = approvals.request(ctx, tool.name, arguments, reasons=reasons, preview=preview, existing=approval)
         return Status.APPROVAL_REQUIRED, payload
+    if approved and tool.name == "execute_admin_operation":
+        ctx.claim(approval)  # commit this decision before attempting any external effect
     try:
         with transaction.atomic():
-            if approved:
-                approvals.claim(approval, ctx.call)
-                ctx.approved = True
+            if approved and not ctx.approved:
+                ctx.claim(approval)
             payload = tool.handler(ctx, arguments)
     except ApprovalRequired as exc:
-        if not ctx.connection.allows(FULL):
+        if not ctx.connection.allows(exc.access):
             raise PermissionDeniedError(_needs_full_access(ctx.connection, exc.reasons, exc.guidance)) from None
         payload = approvals.request(
             ctx, tool.name, arguments, reasons=exc.reasons, preview=exc.preview, existing=approval
@@ -145,7 +147,7 @@ def _needs_full_access(connection, reasons, guidance="") -> str:
     """The refusal of a destructive call below full access. A tool's ``guidance`` (what works at this level instead)
     comes before the advice to have the change made in I2G Admin or to reconnect."""
     needs = (
-        f"Nothing was changed. This change is destructive ({' '.join(reasons)}), so it needs a connection with "
+        f"Nothing was changed. This change is destructive ({' '.join(reasons)}), so it needs a full connection with "
         f"'{connection.AccessLevel.FULL.label}' access and an Admin's approval in I2G Admin. This connection has "
         f"'{connection.get_access_level_display()}' access"
     )
@@ -162,7 +164,7 @@ def _summary(tool, status, payload) -> str:
     values, so what the AI read is not copied into the log); a write's result as returned."""
     if status == Status.APPROVAL_REQUIRED:
         return summarize({key: payload[key] for key in ("approval_id", "reason", "preview")})
-    if tool.access == READ:
+    if tool.access == READ or tool.name == "execute_admin_operation":
         return summarize(read_summary(payload))
     return summarize(payload)
 

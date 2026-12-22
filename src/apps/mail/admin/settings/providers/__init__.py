@@ -151,15 +151,20 @@ def mail_settings_use_provider_view(request, provider):
     _require_mail_access(request)
     provider = provider_or_404(provider)
     settings_url = reverse("admin:mail_sending_method")
-    config = EmailServiceConfig.load()
+    switch_provider(request, provider, EmailServiceConfig.load())
+    return HttpResponseRedirect(settings_url)
+
+
+def switch_provider(request, provider, config):
+    """Apply the same activation and sender checks for either administrative interface."""
     label = Provider(provider).label
     if not config._state.adding and config.provider == provider:
         messages.info(request, f"Email already sends through {label}.")
-        return HttpResponseRedirect(settings_url)
+        return
     problem = provider_problem(config, provider)
     if problem:
         messages.error(request, f"Email cannot switch to {label}: {problem}")
-        return HttpResponseRedirect(settings_url)
+        return
     previous, previous_from = config.get_provider_display(), config.from_email
     from_email = switch_from_email(config, provider)
     changed = ["Provider"] if from_email == previous_from else ["Provider", "From Email"]
@@ -179,4 +184,3 @@ def mail_settings_use_provider_view(request, provider):
     if from_email != previous_from:
         done = f"{done} The From address is now {from_email} (was {previous_from})."
     messages.success(request, done)
-    return HttpResponseRedirect(settings_url)

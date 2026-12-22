@@ -147,17 +147,22 @@ class TicketActionsMixin:
         chosen = self._chosen(request, queryset, ("merge_tickets", "mark_spam"))
         if chosen is not None:
             action_name, selected = chosen
-            refusal = tickets.merge_refusal(selected) if action_name == "merge_tickets" else ""
-            if action_name == "merge_tickets" and not refusal and len(self._unmerged(selected)) < 2:
-                refusal = "Select at least two tickets that are not merged already."
-            if action_name == "mark_spam" and all(ticket.status in ("spam", "merged") for ticket in selected):
-                refusal = "Nothing to mark: the selected tickets are spam or merged already."
+            refusal = self.selection_refusal(action_name, selected)
             if refusal:
                 messages.error(request, refusal)
                 return HttpResponseRedirect(request.get_full_path())
             if not self.action_confirmation_off(request):
                 messages.info(request, self._confirmation_note(action_name, selected))
         return super().response_action(request, queryset)
+
+    def selection_refusal(self, action_name, selected):
+        if action_name == "merge_tickets":
+            return tickets.merge_refusal(selected) or (
+                "Select at least two tickets that are not merged already." if len(self._unmerged(selected)) < 2 else ""
+            )
+        if action_name == "mark_spam" and all(ticket.status in ("spam", "merged") for ticket in selected):
+            return "Nothing to mark: the selected tickets are spam or merged already."
+        return ""
 
     def _chosen(self, request, queryset, names):
         action_form = self._bound_action_form(request)

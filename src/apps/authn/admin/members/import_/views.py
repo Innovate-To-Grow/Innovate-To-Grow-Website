@@ -72,11 +72,19 @@ def upload_view(admin_obj, request):
 
 def _stage_upload(admin_obj, request, form):
     """``(batch, repeats)``: the staged batch, or None with the earlier uploads of the same file to warn about."""
-    read = read_upload(
-        form.cleaned_data["excel_file"],
+    read = read_member_upload(form.cleaned_data["excel_file"])
+    return stage_member_upload(admin_obj, request, form, read)
+
+
+def read_member_upload(file):
+    return read_upload(
+        file,
         max_rows=import_setting("max_rows"),
         max_rows_read=import_setting("max_rows_read"),
     )
+
+
+def stage_member_upload(admin_obj, request, form, read):
     if read.error or not read.rows:
         form.add_error("excel_file", read.error or "The sheet has no member rows below its header row.")
         return None, []

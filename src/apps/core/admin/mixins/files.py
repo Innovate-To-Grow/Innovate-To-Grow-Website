@@ -17,7 +17,8 @@ def generate_excel_response(admin_obj, request, queryset, columns):
     from openpyxl.utils import get_column_letter
 
     wb = Workbook(write_only=True)
-    ws = wb.create_sheet(admin_obj.model._meta.verbose_name_plural.title())
+    # Excel limits a sheet title to 31 characters. Keep the full name in the download filename.
+    ws = wb.create_sheet(admin_obj.model._meta.verbose_name_plural.title()[:31].rstrip())
 
     for col_idx, (_name, label) in enumerate(columns, 1):
         ws.column_dimensions[get_column_letter(col_idx)].width = max(len(label) + 4, 14)

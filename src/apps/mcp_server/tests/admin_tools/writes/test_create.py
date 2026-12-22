@@ -18,7 +18,10 @@ class CreateRecordTests(AdminToolTestCase):
         return self.ok("create_record", {"model": model, "values": values})
 
     def test_creates_through_the_admin_form_with_history_and_snapshot(self):
-        data = self.create("projects.Semester", {"year": 2026, "season": 1, "is_published": True})
+        self.grant("full")
+        _, data = self.approved(
+            "create_record", {"model": "projects.Semester", "values": {"year": 2026, "season": 1, "is_published": True}}
+        )
         semester = Semester.objects.get(pk=data["pk"])
         self.assertEqual((semester.label, semester.is_published), ("2026-1 Spring", True))
         self.assertEqual(data["repr"], "2026-1 Spring")
@@ -39,7 +42,10 @@ class CreateRecordTests(AdminToolTestCase):
         semester = make_semester()
         data = self.create("projects.Project", {"semester_id": str(semester.pk), "project_title": "Drones"})
         self.assertEqual(Project.objects.get(pk=data["pk"]).semester, semester)
-        menu = self.create("cms.Menu", {"name": "side_nav", "items": [{"title": "Home", "url": "/"}]})
+        data = {"model": "cms.Menu", "values": {"name": "side_nav", "items": [{"title": "Home", "url": "/"}]}}
+        self.assertIn("public site", self.fails("create_record", data))
+        self.grant("full")
+        _, menu = self.approved("create_record", data)
         saved = Menu.objects.get(pk=menu["pk"])
         self.assertEqual(saved.display_name, "Side Nav")  # MenuAdmin.save_model ran
         self.assertEqual(saved.items, [{"title": "Home", "url": "/"}])

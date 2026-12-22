@@ -9,6 +9,7 @@ from apps.core.utils.access import user_can_access_app
 
 from . import services as inbox_api
 from .helpers import inbox_account_summary, parse_account, parse_folder, parse_limit
+from .workflows import mailbox_page
 
 # While the inbox page is open and visible it reloads its list this often (from the poller's snapshot and the
 # container cache, so it seldom connects to a mailbox).
@@ -42,53 +43,20 @@ def inbox_fragment_view(request):
     if not user_can_access_app(request.user, "mail"):
         raise PermissionDenied("You do not have permission to access the mail inbox.")
     older = request.GET.get("older") == "1"
-    with inbox_api.inbox_state_scope():
-        context = _fragment_context(request, older=older)
+    context = _fragment_context(request, older=older)
     return TemplateResponse(request, OLDER_TEMPLATE if older else FULL_TEMPLATE, context)
 
 
 def _fragment_context(request, *, older: bool) -> dict:
-    error_message = busy_message = ""
-    showing_stale = False
-    inbox_messages = []
-    limit = parse_limit(request)
-    folder = parse_folder(request)
-    force_refresh = request.GET.get("refresh") == "1"
-    cursor = inbox_api.paging.decode(request.GET.get("cursor")) if older else {}
-    next_cursor = dict(cursor)
-    shown, _hidden = _connectable(retry=force_refresh)
-    account = parse_account(request, default=inbox_api.ALL_ACCOUNTS)
-    by_key = {item.key: item for item in shown}
-    if account != inbox_api.ALL_ACCOUNTS and account not in by_key:
-        # A remembered account that is no longer configured, or cannot connect: show every account instead.
-        account = inbox_api.ALL_ACCOUNTS
-
-    try:
-        if account == inbox_api.ALL_ACCOUNTS:
-            listing = inbox_api.list_all_inbox_messages(
-                limit=limit, force_refresh=force_refresh, folder=folder, cursor=cursor
-            )
-            inbox_messages, showing_stale, next_cursor = listing.messages, listing.showing_stale, listing.cursor
-            busy_message = " ".join(listing.busy)
-        else:
-            inbox_messages = inbox_api.list_inbox_messages(
-                limit=limit, force_refresh=force_refresh, folder=folder, account=account, cursor=cursor
-            )
-            start = inbox_api.paging.position(cursor, by_key[account])
-            if start is not None:
-                inbox_api.paging.advance(next_cursor, by_key[account], start, inbox_messages, inbox_messages, limit)
-    except inbox_api.InboxBusy as exc:
-        # Reads are held back (the provider asked to wait): show the list as last read, with a banner.
-        busy_message, showing_stale = str(exc), exc.stale is not None
-        inbox_messages = exc.stale or []
-    except inbox_api.InboxError as exc:
-        inbox_api.logger.warning("Inbox fragment could not be loaded: %s", exc)
-        error_message = inbox_api.INBOX_CONFIG_ERROR_MESSAGE
-    except Exception:
-        inbox_api.logger.exception("Unexpected error refreshing inbox fragment.")
-        error_message = inbox_api.INBOX_UNEXPECTED_ERROR_MESSAGE
-    # After the read, which recorded whether each account connected.
-    accounts, hidden = _connectable()
+    page = mailbox_page(
+        limit=parse_limit(request),
+        folder=parse_folder(request),
+        account=parse_account(request, default=inbox_api.ALL_ACCOUNTS),
+        cursor=request.GET.get("cursor") if older else None,
+        force_refresh=request.GET.get("refresh") == "1",
+    )
+    accounts, account = page["inbox_accounts"], page["selected_account"]
+    hidden = page.pop("hidden_accounts")
     hidden_message = ""
     if hidden:
         hidden_message = (
@@ -96,31 +64,12 @@ def _fragment_context(request, *, older: bool) -> dict:
             "They are tried again automatically, or now with Refresh."
         )
     return {
+        **page,
         "inbox_account": inbox_account_summary(accounts, account),
-        "inbox_accounts": accounts,
-        "selected_account": account,
         "all_accounts": inbox_api.ALL_ACCOUNTS,
         "show_account_column": account == inbox_api.ALL_ACCOUNTS and len(accounts) > 1,
-        "inbox_messages": inbox_messages,
-        "error_message": error_message,
-        "busy_message": busy_message,
         "hidden_message": hidden_message,
         "auto_refresh_seconds": AUTO_REFRESH_SECONDS,
-        "showing_stale": showing_stale,
-        "limit": limit,
         "limit_choices": inbox_api.INBOX_LIMIT_CHOICES,
-        "folder": folder,
         "older_page": older,
-        # A failed page keeps its cursor, so its Retry reads the same page again.
-        "older_cursor": inbox_api.paging.encode(cursor if error_message else next_cursor),
-        "has_older": inbox_api.paging.has_more(next_cursor),
     }
-
-
-def _connectable(*, retry: bool = False) -> tuple[list, list]:
-    """``(shown, hidden)`` inbox accounts (``connectable_accounts``); ``([], [])`` when they cannot be listed."""
-    try:
-        return inbox_api.connectable_accounts(retry=retry)
-    except Exception:
-        inbox_api.logger.exception("Could not list the inbox accounts.")
-        return [], []

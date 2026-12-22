@@ -29,6 +29,8 @@ CLIENTS = [
         "notes": [
             "On Business, Enterprise and Edu workspaces an admin may have to allow custom MCP servers (developer mode) "
             "before members can add one.",
+            "Use a regular chat for writes. If tools are missing, ask a workspace admin to check tool access and "
+            "refresh the published tool list. Deep research supports reads only.",
         ],
         "snippets": [],
     },

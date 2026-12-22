@@ -51,14 +51,14 @@ class BlockRemovalGateTests(CmsToolTestCase):
         self.assertEqual((preview["blocks_before"], preview["new_blocks"], preview["blocks_after"]), (3, 1, 2))
         self.assert_unchanged()
 
-    def test_keeping_every_block_needs_no_approval(self):
+    def test_reordering_live_blocks_requires_approval(self):
         blocks = [rich_text("C", id=self.ids[2]), rich_text("A", id=self.ids[0]), rich_text("B", id=self.ids[1])]
 
-        data = self.call("cms_replace_blocks", slug="about", blocks=[*blocks, rich_text("New")])
+        data = self.approved("cms_replace_blocks", slug="about", blocks=[*blocks, rich_text("New")])
 
         self.assertEqual(data["summary"], "Stored 4 blocks.")
         self.assertEqual(self.block_ids(self.page)[:3], [self.ids[2], self.ids[0], self.ids[1]])
-        self.assertFalse(McpApproval.objects.exists())
+        self.assertTrue(McpApproval.objects.exists())
 
     def test_an_invalid_list_is_refused_without_asking(self):
         message = self.call_error("cms_replace_blocks", slug="about", blocks=["junk"])
@@ -97,11 +97,11 @@ class BlockRemovalGateTests(CmsToolTestCase):
 
 
 class WriteAccessTests(CmsToolTestCase):
-    """A read-and-edit connection edits blocks however it sends them, but cannot remove a published page's blocks."""
+    """A read-and-edit connection may edit a draft, but may not remove formerly published blocks."""
 
     def setUp(self):
         super().setUp()
-        self.page = make_page("about")
+        self.page = make_page("about", status="draft", published_at=timezone.now())
         self.ids = self.block_ids(self.page)
         connection = make_connection(self.admin, access_level=McpConnection.AccessLevel.WRITE)
         self.mcp = McpTestClient(make_token(connection))

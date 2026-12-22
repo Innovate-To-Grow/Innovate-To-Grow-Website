@@ -24,10 +24,14 @@ def preview_store_response(request):
         data = json.loads(request.body)
     except json.JSONDecodeError:
         return JsonResponse({"detail": "Invalid JSON."}, status=400)
+    return JsonResponse({"token": store_preview(data)})
+
+
+def store_preview(data):
     token = uuid.uuid4().hex
     data["expires_at"] = (timezone.now() + timedelta(seconds=600)).isoformat()
     cache.set(f"cms:preview:{token}", data, timeout=600)
-    return JsonResponse({"token": token})
+    return token
 
 
 def route_conflict_response(request):

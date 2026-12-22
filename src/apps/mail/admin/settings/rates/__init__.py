@@ -153,6 +153,11 @@ _RUNNERS = {"check": _check, "reset": _reset, "resume": _resume}
 @require_POST
 def delivery_rates_action_view(request, channel: str, action: str):
     _require_mail_access(request)
+    apply_rate_action(request, channel, action)
+    return HttpResponseRedirect(_rates_url(channel))
+
+
+def apply_rate_action(request, channel, action):
     if channel not in Channel.values or action not in _RUNNERS:
         raise Http404("No such delivery-rate action.")
     if action == "check" and not channel_info(channel).discovers:
@@ -160,4 +165,3 @@ def delivery_rates_action_view(request, channel: str, action: str):
     policy = DeliveryRatePolicy.for_channel(channel)
     _RUNNERS[action](request, channel)
     _log(request, policy, f"{channel}: {ACTIONS[action]}")
-    return HttpResponseRedirect(_rates_url(channel))

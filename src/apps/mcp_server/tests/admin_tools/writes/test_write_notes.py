@@ -21,7 +21,7 @@ class WriteNoteTests(AdminToolTestCase):
         self.assertNotIn("note", update)
 
     def test_a_new_member_with_a_contact_gets_no_note(self):
-        """No MCP path gives a new member a contact today; an admin save hook that did would drop the note."""
+        """A member with an inline contact does not need the sign-in warning."""
         member = Member.objects.create_user(first_name="Ada", is_active=True)
         self.assertEqual(write_note(member, created=True), MEMBER_NOTE)
         ContactEmail.objects.create(member=member, email_address="ada@example.com", email_type="primary")
@@ -44,7 +44,8 @@ class WriteNoteTests(AdminToolTestCase):
     def test_schedule_projects_say_the_schedule_sync_rewrites_them(self):
         schedule = CurrentProjectSchedule.objects.create(name="2026 Spring", is_active=True)
         project = CurrentProject.objects.create(schedule=schedule, team_number="101", project_title="Solar Kiln")
-        data = self.ok(
+        self.grant("full")
+        _, data = self.approved(
             "update_record",
             {"model": "event.CurrentProject", "pk": str(project.pk), "values": {"organization": "Example Org"}},
         )

@@ -32,6 +32,7 @@ def _checked(ctx, arguments: dict) -> tuple[str, str]:
     problem = provider_problem(config, config.provider)
     if problem:
         raise ToolError(f"Cannot send a test email through {label}: {public_error(problem)}")
+    ctx.bind_state({"recipient": address, "provider": config.provider})
     return address, label
 
 

@@ -25,7 +25,10 @@ class SponsorInlineTests(AdminToolTestCase):
             "cms.SponsorAlias": [{"values": {"spelling": "ACME"}}],
         }
 
-        result = self.ok("create_record", {"model": "cms.Sponsor", "values": {"name": "Acme Labs"}, "inlines": inlines})
+        data = {"model": "cms.Sponsor", "values": {"name": "Acme Labs"}, "inlines": inlines}
+        self.assertIn("public site", self.fails("create_record", data))
+        self.grant("full")
+        _, result = self.approved("create_record", data)
 
         sponsor = Sponsor.objects.get(pk=result["pk"])
         self.assertEqual([(year.year, year.source) for year in sponsor.years.all()], [(2026, "manual")])
@@ -76,7 +79,10 @@ class AgendaInlineTests(AdminToolTestCase):
         row = {"section_type": "expo", "time_label": "2:00", "title": "Demos", "location": "Hall B"}
         inlines = {"event.EventAgendaItem": [{"values": row}]}
 
-        self.ok("update_record", {"model": "event.CurrentProjectSchedule", "pk": str(schedule.pk), "inlines": inlines})
+        data = {"model": "event.CurrentProjectSchedule", "pk": str(schedule.pk), "inlines": inlines}
+        self.assertIn("public site", self.fails("update_record", data))
+        self.grant("full")
+        self.approved("update_record", data)
 
         rows = list(schedule.agenda_items.order_by("display_order").values_list("title", "display_order"))
         self.assertEqual(rows, [("Posters", 0), ("Demos", 1)])

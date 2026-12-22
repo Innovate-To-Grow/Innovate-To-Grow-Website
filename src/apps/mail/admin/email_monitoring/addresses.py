@@ -140,7 +140,11 @@ def address_list_view(request):
 def addresses_export_view(request):
     require_mail_access(request)
     current = listing.parse_listing(request.GET)
-    content = export_rows(listing.rows_for(current))
+    return export_response(listing.rows_for(current))
+
+
+def export_response(rows):
+    content = export_rows(rows)
     response = HttpResponse(content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     stamp = timezone.localtime().strftime("%Y%m%d_%H%M")
     response["Content-Disposition"] = f'attachment; filename="bounced_addresses_{stamp}.xlsx"'

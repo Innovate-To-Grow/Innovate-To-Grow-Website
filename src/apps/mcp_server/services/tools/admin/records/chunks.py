@@ -69,7 +69,7 @@ def record_field_chunk(ctx, arguments: dict) -> dict:
     model, model_admin, request = open_admin(ctx, arguments, method="GET")
     require_permission(model_admin, request, "view")
     obj = load_object(model_admin, request, pk_arg(arguments))
-    data = record_data(obj)
+    data = record_data(obj, model_admin, request)
     name = arguments.get("field")
     if not isinstance(name, str) or name not in data:
         raise ToolError(f"Give 'field' (one of: {', '.join(data)}) to read a long value in chunks with 'offset'.")

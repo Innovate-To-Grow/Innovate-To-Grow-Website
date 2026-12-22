@@ -1,0 +1,112 @@
+from unittest.mock import patch
+
+from django.urls import reverse
+
+from apps.mail.admin.inbox import helpers
+from apps.mail.admin.inbox import services as api
+from apps.mail.services.inbox import InboxListing
+from apps.mcp_server.tests.helpers import decide
+
+from ..workflows import EXECUTE, PREVIEW, WorkflowTests, args
+
+
+class InboxTests(WorkflowTests):
+    def setUp(self):
+        super().setUp()
+        self.msg = {
+            "uid": "10",
+            "is_seen": False,
+            "has_attachments": True,
+            "account": "my-account",
+            "account_address": "admin@example.org",
+            "from_name": "Jen",
+            "from_email": "jen@example.org",
+            "subject": "Private subject",
+            "text": "Private body",
+            "html": "",
+            "message_id": "header",
+        }
+        self.data = {"uid": "10", "account": "my-account"}
+        self.reader = self.enterContext(patch.object(api, "fetch_inbox_message", return_value=self.msg))
+        self.senders = self.enterContext(patch.object(api, "send_identities", return_value=[]))
+        self.opt_in()
+
+    def test_list_and_refresh_use_same_reader_with_only_metadata(self):
+        self.client.force_login(self.admin)
+        page = InboxListing(messages=[self.msg, dict(self.msg, uid="11", is_seen=True, has_attachments=False)])
+        with (
+            patch.object(api, "connectable_accounts", return_value=([], [])),
+            patch.object(api, "list_all_inbox_messages", return_value=page) as reader,
+        ):
+            response = self.client.get(reverse("admin:mail_inbox_fragment"))
+            self.assertEqual(response.status_code, 200)
+            expected = reader.call_args
+            rows = response.context_data["inbox_messages"]
+            result = self.inspect("inbox.list")
+            self.assertEqual(reader.call_args, expected)
+            self.assertNotIn("Private", str(result))
+            self.assertEqual(
+                [(r["uid"], r["unread"], r["has_attachments"]) for r in result["messages"]],
+                [(r["uid"], not r["is_seen"], r["has_attachments"]) for r in rows],
+            )
+            self.apply("inbox.refresh", cursor="older")
+            self.assertTrue(reader.call_args.kwargs["force_refresh"])
+
+    def test_quoted_reply_matches_browser_arguments_at_the_transport_boundary(self):
+        self.client.force_login(self.admin)
+        values = {"reply_body": " Thank you! ", "cc_email": "support@example.org"}
+        with patch.object(api, "send_reply", return_value="") as send:
+            path = reverse("admin:mail_inbox_reply_fragment", args=[self.msg["uid"]])
+            response = self.client.post(path + "?account=" + self.data["account"], values)
+            self.assertTrue(response.json()["ok"])
+            expected = send.call_args
+            send.reset_mock()
+            self.inspect("inbox.reply", **self.data, **values)
+            send.assert_not_called()
+            self.apply("inbox.reply", **self.data, **values)
+            send.assert_called_once()
+            self.assertEqual(send.call_args, expected)
+
+    def test_assess_and_load_error_never_disclose_private_body(self):
+        detail = self.inspect("inbox.message", **self.data)
+        self.assertIn("admin_url", detail)
+        self.assertNotIn("Private", str(detail))
+        with patch.object(helpers, "cached_assessment", return_value={"risk_level": "high"}) as assess:
+            self.inspect("inbox.assess", **self.data)
+            assess.assert_not_called()
+            self.assertEqual(self.apply("inbox.assess", **self.data)["risk_level"], "high")
+        self.reader.side_effect = api.InboxError("Private server error")
+        self.assertNotIn("Private", self.fails(PREVIEW, args("inbox.message", **self.data)))
+
+    def test_quoted_reply_validation_and_revision_check(self):
+        data = {**self.data, "reply_body": "OK"}
+        for changes in ({"reply_body": " "}, {"cc_email": "bad"}, {"sender": "arbitrary"}):
+            self.assertTrue(self.refused("inbox.reply", **{**data, **changes}))
+        with patch.object(api, "send_reply", return_value="") as send:
+            call = args("inbox.reply", **data)
+            request = self.ok(EXECUTE, call)
+            self.assertNotIn("Private", str(request))
+            decide(request, self.admin)
+            self.reader.return_value = dict(self.msg, text="Changed")
+            self.assertIn("reviewed data changed", self.fails(EXECUTE, call))
+            send.assert_not_called()
+            self.reader.return_value = self.msg
+            replacement = self.ok(EXECUTE, call)
+            self.assertNotEqual(request["approval_id"], replacement["approval_id"])
+            send.assert_not_called()
+            decide(replacement, self.admin)
+            self.assertEqual(self.ok(EXECUTE, call)["sent_to"], self.msg["from_email"])
+            send.assert_called_once()
+            self.assertEqual(send.call_args.kwargs["quoted_text"], self.msg["text"])
+            send.return_value = "Reply failed"
+            self.assertIn("Reply failed", self.approved_fails(EXECUTE, call))
+            self.assertEqual(send.call_count, 2)
+            # A transport failure might hide an accepted message. A repeat needs a fresh owner decision.
+            review = self.ok(EXECUTE, call)
+            self.assertEqual(review["status"], "approval_required")
+            self.assertEqual(send.call_count, 2)
+            decide(review, self.admin)
+            send.side_effect = RuntimeError("provider timeout")
+            self.assertIn("Check external effects", self.fails(EXECUTE, call))
+            self.assertEqual(self.ok(EXECUTE, call)["status"], "approval_required")
+            self.assertEqual(send.call_count, 3)

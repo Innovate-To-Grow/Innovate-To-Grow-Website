@@ -27,23 +27,44 @@
     <h2 class="mb-2 text-sm font-semibold">What it would do</h2>
     <div id="approval-preview" class="mb-4">{{ preview_html }}</div>
 
-    <h2 class="mb-2 text-sm font-semibold">Exact arguments</h2>
+    <h2 class="mb-2 text-sm font-semibold">Requested arguments (sensitive values hidden)</h2>
     <div id="approval-arguments" class="mb-6">{{ arguments_html }}</div>
 
     {% if approval.is_open %}
     <p class="mb-4 text-sm">
-        Approve only if you, or someone you trust, asked the AI client for exactly this. Approving lets the client run
-        this call once, with these arguments, within ten minutes; nothing else.
+        {% if finish_in_admin %}
+        Apply these changes here only after checking all the details. This will save them immediately in I2G Admin.
+        The AI client can check the outcome but cannot apply these changes.
+        {% else %}
+        Approve only if you, or someone you trust, asked the AI client for exactly this. Your approval lets the client run
+        this call once with these arguments within ten minutes.
+        {% endif %}
     </p>
     <form method="post">
         {% csrf_token %}
+        {% if approval.preview.attest_address %}
+        <label class="block mb-3"><input type="checkbox" name="address_acknowledged"> The member confirmed the address {{ approval.preview.attest_address }}.</label>
+        {% endif %}
+        {% if approval.preview.includes_original %}
+        <label class="block mb-3"><input type="checkbox" name="quote_acknowledged"> I reviewed the original message. Every To and Cc recipient may receive its contents.</label>
+        {% endif %}
+        {% if backup_ack %}
+        <label class="block mb-3"><input type="checkbox" name="backup_acknowledged"> I understand that a backup will be created before this change.</label>
+        {% if approval.preview.warnings %}
+        <label class="block mb-3"><input type="checkbox" name="warnings_acknowledged"> I accept the warnings in the sheet review.</label>
+        {% endif %}
+        {% endif %}
         {% if typing_required %}
         <label for="id_confirmation_word" class="mb-1 block text-sm">To approve, type <strong>{{ confirmation_word }}</strong>:</label>
         <input type="text" name="confirmation_word" id="id_confirmation_word" autocomplete="off"
                class="mb-4 w-64 border border-base-300 dark:border-base-600 rounded-md px-3 py-2 text-sm">
         {% endif %}
         <div class="flex gap-3">
+            {% if finish_in_admin %}
+            <button type="submit" name="decision" value="apply" class="bg-primary-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-700">Apply in I2G Admin</button>
+            {% else %}
             <button type="submit" name="decision" value="approve" class="bg-primary-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-700">Approve</button>
+            {% endif %}
             <button type="submit" name="decision" value="deny" class="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700">Deny</button>
             <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Cancel</a>
         </div>

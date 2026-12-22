@@ -5,10 +5,10 @@ adds: it never deletes, renames, un-hides or changes a logo. A rollback cannot t
 cannot: a sponsor is never deleted there (a project that still names it would bring it back at the next scan), only
 hidden. Like the button, it writes no admin history entries."""
 
-from apps.cms.models import Sponsor
-from apps.cms.services.pages.sponsors.scan import scan_project_sponsors
+from apps.cms.models import Sponsor, SponsorAlias, SponsorYear
+from apps.cms.services.pages.sponsors.scan import collect_project_organizations, scan_project_sponsors
 
-from ..core import WRITE, Tool, register
+from ..core import APPROVAL_NOTE, FULL, Tool, register
 from ..sheets.common import NO_INPUTS, check_fields, require_admin
 
 # New sponsors named in the result (the rest are counted): a first scan may add hundreds, and a result over the
@@ -20,11 +20,26 @@ NOT_UNDONE = (
 )
 
 
-def scan_sponsors(ctx, arguments: dict) -> dict:
+def _organizations(ctx, arguments):
     check_fields(arguments, ())
     require_admin(ctx, Sponsor, "add")  # as the button
+    found = collect_project_organizations()
+    organizations = {key: (name, sorted(y for y in years if y is not None)) for key, (name, years) in found.items()}
+    aliases = SponsorAlias.objects.filter(normalized_name__in=found).order_by("pk")
+    years = SponsorYear.objects.filter(sponsor_id__in=aliases.values("sponsor_id")).order_by("pk")
+    ctx.bind_rows([*aliases, *years], organizations=organizations)
+    return found, organizations
+
+
+def preview_scan(ctx, arguments):
+    _, organizations = _organizations(ctx, arguments)
+    return {"count": len(organizations), "organizations_and_years": list(organizations.values())}
+
+
+def scan_sponsors(ctx, arguments: dict) -> dict:
+    organizations, _ = _organizations(ctx, arguments)
     existing = set(Sponsor.objects.values_list("pk", flat=True))
-    result = scan_project_sponsors()
+    result = scan_project_sponsors(organizations=organizations)
     if result.sponsors_created or result.years_added:
         ctx.note_side_effect(NOT_UNDONE)
     sponsors = list(Sponsor.objects.exclude(pk__in=existing).order_by("name"))
@@ -50,12 +65,12 @@ register(
             "button on the Sponsors list does: a new sponsor for each organization no sponsor spelling matches yet, "
             "and every sponsor listed under its project years. It only adds (never deletes, renames, un-hides or "
             "changes a logo), and a rollback cannot remove what it added: hide an unwanted sponsor with "
-            "update_record cms.Sponsor. New sponsors show on the public sponsor wall at once."
+            "update_record cms.Sponsor. New sponsors show on the public sponsor wall at once." + APPROVAL_NOTE
         ),
         handler=scan_sponsors,
         input_schema=NO_INPUTS,
-        access=WRITE,
-        destructive=False,
-        idempotent=True,
+        access=FULL,
+        preview=preview_scan,
+        approval_reason="Adds sponsors and years to the public wall. New sponsors cannot be deleted in I2G Admin.",
     )
 )

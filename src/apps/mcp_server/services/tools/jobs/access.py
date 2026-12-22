@@ -11,8 +11,8 @@ from .kinds import KINDS
 
 Status = BackgroundJob.Status
 NOT_AVAILABLE = (
-    "That job is not available over MCP: it does not exist, or it is not a Google Sheet sync job (the only kinds MCP "
-    "manages). Review other jobs in I2G Admin (Background jobs)."
+    "That job is not available over MCP for this operation. Check its ID, your access and the job's retry "
+    "instructions in get_background_job_status or I2G Admin."
 )
 OPT_IN_LABELS = {
     "allow_sheet_sync": "Google Sheet syncs and background job retries",
@@ -34,6 +34,13 @@ def reachable_job(ctx, job_id, *, permission: str = "view", lock: bool = False):
     jobs = BackgroundJob.objects.select_for_update() if lock else BackgroundJob.objects
     job = jobs.filter(pk=job_id).first()
     kind = KINDS.get(job.kind) if job is not None else None
+    if job is not None:
+        ma, request = admin
+        if not ma.get_queryset(request).filter(pk=job.pk).exists():
+            raise ToolError(NOT_AVAILABLE)
+        require_admin(ctx, BackgroundJob, "view", job)
+        if kind is None and permission == "view":
+            return job, None, None, admin
     if kind is None:
         raise ToolError(NOT_AVAILABLE)
     model, row = kind.target(job)

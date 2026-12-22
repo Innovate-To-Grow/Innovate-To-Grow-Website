@@ -1,4 +1,4 @@
-"""D-9: cms_scan_project_sponsors runs the Sponsors list's Scan projects at write access. It only adds (sponsors, their
+"""D-9: cms_scan_project_sponsors runs the Sponsors list's Scan projects after approval. It only adds (sponsors, their
 spellings and years) and reads the database only. As in I2G Admin, a sponsor is never deleted, so a rollback cannot
 take a scan back: the call log says so."""
 
@@ -15,7 +15,7 @@ from ...admin_tools.support import AdminToolTestCase, make_project, make_semeste
 
 
 class ScanSponsorsTests(AdminToolTestCase):
-    access_level = "write"
+    access_level = "full"
 
     def setUp(self):
         super().setUp()
@@ -26,7 +26,7 @@ class ScanSponsorsTests(AdminToolTestCase):
         SponsorAlias.objects.create(sponsor=self.acme, spelling="Acme Robotics")
 
     def test_new_organizations_become_sponsors_listed_under_their_years(self):
-        data = self.ok("cms_scan_project_sponsors")
+        data = self.approved("cms_scan_project_sponsors", {})[1]
 
         beta = Sponsor.objects.get(name="Beta Labs")
         self.assertEqual((data["organizations"], data["sponsors_created"], data["years_added"]), (2, 1, 2))
@@ -39,7 +39,7 @@ class ScanSponsorsTests(AdminToolTestCase):
         self.assertEqual((call.reversibility, call.side_effects), (McpCallLog.Reversibility.IRREVERSIBLE, NOT_UNDONE))
 
     def test_a_rollback_is_refused_and_the_additions_stay(self):
-        self.ok("cms_scan_project_sponsors")
+        self.approved("cms_scan_project_sponsors", {})[1]
 
         with self.assertRaisesMessage(RollbackError, "cannot be undone"):
             rollback_call(McpCallLog.objects.latest("created_at"), actor=self.admin)
@@ -48,16 +48,16 @@ class ScanSponsorsTests(AdminToolTestCase):
         self.assertEqual(SponsorYear.objects.count(), 2)
 
     def test_a_second_scan_adds_nothing_and_changes_nothing(self):
-        self.ok("cms_scan_project_sponsors")
+        self.approved("cms_scan_project_sponsors", {})[1]
 
-        data = self.ok("cms_scan_project_sponsors")
+        data = self.approved("cms_scan_project_sponsors", {})[1]
 
         self.assertEqual((data["sponsors_created"], data["years_added"], data["new_sponsors"]), (0, 0, []))
         self.assertEqual(McpCallLog.objects.latest("created_at").reversibility, McpCallLog.Reversibility.NONE)
 
     def test_a_long_list_of_new_sponsors_is_counted_past_the_names_shown(self):
         with patch("apps.mcp_server.services.tools.content.sponsors.LISTED_SPONSORS", 0):
-            data = self.ok("cms_scan_project_sponsors")
+            data = self.approved("cms_scan_project_sponsors", {})[1]
 
         self.assertEqual((data["new_sponsors"], data["more_new_sponsors"]), ([], 1))
 
@@ -65,7 +65,7 @@ class ScanSponsorsTests(AdminToolTestCase):
         with patch.object(SponsorAdmin, "has_add_permission", return_value=False):
             self.assertIn("does not allow you to add", self.fails("cms_scan_project_sponsors"))
         self.fails("cms_scan_project_sponsors", {"year": 2025})  # it takes no arguments
-        self.grant("read")
+        self.grant("write")
         self.fails("cms_scan_project_sponsors")
 
         self.assertEqual(Sponsor.objects.count(), 1)

@@ -161,24 +161,28 @@ class RegistrationSheetSyncAdminMixin(SheetSyncLivePreviewMixin, SheetSyncReview
         }
 
     def _save_sheet_sync_settings(self, request, event, config, form):
-        with transaction.atomic():
-            event = Event.objects.select_for_update().get(pk=event.pk)
-            config = RegistrationSheetSyncConfig.objects.select_for_update().filter(
-                event=event
-            ).first() or RegistrationSheetSyncConfig(event=event)
-            previous_settings = configuration_fingerprint(event, config)
-            form.apply(event, config)
-            if config.state == config.State.BLOCKED and previous_settings != configuration_fingerprint(event, config):
-                config.state = config.State.IDLE
-                config.last_error = ""
-            config.full_clean()
-            config.save()
-            Event.objects.filter(pk=event.pk).update(
-                registration_sheet_id=event.registration_sheet_id,
-                registration_sheet_gid=event.registration_sheet_gid,
-                updated_at=timezone.now(),
-            )
-            sync_api.schedule_registration_sync(event)
-        self.log_change(request, event, "Updated registration sheet synchronization settings.")
+        save_sheet_settings(self, request, event, form)
         messages.success(request, "Sync settings saved. Pending changes follow the selected timing.")
         return redirect("admin:event_event_sheet_sync", event.pk)
+
+
+def save_sheet_settings(model_admin, request, event, form):
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event.pk)
+        config = RegistrationSheetSyncConfig.objects.select_for_update().filter(
+            event=event
+        ).first() or RegistrationSheetSyncConfig(event=event)
+        previous_settings = configuration_fingerprint(event, config)
+        form.apply(event, config)
+        if config.state == config.State.BLOCKED and previous_settings != configuration_fingerprint(event, config):
+            config.state = config.State.IDLE
+            config.last_error = ""
+        config.full_clean()
+        config.save()
+        Event.objects.filter(pk=event.pk).update(
+            registration_sheet_id=event.registration_sheet_id,
+            registration_sheet_gid=event.registration_sheet_gid,
+            updated_at=timezone.now(),
+        )
+        sync_api.schedule_registration_sync(event)
+    model_admin.log_change(request, event, "Updated registration sheet synchronization settings.")

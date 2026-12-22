@@ -9,8 +9,9 @@ import copy
 from django.conf import settings
 from django.urls import reverse
 
-from apps.event.admin.schedule.winners_display import PAGE_URL_NAME, SAVED_MESSAGE
+from apps.event.admin.schedule.winners_display import PAGE_URL_NAME, SAVED_MESSAGE, save_winners_display
 from apps.event.admin.schedule.winners_form import WinnersDisplayForm
+from apps.event.admin.schedule.winners_reveal import reveal_phrase
 from apps.event.models import CurrentProjectSchedule
 from apps.event.services.schedule_display import (
     award_label_sources,
@@ -63,11 +64,17 @@ def get_winners_display(ctx, arguments: dict) -> dict:
     return _within_cap(result)
 
 
-def update_winners_display(ctx, arguments: dict) -> dict:
-    schedule, model_admin, request = _schedule(ctx, arguments, "change", lock=True)
+def winners_form(schedule, arguments):
     form = WinnersDisplayForm(form_data(WinnersDisplayForm(schedule=schedule), schedule, arguments), schedule=schedule)
     if not form.is_valid():
         raise ToolError("Nothing was saved. " + form_errors(form))
+    return form
+
+
+def update_winners_display(ctx, arguments: dict) -> dict:
+    schedule, model_admin, request = _schedule(ctx, arguments, "change", lock=True)
+    form = winners_form(schedule, arguments)
+    ctx.bind_rows([schedule])
     before_shown, before_stored = schedule.show_winners, schedule.winners_display
     after_shown = form.cleaned_data["show_winners"]
     changes = describe_changes(before_shown, normalize_winners_display(before_stored), after_shown, form.display())
@@ -76,14 +83,15 @@ def update_winners_display(ctx, arguments: dict) -> dict:
     if not changes and draft.winners_display == before_stored:
         return {**_about(schedule), "changed": False, "message": "Nothing changed, so nothing was saved."}
     if after_shown != before_shown:
-        ctx.require_approval([REVEAL_REASONS[after_shown]], {**_about(schedule), "changes": changes})
+        ctx.require_approval(
+            [REVEAL_REASONS[after_shown]],
+            {**_about(schedule), "changes": changes, "confirmation_phrase": reveal_phrase(after_shown)},
+        )
+    elif before_shown:
+        ctx.require_approval(["Changes the visible winners display."], {**_about(schedule), "changes": changes})
     label = CurrentProjectSchedule._meta.label
     pending = ctx.begin_change("update", label, [schedule], object_pk=schedule.pk, object_repr=schedule)
-    form.apply(schedule)
-    # Only these columns, as on the page: a sheet sync writing grand_winners at the same moment is never overwritten.
-    schedule.save(update_fields=["show_winners", "winners_display", "updated_at"])
-    note = "Winners display: " + ("; ".join(changes) or "stored settings normalized")
-    model_admin.log_change(request, schedule, note)
+    save_winners_display(model_admin, request, schedule, form)
     ctx.finish_change(pending, reload_rows([schedule]))
     result = {
         **_about(schedule),
@@ -101,14 +109,17 @@ def update_winners_display(ctx, arguments: dict) -> dict:
 def _schedule(ctx, arguments: dict, permission: str, *, lock: bool = False):
     """The schedule ``schedule_id`` names (a read without it: the active one), once the owner may ``permission`` it.
     A write locks its row until the call ends, as the page's Save holds it while it saves."""
-    require_admin(ctx, CurrentProjectSchedule, permission)
+    model_admin, request = require_admin(ctx, CurrentProjectSchedule, permission)
+    visible = model_admin.get_queryset(request)
     if not lock and not arguments.get("schedule_id"):
         schedule = CurrentProjectSchedule.load()
-        if schedule is None:
+        if schedule is None or not visible.filter(pk=schedule.pk).exists():
             raise ToolError("No schedule is active. Give schedule_id (search_records event.CurrentProjectSchedule).")
     else:
-        schedules = CurrentProjectSchedule.objects.select_for_update() if lock else CurrentProjectSchedule.objects
-        schedule = schedules.filter(pk=uuid_arg(arguments, "schedule_id")).first()
+        pk = uuid_arg(arguments, "schedule_id")
+        if lock:
+            CurrentProjectSchedule.objects.select_for_update().filter(pk=pk).exists()
+        schedule = visible.filter(pk=pk).first()
         if schedule is None:
             raise ToolError("No schedule has that schedule_id.")
     model_admin, request = require_admin(ctx, CurrentProjectSchedule, permission, schedule)
@@ -164,7 +175,7 @@ register(
             "only what changes; everything else keeps its saved value. custom_html replaces the list of blocks: keep "
             "a block's id to change it in place (what you leave out of it stays as saved) and leave a block out to "
             "remove it. Turning show_winners on or off (the reveal) stops for an Admin's approval in I2G Admin, "
-            "which needs a full-access connection; every other change saves at once. Visitors see a change within "
+            "which needs full access. Changes to a visible display also need approval. Visitors see a change within "
             "about 1-6 minutes (the site's CDN cache)."
         ),
         handler=update_winners_display,

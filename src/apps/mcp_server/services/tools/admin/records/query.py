@@ -10,6 +10,7 @@ from apps.core.services.db_tools.safe_orm import field_output_name, validate_que
 
 from ...core import ToolError
 from ..bridge.fields import output_names, safe_field_map
+from ..related.visibility import visible_columns
 
 MAX_IN_VALUES = 100
 DEFAULT_FIELD_COUNT = 8
@@ -18,7 +19,13 @@ _SCALARS = (str, int, float, bool)
 
 def parse_filters(model, model_admin, request, filters: dict) -> dict:
     """``filters`` as ``QuerySet.filter`` keyword arguments, or ToolError naming the first bad key or value."""
-    safe = set(safe_field_map(model))
+    visible = visible_columns(model_admin, request)
+    safe = {k for k, field in safe_field_map(model).items() if field_output_name(field) in visible}
+    return validate_filters(model_admin, request, filters, safe)
+
+
+def validate_filters(model_admin, request, filters, safe):
+    """Also used for explicit projections of protected models. Never accept caller-selected ORM paths."""
     clean = {}
     for key, value in filters.items():
         validate_query_key(key, safe)
@@ -54,14 +61,17 @@ def _all_scalars(values: list) -> bool:
     return all(isinstance(item, _SCALARS) for item in values)
 
 
-def parse_ordering(model, model_admin, request, ordering: list | None) -> list:
+def parse_ordering(model, model_admin, request, ordering: list | None, *, columns=None) -> list:
     """The order to list records in: the given fields (``-`` for descending) or the admin's, tie-broken by pk."""
     if ordering:
-        safe = set(safe_field_map(model)) | {"pk"}
+        if columns is None:
+            visible = visible_columns(model_admin, request)
+            columns = {k for k, field in safe_field_map(model).items() if field_output_name(field) in visible}
+        safe = set(columns) | {"pk"}
         for item in ordering:
             bare = item[1:] if isinstance(item, str) and item.startswith("-") else item
             if not isinstance(bare, str) or bare not in safe:
-                raise ToolError(f"Cannot order by '{item}'. Order by one of: {', '.join(output_names(model))}.")
+                raise ToolError(f"Cannot order by '{item}'. Order by one of: {', '.join(sorted(safe))}.")
         order = list(ordering)
     else:
         order = list(model_admin.get_ordering(request) or model._meta.ordering or [])

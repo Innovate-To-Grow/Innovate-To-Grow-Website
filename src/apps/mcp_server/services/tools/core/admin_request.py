@@ -64,7 +64,8 @@ def build_admin_request(ctx, *, method: str = "POST", data: dict | QueryDict | N
     request.FILES = MultiValueDict()
     request.session = SessionStore()
     request._messages = CollectingMessages(request)
-    request._dont_enforce_csrf_checks = True
+    # Hooks can offer personal recovery links to a signed-in browser. They must never enter a tool result.
+    request.allow_private_links = False
     request.mcp_context = ctx
     return request
 

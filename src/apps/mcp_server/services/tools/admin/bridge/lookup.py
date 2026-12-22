@@ -26,6 +26,9 @@ def open_admin(ctx, arguments: dict, *, write: bool = False, data=None, method: 
 
 def load_object(model_admin, request, pk, *, permission: str = "view"):
     """The record ``pk`` through the admin's ``get_object``, after the admin's own ``permission`` check on it."""
+    if permission in {"change", "delete"}:
+        # Admin querysets may aggregate or join nullable relations. Lock only the base table.
+        model_admin.model._base_manager.select_for_update().filter(pk=pk).exists()
     obj = model_admin.get_object(request, str(pk))
     if obj is None:
         label = model_admin.model._meta.verbose_name

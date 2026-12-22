@@ -38,7 +38,13 @@ def _prepare(ctx, arguments: dict):
         }
         raise ToolError(f"I2G Admin will not delete {record_repr(obj)}: " + json.dumps(blocked, ensure_ascii=False))
     counts = {str(name): count for name, count in model_count.items()}
-    return model, model_admin, request, obj, _flatten(deleted), counts
+    try:
+        rows = rows_for_delete([obj])
+    except SnapshotTooLargeError as exc:
+        raise ToolError(f"{exc} Delete it in I2G Admin instead, where the full list is shown.") from exc
+    labels = _flatten(deleted)
+    ctx.bind_rows(rows, deleted=labels)
+    return model, model_admin, request, obj, labels, counts, rows
 
 
 def _flatten(nested) -> list[str]:
@@ -53,7 +59,7 @@ def _flatten(nested) -> list[str]:
 
 @guarded
 def preview_delete(ctx, arguments: dict) -> dict:
-    model, _admin, _request, obj, deleted, counts = _prepare(ctx, arguments)
+    model, _admin, _request, obj, deleted, counts, _rows = _prepare(ctx, arguments)
     return {
         "action": f"Delete {model._meta.verbose_name} {record_repr(obj)}",
         "model": model._meta.label,
@@ -66,18 +72,14 @@ def preview_delete(ctx, arguments: dict) -> dict:
 
 @guarded
 def delete_record(ctx, arguments: dict) -> dict:
-    model, model_admin, request, obj, _deleted, counts = _prepare(ctx, arguments)
-    try:
-        rows = rows_for_delete([obj])
-    except SnapshotTooLargeError as exc:
-        raise ToolError(f"{exc} Delete it in I2G Admin instead, where the full list is shown.") from exc
+    model, model_admin, request, obj, _deleted, counts, rows = _prepare(ctx, arguments)
     pk, text = str(obj.pk), record_repr(obj)
     pending = ctx.begin_change("delete", model._meta.label, rows, object_pk=pk, object_repr=text)
     model_admin.log_deletions(request, [obj])
     try:
         model_admin.delete_model(request, obj)
     except IntegrityError as exc:
-        raise ToolError(f"The database refused the delete: {exc}") from exc
+        raise ToolError("The database refused the delete. Check for protected related records.") from exc
     ctx.finish_change(pending, [])
     write_syncs.note_write_syncs(ctx, request, rows, deleted=True)
     return {"deleted": text, "pk": pk, "model_count": counts, "messages": collected_messages(request)}

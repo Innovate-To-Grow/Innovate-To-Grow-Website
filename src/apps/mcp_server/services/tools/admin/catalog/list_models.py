@@ -4,7 +4,7 @@ from ...core import Tool, register
 from ...core.admin_request import build_admin_request
 from ..bridge.exposure import exposed_admins
 from ..bridge.guard import guarded, text_arg
-from .permissions import admin_permissions
+from .permissions import admin_permissions, effective, generic_inlines
 
 
 @guarded
@@ -30,6 +30,9 @@ def list_models(ctx, arguments: dict) -> dict:
                 "verbose_name_plural": str(opts.verbose_name_plural),
                 "app": str(opts.app_config.verbose_name),
                 "permissions": permissions,
+                "effective_permissions": effective(
+                    permissions, ctx.connection, inline_writes=generic_inlines(model_admin, request)
+                ),
             }
         )
     return {"count": len(found), "models": found}

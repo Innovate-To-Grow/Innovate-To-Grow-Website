@@ -48,6 +48,12 @@ def ticket_email_status(ctx, arguments: dict) -> dict:
         "counts": dict(Counter(row["state"] for row in rows)),
         "note": UNCERTAIN_NOTE,
     }
+    if not (ctx.connection.allows(FULL) and ctx.connection.allow_delivery):
+        return {**result, "blocked": "Reconnect with full access and the delivery opt-in to queue tickets."}
+    if "resend_ticket_email" not in model_admin.get_actions(request) or not all(
+        model_admin.has_change_permission(request, reg) for reg in registrations
+    ):
+        return {**result, "blocked": "This ticket resend action is not available in I2G Admin."}
     sendable = [row for row in rows if row["state"] not in HELD]
     reason = ticket_state.blocked(len(sendable))
     if reason:
@@ -68,10 +74,14 @@ def _checked(ctx, arguments: dict, *, lock: bool):
     require_jobs()
     ids = ticket_state.registration_ids(arguments["registration_ids"])
     model_admin, request = _admin(ctx, "change")
+    if "resend_ticket_email" not in model_admin.get_actions(request):
+        raise ToolError("This ticket resend action is not available in I2G Admin.")
     if lock:  # the base rows first: the admin's queryset may join nullable relations
-        list(EventRegistration.objects.select_for_update().filter(pk__in=ids).values_list("pk", flat=True))
+        list(
+            EventRegistration.objects.select_for_update().filter(pk__in=ids).order_by("pk").values_list("pk", flat=True)
+        )
     registrations = ticket_state.load(model_admin, request, ids, "change")
-    rows = ticket_state.rows(registrations, ticket_state.latest_jobs(registrations))
+    rows = ticket_state.rows(registrations, ticket_state.latest_jobs(registrations, lock=lock))
     held = [
         f"{row['ticket_code'] or row['registration_id']}: {HELD[row['state']]}" for row in rows if row["state"] in HELD
     ]
@@ -96,13 +106,13 @@ def preview_send(ctx, arguments: dict) -> dict:
 
 
 def send_ticket_emails(ctx, arguments: dict) -> dict:
-    model_admin, request, registrations, _rows = _checked(ctx, arguments, lock=True)
+    model_admin, request, registrations, rows = _checked(ctx, arguments, lock=True)
     queued = []
-    for registration in registrations:
+    for registration, row in zip(registrations, rows, strict=True):
         job, _created = enqueue_job(
             kind=KIND,
             dedupe_key=f"{registration.pk}:mcp:{ctx.call.pk}",
-            payload={"registration_id": str(registration.pk)},
+            payload={"registration_id": str(registration.pk), "delivery_revision": row["_delivery_revision"]},
             can_retry_after_claim=False,  # a lost claim may already have sent it: never sent twice
         )
         link_job(ctx, job, McpJobLink.Action.QUEUED)

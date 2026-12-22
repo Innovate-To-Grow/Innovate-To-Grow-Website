@@ -10,67 +10,25 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import reverse
 
-from apps.core.models import EmailServiceConfig
 from apps.core.utils.access import user_can_access_app
 
 from . import services as inbox_api
 from .helpers import (
-    build_original_from,
-    build_reply_references,
     build_reply_subject,
     message_load_error,
     parse_account,
     with_query,
 )
-
-
-def _sender_context(msg) -> dict:
-    """The From choices of the reply form, and the one it starts with."""
-    try:
-        identities = inbox_api.send_identities()
-    except Exception:
-        inbox_api.logger.exception("Could not list the reply senders.")
-        identities = []
-    selected = inbox_api.default_identity_for(identities, msg.get("account_address", ""))
-    return {
-        "senders": identities,
-        "selected_sender": selected.key if selected else inbox_api.DEFAULT_SENDER,
-        "from_address": selected.label if selected else EmailServiceConfig.load().source_address,
-    }
-
-
-def _reply_fields(request, msg, reply_subject) -> dict:
-    return {
-        "reply_body": request.POST.get("reply_body", "").strip(),
-        "subject": request.POST.get("subject", reply_subject).strip(),
-        "to_email": request.POST.get("to_email", msg["from_email"]).strip(),
-        "cc_email": request.POST.get("cc_email", "").strip(),
-        "sender": request.POST.get("sender", inbox_api.DEFAULT_SENDER).strip() or inbox_api.DEFAULT_SENDER,
-    }
-
-
-def _send(msg, fields) -> str:
-    return inbox_api.send_reply(
-        to_email=fields["to_email"],
-        subject=fields["subject"],
-        reply_body=fields["reply_body"],
-        in_reply_to=msg.get("message_id", ""),
-        references=build_reply_references(msg),
-        original_from=build_original_from(msg),
-        original_date=msg.get("date", ""),
-        quoted_text=msg.get("text", ""),
-        cc_email=fields["cc_email"],
-        sender=fields["sender"],
-    )
+from .workflows import reply_fields, reply_senders, send_quoted_reply
 
 
 def _send_reply_from_post(request, msg, *, reply_subject, reply_url, detail_url):
-    fields = _reply_fields(request, msg, reply_subject)
+    fields = reply_fields(request.POST, msg, reply_subject)
     if not fields["reply_body"]:
         messages.error(request, "Reply body cannot be empty.")
         return HttpResponseRedirect(reply_url)
 
-    error = _send(msg, fields)
+    error = send_quoted_reply(msg, fields)
     if error:
         messages.error(request, error)
         return HttpResponseRedirect(reply_url)
@@ -109,7 +67,7 @@ def inbox_reply_view(request, uid):
         "title": f"Reply: {original_subject}",
         "msg": msg,
         "reply_subject": reply_subject,
-        **_sender_context(msg),
+        **reply_senders(msg),
         "detail_url": detail_url,
         "list_url": list_url,
     }
@@ -141,18 +99,18 @@ def inbox_reply_fragment_view(request, uid):
         {
             "msg": msg,
             "reply_subject": reply_subject,
-            **_sender_context(msg),
+            **reply_senders(msg),
             "reply_fragment_url": with_query(reverse("admin:mail_inbox_reply_fragment", args=[uid]), account=account),
         },
     )
 
 
 def _send_reply_fragment(request, msg, reply_subject):
-    fields = _reply_fields(request, msg, reply_subject)
+    fields = reply_fields(request.POST, msg, reply_subject)
     if not fields["reply_body"]:
         return JsonResponse({"ok": False, "error": "Reply body cannot be empty."})
 
-    error = _send(msg, fields)
+    error = send_quoted_reply(msg, fields)
     if error:
         return JsonResponse({"ok": False, "error": error})
 

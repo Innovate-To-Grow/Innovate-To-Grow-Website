@@ -30,7 +30,7 @@ trailing slash.
 | `/.well-known/oauth-protected-resource/mcp` | Protected-resource metadata (RFC 9728); also at `/.well-known/oauth-protected-resource` |
 | `/.well-known/oauth-authorization-server` | Authorization-server metadata (RFC 8414) |
 | `/mcp/oauth/authorize` | Starts a grant: checks the client, then the Admin signs in and consents |
-| `/mcp/oauth/consent/<uuid>` | The consent page (access level, delivery opt-in and duration) |
+| `/mcp/oauth/consent/<uuid>` | The consent page (access level, delivery and Sheet opt-ins, and duration) |
 | `/mcp/oauth/token` | Authorization-code (PKCE) and refresh-token grants |
 | `/mcp/oauth/revoke` | Token revocation (RFC 7009) |
 
@@ -49,26 +49,176 @@ leave any client ID / secret fields empty, sign in to I2G Admin when the browser
 | **ChatGPT desktop / Codex app** | Settings → MCP servers → *Add server*, type Streamable HTTP, URL as above; *Save*, then *Authenticate*. From a terminal: `codex mcp add i2g-admin --url <URL>` then `codex mcp login i2g-admin` |
 | **Claude Code** | `claude mcp add --transport http i2g-admin <URL>`, then `/mcp` → *Authenticate* (or `claude mcp login i2g-admin`). For a project, put `{"mcpServers": {"i2g-admin": {"type": "http", "url": "<URL>"}}}` in `.mcp.json` |
 
-Each approval creates one **connection** (Site Settings → MCP Connections). It lasts for the period chosen on the
-consent page; after that the client must sign in again.
+Each approval creates a connection in **Site Settings → MCP Connections** for the chosen duration. The consent
+page lists the grants it will replace. Approving revokes the same Admin's live connections with the same client
+ID and redirect URI, including their tokens. Denying leaves those grants intact. Other clients and other
+administrators keep their connections.
+
+## Verify the connection
+
+Use a normal client session with OAuth. Keep sign-in links, tokens, passwords and verification codes out of chat, shell history and issue reports. An anonymous metadata response confirms discovery only. It cannot identify an administrator or their grant.
+
+1. Check the [protected resource](https://api.i2g.ucmerced.edu/.well-known/oauth-protected-resource/mcp) and [issuer](https://api.i2g.ucmerced.edu/.well-known/oauth-authorization-server). Confirm the exact resource URL, issuer and PKCE S256. I2G uses one resource scope, `mcp`. A refresh token or a request for offline access does not confer write permission.
+2. In a client that supports authenticated MCP diagnostics, check the `serverInfo.version` in the initialization response and request `tools/list` using the same session. On 1.3.0 or newer, call `whoami` with `{}`. Compare the administrator ID, resource, connection name, expiration, access level, delivery and Sheet choices, and returned tool names with the client's list. A client using the 2026-07-28 protocol may privately cache discovery for five minutes.
+3. Compare the connection in **I2G Admin → MCP Connections** with the [server discovery table](mcp-admin-capabilities.md#server-discovery-by-grant). The default grant is read only. A connection with read access omits writing tools entirely. A write grant adds ordinary edits. A full grant adds approved operations. Sending and Sheet tools require their own opt-ins. An administrator can reconnect and deliberately choose different access. Neither a prompt nor a tool argument can increase a grant.
+4. For a specific operation, check `list_admin_capabilities` with the model and optional record ID. Use `describe_admin_capability` to check consent, object grants, inputs and approval. For model tools, compare `permissions` (Django hooks and generic model policy) with `effective_permissions` (generic tools after the grant). The final check runs when the form or action is submitted.
+5. If the authenticated server offers a tool and ChatGPT omits it, check workspace access, developer mode, the published tool snapshot and **Tool control**. Have a workspace admin review and publish any required refresh, then start a regular chat. Deep research supports read/fetch operations only. Workspace settings and mode can restrict writes independently of I2G. See [OpenAI's custom MCP guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [tool annotations](https://developers.openai.com/plugins/plugin-guidelines). Preserve truthful annotations on write tools.
+
+**Deployment evidence collected December 22, 2026.** The [last verified successful production workflow](https://github.com/Innovate-To-Grow/Innovate-To-Grow-Website/actions/runs/50617253740) referenced [the 1.1.0 source](https://github.com/Innovate-To-Grow/Innovate-To-Grow-Website/blob/ef537c293c73fcf8eac1ef3ab336833ed97da386/src/apps/mcp_server/services/protocol/instructions.py), which already registered writes and filtered tools by grant. A [newer deployment](https://github.com/Innovate-To-Grow/Innovate-To-Grow-Website/actions/runs/50935290863) was waiting for manual approval at inspection. A deployment record is indirect evidence. Check the authenticated version before diagnosing an individual connection. No live administrator session was available to confirm the specific ChatGPT grant, tool snapshot or workspace restrictions.
+
+**Reproducing the grant check locally.** The [ChatGPT discovery test](../../src/apps/mcp_server/tests/oauth/flows/test_chatgpt_discovery.py) uses the repository's saved client metadata and a test account. It follows PKCE authorization, browser consent, initialization, authenticated discovery, a CSRF-protected approval, refresh and revocation. The same resource scope returns different tool sets depending on the access level and the two opt-ins. These results cover the I2G server. They do not establish which grant or snapshot a specific ChatGPT workspace uses.
+
+## What changed from the 1.2.0 checkout
+
+The [initial 1.2.0 checkout](https://github.com/Innovate-To-Grow/Innovate-To-Grow-Website/blob/c3ace351299168f298e4d534479b3e5ee0a085a2/src/apps/mcp_server/services/protocol/instructions.py)
+and the [subsequent Admin flow changes](https://github.com/Innovate-To-Grow/Innovate-To-Grow-Website/pull/1046)
+share a version number. This implementation includes the latter's recipient and job monitoring, file uploads,
+inline format, long reads, call limits, protected accounts and consent replacement. It adds the following paths
+relative to the initial checkout. The [matrix](mcp-admin-capabilities.md) covers each route and interactive step.
+
+| Area | Previous limitation | Current entry point |
+| --- | --- | --- |
+| Discovery | The generic list excluded protected models. The client could not inspect the effective connection. | `whoami`, `list_admin_capabilities`, `describe_admin_capability` |
+| Edit forms | Record edits omitted inline formsets, files, list editing and form-specific controls. | `describe_model`, `create_record`, `update_record`, `<model>.list_edit` and model-specific forms |
+| Actions | Several actions required an intermediate page, download or selection review. | `list_admin_actions`, `describe_admin_action`, `preview_admin_action` and the indicated executor |
+| History and protected data | Private models and individual change histories were missing from record tools. | `get_record_history`, `<model>.records` and the [protected field table](mcp-admin-capabilities.md#protected-record-details) |
+| Custom pages | Previews, imports, exports, scanners, dashboards and configuration workflows were outside generic record operations. | Discover a registered workflow, preview it and use the execution tool for approved changes. |
+| Publishing and delivery | Campaign queueing and specific Sheet syncs existed. Public edits needed stronger review and other delivery and retry paths were missing. | Review publication changes, resolve audiences and use the delivery, Sheet and worker tools below. |
+| Challenges and credentials | Sign-in, challenges, private files and credential provisioning require a person. | Follow the [signed-in continuation](mcp-admin-capabilities.md#human-continuations) and resume with a record ID. |
 
 ## Tool catalog
 
-The original 22 tools have three minimum access levels. Each call also checks the owner's Admin permissions.
+The [generated capability matrix](mcp-admin-capabilities.md) maps registered models, forms, inlines, filters, actions, worker kinds and custom routes. With the 1.3.0 registry an authenticated read connection discovers 27 tools. Edit access exposes 39. Full access exposes 45, increasing to 50 with delivery alone, 49 with Sheets alone or 54 with both. The workflow catalog is separate. The [grant table](mcp-admin-capabilities.md#server-discovery-by-grant) is generated from the registry and checked against authenticated discovery in tests.
+
+| Purpose | Tools | How to use them |
+| --- | --- | --- |
+| Identity | `whoami` | Compare the effective server-side tool list with the client. |
+| Catalog | `list_admin_capabilities`, `describe_admin_capability` | List registered models and workflows. Filter by `model`, add `pk` for object checks, follow `next_offset` and use the exact operation name. |
+| Actions | `list_admin_actions`, `describe_admin_action`, `preview_admin_action` | Check the selected model. Use the indicated tool. Only actions routed to `run_admin_action` take the generic action preview. |
+| Named workflows | `preview_admin_operation`, `execute_admin_operation` | Supply `operation` and `parameters`. Preview reads or validates a write. Execution requests review. Follow `next_step` to distinguish a repeated MCP call from an owner submission in Admin. |
+
+### Ordinary forms, inlines and files
+
+Use `describe_model` without a primary key for the add form and with one for the change form. Choose from the listed fields, related models and choices. Use `admin_filters` with a declared sidebar parameter and one of its current choices. Read the row before changing it and pass previously read fields in `expected` to catch concurrent edits. `get_record.form_values` provides the editor's initial values for design controls, ticket selectors and email format. For an HTML draft, edit the unprefixed `form_values.body` with `body_format` set to `html`. Do not copy its storage marker into the editor.
+
+The catalog reports `requires_approval` on full-access tools. A direct write with `conditional_approval` can also require review based on the actual fields, visibility and Admin confirmation settings. The server makes that decision after validating the submitted form.
+
+Use `get_record_history` with `model` and `pk` to inspect the Admin history of an accessible object. It lists the action, time, actor ID and recognized field names from structured changes. Follow `admin_url` while signed in to read the original notes. This keeps free text, prior values and private labels out of the tool response. Use `admin.LogEntry.records` to locate older activity for deleted objects.
+
+For example, an existing semester's project can be changed through its actual inline. Replace the placeholders with IDs from `get_record`. The parent form and every editable inline formset validate together.
+
+```json
+{
+  "model": "projects.Semester",
+  "pk": "<semester ID>",
+  "values": {},
+  "inlines": {
+    "projects.Project": [
+      {"pk": "<project ID>", "values": {"team_name": "Solar Team"}}
+    ]
+  }
+}
+```
+
+Check `describe_model.inlines[].create_fields` for each new row and `get_record.inlines[].rows[].editable_fields` for existing rows. For sign-in contacts, generic inline editing is blocked. Use `member.add_with_contacts` for a new member or `member.contacts` for an existing member, including the same `inlines` object. Only the signed-in owner can apply this form. Administrators may clear a phone's verification. To verify it again, open the phone in Admin and finish the SMS challenge.
+
+Add a row with `{"values": {...}}`, edit it with `{"pk": "...", "values": {...}}` or remove it with `{"pk": "...", "delete": true}`. Supply `values` on the parent for creation. An update may change only inlines. Deleting a row and changing public rows both require review. The parent owns the relationship. Do not submit management fields. A request accepts up to 100 inline edits. For a standalone related record, pass its parent ID through the registered field on its own add form. The `<model>.list_edit` workflows use the real changelist formset. A deletion involving more than 500 rows, including related rows, exceeds the rollback limit. Review the cascade in the signed-in Admin and either use smaller batches or complete the deletion there. When an edit affects too many rows to roll back, MCP still checks the reviewed dependencies before writing and records the rollback limit in its call log.
+
+Use `cms_upload_asset` with `filename` and `content_base64` to create an asset. A data URL is accepted. The
+server checks the extension, contents and SVG safety without retrieving a URL. Every upload requires a signed-in
+approval at Write or above. The preview shows the proposed filename, name, size and SHA-256 digest. A successful
+upload has a public URL. Even a rollback leaves the file in media storage. Its default limit is 5 MiB,
+configurable with `MCP_ASSET_UPLOAD_MAX_BYTES` up to the Admin limit of 20 MiB. Only this tool accepts the
+larger base64 request body. Other calls retain the 1 MiB limit. Use `create_record` or `update_record` with a
+`values.file` object for a reviewed file edit. The Member form accepts `profile_image` in the same format.
+The generic upload and workbook limit is 700 KiB. Larger files and password-bearing workbooks go through Admin.
+File approval shows metadata and a digest. Complete approved downloads at the returned `admin_url` within ten
+minutes, signed in as the connection owner. A change to the reviewed data invalidates the export. Private response
+exports require the requester's per-form grants.
+
+### Named workflows
+
+For a read, call `preview_admin_operation` with the parameters from discovery. For example, the following previews an existing email draft without sending it.
+
+```json
+{"operation": "campaign.email_preview", "parameters": {"pk": "<campaign ID>", "offset": 0}}
+```
+
+For a write, preview first, then pass the same object to `execute_admin_operation`. A response with
+`status=approval_required` has made no requested changes. The connection owner reviews the exact proposal at
+`approval_url` in I2G Admin. Follow the server's `next_step`.
+
+* For ordinary approvals, repeat the unchanged execution call once after approval.
+* If `finish_in_admin` is true, the owner uses **Apply in I2G Admin**. This is the final submission. It validates
+  the grant, current permissions and reviewed state, then uses the same application service. It creates no
+  approval that the client can redeem. Do not repeat the execution call. Look up the outcome with
+  `preview_admin_operation` and `{"operation":"approval.status","parameters":{"approval_id":"<ID>"}}`.
+  Check both `status` and `execution`. A consumed decision alone cannot prove delivery. The receipt contains
+  only selected identifiers, status and counts.
+* A stale review needs fresh data and a new decision. Check the call log or job status before retrying after a
+  transport failure.
+
+* For protected models, use the listed `.records` workflow to inspect metadata. Access to form answers, grants, moderation and private exports still depends on per-form rights. For account roles use `member.access`. Only the signed-in connection owner can review named workflow requests and their detailed call logs. Only the browser may handle passwords, verification challenges, impersonation and credential material.
+* Use `cms.preview` for an authenticated preview link. Changing public content requires approval. Page, project and form imports call their existing validators. A staged member import uses the same row choices and conflict checks as the browser. Use `members.stage`, `members.review` and `members.choices` to prepare the batch. The owner must submit `members.apply` in Admin because imports can alter sign-in factors and account activation. The private review lists affected Admin accounts. Check `approval.status` for `receipt.status=applied` and the outcome counts. If the service returns a stale or failed result, return to the batch review.
+* Use `campaign.sms_preview` or `campaign.email_preview` before delivery. Inbox operations return metadata and a signed-in message link. Review the quoted original in Admin before approving a reply. Use the existing delivery monitors to review failed addresses, retry drafts and paused recipients.
+* See the matrix for ticket and check-in flows, schedules and awards, helpdesk, provider readiness, rate limits, site settings, maintenance and worker controls. Actions that require interactive verification explicitly identify their Admin step. Return to discovery after completing the step.
+
+#### Downloading a filtered list
+
+For `<model>.export`, choose columns from `describe_admin_capability` and set `format` to `xlsx` or `json`. Select rows with `pks` (up to 100), `all: true`, or the same search and filters as the list. These choices are mutually exclusive. A filtered export includes every match across pages. For example, use the following to preview a sorted list.
+
+```json
+{
+  "operation": "projects.Semester.export",
+  "parameters": {
+    "filters": {"is_published": true},
+    "ordering": ["-year"],
+    "columns": ["year", "season"],
+    "format": "xlsx"
+  }
+}
+```
+
+Member Excel and vCard downloads also accept the member list's filters. Both CMS page exports accept `query` and `status` from `cms_list_pages`. Protected models keep their restricted search fields. Follow the approved link as the connection owner. The download rechecks access, selected rows and computed column values. For a column or search withheld from AI access, use **Export selected data** in the signed-in model list and keep the private file there.
+
+#### Form grants and private exports
+
+Read `forms.grants` before changing access. To transfer responsibility in one review, pass the form `pk`, the new manager's `member_id` and their full `capabilities` to `forms.access`. Use `other_grants` for existing members whose permissions change at the same time. Each entry takes `member_id` and the complete replacement `capabilities` list. An empty list revokes that grant. Admin validates the combined result, including the last-manager rule.
+
+For example, to export unreviewed submissions, preview the following operation with a real form ID.
+
+```json
+{
+  "operation": "forms.export",
+  "parameters": {
+    "form": "<form ID>",
+    "format": "csv",
+    "admin_filters": {"status": "submitted"},
+    "filters": {"reviewed": false}
+  }
+}
+```
+
+Use `query`, `filters` and `admin_filters` as on the form's response list, or supply `pks` alone to select up to 100 responses. Omitting both selections includes every submitted response for the form. Check the count before approving. A changed selection requires fresh review. Use the returned `export_id` as `pk` in `forms.export_status`, then open `admin_url` as the requester to download the file. The export summary records whether a search was applied and omits the search text.
+
+### Record and CMS tools
 
 | Minimum grant | Tools |
 |---|---|
-| Read (10) | `list_models`, `describe_model`, `search_records`, `get_record`, `find_members`, `get_member`, `cms_list_pages`, `cms_get_page`, `cms_check_route`, `cms_block_types` |
-| Write (9) | `create_record`, `update_record`, `run_admin_action` (see below), `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks` |
-| Full (3) | `delete_record`, `cms_delete_page`, `cms_delete_block` |
+| Read (11) | `list_models`, `describe_model`, `search_records`, `get_record`, `get_record_history`, `find_members`, `get_member`, `cms_list_pages`, `cms_get_page`, `cms_check_route`, `cms_block_types` |
+| Write (11) | `create_record`, `update_record`, `run_admin_action`, `cms_create_page`, `cms_update_page`, `cms_insert_block`, `cms_update_block`, `cms_move_blocks`, `cms_replace_blocks`, `cms_duplicate_page`, `cms_upload_asset` |
+| Full (5) | `delete_record`, `cms_delete_page`, `cms_delete_block`, `cms_sync_news_feeds`, `cms_scan_project_sponsors` |
 
-`run_admin_action` is open at *Read and edit* for two actions only: *duplicate campaigns* (`mail.EmailCampaign`,
-it only adds a draft) and *publish selected* semesters (`projects.Semester`), the same changes `create_record` and
-`update_record` make at that level. Every other action still needs full access and an Admin's approval of the exact
-call ([Approvals](#approvals)); a *Read and edit* connection is refused before anything runs.
-`create_record` and `update_record` also write the inline rows of the change page (an event's ticket types and
-questions, a sponsor's years and spellings, a schedule's agenda items) through their `inlines` argument; see
-[Security model](#security-model).
+Use `cms_duplicate_page` for a single draft copy. The page-list action also supports a selection. For a public
+news sync, supply an optional `source_id`. The preview lists the active sources and contacts no feed. The
+sponsor scan previews the organizations and years before adding to the public wall. Both publication tools
+require approval. Use `get_winners_display` at read access, `schedule.winners_preview` with change permission for
+unsaved edits, and `update_winners_display` at edit access. Turning the display on or off and editing visible
+winners require full access. Type the reveal phrase shown by Admin when required.
+
+Use `get_record` with `field` or `cms_get_page` with `block_id` to read a long value. Start at `offset=0` and
+follow `next_offset` until it is null. Each chunk holds at most 50,000 characters, fewer when escaping would
+exceed the result budget. Concatenate the chunks before decoding JSON. Each field still needs read permission.
 
 **What some calls need or say.** `cms_replace_blocks` requires `expected_updated_at`: the page's `updated_at` from
 `cms_get_page`, or from the last CMS write's result. A whole block list built from an older read would put back the
@@ -78,7 +228,7 @@ path such as /about goes in `route`. `update_record` on a news article a news fe
 next sync (*Sync this feed* or *Sync all active feeds*) puts back its title, link, summary, image, author and date, and
 the article page's text and hero image, so the edit belongs at the source.
 
-Version 1.1 adds five tools. A full connection with delivery enabled can discover all 27.
+### Campaigns and registration sync
 
 | Minimum grant | Tool | How to use it |
 |---|---|---|
@@ -87,48 +237,37 @@ Version 1.1 adds five tools. A full connection with delivery enabled can discove
 | Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. |
 | Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply. |
 | Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`; the answer's `job_id` follows it. Only the event's configured managed table is in scope. |
+| Read | `get_email_monitoring_summary` | Review aggregate outcomes and provider health for 24h, 7d, 30d or a custom range. |
+| Read | `get_ticket_email_status` | Give `registration_ids`. Review counts, held rows and the proposed revision. |
+| Full with delivery | `send_ticket_emails` | Use unchanged `send_arguments` from ticket status. Each accepted registration gets a separate job. |
+| Full with delivery | `send_test_email` | Queue one notification to the calling administrator's current primary address. |
 
-Version 1.2 adds eight Google Sheet and background job tools (see
-[Google Sheet syncs and background jobs](#google-sheet-syncs-and-background-jobs)). A full connection with both
-opt-ins can discover all **35** tools.
+A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
+a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
+or uncertain tickets are held. Phone-only registrations without a destination are skipped. Check uncertain
+delivery in Admin before deciding on a resend. Use the ticket status and send tools for a failed ticket, never
+a generic job retry. The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the
+registration form's `tickets.create_and_send` and `tickets.save_and_send` controls finish in the owner's browser.
+Sending all requires the event name. These forms also check pending or uncertain delivery.
+
+### Sheets and worker tools
 
 | Minimum grant | Tool | Inputs | What it does |
 |---|---|---|---|
 | Read | `get_member_sheet_status` | none | Member sheet sync settings (sheet hint only), last run, rows written, latest job, redacted error, impact and `sync_arguments` |
 | Read | `preview_schedule_sync` | none | Reads the active schedule's sheet; projects created/updated/deleted, sections, tracks, slots, skipped, duplicate and conflicting rows; `sync_arguments` |
 | Read | `preview_past_projects_sync` | none | Reads the Project Resources sheet; projects created/updated/deleted, new or republished semesters, skipped and duplicate rows, large-deletion warning; `sync_arguments` |
-| Read | `get_background_job_status` | `job_id` | State, timing, attempts, redacted failure of a member or registration sheet sync job; whether a retry is safe; `retry_arguments` |
+| Read | `get_background_job_status` | `job_id` | Status, timing and attempts of a visible job, with a reviewed retry path when available. |
 | Full with sheet sync | `sync_member_sheet` | `revision` | Queues a full rewrite of the configured member sheet on the worker |
 | Full with sheet sync | `sync_project_schedule` | `schedule_id`, `revision` | Rebuilds the active schedule from its sheet (not rollbackable) |
 | Full with sheet sync | `sync_past_projects` | `config_id`, `revision` | Creates, updates and deletes sheet-synced past projects (rollbackable) |
 | Full with sheet sync | `retry_background_job` | `job_id`, `revision` | Requeues one failed or uncertain sheet sync job |
 
-Ten dedicated tools run admin pages and buttons the generic tools cannot drive (see
-[Dedicated content and delivery tools](#dedicated-content-and-delivery-tools)). A full connection with both opt-ins
-can discover all **45** tools.
+For other workers, follow the returned `review_operation`. Use `jobs.retry` with `pks` for a reviewed selection. Only eligible failed or uncertain jobs are queued. The review identifies skipped jobs and the risk of duplicate deliveries. A change to the selection's status invalidates the review. Delivery and Sheet retries enforce their respective opt-ins. For a private response export use `forms.export_status` and `forms.retry_export` with the export ID as its requester.
 
-| Minimum grant | Tool | Inputs | What it does |
-|---|---|---|---|
-| Read | `get_winners_display` | `schedule_id` (optional) | The schedule page's winners section as its admin form shows it, with each setting's choices |
-| Read | `get_ticket_email_status` | `registration_ids` | Where each registration's ticket email stands; `send_arguments` for those that may be emailed again |
-| Read | `get_email_monitoring_summary` | `range`, `provider`, `start`, `end` (optional) | Email Monitoring's Overview figures, without addresses or message text |
-| Write | `update_winners_display` | `schedule_id`, the settings to change | Saves the winners section through its admin form; Show winners on or off needs full access and an approval |
-| Write | `cms_duplicate_page` | `page_id`, `slug` or `route` | The page list's *Duplicate*: a draft copy at a free `<slug>-copy` route (rollbackable) |
-| Write | `cms_upload_asset` | `filename`, `content_base64`, `name` (optional) | Uploads a file to the CMS assets through the model's own validation, at most 5 MB |
-| Write | `cms_sync_news_feeds` | `source_id` (optional) | The news feeds' *Sync now*: reads the public feeds, creates or updates articles (not rollbackable) |
-| Write | `cms_scan_project_sponsors` | none | The Sponsors list's *Scan projects*: adds missing sponsors and sponsor years (only adds; not rollbackable) |
-| Full with delivery | `send_ticket_emails` | `registration_ids`, `revision` | Queues the ticket email again for the registrations the status offers |
-| Full with delivery | `send_test_email` | none | Queues one test email to the caller's own primary address |
-
-`get_record` and `cms_get_page` also read a value longer than a result holds in chunks (`field` or `block_id` with
-`offset`); see [Long values in chunks](#dedicated-content-and-delivery-tools).
-
-**What the generic tools tell the AI.** Beside a model's form, filters and actions, `describe_model` lists
-`unavailable_actions` (each admin action the connection cannot run, with the reason), `admin_only` (the buttons and
-pages only I2G Admin has, such as member imports, campaign previews, the check-in scanner and the winners display;
-`over_mcp` names a tool that does the same where one exists) and `notes` (rows a Google Sheet sync rewrites, members
-created without an email). `create_record` and `update_record` repeat the note that applies to the row they wrote,
-and `run_admin_action` returns the ids of the rows an action created (`created`, for models the tools can read).
+The `unavailable_actions` and legacy `admin_only` fields in `describe_model` explain the limits of generic execution.
+Use `list_admin_actions` and `list_admin_capabilities` to resolve dedicated workflows. The `notes` field warns
+about data overwritten by syncs and members created without contacts. `run_admin_action` returns created IDs when available.
 `get_record` and `search_records` show a CMS asset's `public_url`, `extension` and `is_image` (`get_record` also its
 `size`) and the Site Settings `design_tokens`. A search offers no `next_offset` past offset 1,000. The CMS block tools
 take block ids in any case, and a block write warns about sponsors a `sponsor_custom_wall` block picks that the
@@ -136,15 +275,12 @@ sponsor wall will not show (hidden, or with no visible sponsor year).
 
 ## Admin approval and delivery
 
-Apply the MCP migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. The new writes refuse
-to start an in-process sender. On the OAuth consent page, choose full access and enable campaign sends, ticket and
-test emails, and registration sheet sync. Existing connections keep that capability off until the owner reconnects,
-and so do the ones the previous release creates during a rolling deploy: the column defaults to off in the database
-itself. With background jobs off, the status tools say so under `blocked` and the send and sync tools refuse (the
-campaign and registration sheet tools in the same words as their status): the work can then only be done in I2G
-Admin.
+Apply migrations and run the normal worker with `BACKGROUND_JOBS_ENABLED` enabled. On the OAuth consent page,
+choose full access and enable delivery and registration sheet sync. Both delivery and Sheets opt-ins default to off.
+If the worker is disabled, campaign and registration sync status tools report the blocker. Queueing tools refuse to
+start an in-process sender.
 
-The three tools are full-access tools, so each call waits for an **Admin's approval in I2G Admin** like the other
+The queueing tools are full-access tools, so each call waits for an **Admin's approval in I2G Admin** like the other
 destructive calls (see [Approvals](#approvals)). They also set `readOnlyHint=false`, `destructiveHint=true`,
 `openWorldHint=true` and `idempotentHint=false`, so a client can show its own prompt too. The first call queues
 nothing: it stores an approval request whose preview shows the campaign name, channel, audience, recipient and
@@ -164,35 +300,26 @@ and the request's `approval_url`. Only the same call repeated after an Admin app
    answer, so they may have reached the person; review them in I2G Admin before any resend. SMS opt-outs count as
    `skipped`. A registration sync answers with its `job_id` (follow it with `get_background_job_status`), and the sheet
    status shows the event's `latest_job`. A sync can coalesce changes and uses the live registrations and configured
-   destination when the worker runs. Keep sheet settings stable until it finishes. Manage destinations, conflicts and
-   structural sheet operations in Admin.
+   destination when the worker runs. Keep sheet settings stable until it finishes. See `registration.sheet_settings`,
+   `registration.sheet_preview` and `registration.sheet_layout` for settings, conflicts and structural changes.
 
 MCP and Admin use the same application database. Queue creation and Admin history share a transaction. Successful
 outbound calls are audited as irreversible. Rolling back a database edit cannot recall messages or undo a sheet
 update. The registration sync action is excluded from `run_admin_action` so it cannot bypass the dedicated tool, and
 the campaigns' *resume paused recipients* actions (which deliver messages) are offered through `run_admin_action`
-only to a full connection with delivery enabled while background jobs are on. The registrations' *resend ticket
-email* action and the members' *sync all members to sheet* action run inside the request, so they are never offered
-(`send_ticket_emails` queues the ticket email on the worker instead); neither is the redirects' *retry Amplify edge
-sync*, which pushes to the hosting provider. Actions that always open
-their own page or only download a file are never offered either (`export_data`, the sponsors' *merge*, the members'
-Excel and vCard exports, the pages' export): over MCP they could only fail, and only after an Admin approved them.
-Every other admin action of a model the tools can change has been reviewed as changing only this site's data, and
-`tests/admin_tools/bridge/test_action_review.py` fails on a new action until someone reviews it. `describe_model`
-lists the actions a connection cannot run under `unavailable_actions`, each with its reason (the delivery opt-in,
-background jobs being off, its own page or file, a read-only model), and `run_admin_action` refuses one with that
-reason before any approval is requested. The Connections list marks grants with delivery enabled "+ campaign sends and
-sheet sync".
+only to a full connection with delivery enabled while background jobs are on. Use `tickets.send` for ticket mail,
+`sync_member_sheet` for the member sheet, `cms.RouteRedirect.retry_edge_sync` for the hosting provider, and the
+model's export workflow for a signed-in file download. The changelist handler refuses unreviewed actions before it
+requests approval. The matrix and `tests/admin_tools/bridge/test_action_review.py` enforce explicit review.
 
 ## Google Sheet syncs and background jobs
 
-These tools reuse the services I2G Admin's own buttons run: the member sheet job (`authn`), `sync_schedule`
-(`event`) and `sync_past_projects` (`projects`), plus the durable background job queue (`core`). No tool takes a
-spreadsheet id, URL, worksheet, job kind or payload: the sheet is the one saved in I2G Admin, and the generic
-`update_record` cannot re-point the schedule's `sheet_id`, `tracks_gid` or `projects_gid`.
+The synchronization tools reuse the member sheet job, schedule sync, past projects sync and durable worker queue.
+They use the saved destination. Generic `update_record` cannot change a schedule's `sheet_id`, `tracks_gid` or
+`projects_gid`. Use the approved `schedule.source`, `schedule.add` or model configuration operation to edit the
+source. Job retries never accept a raw worker name, payload or handler.
 
-**Setup.** On the consent page choose full access and enable *Google Sheet syncs and safe background job retries*
-(`McpConnection.allow_sheet_sync`, off by default; existing connections keep it off until the owner reconnects).
+Choose full access and the Google Sheets opt-in (`McpConnection.allow_sheet_sync`) for sheet sync and retry tools.
 Without it the four writes are hidden and refused. A registration sheet job retry also needs the campaign sends and
 registration sheet sync opt-in. Sheet writes run on the background worker, so `BACKGROUND_JOBS_ENABLED` must be on
 for the member sync and retries.
@@ -245,86 +372,18 @@ sync_project_schedule {"schedule_id": "…", "revision": "…"}
 - A failed sync changes nothing; its failure is written to the sync log and the config after the call's transaction
   rolls back, as I2G Admin's own pull would, including a sheet that cannot be read at sync time.
 
-**Background jobs.** `get_background_job_status` and `retry_background_job` reach only member sheet sync and event
-registration sheet sync jobs, and only for an owner who may view background jobs and the job's target (the member
-sheet settings, the event). Other kinds (email, SMS, notifications, redirects, inbox polling) are "not available";
-a retry of one says why: a failed or uncertain delivery may already have reached people. The status never shows the
-payload, dedupe key, claim token or stack trace; the error is masked (links, addresses, ids, long numbers) and cut.
-A retry uses the queue's own `retry_job` on a failed or uncertain job only. It is refused for jobs that succeeded,
-are queued, running or cancelled, while another job for the same sheet is queued or running (checked under the lock
-the queueing tools take), while the event's sync is blocked or running, and for a revision whose job or destination
-changed. Attempts are not reset, so a rerun that fails again usually stops at once. The generic tools never reach
-`core.BackgroundJob`, and `run_admin_action` never offers its *retry selected jobs* action.
+`get_background_job_status` checks the Background Job queryset and object permissions. Sheet jobs also check the
+owner's access to the associated settings or event. The status omits payload, deduplication key, claim token and
+stack trace. `retry_background_job` checks the revision, destination, competing work and conflict state for a failed
+or uncertain member or registration sync. An approved `jobs.retry` call can retry a reviewed worker kind through
+the same queue under row locks. Delivery jobs require the delivery opt-in and explicit acknowledgement of possible
+duplicates. For a private form export, use `forms.retry_export` with the export ID as its requester. Attempts are
+preserved. A successful retry response means the worker can pick up the job. Check status again for completion.
 
 **Limitations.** The Google read happens before the row lock, but the sheet itself can change between the approval
 and the sync (refused by the revision). Rows edited in I2G Admin between the revision check and the save, a window
 of one transaction, are overwritten as with an Admin's own pull. Client approval prompts (`readOnlyHint`,
 `destructiveHint`, `openWorldHint`, `idempotentHint`) are the client's own UI; the server never relies on them.
-
-## Dedicated content and delivery tools
-
-These tools do what an admin page's own form or button does where the generic record tools cannot reach: a form that
-is not a model form, a file upload, a button that reads outside the database, or a send. Each checks the Admin
-permission the page checks (`services/tools/content/`, `services/tools/delivery/`).
-
-**Winners display.** `get_winners_display` reads the schedule page's winners section as its admin form shows it (the
-active schedule unless `schedule_id` names another): Show winners, the heading, the event name, the grand awards and
-their style, track winners, each award's label, the text sizes, the custom HTML blocks and the placeholders they may
-use, with the choices and limits of each setting. `update_winners_display` takes the `schedule_id` and only the
-settings to change (`heading`, `show_event_name`, `grand` `show`/`style`, `tracks` `show`, `award_labels` by award
-code, `sizes` by target, and `custom_html` as the whole list of blocks in order, a block keeping its saved values by
-its `id`). The changes are laid over the saved values and bound to the admin's own form, so its validation (lengths,
-choices, at most 10 custom HTML blocks of 20,000 characters each, unknown keys) refuses a bad value with nothing
-saved; the result and the admin history list the changes. Text and styles save at *Read and edit*. Turning **Show
-winners** on or off needs full access and an Admin's approval every time, as I2G Admin asks for the typed phrase.
-Custom HTML longer than a result holds is read as its length; `get_record event.CurrentProjectSchedule` with `field`
-`winners_display` reads it in chunks.
-
-**Ticket emails.** `get_ticket_email_status` takes up to 100 `registration_ids` and says where each ticket email
-stands: `sent`, `queued`, `sending`, `failed`, `uncertain`, `cancelled`, `not_sent`, or `skipped` (no email address:
-a phone-only registrant). The latest `event.ticket_email` job decides while it is newer than the last successful
-send; otherwise the registration's own record does. **Uncertain** means the provider may have taken the email, so it
-may have reached the person: it is never counted as failed, and a send refuses it (review it in I2G Admin first) as
-it refuses queued, sending and skipped registrations. The status gives `send_arguments` for the rest (and `left_out`,
-each held registration with its reason), or `blocked` when nothing may be sent: background jobs off, no active email
-channel, or more registrations than one request may send at the email channel's current rate (`inline_batch_limit`,
-the bound of I2G Admin's resend). `send_ticket_emails` (full access with delivery, an Admin's approval) queues one
-`event.ticket_email` job per registration on the worker, never retried after a lost claim, writes "Queued the ticket
-email over MCP." to each registration's history and links the jobs to the call; follow them with the status. No
-address appears in a result or a preview. *Send All Tickets* stays in I2G Admin.
-
-**Test email.** `send_test_email` takes no input: it queues one notification email to the calling Admin's own
-primary address (shown masked, as `a…@example.com`) through the email sending method in use, as Notification
-Delivery's *Send Test Email* does. It needs full access with delivery and an approval, and a sending method I2G Admin
-reports a problem with is refused with that problem.
-
-**Email Monitoring summary.** `get_email_monitoring_summary` returns the Overview's figures for a `range` (`24h`,
-`7d` by default, `30d`, or `custom` with `start` and `end` dates) and optionally one `provider`: messages, attempts,
-bounce reports, the latest error's time, category, kind, code and HTTP status, the email channel's delivery rate now,
-and whether telemetry and bounce processing run. Addresses, mailboxes, subjects, provider messages and request ids
-stay out. The account, credential, provider, rate and inbox pages stay in I2G Admin.
-
-**CMS buttons.** `cms_duplicate_page` is the page list's *Duplicate*: a draft copy with every block at a free
-`<slug>-copy` route, in the admin history; a rollback removes it. `cms_sync_news_feeds` is the news feeds' *Sync
-now*, for every active feed or one `source_id`: it reads the public feeds, creates or updates articles and writes the
-sync log, as the button does; a rollback cannot undo it, and the call log says so. `cms_scan_project_sponsors` is the
-Sponsors list's *Scan projects*: it reads the database only and only adds sponsors, their spellings and years (it
-never deletes, renames, un-hides or changes a logo). A rollback cannot remove what it added either, as I2G Admin never
-deletes a sponsor (a project that still names it would bring it back): hide one with `update_record`.
-
-**Asset upload.** `cms_upload_asset` takes a `filename` with its extension and the file as `content_base64` (a
-`data:` URL prefix and line breaks are fine) and saves a CMS asset through the model's own validation: the allowed
-extensions, content that matches the extension, and an SVG free of scripts and external references, as in I2G Admin.
-Nothing is fetched from a URL. The cap is **5 MB**, below I2G Admin's 20 MB; the `MCP_ASSET_UPLOAD_MAX_BYTES` setting
-changes it (never above 20 MB). Only this call may send a request body over the endpoint's 1 MB limit: up to the cap
-as base64 plus 64 KB. A proxy or firewall in front of the backend with a lower body limit refuses a larger upload
-before it arrives. A rollback deletes the asset record; the uploaded file stays in media storage.
-
-**Long values in chunks.** A result holds at most 60,000 characters; a longer one is cut and loses its structured
-content. `get_record` with `field` (and `offset`, 0 first) returns that field's value in chunks of at most 50,000
-characters, as text or, for any other value, as its JSON; `cms_get_page` with `block_id` returns one block's data the
-same way. Each chunk names its `next_offset` (null after the last) and counts as one record against `view-mcp-rows`;
-both reads still run once the hourly budget is spent.
 
 ## Security model
 
@@ -339,18 +398,15 @@ the host from its allowlist and requests only the validated path over HTTPS on p
 before contacting its target. Each callback must use HTTPS on that same host or HTTP on a loopback address
 for native clients such as Claude Code.
 
-**Consent.** The Admin signs in to I2G Admin (the normal admin login, with its own protections) and sees the client's
-name and redirect host. They choose:
+**Consent** is per connection. Sign in through the normal Admin flow and verify the client and redirect host.
+Read is the default. Write adds ordinary form changes and preserves Admin confirmation prompts. Full adds high-impact operations with a separate approval for each execution. The server
+omits higher-level tools from discovery and denies direct calls without the required grant. Dynamic gates also
+protect specific inputs to editing tools.
 
-- **Access level**: *Read only* (the default); *Read and edit* (ordinary changes); or *Read, edit and destructive*
-  (each destructive call approved in I2G Admin, see [Approvals](#approvals)). Tools above the level are hidden from
-  the client's tool list and refused if called anyway, and a destructive change made with an editing tool is refused
-  below the widest level.
-- **Campaign sends and registration sheet sync** are optional and require full access; each such call
-  still waits for an Admin's approval.
-- **Google Sheet syncs and safe background job retries** are optional and require full access; each such call
-  still waits for an Admin's approval.
-- **Duration**: 1 hour, 8 hours, 24 hours (default), 7 days or 30 days.
+* Delivery covers campaign and ticket sends, email and SMS actions, replies, delivery settings and registration sync.
+* Google Sheets covers member, schedule and past-project configuration, syncs and retries. Some registration
+  workflows also require delivery. Use the operation's `opt_ins` and any job-specific blockers.
+* Durations are one hour, eight hours, 24 hours (default), seven days and 30 days.
 
 **Tokens.** Authorization codes (60 seconds, single use), access tokens and refresh tokens are random 384-bit secrets;
 only their SHA-256 hashes are stored. Access tokens last **one hour** and never outlive the
@@ -366,51 +422,35 @@ bad token gets a 401 whose `WWW-Authenticate` header points at the protected-res
 start OAuth. A browser-sent `Origin` other than the site or a known AI client is refused with 403 (DNS-rebinding
 defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 
-**Permissions.** A connection acts with exactly its owner's admin permissions, never more; the access level can only
-narrow them. Tools drive the registered ModelAdmins (`has_view/add/change/delete_permission`, `get_form`,
-`save_model`, admin actions), so a model or field the admin hides or makes read-only stays so. The shared `safe_orm`
-denylist applies on top: credentials, secrets, sign-in records, the request-limit and delivery-rate tables, the
-helpdesk, Dynamic Forms (forms, responses, uploads and exports), staged member imports, the assistant's settings,
-provider keys and usage budgets, and every `mcp_server` table are out of reach, as are `is_staff` / `is_superuser`.
-The site assistant's conversation and message logs (visitors' and members' own chats) are kept from MCP clients too,
-even a superuser's: Admins read them in I2G Admin only (`services/tools/admin/bridge/exposure.py`).
-Four settings the denylist's "config" name rule would hide hold no secret, so the generic tools **read** them but never
-change them, at any access level: the SMS settings (quiet hours, link rules), the Project Resources sheet configs, the
-member sheet sync settings and the send-verification limits (`READ_ONLY_CONFIG_LABELS`). Their secret-looking fields
-(the verification keys) stay hidden; their sheet ids and last sync errors show as an event's do.
-CMS pages and blocks are edited only through the `cms_*` tools. Searches use only the admin's `search_fields` the
-denylist allows. A write submits the whole admin form (current values plus the AI's changes), so form-level `clean()`
-never resets fields the AI did not name; admin-form fields that are not model fields are refused unless they are known
-to be harmless (design tokens, campaign recipients), so a form field can never trigger, say, a ticket email.
+**Permissions** follow the owner at the time of each call. Generic record tools enforce the shared `safe_orm`
+policy and the registered Admin's queryset, permission, field and form hooks. Permission-specific adapters handle
+protected apps such as Helpdesk and Dynamic Forms. They use explicit output columns and application grants.
+Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
+invoke code. The owner submits role changes through `member.access` in I2G Admin. The current role appears
+only in the signed-in review, and changing sign-in contacts invalidates it. Generic saves, selection actions
+and deletes refuse to deactivate or remove an active Admin. Open **Members** in Admin for those changes.
+The self-lockout and last-Admin protections still apply. Sign-in contact changes also finish in the owner session.
 
-**Inline rows.** `create_record` / `update_record` take an `inlines` argument: an inline's model label (as
-`describe_model` lists it) → row operations (`{"values"}` adds a row, `{"pk", "values"}` changes one, `{"pk",
-"delete": true}` deletes one). Each named inline is submitted as its table would be (every row it shows, the AI's
-changes over them) and the admin's own inline formset validates and saves it with the record (`save_related`), so the
-inline's fields, `clean()` and permissions decide as on the page; inlines the call does not name stay untouched. Only
-children the generic tools could write on their own are written this way: sign-in contacts (a member's emails and
-phones) and other denied rows stay read-only. Deleting a row, or a change a gate lists (hiding a sponsor's year), needs
-an approval together with the record's own changes (`services/tools/admin/inlines/`).
+Four settings models are readable with secret fields suppressed. Changes to `mail.SmsConfig`,
+`authn.MemberSheetSyncConfig`, `projects.PastProjectsSheetConfig` and `core.SendVerificationConfig` finish
+in the browser, including their applicable bulk and scheduling controls. Site assistant conversations and
+messages remain private to Admin, including exports, inline details and history.
+Credentials, verification codes, access tokens, and private keys stay outside the tool
+interface. Selections, account restrictions and confirmation requirements are checked again when the operation runs.
 
-**Outbound syncs a write starts.** Admin actions can send mail or write elsewhere. A plain save can too, through the
-apps' own signals: saving an event, a registration, a ticket type or a question marks the event's registration Sheet
-for a sync; saving a member, an email or a phone queues the member Sheet sync when its auto-sync is on; saving a
-redirect that is or was live (or one the hosting manages) pushes the redirect rules to Amplify. Deleting one of those
-rows with `delete_record` (cascades included) starts the same Sheet syncs. These stay at *Read and edit* (gating them
-would break ordinary edits), and each write that starts one says so: a message in its result and a side-effect note on
-its call log, which marks the call partly reversible (`services/tools/sheets/write_syncs.py`).
+A partial form patch carries the current values for all omitted fields through validation. The approved ticket
+mail workflows explicitly enable the extra send control. Ordinary registration and event edits retain any
+automatic synchronization configured in the application. The reply and audit notes identify applicable
+registration Sheet, member Sheet and Amplify redirect syncs. Restoring a row cannot undo an external update.
 
-**Reads are capped.** Search pages hold at most 50 rows and paging stops at offset 1,000 (narrow with filters
-instead), member lookups return at most 50, and `view-mcp-rows` caps the records one Admin's connections read per
-hour, together (see [Rate limits](#rate-limits)). Bulk exports belong in I2G Admin's own export, where they are
-audited, not in an AI conversation.
+**Read limits** apply across calls. Generic searches return at most 50 rows per page, through offset 1,000.
+Member lookups return at most 50. Other workflows indicate their own page boundaries with `next_offset`.
+Use an approved export for bulk data. File responses go to the authorized browser.
 
-**Arguments are checked, long answers are cut safely.** Every tool's input schema is published closed
-(`additionalProperties: false`) and the runner holds each call to it: an argument the tool does not declare is refused
-with the list of those it takes, before anything runs, never ignored (a misspelled `filters` would otherwise list
-every row, an invented `dry_run` would still write). The check comes before the rate limit, so a misspelling is named
-even once the rate is spent; the refused call still counts toward the rate, as every call does (see
-[Rate limits](#rate-limits)). `tests/protocol/foundation/test_handler_keys.py` checks that every key a handler reads is declared and every declared
+**Arguments and response limits.** Tool schemas reject undeclared keys before a call can change anything.
+An unknown argument still counts toward the rate limit. A misspelled `filters` or invented `dry_run` fails
+instead of silently changing the requested operation.
+`tests/protocol/foundation/test_handler_keys.py` checks that every key a handler reads is declared and every declared
 one is read. An answer over 60,000 characters stays valid JSON: its long texts are cut first, then its long lists;
 each cut value ends with `[cut by MCP: … more characters]` and is named in `truncated_fields`, and
 `truncation_hint` says what to do instead (narrower filters, fewer fields, the page in I2G Admin). A write whose
@@ -428,32 +468,19 @@ back with the account. Django re-hashing the same password at sign-in does not c
 owner is no longer an active Admin, by whatever path, is refused and revokes the owner's grants too. The connections
 list shows each owner's account now (*Owner now*: Active Admin, Not an Admin, Deactivated).
 
-**Admin accounts are deactivated in I2G Admin only.** No MCP call deactivates or deletes an active Admin's account,
-at any access level and even after an approval: an `update_record` that sets `is_active` to false, the Members
-*Deactivate* action on a selection that includes an Admin, and a `delete_record` of an Admin are refused and name the
-Admins ("Deactivate Admins in I2G Admin"), with nothing changed (`services/tools/members/admin_accounts.py`).
-Deactivating a member who is not an Admin still works at full access with an approval.
-
-**Reconnecting replaces the old grant.** Approving a connection revokes the Admin's other live connections from the
-same client and redirect URI, with every token they hold, so reconnecting to change the access level or the duration
-never leaves the earlier grant alive. The consent page names each one before approving ("Replaces your current
-Claude connection (… Read and edit, expires …). Approving ends it at once."), and the approval's admin history entry
-lists them. Denying keeps them; a connection from another client (Claude Code next to Claude) or another Admin is
-never touched.
-
 ## Audit and rollback
 
 Every `tools/call` writes an **`McpCallLog`** row (Site Settings → MCP Connections → *Call log*): connection, acting
 Admin, tool, arguments (secret-looking keys masked, large values cut), status (success, error, denied, awaiting
 approval, rate limited), a result summary or error, client name, IP and duration. A read keeps only the **shape** of
 its result (counts, ids, model names), never the values it returned, so what the AI read is not copied into the log;
-a write keeps its result. Writes also leave the usual Django admin history (`LogEntry`) entries, as if the Admin had
-made them by hand. The call log, its changes and the approval requests are kept for 90 days (see
-[Cleanup](#cleanup)) and none of the MCP pages offers a data export.
+a write keeps a bounded result summary. Form hooks write Django history and service-specific audit records.
+The server retains call logs, changes and approval requests for 90 days by default (see [Cleanup](#cleanup)).
 
-The tool and its records run in **one transaction**: a call that fails changes nothing. Each changed object gets an
-**`McpChange`** row with before/after snapshots of the object and the rows that change with it (inline children,
-cascade-deleted rows, CMS blocks). Snapshots never hold what a rollback must never write back
+Database changes in a tool call share a transaction with its snapshots. Named workflows consume the approval before attempting the operation. External effects and
+storage writes can survive a rollback. Named workflows identify irreversible effects in the call log. Generic
+changes that support rollback use **`McpChange`** before/after snapshots of the object and affected rows such as
+inline children, cascades or CMS blocks. Snapshots exclude protected data
 (`services/audit/policies.py`): rows the safe_orm denylist keeps from the tools (dynamic forms, step-up grants,
 staged member imports, the helpdesk, mail and delivery state), sign-in rows (contacts, challenges, invitations, keys,
 tokens, MCP grants), and on every other row the password, account status (`is_active`, `registration_pending`,
@@ -482,56 +509,46 @@ because the registration Sheet is not re-synced by a rollback.
 
 ## Approvals
 
-Every tool that changes or removes data carries the MCP `destructiveHint` annotation (only the create-only tools do
-not), so clients can ask the user first. A **destructive** call goes further: it runs only after a person approves it
-in I2G Admin, out of the AI's reach. Destructive means:
+Client prompts are additional safeguards. The server determines the grant, validation, preview and required
+approval independently of the client's annotations. When `ADMIN_REQUIRE_CONFIRMATION` is enabled, the same
+form diff and skip rules determine whether an ordinary save needs review. A Write connection can request
+and complete that review. An unchanged form or a form exempted by its Admin may finish in one call.
+Full-access tools always require approval. Ordinary editing tools also require a full grant and approval
+when a change crosses a protected boundary, including the following.
 
-- the full-access tools: `delete_record`, `cms_delete_page`, `cms_delete_block`, and the
-  outbound `send_email_campaign`, `send_sms_campaign`, `sync_registration_sheet`, `send_ticket_emails` and
-  `send_test_email`, and the sheet writes `sync_member_sheet`, `sync_project_schedule`, `sync_past_projects` and
-  `retry_background_job`;
-- an `update_winners_display` that turns a schedule's Show winners on or off;
-- every `run_admin_action` except *duplicate campaigns* and *publish selected* semesters, which run at *Read and edit*
-  without an approval (deleting stays destructive even for a never-published draft: archiving covers that case);
-- deleting an inline row through `update_record`'s `inlines`;
-- a `cms_replace_blocks` that removes blocks: a list with fewer blocks than the page has (an empty list blanks the
-  page), or one that stores a block an embed widget shows under a new id. Blocks are matched the way the save keeps
-  them: by `id` (upper or lower case), or, in a list without any ids, by unchanged type and data. So a list of the same
-  length that edits blocks is a plain write, and so is any block list on a draft page that was never published. Below
-  full access the refusal names the blocks and says what works instead (resending the ids, or `cms_update_block`);
-- a `cms_update_page` that takes a published page off the site or changes its route;
-- an `update_record` / `create_record` that deactivates or reactivates a member, puts the site into or out of
-  maintenance mode, unpublishes a semester, hides a sponsor or one of its years on the sponsor wall, takes a menu,
-  footer, header link or the project schedule
-  off the site (or empties a menu or the footer, or hides the schedule's winners), switches a redirect on or off or
-  changes a live redirect's destination, changes the homepage or the site-wide CSS, edits the embed allowlist or the
-  news feed sources, closes an event's registration, stops a check-in point, stops an event verifying phones or
-  secondary emails, or makes ticket or campaign sign-in links reusable or longer-lived
-  (`services/tools/admin/writes/gates.py`, `services/tools/cms/gates.py`). Only that direction counts: publishing,
-  switching on or narrowing runs at *Read and edit*, except for account status, maintenance mode, redirects and the
-  allowlists, which count both ways.
+* Publishing pages, editing live blocks, taking content offline, removing blocks from published pages, changing
+  redirects, public schedules, active menus, site CSS, sponsor visibility or live projects.
+* Changing account status, sign-in protections, maintenance mode, feed sources, embed hosts and other gated fields.
+* Deleting records or inline rows, uploading through a generic form, running named writes and executing
+  changelist actions, except the action that makes draft campaign copies. Even `publish_selected` needs full
+  access and approval because it makes projects public. Delivery and Sheet operations can require separate
+  consent flags. `cms_upload_asset` uses the same file checks as the Admin uploader and always requires review.
 
-Below *Read, edit and destructive* such a call is refused. At that level its first call changes nothing: it stores an
-**approval request** (Site Settings → MCP Connections → *Approvals*) with a preview of what the call would do, and
-answers with the preview and the request's `approval_url`, never with anything the client could approve the call
-with. An Admin opens the request, checks the preview and the exact arguments, and approves (typing *approve*, in any
-letter case, whenever I2G Admin asks for typed confirmations, as in production) or denies it; the decision is written
-to the admin history.
-The client then repeats exactly the same call (same connection, tool and arguments, matched by a SHA-256 of the
-arguments), which claims the approval inside its own transaction and runs once. Each step lasts **ten minutes**: a
-request nobody decides lapses, an approval nobody uses lapses, and a denial refuses the same call for ten minutes.
-Nothing runs by default. A call that fails after its approval leaves the approval unused. A request on a revoked or
-expired connection can no longer be approved. Each approval keeps the trail: the call that asked, who decided and
-when, and the call that ran.
+See `services/tools/admin/writes/gates.py`, `admin/related/publication.py` and `cms/gates.py` for the complete
+conditions. The first execution request returns `approval_url` and a preview. An active Admin opens that URL in
+I2G Admin, reviews the exact operation and redacted arguments, and approves or denies with a CSRF-protected POST.
+Enter the phrase shown on the page and complete any required acknowledgement. Some workflows require a specific
+event name, address, confirmation word, duplicate-risk acknowledgement or backup confirmation. A statement in chat
+cannot satisfy any of these checks. Admin history records the decision.
+After a standard approval the client repeats exactly the same call with the same connection and arguments.
+If the response says `finish_in_admin`, the owner applies the form in the browser instead. Each decision
+authorizes one submission. Each step lasts **ten minutes**. Undecided requests and unused approvals lapse.
+A denial refuses the same call for ten minutes. Named workflows consume the decision even on failure because
+a provider can accept a request and lose its reply. Transactional record tools claim their decision in the
+write transaction. If a bound revision changes, the stale approval expires
+and the next request needs a fresh review. A revoked or expired connection cannot be used to approve a request.
+Each approval links the requesting call, decision and execution.
 
-An approval counts only while the Admin who gave it is still an active Admin: deactivating or demoting them (on their
-page or with a Members bulk action) ends every approval they gave that no call has used yet. The client's next call
-then files a new request whose `next_step` says why, as it does for an approval that lapsed unused. A member's preview
-names each account by name and email. A call that would deactivate an Admin never asks for an approval: it is refused
-first (see *Admin accounts are deactivated in I2G Admin only* above). The decision page still has a note only the
-deciding Admin sees (it is never sent to the client), as a second line of defence: should such a request ever reach
-it, the note says that deactivating an Admin also removes its Admin access, ends its MCP connections and ends the
-approvals it gave that no call has used yet.
+When resuming paused deliveries or revoking links, the action preview includes affected counts. The decision
+also covers the exact rows, so replacing one recipient with another requires fresh review even if the count
+stays the same. Restoring a CSS revision checks the current live CSS. A batch with mixed results from enabling
+redirects, duplicating pages or resending invitations returns `partial_success` and the Admin messages.
+Review the failures before selecting any rows again.
+
+An approval counts only while the deciding Admin remains active. Demotion, deactivation or a password
+change ends that Admin's unused approvals. The client's next request explains why a fresh decision is
+needed. Deactivating members with the changelist action refuses the entire selection if it includes
+an active Admin.
 
 ## Rate limits
 
@@ -545,20 +562,15 @@ Settings → Request Limits:
   minute in total, so anonymous traffic can never use up the `mcp` total that live connections need.
 - **`view-mcp-read`**: 120 read tool calls a minute per connection.
 - **`view-mcp-write`**: 30 write or destructive tool calls a minute per connection.
-- **`view-mcp-rows`**: 1,050 records an hour per Admin, over all of their connections together, counted over
-  everything the read tools return (search rows, member rows, a record and its inline rows). That is the search paging
-  cap (offset 1,000) plus one 50-row page, so a client paging through one search reaches the "paging stops" note
-  before the budget. Once spent, a read that returns records is refused until enough of the last hour's reads age out
-  (reads of CMS pages and model descriptions still run, and so do `get_record`, `get_member` and `get_winners_display`,
-  which read one record at a time, so a task can finish); the read that crosses the cap still returns. Bulk exports belong in I2G Admin's
-  own export, not in an AI conversation.
+- **`view-mcp-rows`** allows 1,050 records an hour per Admin across all their connections. The page crossing
+  the limit is returned. Once the budget is spent, the server refuses further reads that return records until
+  capacity is available. Single-record tools such as `get_record`, `get_member` and `cms_get_page` can still
+  finish one lookup. Each chunk counts as one record. Use approved exports for bulk work.
 
-These three are counted from the call log, not from a cache: every `McpCallLog` row records its connection, acting
-Admin, access level and (for a successful read) the records it returned, so the counts are exact across every worker
-and server, and each limit is a sliding window over the last minute or hour. Every tool call counts toward its
-connection's read or write limit (a failed or refused call too), except a call refused by the rate itself, so a
-client that retries too early does not push its own wait further out. Smart limits scale these seeds like any other
-view scope; with Smart limits off, the values set in Request Limits apply as they are.
+The three tool limits use sliding windows over the database call log on all workers. Failed and refused calls
+count against the per-connection limit except calls refused by the rate limit itself. Successful reads record
+`rows_read`. Migration `mcp_server/0005` adds this column and the lookup indexes. It updates the seeded policy
+only when staff have left its original value unchanged.
 
 A refused tool call is a tool result telling the AI how long to wait, logged with status *Rate limited*. See
 [Request limits](../integrations/limits/request-limits.md).
@@ -579,17 +591,75 @@ retention period, **90 days** by default (`AUDIT_RETENTION_DAYS` in `services/ma
 data, so they are not kept for ever; a call can no longer be rolled back once its changes are gone. Connections are
 kept: they name only the Admin and the client.
 
+## Adding Admin functionality
+
+From the repository's `src` directory, run the following with the development or unit settings and a migrated test database.
+
+```console
+python manage.py mcp_admin_coverage
+python manage.py mcp_admin_coverage --write
+python manage.py mcp_admin_coverage --check
+python manage.py test apps.mcp_server --testrunner=apps.mcp_server.tests.helpers.parity.AdminParityRunner
+```
+
+The first command reports missing declarations. Review changes to the generated matrix before including them in
+the same change as the Admin feature. CI verifies the committed file after applying migrations. The parity
+runner also checks successful OAuth call log updates during the complete, single-process MCP suite. It covers
+every tool and named adapter, model and action discovery for every registered model, each generic model's
+description, search, detail and history, and every generic write and action. A preview never satisfies a write
+case. Run a focused test with the default runner while developing it.
+
+A standard ModelAdmin uses runtime discovery. For a new custom action, explicitly review its permission, request inputs,
+effects and response. Only simple, reviewed changelist actions belong in `admin/bridge/exposure.py`.
+For additional form controls, routes or compound workflows, declare an adapter or a documented browser continuation.
+
+Use `register_operation` in `services/operations` and import the module from its package at startup. For any
+workflow requiring the owner's final submission, declare that policy in `Operation.finish_in_admin`, return a
+redaction-safe proposal and test the actual CSRF-protected decision page. This
+illustrative adapter reads one visible object. Replace the example route with a registered Admin URL name.
+
+```python
+from ..framework.registry import PK, Plan, register_operation
+
+
+@register_operation(
+    "semester.status",
+    "Read the semester's publication state.",
+    "projects.Semester",
+    permission="view",
+    fields={"pk": PK},
+    read=True,
+    routes=("projects_semester_status",),
+)
+def status(inv):
+    inv.ctx.count_rows(1)
+    return Plan({"published": inv.obj.is_published})
+```
+
+* The registry validates a closed JSON Schema. It resolves the ModelAdmin, request and object using the caller's
+  identity. The optional `authorize(ma, request, obj)` callback enforces additional object grants during discovery
+  and execution. Declare `actions=(... ,)` for action names and `opt_ins=(... ,)` for additional consent.
+* A write omits `read=True`. Prepare its validated form or application service plan without effects. Bind related
+  rows or external revisions with `inv.ctx.bind_rows(rows)` or `inv.ctx.bind_state(state)`. Return
+  `Plan(preview, commit)`, where the closure calls the same service as Admin. Only the closure may save, enqueue,
+  send, issue a token or write a file. Keep untrusted content out of commands and credentials out of previews.
+* A preview runs inside a rolled-back transaction. It cannot undo network calls. Never call a sending service,
+  arbitrary view, HTTP destination or function supplied by the client in the preparation phase. Wrap changes
+  and scheduled work in the same transaction and use the existing deduplication and on-commit behavior.
+* Exercise the actual JSON-RPC endpoint, compare the UI's validation and outcome, test unprivileged and stale
+  requests, and mock external effects. A feature is ready when its declaration, tests and matrix agree.
+
 ## Code map
 
 | Concern | Where |
 |---|---|
+| Discovery and coverage | `services/operations/{framework,interface,inventory}/`, `management/commands/mcp_admin_coverage.py` |
+| Named workflows | `services/operations/{adapters,files,mail,protected,site}/` |
 | Endpoint and protocol | `views/endpoint.py`, `services/protocol/` (versions, JSON-RPC framing, dispatch, server instructions) |
 | OAuth | `views/{authorize,consent,token,metadata}.py`, `services/oauth/` (CIMD, grants, tokens, bearer check, Origin check) |
 | Tools | `services/tools/core/` (Tool, registry, runner, argument checks, approvals, results and their safe cut, admin request bridge), `services/tools/{admin,cms,content,delivery,members,sheets,jobs}/`; campaign lookup, revision and progress in `services/tools/delivery/campaign_read.py`; the news feed note in `services/tools/admin/writes/feed_note.py` |
-| Dedicated tools | `services/tools/content/` (winners display, page copy, asset upload, news sync, sponsor scan), `services/tools/delivery/` (ticket emails, test email, Email Monitoring summary, campaigns), `services/tools/admin/records/chunks.py` (chunked reads) |
-| Generic record writes | `services/tools/admin/writes/` (forms, gates, snapshots, actions), `services/tools/admin/inlines/` (inline rows through the admin's formsets) |
-| Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots, the sync notes of plain writes in `write_syncs.py`), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
-| Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, member previews and the approver-only note in `services/tools/admin/bridge/members.py`, `admin/approvals.py`, `admin/approval_view.py`; approvals end with their Admin's access in `services/owners/revocation.py` |
+| Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots and `write_syncs.py`), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
+| Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, member previews and the approver-only note in `services/tools/admin/bridge/members.py`, `admin/approvals.py`, `admin/approval_view.py`, `services/operations/framework/browser.py`, approvals end with their Admin's access in `services/owners/revocation.py` |
 | Audit and rollback | `models/audit.py`, `services/audit/` (conflicts, `restorer.py` writing one rollback), `admin/` |
 | Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/` |
 | Cleanup | `services/maintenance/`, `management/commands/mcp_server_cleanup.py` |

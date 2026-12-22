@@ -26,11 +26,12 @@ class ApprovalRequired(Exception):
     signal to the runner, not a ``ToolError`` (``guarded`` lets it through). ``guidance`` is what a connection below
     full access can do instead; the runner adds it to that connection's refusal."""
 
-    def __init__(self, reasons, preview, guidance=""):
+    def __init__(self, reasons, preview, guidance="", *, access=FULL):
         super().__init__("; ".join(reasons))
         self.reasons = list(reasons)
         self.preview = preview
         self.guidance = guidance
+        self.access = access
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,7 @@ class Tool:
     open_world: bool | None = None
     idempotent: bool | None = None
     single_record: bool = False
+    always_review: bool = False
 
     def available_to(self, connection) -> bool:
         if self.requires_delivery and not (connection.allow_delivery and connection.allows(FULL)):
@@ -76,8 +78,8 @@ class Tool:
 
     @property
     def needs_approval(self) -> bool:
-        """Every call needs an Admin's approval first (a ``write`` tool may still ask for one call by call)."""
-        return self.access == FULL
+        """Every call needs an Admin's approval first (e.g., uploads at WRITE set always_review)."""
+        return self.access == FULL or self.always_review
 
     def annotations(self) -> dict:
         return {

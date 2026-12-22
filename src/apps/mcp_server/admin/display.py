@@ -1,6 +1,7 @@
 """HTML pieces of the MCP admin pages. Every value passes through the redaction in ``services.audit.display`` and
 Django's escaping, so a snapshot or an argument never reaches the page raw."""
 
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import format_html
@@ -43,3 +44,11 @@ class NoExportMixin:
         actions = super().get_actions(request)
         actions.pop("export_data", None)
         return actions
+
+
+class WorkflowAuditMixin(NoExportMixin):
+    """Named workflows may carry data subject to per-form and requester-only access."""
+
+    def get_queryset(self, request):
+        private = Q(tool__in=["preview_admin_operation", "execute_admin_operation"])
+        return super().get_queryset(request).filter(~private | Q(connection__owner=request.user))

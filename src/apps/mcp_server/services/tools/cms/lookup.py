@@ -72,6 +72,11 @@ def page_admin_request(ctx, permission: str, page: CMSPage | None = None):
     page_admin = model_admin_for(CMSPage)
     request = build_admin_request(ctx, path="/admin/cms/cmspage/")
     require_permission(page_admin, request, permission, page)
+    if page is not None:
+        if not page_admin.get_queryset(request).filter(pk=page.pk).exists():
+            raise ToolError("No CMS page matches that reference.")
+        if permission in {"change", "delete"}:
+            ctx.bind_rows([page, *page.blocks.all()])
     return page_admin, request
 
 

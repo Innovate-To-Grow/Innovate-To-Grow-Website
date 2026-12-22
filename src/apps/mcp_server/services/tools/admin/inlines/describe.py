@@ -28,9 +28,9 @@ def allowed_operations(inline, request, obj=None) -> list[str]:
     return allowed
 
 
-def inline_note(inline, request) -> str:
+def inline_note(inline, request, obj=None) -> str:
     """The describe_model note of one inline."""
-    allowed = allowed_operations(inline, request)
+    allowed = allowed_operations(inline, request, obj)
     if not allowed:
         return READ_ONLY
     label = inline.model._meta.label

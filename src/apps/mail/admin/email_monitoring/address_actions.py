@@ -134,12 +134,17 @@ def addresses_rebuild_view(request):
             addresses=BouncedAddress.objects.count(),
         )
         return TemplateResponse(request, f"{TEMPLATES}/addresses/address_rebuild.html", context)
-    reclassified = aggregate.rebuild()
-    counted = aggregate.run(max_rows=int(settings.EMAIL_MONITORING["address_page_rows"]))
-    audit.record_rebuild(request, {"counted": counted["graph"] + counted["ses"], "reclassified": reclassified})
+    reclassified = rebuild_counts(request)
     messages.success(
         request,
         f"The stored bounce reports were classified again with the current rules ({reclassified} changed). The counts "
         "are being rebuilt from the stored records; the rest is counted as the page reloads and hourly.",
     )
     return HttpResponseRedirect(back)
+
+
+def rebuild_counts(request):
+    reclassified = aggregate.rebuild()
+    counted = aggregate.run(max_rows=int(settings.EMAIL_MONITORING["address_page_rows"]))
+    audit.record_rebuild(request, {"counted": counted["graph"] + counted["ses"], "reclassified": reclassified})
+    return reclassified

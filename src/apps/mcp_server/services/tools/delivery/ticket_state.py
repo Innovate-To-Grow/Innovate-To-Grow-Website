@@ -10,6 +10,7 @@ from uuid import UUID
 from apps.core.models import BackgroundJob
 from apps.core.services.background_jobs import jobs_enabled
 from apps.core.services.delivery_rates import Family, inline_batch_limit
+from apps.event.services.ticket.jobs import ticket_delivery_revision
 from apps.event.services.ticket.message import ticket_recipients
 
 from ..core import ToolError
@@ -63,14 +64,16 @@ def load(model_admin, request, ids: list[UUID], permission: str) -> list:
     if missing:
         raise ToolError("Registration not found or unavailable: " + ", ".join(missing))
     for registration in by_pk.values():
-        require_permission(model_admin, request, permission, registration)
+        require_permission(model_admin, request, "view", registration)
+        if permission != "view":
+            require_permission(model_admin, request, permission, registration)
     return [by_pk[pk] for pk in ids]
 
 
-def latest_jobs(registrations) -> dict[str, BackgroundJob]:
+def latest_jobs(registrations, *, lock=False) -> dict[str, BackgroundJob]:
     ids = [str(registration.pk) for registration in registrations]
     jobs = BackgroundJob.objects.filter(kind=KIND, payload__registration_id__in=ids).order_by("created_at", "pk")
-    return {job.payload["registration_id"]: job for job in jobs}
+    return {job.payload["registration_id"]: job for job in (jobs.select_for_update() if lock else jobs)}
 
 
 def state(registration, recipients, job) -> str:
@@ -100,7 +103,7 @@ def rows(registrations, jobs) -> list[dict]:
                 "last_sent_at": registration.ticket_email_sent_at,
                 "last_error": public_error(registration.ticket_email_error),
                 "latest_job": {"status": job.status, "queued_at": job.created_at} if job else None,
-                "_recipients": sorted(recipients),
+                "_delivery_revision": ticket_delivery_revision(registration),
             }
         )
     return result
@@ -112,7 +115,9 @@ def public(row: dict) -> dict:
 
 def send_revision(ctx, sendable: list[dict]) -> str:
     """A version of what a send would do: each registration's addresses, last send and latest job."""
-    state_ = [(row["registration_id"], row["_recipients"], row["last_sent_at"], row["latest_job"]) for row in sendable]
+    state_ = [
+        (row["registration_id"], row["_delivery_revision"], row["last_sent_at"], row["latest_job"]) for row in sendable
+    ]
     return revision(ctx, {"kind": KIND, "registrations": sorted(state_, key=lambda item: item[0])})
 
 

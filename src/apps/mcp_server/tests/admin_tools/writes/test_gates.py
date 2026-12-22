@@ -132,8 +132,13 @@ class WriteAccessTests(AdminToolTestCase):
         self.assertIn("Nothing was changed. This change is destructive", message)
         self.assertEqual(McpCallLog.objects.latest("created_at").status, McpCallLog.Status.DENIED)
         semester = make_semester()
-        self.ok(
-            "update_record", {"model": "projects.Semester", "pk": str(semester.pk), "values": {"is_published": True}}
+        self.assertIn(
+            "Publishes",
+            self.fails(
+                "update_record",
+                {"model": "projects.Semester", "pk": str(semester.pk), "values": {"is_published": True}},
+            ),
         )
-        self.assertTrue(Semester.objects.get(pk=semester.pk).is_published)
+        self.ok("update_record", {"model": "projects.Semester", "pk": str(semester.pk), "values": {"year": 2027}})
+        self.assertFalse(Semester.objects.get(pk=semester.pk).is_published)
         self.assertFalse(McpApproval.objects.exists())

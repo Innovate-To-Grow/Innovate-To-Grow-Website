@@ -35,7 +35,14 @@ def connect_view(request):
 
 def get_mcp_admin_urls(admin_site=None):
     site = admin_site or admin.site
-    return [path("mcp_server/connect/", site.admin_view(connect_view), name=CONNECT_PAGE)]
+    from ..services.operations.files.download import download_view
+    from ..services.operations.site.cms import preview_link
+
+    return [
+        path("mcp_server/connect/", site.admin_view(connect_view), name=CONNECT_PAGE),
+        path("mcp_server/preview/<uuid:call_id>/", site.admin_view(preview_link), name="mcp_server_preview"),
+        path("mcp_server/download/<uuid:call_id>/", site.admin_view(download_view), name="mcp_server_download"),
+    ]
 
 
 def patch_admin_urls() -> None:

@@ -32,7 +32,7 @@ class DescribeModelTests(AdminToolTestCase):
         self.assertIn("team_number", data["inlines"][0]["fields"])
         actions = {action["name"]: action["description"] for action in data["actions"]}
         self.assertLessEqual({"publish_selected", "unpublish_selected"}, set(actions))
-        self.assertNotIn("delete_selected", actions)
+        self.assertIn("delete_selected", actions)
         self.assertEqual(actions["publish_selected"], "Publish selected semesters")
 
     def test_foreign_keys_point_at_search_records(self):

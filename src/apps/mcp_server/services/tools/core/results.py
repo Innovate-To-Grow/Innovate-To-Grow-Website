@@ -135,7 +135,12 @@ def read_summary(data):
 def redact(value):
     """A copy of tool arguments for the audit log, with secret-looking keys masked and the size capped."""
     if isinstance(value, dict):
-        return {k: "***" if SENSITIVE_FIELD_RE.search(str(k)) else redact(v) for k, v in value.items()}
+        return {
+            k: "***"
+            if (k in {"content_base64", "profile_image", "code", "otp"} or SENSITIVE_FIELD_RE.search(str(k)))
+            else redact(v)
+            for k, v in value.items()
+        }
     if isinstance(value, list):
         return [redact(item) for item in value]
     return value

@@ -56,19 +56,27 @@ def _seen_at(request):
     return seen
 
 
+def note_error(ticket, body):
+    if ticket.status == Ticket.Status.MERGED:
+        target = ticket.merged_into
+        where = f" into {target.display_number}: add the note there" if target is not None else ""
+        return f"{ticket.display_number} was merged{where}. Nothing was added."
+    if not body:
+        return "Write the note before adding it."
+    if len(body) > tickets.NOTE_MAX_CHARS:
+        return f"A note can be at most {tickets.NOTE_MAX_CHARS:,} characters."
+    return ""
+
+
 @require_POST
 def note_view(request, pk):
     ticket = get_object_or_404(Ticket, pk=pk)
     body = str(request.POST.get("body") or "").replace("\r\n", "\n").strip()
-    if ticket.status == Ticket.Status.MERGED:
-        target = ticket.merged_into
-        where = f" into {target.display_number}: add the note there" if target is not None else ""
-        messages.error(request, f"{ticket.display_number} was merged{where}. Nothing was added.")
-        return HttpResponseRedirect(_ticket_url(target or ticket))
-    if not body:
-        messages.error(request, "Write the note before adding it.")
-    elif len(body) > tickets.NOTE_MAX_CHARS:
-        messages.error(request, f"A note can be at most {tickets.NOTE_MAX_CHARS:,} characters.")
+    error = note_error(ticket, body)
+    if error:
+        messages.error(request, error)
+        if ticket.status == Ticket.Status.MERGED:
+            return HttpResponseRedirect(_ticket_url(ticket.merged_into or ticket))
     else:
         tickets.add_note(ticket, actor=request.user, body=body)
         messages.success(request, "Internal note added. Notes are never sent to anyone.")

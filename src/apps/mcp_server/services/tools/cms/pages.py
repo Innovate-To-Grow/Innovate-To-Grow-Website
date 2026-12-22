@@ -6,6 +6,7 @@ redirect guard on unpublishing, ``keep_previous_url_as_redirect`` on a route cha
 Taking a published page off the site or moving it to another URL needs an Admin's approval first (``gates``).
 """
 
+from ..admin.related.confirmation import confirm_page
 from ..core import WRITE, Tool, ToolError, register
 from ..core.admin_request import collected_messages
 from . import gates
@@ -65,6 +66,12 @@ def update_page(ctx, arguments):
     if not form.is_valid():
         raise ToolError(form_error_text(form))
     gates.page_change(ctx, page, was, keep)
+    if page.status == "published":
+        ctx.require_approval(
+            ["Publishes changes on the public website."],
+            {"route": page.route, "title": page.title, "fields": form.changed_data},
+        )
+    confirm_page(ctx, page_admin, request, form, created=False)
     routes = (was["route"], form.cleaned_data.get("route"))
     pending = ctx.begin_change("update", PAGE_LABEL, snapshot_rows(page.pk, routes), object_pk=page.pk)
     page = page_admin.save_form(request, form, change=True)
@@ -86,6 +93,12 @@ def create_page(ctx, arguments):
     form = form_class(data=_form_data(values, False))
     if not form.is_valid():
         raise ToolError(form_error_text(form))
+    if form.instance.status == "published":
+        ctx.require_approval(
+            ["Publishes a new page on the public website."],
+            {"route": form.instance.route, "title": form.instance.title},
+        )
+    confirm_page(ctx, page_admin, request, form, created=True)
     page = page_admin.save_form(request, form, change=False)
     page_admin.save_model(request, page, form, False)
     warnings = store_blocks(page, arguments["blocks"]) if arguments.get("blocks") is not None else []
@@ -106,7 +119,7 @@ register(
             "slug is read-only once a page is published. When the route of a published page changes, its old URL "
             "becomes a 301 redirect unless keep_previous_url_as_redirect is false (default: as the admin form "
             "pre-ticks it, on for a published page other than /). Blocks are edited with the cms_*_block tools. "
-            "Taking a published page off the site or changing its route needs full access and an Admin's approval: "
+            "Publishing or changing a live page needs full access and an Admin's approval: "
             "such a call first returns a preview and an approval_url, and runs when called again with the same "
             "arguments after the approval."
         ),
@@ -120,6 +133,7 @@ register(
             required=["fields"],
         ),
         access=WRITE,
+        open_world=True,
     ),
     Tool(
         name="cms_create_page",
@@ -135,6 +149,7 @@ register(
             "required": ["slug", "route", "title"],
         },
         access=WRITE,
+        open_world=True,
         destructive=False,
     ),
 )

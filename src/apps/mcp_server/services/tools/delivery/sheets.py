@@ -60,8 +60,8 @@ def _connect_url(event) -> str:
 def _blocked(event, config):
     if not event.registration_sheet_id:
         return (
-            "Connect a registration sheet in I2G Admin first: open the event's page and use Registration Google Sheet "
-            "> Manage sync. No MCP tool can connect one."
+            "Connect a registration sheet first. Use registration.sheet_settings or open Registration Google Sheet "
+            "> Manage sync in I2G Admin."
         )
     if config.state == State.BLOCKED:
         return "Resolve the sheet conflict in I2G Admin first."

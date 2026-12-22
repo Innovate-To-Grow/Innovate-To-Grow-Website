@@ -63,7 +63,7 @@ class DeleteRecordTests(AdminToolTestCase):
     def test_too_large_to_snapshot_is_refused(self):
         target = "apps.mcp_server.services.tools.admin.writes.delete.rows_for_delete"
         with mock.patch(target, side_effect=SnapshotTooLargeError("Too many rows.")):
-            message = self.approved_fails("delete_record", self.arguments)
+            message = self.fails("delete_record", self.arguments)
         self.assertIn("Delete it in I2G Admin", message)
         self.assertTrue(Semester.objects.exists())
 

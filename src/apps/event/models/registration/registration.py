@@ -77,8 +77,8 @@ class EventRegistration(ProjectControlModel):
     def barcode_payload(self):
         return f"I2G|EVENT|{self.event.slug}|{self.ticket_code}"
 
-    @transaction.atomic
-    def save(self, *args, **kwargs):
+    def populate_attendee(self):
+        """Fill the same missing contact details when reviewing and saving an administrator's registration."""
         if not self.attendee_first_name:
             self.attendee_first_name = self.member.first_name or self.member.get_primary_email()
         if not self.attendee_last_name:
@@ -87,4 +87,8 @@ class EventRegistration(ProjectControlModel):
             self.attendee_email = self.member.get_primary_email()
         if not self.attendee_organization:
             self.attendee_organization = getattr(self.member, "organization", "") or ""
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        self.populate_attendee()
         super().save(*args, **kwargs)

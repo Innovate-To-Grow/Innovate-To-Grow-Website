@@ -1,0 +1,116 @@
+"""MCP may prepare a protected proposal. Only the grant owner's CSRF-checked Admin POST can apply it."""
+
+from datetime import timedelta
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+from django.contrib.admin.models import LogEntry
+from django.test import Client
+from django.utils import timezone
+
+from apps.authn.models import Member
+from apps.event.tests.helpers import make_member
+from apps.mcp_server.models import McpApproval, McpCallLog
+from apps.mcp_server.services.operations.framework.registry import OPERATIONS
+from apps.mcp_server.services.tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
+from apps.mcp_server.tests.helpers import decide, make_admin, make_connection
+
+from ..workflows import DESCRIBE, EXECUTE, PREVIEW, WorkflowTests, args
+
+
+class OwnerSubmissionTests(WorkflowTests):
+    def setUp(self):
+        super().setUp()
+        self.target = make_member()
+        self.action = args("member.access", pk=str(self.target.pk), admin=True)
+        self.proposal = self.ok(EXECUTE, self.action)
+        self.url = urlsplit(self.proposal["approval_url"]).path
+        self.pk = self.proposal["approval_id"]
+        self.row = McpApproval.objects.get(pk=self.pk)
+
+    def unchanged(self):
+        self.assertFalse(Member.objects.get(pk=self.target.pk).is_staff)
+        self.assertFalse(McpCallLog.objects.filter(tool=EXECUTE, status="success").exists())
+
+    def test_every_protected_write_is_marked_for_owner_submission(self):
+        for operation in OPERATIONS.values():
+            if operation.model.lower() in READ_ONLY_CONFIG_LABELS and operation.permission != "view":
+                with self.subTest(name=operation.name):
+                    self.assertTrue(operation.finish_in_admin)
+                    self.assertTrue(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"])
+        self.assertIn("Do not repeat", self.proposal["next_step"])
+        self.assertEqual(self.inspect("approval.status", approval_id=self.pk)["status"], "pending")
+        self.assertEqual(self.ok(EXECUTE, self.action)["approval_id"], self.pk)
+        self.assertIn(
+            "Invalid operation",
+            self.fails(EXECUTE, args("member.access", pk=str(self.target.pk), admin=True, apply=True)),
+        )
+        self.unchanged()
+
+    def test_an_ordinary_rpc_cannot_use_even_an_approved_proposal(self):
+        decide(self.proposal, self.admin)
+        self.assertIn("signed-in owner", self.fails(EXECUTE, self.action))
+        self.unchanged()
+
+    def test_owner_only_csrf_challenge_and_replay(self):
+        browser = Client(enforce_csrf_checks=True)
+        browser.force_login(make_admin("other@example.org"))
+        self.assertEqual(browser.get(self.url).status_code, 404)
+        browser.force_login(self.admin)
+        self.assertContains(browser.get(self.url), "Apply in I2G Admin")
+        data = {"decision": "apply", "confirmation_word": "approve"}
+        self.assertEqual(browser.post(self.url, data).status_code, 403)
+        data["csrfmiddlewaretoken"] = browser.cookies["csrftoken"].value
+        for bad in (dict(data, decision="approve"), dict(data, confirmation_word="")):
+            self.assertEqual(browser.post(self.url, bad).status_code, 302)
+            self.unchanged()
+        for _ in range(2):
+            self.assertEqual(browser.post(self.url, data).status_code, 302)
+        self.assertTrue(Member.objects.get(pk=self.target.pk).is_staff)
+        done = self.inspect("approval.status", approval_id=self.pk)
+        self.assertEqual((done["status"], done["execution"]), ("used", "success"))
+        self.assertEqual(done["receipt"], {"pk": str(self.target.pk)})
+        only = McpCallLog.objects.get(tool=EXECUTE, status="success")
+        self.assertEqual(only.actor, self.admin)
+        self.assertEqual(only.client_name, "I2G Admin (owner submission)")
+
+    def test_revocation_substituted_input_and_expiry_never_apply(self):
+        self.client.force_login(self.admin)
+        for change in (
+            {"arguments": args("member.access", pk=str(self.target.pk), admin=False)},
+            {"expires_at": timezone.now() - timedelta(seconds=1)},
+        ):
+            McpApproval.objects.filter(pk=self.pk).update(**change)
+            self.client.post(self.url, {"decision": "apply", "confirmation_word": "approve"})
+            self.unchanged()
+            self.row.save()
+        self.connection.revoked_at = timezone.now()
+        self.connection.save()
+        self.client.post(self.url, {"decision": "apply", "confirmation_word": "approve"})
+        self.unchanged()
+
+    def test_contact_descriptions_show_only_permitted_controls(self):
+        for call in (
+            {"operation": "member.add_with_contacts"},
+            {"operation": "member.contacts", "pk": str(self.target.pk)},
+        ):
+            data = self.ok(DESCRIBE, call)
+            self.assertTrue(data["finish_in_admin"])
+            keys = {field["name"] for field in data["fields"]}
+            self.assertFalse(keys & {"password", "password1", "password2", "is_staff", "is_superuser"})
+            inlines = {item["model"]: item for item in data["inlines"]}
+            self.assertIn("email_address", inlines["authn.ContactEmail"]["create_fields"])
+            self.assertIn("phone_number", inlines["authn.ContactPhone"]["create_fields"])
+
+    def test_unconsumed_decision_rolls_back_and_logs_a_failed_attempt(self):
+        with patch("apps.mcp_server.services.operations.framework.browser.run_tool", return_value={}):
+            self.assertIn("could not be applied", self.submit(self.proposal, fail=True))
+        self.unchanged()
+        entry = LogEntry.objects.get(object_id=self.pk, change_message__contains="owner submission failed")
+        self.assertEqual(entry.user, self.admin)
+
+    def test_status_is_bound_to_the_requesting_connection(self):
+        self.row.connection = make_connection(self.admin)
+        self.row.save()
+        self.assertIn("different connection", self.fails(PREVIEW, args("approval.status", approval_id=self.pk)))
+        self.unchanged()

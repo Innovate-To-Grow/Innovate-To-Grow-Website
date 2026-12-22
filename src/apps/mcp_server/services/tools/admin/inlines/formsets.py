@@ -107,6 +107,8 @@ class InlinePlan:
         deleted, and those rows (a deleted one as the page showed it)."""
         touched = []
         for write in self.writes:
+            if not write.changes and not write.deletes and not write.adds:
+                continue
             formset = write.formset
             added = list(formset.new_objects)
             changed = [obj for obj, _names in formset.changed_objects]

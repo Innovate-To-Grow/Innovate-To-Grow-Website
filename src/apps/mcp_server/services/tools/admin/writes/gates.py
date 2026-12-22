@@ -2,18 +2,14 @@
 
 ``create_record`` and ``update_record`` run at write access, but a call that would make one of the changes below
 stops before it saves anything and asks for an approval instead (``ToolContext.require_approval``); below full
-access it is refused. Destructive means: deactivating an account or a record, unpublishing, hiding, moving or blanking
-public content, or widening a security-relevant allowlist or setting (the review's A-S4 list, applied to every model
-the generic tools can write). Only the listed direction counts: unpublishing is destructive, publishing is not;
-widening an allowlist is, narrowing it is not. Account status, maintenance mode, redirects and the allowlists count
-both ways. Inline rows a call writes with its record (D-1) pass the gates of their own model, and deleting one is
-destructive like ``delete_record`` (``writes.save``).
+access it is refused. Publication and changes to live content are also reviewed, including the
+settings and records that take effect immediately.
 
 A gate compares one stored value (an attname, so a foreign key compares pks) before the admin form ran and after
 it; a gate without a field covers every new record of the model. Gates check changes only, unless ``on_create``
-also checks a new record against the field's default. Deleting records needs full access, and so does every admin
-action but the two in ``actions.WRITE_LEVEL_ACTIONS`` (D-5). A member's preview also names the account, and tells
-only the approving Admin when it is an Admin (``bridge.members``).
+also checks a new record against the field's default. Deleting records requires full access.
+A member's preview also names the account, and tells only the approving Admin when it is an Admin
+(``bridge.members``).
 """
 
 from collections.abc import Callable
@@ -21,7 +17,10 @@ from dataclasses import dataclass
 
 from apps.core.services.db_tools.safe_orm import json_safe, record_repr
 
+from ...core import FULL, WRITE
 from ..bridge.members import update_review
+from ..related.confirmation import REVIEW
+from ..related.publication import prior_publication, publishing_changes
 
 SHOWN_CHARS = 500
 
@@ -61,13 +60,14 @@ GATES: dict[str, tuple[Gate, ...]] = {
     "authn.member": (Gate("Changes whether a member account can sign in", "is_active"),),
     "core.sitemaintenancecontrol": (
         Gate("Takes the public site offline (maintenance mode) or back online", "is_maintenance", on_create=True),
+        Gate("Edits the public maintenance notice", "message", only_if="is_maintenance"),
     ),
     "projects.semester": (
         Gate("Unpublishes a semester's projects from the public site", "is_published", switched_off),
+        Gate("Publishes a semester's projects on the public site", "is_published", switched_on, on_create=True),
     ),
-    "cms.sponsor": (Gate("Hides a sponsor on the public site", "is_hidden", switched_on),),
-    # Written as the sponsor's inline rows (D-1): a hidden year drops the sponsor from that year's wall.
     "cms.sponsoryear": (Gate("Hides a sponsor from a year of the public sponsor wall", "is_hidden", switched_on),),
+    "cms.sponsor": (Gate("Hides a sponsor on the public site", "is_hidden", switched_on),),
     "cms.menu": (
         Gate("Takes a menu off the public site", "is_active", switched_off),
         Gate("Empties a public menu", "items", switched_off),
@@ -131,7 +131,7 @@ def before_values(model, obj) -> dict:
     """The gated fields' stored values before the write (their defaults for a new record). Take them before the
     admin form validates: ``is_valid`` writes the submitted values into ``obj``."""
     names = {name for gate in _gates(model) for name in (gate.field, gate.only_if) if name}
-    return {name: _stored(model, obj, name) for name in names}
+    return {name: _stored(model, obj, name) for name in names} | prior_publication(model, obj)
 
 
 def tripped(model, before: dict, instance, *, created: bool) -> list[dict]:
@@ -141,7 +141,8 @@ def tripped(model, before: dict, instance, *, created: bool) -> list[dict]:
         if created and not gate.on_create:
             continue
         if not gate.field:
-            hits.append({"reason": gate.reason})
+            if created:
+                hits.append({"reason": gate.reason})
             continue
         if gate.only_if and not before.get(gate.only_if):
             continue
@@ -158,10 +159,17 @@ def _shown(value):
     return value
 
 
-def require_approval(ctx, model, before: dict, instance, *, created: bool) -> None:
+def require_approval(ctx, model, before: dict, form, *, created: bool, related: dict, confirmation=None) -> None:
     """Stop here, before the save, when the write is destructive and no Admin approved exactly this call."""
+    instance = form.instance
     hits = tripped(model, before, instance, created=created)
-    if not hits:
+    hits.extend(publishing_changes(ctx, form, before, created))
+    if related.get("uploads") or related.get("clear"):
+        hits.append({"reason": "Changes uploaded files through the admin form"})
+    rows = related.get("inline_changes", [])
+    if related.get("edits_public_rows") and not hits and not rows:
+        hits.append({"reason": "Changes content on the public site"})
+    if not hits and not rows and confirmation is None:
         return
     verb = "Create" if created else "Change"
     preview = {
@@ -169,7 +177,16 @@ def require_approval(ctx, model, before: dict, instance, *, created: bool) -> No
         "model": model._meta.label,
         "pk": None if created else str(instance.pk),
         "changes": hits,
+        **related,
     }
+    if model._meta.label == "cms.SiteSettings":
+        # Audit redaction treats any key containing "token" as sensitive. Show only validated design values.
+        preview["design_changes"] = {
+            key: form.cleaned_data[key] for key in form.changed_data if key.startswith("token__")
+        }
     if not created:
         preview.update(update_review(model, instance, hits))
-    ctx.require_approval([f"{hit['reason']}." for hit in hits], preview)
+    if confirmation is not None:
+        preview["form_review"] = confirmation
+    reasons = [f"{hit['reason']}." for hit in hits + rows] or [REVIEW]
+    ctx.require_approval(reasons, preview, access=FULL if hits or rows else WRITE)

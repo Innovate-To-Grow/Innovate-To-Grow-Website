@@ -119,13 +119,15 @@ def reload_rows(rows) -> list[models.Model]:
     return fresh
 
 
-def children_of(obj: models.Model, child_models) -> list[models.Model]:
+def children_of(obj: models.Model, child_models, *, complete=()) -> list[models.Model]:
     """Rows of ``child_models`` that point at ``obj`` through a foreign key (an admin's inline children)."""
     rows = []
     for child_model in child_models:
         for field in child_model._meta.fields:
             if isinstance(field, models.ForeignKey) and isinstance(obj, field.related_model):
-                rows.extend(child_model._default_manager.filter(**{field.name: obj.pk})[: MAX_SNAPSHOT_ROWS + 1])
+                related = child_model._default_manager.filter(**{field.name: obj.pk})
+                # The rollback size limit may never truncate a review of editable inline content.
+                rows.extend(related if child_model in complete else related[: MAX_SNAPSHOT_ROWS + 1])
     return rows
 
 
@@ -133,6 +135,8 @@ class DeleteRows(list):
     """``rows_for_delete``'s rows, with ``left_out``: the labels of the rows it did not keep."""
 
     left_out: list[str]
+    # Only for computing the in-memory approval revision. Never serialized for rollback.
+    review_only: list[models.Model]
 
 
 def _key(row) -> tuple[str, str]:
@@ -161,6 +165,7 @@ def rows_for_delete(objs) -> DeleteRows:
     objs = list(objs)
     result = DeleteRows()
     result.left_out = []
+    result.review_only = []
     if not objs:
         return result
     using = router.db_for_write(type(objs[0]), instance=objs[0]) or DEFAULT_DB_ALIAS
@@ -183,4 +188,5 @@ def rows_for_delete(objs) -> DeleteRows:
             result.append(row)
         else:
             result.left_out.append(row._meta.label_lower)
+            result.review_only.append(row)
     return result
