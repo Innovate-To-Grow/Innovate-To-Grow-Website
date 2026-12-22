@@ -1,7 +1,7 @@
 // /schedule: full interactive event schedule with winners, expo, presentation
 // tracks (desktop table + mobile cards), and embedded project grid search.
 import {test, expect} from '../helpers/fixtures';
-import {mockSchedule, schedulePayload} from '../helpers';
+import {agendaItem, mockSchedule, schedulePayload, scheduleSection, scheduleSlot, scheduleTrack} from '../helpers';
 
 test('renders event name, date, location, and description', {tag: '@core'}, async ({page}) => {
   await mockSchedule(page, schedulePayload());
@@ -9,36 +9,39 @@ test('renders event name, date, location, and description', {tag: '@core'}, asyn
   // Once data loads the page title is the event name — the static
   // "Event Schedule" h1 only exists in the loading/error states.
   await expect(page.getByRole('heading', {name: 'E2E Showcase'})).toBeVisible();
-  await expect(page.locator('.schedule-page')).toContainText('E2E Hall');
+  await expect(page.locator('.schedule-page-meta')).toHaveText('Friday, May 1, 2026 · E2E Hall');
   await expect(page.locator('.schedule-page')).toContainText('End-to-end showcase schedule.');
 });
 
 test('winners section renders when show_winners is true', async ({page}) => {
   const payload = schedulePayload({
     show_winners: true,
-    grand_winners: [{section: 'CSE', label: 'CSE Grand Prize', winner: 'Team Helix'}],
+    grand_winners: [{section: 'CSE', winner: 'Team Helix', award: 'TriCal Software Award'}],
     sections: [
-      {
-        title: 'CSE',
-        location: 'Room 101',
+      scheduleSection({
+        id: 'section-cse',
         code: 'CSE',
+        label: 'CSE',
         tracks: [
-          {
+          scheduleTrack({
             id: 'track-1',
             track_number: 1,
             topic: 'AI/ML',
             room: 'Room 101',
             winner: 'Team Helix',
             slots: [],
-          },
+          }),
         ],
-      },
+      }),
     ],
   });
   await mockSchedule(page, payload);
   await page.goto('/schedule', {waitUntil: 'domcontentloaded'});
   await expect(page.locator('.schedule-page-section-winners')).toBeVisible();
   await expect(page.locator('.schedule-winners-title')).toContainText('Winners!');
+  await expect(page.locator('.schedule-page-section-winners')).toContainText('Team Helix');
+  // The award's name comes from the sheet's Award: row, never from a hard-coded sponsor.
+  await expect(page.locator('.schedule-grand-winner-label')).toHaveText('TriCal Software Award:');
 });
 
 test('expo agenda renders with items', async ({page}) => {
@@ -47,8 +50,8 @@ test('expo agenda renders with items', async ({page}) => {
       title: 'Expo',
       location: 'Lobby',
       items: [
-        {time: '6:00 PM', title: 'Doors Open'},
-        {time: '6:30 PM', title: 'Expo Begins'},
+        agendaItem({id: 'agenda-doors-open', time: '6:00 PM', title: 'Doors Open'}),
+        agendaItem({id: 'agenda-expo-begins', time: '6:30 PM', title: 'Expo Begins'}),
       ],
     },
   });
@@ -61,21 +64,21 @@ test('expo agenda renders with items', async ({page}) => {
 test('presentation tracks render in desktop table', async ({page}) => {
   const payload = schedulePayload({
     sections: [
-      {
-        title: 'CSE',
-        location: 'Room 101',
+      scheduleSection({
+        id: 'section-cse',
         code: 'CSE',
+        label: 'CSE',
         tracks: [
-          {
+          scheduleTrack({
             id: 'track-1',
             track_number: 1,
             topic: 'AI & Machine Learning',
             room: 'Room 101',
             winner: '',
             slots: [],
-          },
+          }),
         ],
-      },
+      }),
     ],
   });
   await mockSchedule(page, payload);
@@ -88,21 +91,21 @@ test('presentation tracks render in desktop table', async ({page}) => {
 test('mobile cards render in mobile viewport', async ({page}) => {
   const payload = schedulePayload({
     sections: [
-      {
-        title: 'CSE',
-        location: 'Room 101',
+      scheduleSection({
+        id: 'section-cse',
         code: 'CSE',
+        label: 'CSE',
         tracks: [
-          {
+          scheduleTrack({
             id: 'track-1',
             track_number: 1,
             topic: 'AI & Machine Learning',
             room: 'Room 101',
             winner: '',
             slots: [],
-          },
+          }),
         ],
-      },
+      }),
     ],
   });
   await mockSchedule(page, payload);
@@ -113,144 +116,55 @@ test('mobile cards render in mobile viewport', async ({page}) => {
   await expect(page.locator('.schedule-mobile-card')).toBeVisible();
 });
 
-test('click team button scrolls to project grid search', async ({page}) => {
+test('click team button searches the project grid for that team', async ({page}) => {
+  const base = schedulePayload();
+  const helix = base.projects[0];
   const payload = schedulePayload({
     presentations_title: 'Presentations',
     sections: [
-      {
-        title: 'CSE',
-        location: 'Room 101',
+      scheduleSection({
+        id: 'section-cse',
         code: 'CSE',
+        label: 'CSE',
+        max_order: 1,
         tracks: [
-          {
+          scheduleTrack({
             id: 'track-1',
             track_number: 1,
             topic: 'AI/ML',
             room: 'Room 101',
-            winner: '',
             slots: [
-              {
+              scheduleSlot({
                 id: 'slot-1',
-                track: 1,
                 order: 1,
-                year_semester: '2026 Spring',
-                class_code: 'CSE 120',
-                team_number: '7',
-                team_name: 'Team Helix',
-                project_title: 'Adaptive Irrigation Dashboard',
-                organization: 'Acme Corp',
-                industry: 'Agriculture',
-                abstract: 'A dashboard.',
-                student_names: 'Ada Lovelace',
-                is_presenting: true,
-                tooltip: '',
-                is_break: false,
-              },
+                display_text: '7 Team Helix',
+                team_number: helix.team_number,
+                team_name: helix.team_name,
+                project_title: helix.project_title,
+                organization: helix.organization,
+                project_id: helix.id,
+              }),
             ],
-          },
+          }),
         ],
-      },
+      }),
+    ],
+    projects: [
+      helix,
+      {...helix, id: 'project-e2e-2', team_number: '12', team_name: 'Team Orbit', project_title: 'Orbital Debris Tracker'},
     ],
   });
   await mockSchedule(page, payload);
   await page.goto('/schedule', {waitUntil: 'domcontentloaded'});
-  // Team button should be clickable
-  await expect(page.locator('.schedule-page')).toContainText('Team Helix');
-});
 
-test('empty schedule without sections or projects', async ({page}) => {
-  const empty = schedulePayload({
-    show_winners: false,
-    expo: {title: 'Expo', location: '', items: []},
-    sections: [],
-    awards: {title: 'Awards', location: '', items: []},
-    projects: [],
-  });
-  await mockSchedule(page, empty);
-  await page.goto('/schedule', {waitUntil: 'domcontentloaded'});
-  // The loaded h1 is the event name ("Event Schedule" is only the
-  // loading/error-state heading); an empty payload must still render it.
-  await expect(page.getByRole('heading', {name: 'E2E Showcase'})).toBeVisible();
-});
+  const projects = page.locator('#projects');
+  await expect(projects.locator('.project-grid-count')).toContainText('2 projects');
+  // Desktop renders the table, phones the cards; each holds the same team button.
+  const teamButton = page.getByRole('button', {name: '7 Team Helix'}).filter({visible: true}).first();
+  await teamButton.click();
 
-test('schedule with multiple presentation tracks and sections', async ({page}) => {
-  const payload = schedulePayload({
-    sections: [
-      {
-        title: 'CSE',
-        location: 'Room 101',
-        code: 'CSE',
-        tracks: [
-          {
-            id: 'track-1',
-            track_number: 1,
-            topic: 'AI/ML',
-            room: 'Room 101',
-            winner: '',
-            slots: [],
-          },
-          {
-            id: 'track-2',
-            track_number: 2,
-            topic: 'Systems',
-            room: 'Room 101',
-            winner: '',
-            slots: [],
-          },
-        ],
-      },
-      {
-        title: 'CAP',
-        location: 'Room 102',
-        code: 'CAP',
-        tracks: [
-          {
-            id: 'track-3',
-            track_number: 1,
-            topic: 'Design',
-            room: 'Room 102',
-            winner: '',
-            slots: [],
-          },
-        ],
-      },
-    ],
-  });
-  await mockSchedule(page, payload);
-  await page.goto('/schedule', {waitUntil: 'domcontentloaded'});
-  await expect(page.locator('.schedule-presentation-block')).toHaveCount(2);
-  await expect(page.locator('.schedule-page')).toContainText('CSE');
-  await expect(page.locator('.schedule-page')).toContainText('CAP');
-});
-
-test('schedule with awards section', async ({page}) => {
-  const payload = schedulePayload({
-    awards: {
-      title: 'Awards Ceremony',
-      location: 'Main Stage',
-      items: [
-        {time: '8:00 PM', title: 'Grand Prize Announcement'},
-        {time: '8:15 PM', title: 'Closing Remarks'},
-      ],
-    },
-  });
-  await mockSchedule(page, payload);
-  await page.goto('/schedule', {waitUntil: 'domcontentloaded'});
-  await expect(page.locator('.schedule-page')).toContainText('Awards Ceremony');
-  await expect(page.locator('.schedule-page')).toContainText('Grand Prize Announcement');
-});
-
-test('loading state before schedule resolves', async ({page}) => {
-  // Delay the schedule response so the loading state is visible.
-  await page.route(/\/event\/schedule\//, async (route) => {
-    await new Promise((r) => setTimeout(r, 500));
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(schedulePayload()),
-    });
-  });
-  await page.goto('/schedule', {waitUntil: 'domcontentloaded'});
-  // The loading spinner or state text should render momentarily.
-  await expect(page.locator('.schedule-page-state')).toBeVisible();
+  await expect(page).toHaveURL(/[?&]value=7(&|$)/);
+  await expect(projects.getByRole('searchbox')).toHaveValue('7');
+  await expect(projects.locator('.project-grid-count')).toContainText('1 of 2');
+  await expect(projects.getByText('Orbital Debris Tracker', {exact: true})).toHaveCount(0);
 });

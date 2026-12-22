@@ -86,7 +86,7 @@ The loader validates setting names against `aws/cicd/deploy-config-keys.json`
 and rejects multiline values before exporting them to the job. Application
 passwords and signing keys remain separate secrets injected directly by ECS.
 
-Deployment requires no GitHub Actions secrets or variables. CI runner selection may retain the non-secret `AWS_RUNNERS_ENABLED` bootstrap switch. Public OIDC role ARNs
+Deployment requires no GitHub Actions secrets. One non-secret repository variable remains: `DEPLOY_ARTIFACTS_ENABLED` must be `true` whenever `Deploy Production` is enabled, because CI publishes the backend release image only while it is set (see [CI/CD: Pausing and resuming deployments](ci-cd.md#pausing-and-resuming-deployments)). Public OIDC role ARNs
 and the AWS region are bootstrap identifiers in workflow code; they cannot be
 fetched before authentication. CI's public API URL is a checked-in test/build
 default, while production frontend deployment reads its URL from AWS.
@@ -130,12 +130,12 @@ test recipient has been explicitly requested.
 
 ### Microsoft Graph certificate key
 
-The Microsoft Graph email provider signs with a private key that a superuser
-installs in Django admin. The key is stored in one Secrets Manager secret,
+The Microsoft Graph email provider signs with a private key that an Admin installs
+in Django admin. The key is stored in one Secrets Manager secret,
 `itg/backend/microsoft-graph/certificate-key`, outside the
 `itg/backend/aws-credentials/` namespace. Each install adds a version; the
 database keeps only the certificate's public data, the secret ARN and the pinned
-version ID. Runbook: [Microsoft Graph email](../integrations/microsoft-graph-email.md#where-the-private-key-is-kept).
+version ID. Runbook: [Microsoft Graph email](../integrations/messaging/microsoft-graph-email.md#where-the-private-key-is-kept).
 
 This secret is a deliberate exception to the task role's read-only access to
 application credentials, and it needs InfoSec sign-off before go-live. The
@@ -179,8 +179,8 @@ itself.
 
 ### Gmail API service-account key
 
-The Gmail API email provider signs with a Google service-account key that a
-superuser installs in Django admin. It is stored in its own Secrets Manager
+The Gmail API email provider signs with a Google service-account key that an
+Admin installs in Django admin. It is stored in its own Secrets Manager
 secret, `itg/backend/gmail-api/service-account-key`, with exactly the same
 controls as the Graph key: `GmailApiKeySecret` (created empty, `Retain` on
 deletion and replacement), `ApplicationGmailApiKey` (the task role may read,
@@ -191,14 +191,14 @@ version and the key's public facts. The key reaches further than the Graph one:
 with domain-wide delegation it can send as any user in the Workspace domain, so
 it needs InfoSec sign-off before go-live. Deploy the identity stack before the
 first install; until the secret exists an install fails and changes nothing.
-Runbook: [Gmail API email](../integrations/gmail-api-email.md).
+Runbook: [Gmail API email](../integrations/messaging/gmail-api-email.md).
 
 Image rollback: code from before the Gmail API provider does not know the
 `gmail` provider value. Switch email to AWS SES before deploying such an image.
 
 ### Delivery rates release
 
-The delivery-rate limiter ([Delivery rates](../integrations/delivery-rates.md))
+The delivery-rate limiter ([Delivery rates](../integrations/limits/delivery-rates.md))
 paces every email, SMS and inbox session. Before or with the release:
 
 1. **IAM reads for Smart rate.** Grant the shared application IAM user (the
@@ -236,16 +236,82 @@ paces every email, SMS and inbox session. Before or with the release:
    `max_send_rate`, `messages_per_minute` and `DeliveryRateLimit` stay for one
    release so this works; a follow-up release drops them.
 
+### Single Admin role release
+
+This release retires the per-app admin grants (`Member.admin_apps`) and the "I2G Master" (superuser) tier: every
+active staff account becomes an **Admin** with every permission the I2G Master had (all of Site Settings and the
+credential pages, Login as Member, deleting members, admin invitations and the AI assistant). The account
+model is described in [System overview](../architecture/system-overview.md#how-the-admin-works) and
+[Member & Mail Tools](../cms-admin/member-and-mail-tools.md#account-types-admin-and-regular-member).
+
+1. **Review the staff list before deploying.** On the running release, open **Members**, filter **Staff status:
+   Yes** and look at every account, including ones nobody thinks of as admins (an accepted invitation that was never
+   given an app, a helpdesk-only or check-in account). Each one that is active becomes a full Admin. Untick **Staff
+   status** on any that should not be, before the deploy.
+2. **Migrations.** `authn.0024_single_admin_role` (data only): an inactive account loses Admin (`is_staff`), so
+   reactivating it later never brings back a full Admin unasked; `is_superuser` is set to `is_staff` on every row
+   (`Member.save()` keeps it so from then on); every pending admin invitation is cancelled (each was approved as
+   "staff with no apps" and would now create a full Admin: send a new one where it is still wanted). The migration
+   prints the member ids it changed, with no names or addresses, to the migrate output in the task log: "Inactive
+   accounts that lost Admin", "Staff accounts that became full Admins", "Non-staff accounts whose superuser flag was
+   cleared", and the number of cancelled invitations. Keep that log line with the release notes. Its reverse is a
+   no-op: who was an I2G Master, and each account's app grants, cannot be told apart afterwards.
+   `authn.0025_retire_member_admin_apps` gives the physical `admin_apps` column a database default (`[]`) and removes
+   the field from Django's state only; the column stays (see the follow-up below). `core.0051` and `mail.0034` change
+   help texts only.
+3. **Rolling window and image rollback.** Old tasks still read and write `admin_apps` while new tasks insert members
+   without it (the database default fills it). An older image works after the migrations: every Admin has
+   `is_superuser`, so it treats them as I2G Masters. An old task does not mirror `is_superuser` when it makes a
+   member staff; for it that account has no apps, while new tasks decide on `is_staff` and treat it as a full Admin
+   (the next save by a new task sets the mirror).
+4. **Pages open across the deploy.** A primary-switch or bounced-address confirmation page opened before the deploy
+   answers "changed since" once. A member import in review whose rows name a member goes back to review once at
+   apply (its stored snapshot changed shape); review it again.
+5. **Default admin at boot.** With `ENSURE_DEFAULT_ADMIN` on, container start still requires the
+   `DJANGO_SUPERUSER_EMAIL` member to be an active Admin with a verified contact (it no longer checks
+   `is_superuser`). Any Admin can now change that account, so do not deactivate it, remove its Admin access or
+   un-verify its contact while the switch is on: the next deploy or scale-out would fail to start.
+
+**Follow-up (contract release), tracked:** once no task of a release before this one can run (the deploy above has
+finished and rollback to it is no longer planned), add an `authn` migration that drops the physical
+`Member.admin_apps` column. As with `event.0012`, it must first add the field back to the migration state and then
+remove it, so that the database operation really drops the column. Do not combine it with this release. Until it
+ships the column holds stale grants nobody reads. Also tracked in
+[Operations → Migrations](../cms-admin/operations.md#admin-role-rollout-cleanup).
+
+### CLI Admin retirement release
+
+This release removes the `i2g-admin` CLI and its `/admin-api/` backend. `apps/cli_admin/` stays only as a
+migration-only package (see [Repository structure](../standards/repository-structure.md)).
+
+1. **Check the request-limit overrides first.** Settings validation now rejects the retired keys, so a
+   `REQUEST_RATE_LIMITS_OVERRIDES` value that still names `scopes.cli`, `scopes.view-cli-read`,
+   `scopes.view-cli-write`, `fallback.cli_prefix`, `fallback.cli`, or routes/exempts pointing at the `cli` scope stops
+   the migrate task and the new tasks from starting (the deploy aborts before the service is replaced). Remove such
+   keys from the deploy config before deploying.
+2. **Migrations.** `cli_admin.0002_retire_cli_admin` drops the CLI access-token and authorization-code tables (every
+   CLI token is revoked) and keeps `cli_admin_cliauditlog` as a read-only archive table without its foreign key to
+   members; content types are left alone. `core.0052_retire_cli_request_limits` deletes the `cli`, `view-cli-read` and
+   `view-cli-write` policy and Smart-state rows, moves any other row off the retired `cli` identity, and changes the
+   identity choices; its data step's reverse is a no-op.
+3. **Rolling window.** Old tasks keep serving until the service has rolled. During that window, deleting a member
+   through an old task fails (its cascade still reaches the dropped token table): avoid member deletions until the
+   rollout finishes. An old task may also re-create the three retired request-limit rows; new code ignores them. If
+   they reappear, delete them with
+   `DELETE FROM core_requestratelimitstate WHERE scope IN ('cli','view-cli-read','view-cli-write')` (and the same for
+   `core_requestratelimitpolicy`).
+4. **Follow-up.** Once every deployed database shows `cli_admin 0002_retire_cli_admin` applied, the compatibility
+   package can be removed from `INSTALLED_APPS` and deleted. Dropping the archive table needs an explicit
+   data-retention decision.
+
 ### GitHub feature prerequisites
 
-Required reviewers on private repositories depend on the GitHub plan. Free, Pro,
-and Team plans offer this protection only for public repositories; check the
+The repository is public, so environment required reviewers, rulesets, the merge
+queue, and code-scanning uploads (CodeQL, Semgrep, Trivy) are all available on the
+organization's Free plan. If the repository becomes private again, environment
+required reviewers and the merge queue need GitHub Enterprise Cloud (Free, Pro and
+Team plans offer them only on public repositories), rulesets need Team or higher,
+and code-scanning uploads need GitHub Code Security; check the
 [current environment requirements](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
-before relying on a release pause. Verify an actual pending review in a test
-release, including after repository visibility or plan changes.
-
-CodeQL result uploads for private repositories also require GitHub Code Security
-to be enabled. An Advanced Security/Code Security feature error is an account or
-repository configuration issue, not a failed application test. Resolve the
-[feature prerequisite](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/private-repository-enablement)
-before claiming code-scanning uploads work.
+and the [code-scanning prerequisite](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/private-repository-enablement).
+After any visibility or plan change, verify an actual pending review in a test release.

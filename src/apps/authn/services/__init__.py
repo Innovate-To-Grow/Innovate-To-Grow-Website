@@ -10,7 +10,9 @@ from .account import (
     delete_member_account,
     mask_email,
     mask_phone,
+    member_verified_email,
     request_sms_password_code,
+    revoke_member_sessions,
     select_recovery_channel,
     verify_sms_password_code_and_mint,
 )
@@ -29,6 +31,7 @@ from .contacts.contact_phones import (
 )
 from .contacts.phone_auth import (
     PhoneAccountInactive,
+    PhoneNotVerified,
     request_phone_auth,
     resolve_or_create_member_by_phone,
 )
@@ -36,6 +39,7 @@ from .email.auth_email import (
     ResolvedAuthEmail,
     ResolvedLoginIdentifier,
     claim_unclaimed_contact_email,
+    evict_unproven_email_claims,
     get_member_auth_emails,
     get_pending_registration_member,
     is_deactivated_member_email,
@@ -57,7 +61,7 @@ from .email.challenges import (
     verify_email_code_and_mint_token,
     verify_email_code_for_purposes,
 )
-from .members.create import CreateMemberService
+from .members.accounts.create import CreateMemberService
 from .members.import_ import (
     ImportResult,
     generate_template_excel,
@@ -73,6 +77,7 @@ from .security import (
     rotate_auth_keypair,
 )
 from .sms import (
+    PhoneNumberOptedOut,
     PhoneVerificationBusy,
     PhoneVerificationDeliveryError,
     PhoneVerificationError,
@@ -86,6 +91,8 @@ __all__ = [
     "generate_template_excel",
     "ImportResult",
     "delete_member_account",
+    "revoke_member_sessions",
+    "member_verified_email",
     # Account recovery (password channel selection + SMS bridge)
     "RecoveryChannel",
     "select_recovery_channel",
@@ -106,6 +113,7 @@ __all__ = [
     "claim_unclaimed_contact_email",
     "get_pending_registration_member",
     "is_deactivated_member_email",
+    "evict_unproven_email_claims",
     "registration_email_conflicts",
     "issue_email_challenge",
     "verify_email_code",
@@ -133,11 +141,13 @@ __all__ = [
     "request_phone_auth",
     "resolve_or_create_member_by_phone",
     "PhoneAccountInactive",
+    "PhoneNotVerified",
     # SMS exceptions
     "PhoneVerificationError",
     "PhoneVerificationInvalid",
     "PhoneVerificationThrottled",
     "PhoneVerificationDeliveryError",
+    "PhoneNumberOptedOut",
     "PhoneVerificationBusy",
     # RSA Manager
     "get_or_create_auth_keypair",

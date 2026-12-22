@@ -35,7 +35,11 @@ INSTALLED_APPS = [
     "apps.event.apps.EventConfig",
     "apps.projects.apps.ProjectsConfig",
     "apps.mail.apps.MailConfig",
+    "apps.helpdesk.apps.HelpdeskConfig",
+    "apps.dynamic_forms.apps.DynamicFormsConfig",
+    # Migration-only: carries cli_admin.0002 (retires the i2g-admin CLI). Remove once every deployed DB has applied it.
     "apps.cli_admin.apps.CliAdminConfig",
+    "apps.mcp_server.apps.McpServerConfig",
     # Third-party
     "corsheaders",
     "rest_framework",
@@ -47,7 +51,10 @@ INSTALLED_APPS = [
 # ---------------------------------------------------------------------------
 # Middleware
 # ---------------------------------------------------------------------------
-# GZip and CORS run early; health-check shortcircuits before auth.
+# GZip and CORS run early; health-check shortcircuits before auth. The request limiter runs after CORS (so a 429
+# carries CORS headers), after the health checks (ALB probes are never limited) and after sessions, and before CSRF
+# (its ``process_view`` decides first, so a flood of CSRF failures is limited too; it reads the admin user there,
+# after every middleware's request phase); the ``core`` system checks refuse any other order.
 MIDDLEWARE = [
     "django.middleware.gzip.GZipMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -55,10 +62,14 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "apps.core.middleware.RequestRateLimitMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Innermost, so its process_exception sees an admin view's exception first: the in-layout error page with an
+    # error ID and traceback, for active staff only (apps/core/middleware/admin_errors.py).
+    "apps.core.middleware.AdminErrorPageMiddleware",
 ]
 
 # Hosts CMS content may embed in iframes; the CSP middleware allows them as
@@ -67,7 +78,7 @@ CSP_FRAME_HOST_PROVIDERS = ("apps.cms.services.sanitization.embed_hosts.get_allo
 
 # Pages other apps add to /sitemap.xml (served by the CMS). Each entry is a dotted path to a zero-argument callable
 # returning (frontend path, last-modified datetime or None) pairs.
-SITEMAP_ENTRY_PROVIDERS = ("apps.projects.services.sitemap.archive_project_sitemap_entries",)
+SITEMAP_ENTRY_PROVIDERS = ("apps.projects.services.catalog.sitemap.archive_project_sitemap_entries",)
 
 # ---------------------------------------------------------------------------
 # URL / WSGI
@@ -127,6 +138,15 @@ MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    "system_intelligence_exports": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": BASE_DIR / "private_exports"},
+    },
+    # Dynamic form uploads and response exports: private, never under MEDIA_ROOT (production: the private bucket).
+    "dynamic_form_files": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": BASE_DIR / "private_form_files"},
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -144,3 +164,8 @@ AUTH_USER_MODEL = "authn.Member"
 AUTHENTICATION_BACKENDS = [
     "apps.authn.security.backends.EmailAuthBackend",
 ]
+# Phone sign-in only works for VERIFIED numbers. A number saved on an account but not verified gets a withheld code:
+# the same answer as a real send, but no SMS. So that its answer is not quicker than a real one, it waits as long as
+# one of this process's recent provider calls took; until the process has sent a code, a time drawn from this
+# (low, high) range in seconds, the usual length of one SendTextMessage call (apps/authn/services/sms/latency.py).
+SMS_WITHHELD_SEND_DELAY_SECONDS = (0.2, 0.6)

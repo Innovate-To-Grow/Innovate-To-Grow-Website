@@ -6,10 +6,9 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import connections
 
-from apps.authn.services.login_guard import purge_expired_failure_windows
-from apps.authn.services.security.rsa_manager import purge_retired_auth_keypairs
-from apps.authn.services.send_verification import cleanup_expired_records, clear_expired_sessions
+from apps.core.management.operations.worker_maintenance import MAINTENANCE_TASKS
 from apps.core.services.background_jobs import (
     JobOutcome,
     claim_jobs,
@@ -18,92 +17,25 @@ from apps.core.services.background_jobs import (
     run_claimed_job,
     worker_metrics,
 )
-from apps.core.services.delivery_rates import run_maintenance as run_delivery_rate_maintenance
 from apps.core.services.delivery_rates.rules.defaults import section
-from apps.core.services.email.graph.credential import expiry
-from apps.core.services.email.graph.credential.expiry import active_certificate_expiry
-from apps.system_intelligence.services.public_assistant import purge_expired_public_assistant_budgets
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAINTENANCE_SECONDS = 3600
 MIN_MAINTENANCE_SECONDS = 300
-# One fixed line (a log metric filter can match its prefix); only the day count varies.
-GRAPH_EXPIRY_WARNING = "Microsoft Graph certificate expiry warning: %d days left; install the renewed certificate"
-GRAPH_EXPIRED_WARNING = "Microsoft Graph certificate expiry warning: expired; install the renewed certificate"
 
 
-def _purge_retired_keys(should_stop=None) -> None:
-    if purge_retired_auth_keypairs():
-        # Keep key material and values derived from the key store out of logs. The static event is enough for
-        # operators; detailed counts belong in controlled metrics.
-        logger.info("Purged retired RSA keypair rows")
+def release_broken_connections() -> None:
+    """Close each database connection that is broken or past ``CONN_MAX_AGE``; the next query reconnects.
 
-
-def _purge_public_assistant_budgets(should_stop=None) -> None:
-    if purge_expired_public_assistant_budgets():
-        # Do not log counts or IP-derived identifiers. Operators only need confirmation that maintenance is active.
-        logger.info("Purged expired public assistant budget rows")
-
-
-def _cleanup_send_verification(should_stop=None) -> None:
-    result = cleanup_expired_records(should_stop=should_stop)
-    if any(result.values()):
-        logger.info(
-            "Send verification cleanup: expired %(expired_challenges)d challenges; deleted %(deleted_challenges)d "
-            "challenges and %(deleted_requests)d send requests",
-            result,
-        )
-
-
-def _clear_expired_sessions(should_stop=None) -> None:
-    cleared = clear_expired_sessions(should_stop=should_stop)
-    if cleared:
-        logger.info("Cleared %d expired sessions", cleared)
-
-
-def _purge_login_failure_windows(should_stop=None) -> None:
-    # Only windows that have already ended are deleted, so this never lifts a password-login lockout early.
-    if purged := purge_expired_failure_windows(should_stop=should_stop):
-        logger.info("Purged %d expired login failure windows", purged)
-
-
-def _delivery_rate_maintenance(should_stop=None) -> None:
-    # Re-read the provider limits that are due (SES, AWS SMS) and purge old usage buckets and idle state rows.
-    result = run_delivery_rate_maintenance()
-    if result.buckets_purged or result.states_purged:
-        logger.info(
-            "Delivery-rate maintenance: purged %d usage buckets and %d idle states",
-            result.buckets_purged,
-            result.states_purged,
-        )
-
-
-def _check_graph_certificate_expiry(should_stop=None) -> None:
-    # The active Graph config's current certificate, from GRAPH_CERTIFICATE_EXPIRY_WARNING_DAYS before expiry on.
-    status = active_certificate_expiry()
-    if status is None or status.level in (expiry.OK, expiry.NOT_YET_VALID):
-        return
-    if status.level == expiry.EXPIRED:
-        logger.warning(GRAPH_EXPIRED_WARNING)
-    else:
-        logger.warning(GRAPH_EXPIRY_WARNING, status.days_left)
-
-
-# Periodic maintenance, run in this order every ``--maintenance-seconds`` (hourly by default). Each entry is
-# ``(name, callable)``; ``run_maintenance`` isolates every call, so one failure never stops the worker or the rest.
-# Every callable takes the stop check: the three batched tasks hand it to their batch loops, so a stop request ends
-# them after the batch in flight; the two single-statement purges, the delivery-rate upkeep and the certificate
-# expiry check ignore it.
-MAINTENANCE_TASKS = (
-    ("Retired RSA key purge", _purge_retired_keys),
-    ("Public assistant budget purge", _purge_public_assistant_budgets),
-    ("Send verification cleanup", _cleanup_send_verification),
-    ("Expired session cleanup", _clear_expired_sessions),
-    ("Login failure window purge", _purge_login_failure_windows),
-    ("Delivery-rate maintenance", _delivery_rate_maintenance),
-    ("Microsoft Graph certificate expiry check", _check_graph_certificate_expiry),
-)
+    Django does this around every web request (``close_old_connections``). The worker has no requests, so without it
+    a connection PostgreSQL dropped (a failover, a reboot, a maintenance upgrade) failed every later cycle until the
+    task was restarted, and ``CONN_HEALTH_CHECKS`` never ran. A connection in an atomic block is left alone: its
+    transaction belongs to the caller.
+    """
+    for connection in connections.all(initialized_only=True):
+        if not connection.in_atomic_block:
+            connection.close_if_unusable_or_obsolete()
 
 
 def run_maintenance(tasks=None, *, should_stop=None) -> None:
@@ -120,6 +52,7 @@ def run_maintenance(tasks=None, *, should_stop=None) -> None:
             task(should_stop)
         except Exception:  # noqa: BLE001 - maintenance must not stop delivery or the remaining tasks.
             logger.exception("%s failed", name)
+            release_broken_connections()
 
 
 def schedule_startup_reconciliation() -> bool:
@@ -190,6 +123,7 @@ class Command(BaseCommand):
         schedule_startup_reconciliation()
 
         while not self._stopping:
+            release_broken_connections()
             now_monotonic = time.monotonic()
             if now_monotonic >= next_maintenance_at:
                 try:
@@ -214,6 +148,7 @@ class Command(BaseCommand):
             recover_stale_jobs(stale_after=stale_after)
         except Exception:  # noqa: BLE001 - one maintenance failure must not terminate the worker.
             logger.exception("Background worker maintenance/claim cycle failed")
+            release_broken_connections()
             return 0
         # Claim immediately before execution instead of reserving a whole
         # batch. If a shutdown signal arrives while one job is running,
@@ -227,6 +162,7 @@ class Command(BaseCommand):
                 jobs = claim_jobs(batch_size=1)
             except Exception:  # noqa: BLE001 - retry the claim on the next cycle.
                 logger.exception("Background worker maintenance/claim cycle failed")
+                release_broken_connections()
                 break
             if not jobs:
                 break
@@ -235,6 +171,7 @@ class Command(BaseCommand):
                 outcome = run_claimed_job(job)
             except Exception:  # noqa: BLE001 - final per-job containment boundary.
                 logger.exception("Unhandled background job boundary failure for %s", job.pk)
+                release_broken_connections()
                 outcome = JobOutcome.FAILED
             if outcome != JobOutcome.DEFERRED:
                 processed_jobs += 1
@@ -247,3 +184,4 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps(metrics, sort_keys=True))
         except Exception:  # noqa: BLE001 - observability must not terminate delivery.
             logger.exception("Background worker metrics cycle failed")
+            release_broken_connections()

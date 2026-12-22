@@ -3,7 +3,8 @@
 (function() {
     const ticketSel = document.getElementById('{{ widget.attrs.id }}');
     if (!ticketSel) return;
-    const eventSel = document.getElementById('id_event');
+    // Filtered by this widget's own event field: id_event for `ticket`, id_exclude_event for `exclude_ticket`.
+    const eventSel = document.getElementById('id_{{ event_field|default:"event" }}');
     if (!eventSel) return;
 
     function filterTickets() {

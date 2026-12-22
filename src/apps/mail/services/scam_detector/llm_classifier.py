@@ -1,6 +1,7 @@
-"""Optional AI second opinion for borderline scam emails (Amazon Bedrock / Claude).
+"""Optional AI second opinion for borderline scam emails.
 
-Reuses the project's Bedrock client. Designed to be best-effort: any failure
+Calls System Intelligence's one AI provider and model (Amazon Bedrock, or an API-key provider in OpenAI-compatible
+or Anthropic format) through the tool-free agent. Designed to be best-effort: any failure
 (unconfigured AWS or System Intelligence, API error, unparseable output) returns
 ``None`` so the caller falls back to the deterministic rule result. Never raises.
 ``assess_email`` never calls it for Sent mail.
@@ -10,12 +11,12 @@ from __future__ import annotations
 
 import json
 import logging
-from copy import copy
 from typing import Any
 
-from apps.core.models import AWSCredentialConfig
-from apps.system_intelligence.models import SystemIntelligenceConfig
-from apps.system_intelligence.services.bedrock import invoke_bedrock
+from apps.system_intelligence.models import DailyAIUsage, SystemIntelligenceConfig
+from apps.system_intelligence.services.agents import run_tool_free_agent
+from apps.system_intelligence.services.agents.invocation.errors import is_temperature_deprecated_error
+from apps.system_intelligence.services.agents.providers import ModelRoute, resolve_route, route_problem
 
 logger = logging.getLogger(__name__)
 
@@ -33,20 +34,25 @@ _SYSTEM_PROMPT = (
 
 def llm_review(msg: dict[str, Any]) -> dict[str, Any] | None:
     """Return a normalized AI verdict dict, or None to fall back to the rules."""
-    if not AWSCredentialConfig.load().is_configured:
+    route = resolve_route(SystemIntelligenceConfig.load())
+    if route_problem(route):
         return None
 
     try:
-        text = _call_bedrock(_build_prompt(msg))
+        text = _call_model(_build_prompt(msg), route)
     except Exception:
         logger.warning("Scam AI review call failed; falling back to rule result.", exc_info=True)
         return None
 
-    data = _parse_json(text)
-    if data is None:
-        logger.warning("Scam AI review returned unparseable output; falling back to rule result.")
+    try:
+        data = _parse_json(text)
+        if data is None:
+            logger.warning("Scam AI review returned unparseable output; falling back to rule result.")
+            return None
+        return _normalize(data)
+    except Exception:
+        logger.warning("Scam AI review output could not be used; falling back to rule result.", exc_info=True)
         return None
-    return _normalize(data)
 
 
 def _build_prompt(msg: dict[str, Any]) -> str:
@@ -60,23 +66,27 @@ def _build_prompt(msg: dict[str, Any]) -> str:
     )
 
 
-def _call_bedrock(prompt: str) -> str:
-    base = SystemIntelligenceConfig.load()
-    if not base.is_configured:
-        return ""
-    # Retain the saved active configuration's identity so the provider boundary
-    # can enforce fail-closed activation while applying this task-specific,
-    # tool-free prompt to an in-memory copy.
-    chat_config = copy(base)
-    chat_config.system_prompt = _SYSTEM_PROMPT
-    chat_config.max_tokens = 512
-    chat_config.temperature = 0.0
-    response = invoke_bedrock(
-        [{"role": "user", "content": prompt}],
-        chat_config=chat_config,
-        aws_config=AWSCredentialConfig.load(),
+def _call_model(prompt: str, route: ModelRoute) -> str:
+    call = {
+        "system_text": _SYSTEM_PROMPT,
+        "input_data": prompt,
+        "aws_config": route.aws_config,
+        "model_id": route.model_id,
+        "max_tokens": 512,
+        "temperature": 0.0,
+        "agent_name": "mail_scam_review",
+        "provider": route.provider,
+    }
+    try:
+        result = run_tool_free_agent(**call)
+    except Exception as exc:
+        if not is_temperature_deprecated_error(exc):
+            raise
+        result = run_tool_free_agent(**call, include_temperature=False)
+    DailyAIUsage.record(
+        feature=DailyAIUsage.Feature.MAIL, provider=route.provider, model_id=route.model_id, usage=result.usage
     )
-    return response.get("text", "") if isinstance(response, dict) else ""
+    return result.text
 
 
 def _parse_json(text: str) -> dict[str, Any] | None:
@@ -99,11 +109,16 @@ def _normalize(data: dict[str, Any]) -> dict[str, Any]:
         verdict = "suspicious"
     try:
         confidence = max(0.0, min(1.0, float(data.get("confidence", 0))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         confidence = 0.0
     try:
         risk_score = max(0, min(100, int(data.get("risk_score", 0))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         risk_score = 0
-    reasons = [str(reason).strip() for reason in (data.get("reasons") or []) if str(reason).strip()][:6]
+    raw_reasons = data.get("reasons")
+    if isinstance(raw_reasons, str):
+        raw_reasons = [raw_reasons]
+    elif not isinstance(raw_reasons, list):
+        raw_reasons = []
+    reasons = [str(reason).strip() for reason in raw_reasons if str(reason).strip()][:6]
     return {"verdict": verdict, "confidence": confidence, "risk_score": risk_score, "reasons": reasons}

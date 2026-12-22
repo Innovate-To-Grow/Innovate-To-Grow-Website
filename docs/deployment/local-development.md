@@ -71,10 +71,10 @@ python manage.py test --settings=config.settings.environments.local
 For a clean slate (destroys all data):
 
 ```bash
-python manage.py resetdb --force
+python manage.py resetdb --force --confirm RESET_DB
 ```
 
-This drops the database, regenerates migrations, migrates, and seeds a default admin user (`hongzhe` / `xiehongzhe04@gmail.com` / password: `1`). Dev-only — has safety guards against production databases.
+This drops the database, regenerates migrations, migrates, creates a default Admin and seeds the service configs and the archive CMS pages, menus and footer. Sign in as that Admin with `admin@localhost` / password `changeme` (set `DEV_ADMIN_EMAIL` and `DEV_ADMIN_PASSWORD` in `src/.env` to change them). Dev-only — it refuses to run unless `DEBUG` is on (or `--allow-production` is given).
 
 ## Frontend setup
 
@@ -123,6 +123,20 @@ npm test             # Vitest
 npm run build        # Production build (tsc -b + vite build)
 ```
 
+### End-to-end tests (Playwright)
+
+Most specs mock the API, but the live specs (`pages/e2e/smoke/live.spec.ts` and the Django-admin flow in
+`pages/e2e/admin/`) talk to a real backend configured the way CI configures it. `scripts/dev/e2e-local.sh` sets
+that up without Docker or PostgreSQL: it migrates and seeds a throwaway SQLite database under `src/` with
+`config.settings.environments.test` (`seed_admin_e2e`), starts `runserver --insecure` on port 8000, and runs
+`npx playwright test` with any arguments you pass. Ports 8000 and 4173 must be free.
+
+```bash
+cd pages && npm run e2e:install                            # once: install the browsers
+scripts/dev/e2e-local.sh                                   # the full 10-project matrix
+scripts/dev/e2e-local.sh --fresh e2e/smoke/live.spec.ts    # one spec against a fresh database
+```
+
 ## Development workflow
 
 1. Start Django from `src/`
@@ -141,7 +155,7 @@ cd pages && npm run lint && npx tsc --noEmit && npm test && npm run build
 ## Gotchas
 
 - **Settings flag**: Always pass `--settings=config.settings.environments.local` to `test` and `sync_news` commands. `runserver` and `migrate` pick it up from defaults.
-- **Superuser creation**: Uses email, not username. For non-interactive mode: `python manage.py createsuperuser --email admin@example.com`
+- **Admin creation** (`createsuperuser`, Django's name): creates an Admin; uses email, not username. For non-interactive mode: `python manage.py createsuperuser --email admin@example.com`
 - **Three React roots**: If you change auth behavior, test that the menu and footer roots also update correctly.
 - **Migration edits**: Never edit a migration that has been merged to `main`. Create a new migration instead.
 
@@ -149,4 +163,4 @@ cd pages && npm run lint && npx tsc --noEmit && npm test && npm run build
 
 - [Environments](environments.md) — Configuration differences across environments
 - [CI/CD](ci-cd.md) — What runs in the CI pipeline
-- [Architecture: Repository Structure](../architecture/repository-structure.md) — Directory layout
+- [Architecture: Repository Structure](../standards/repository-structure.md) — Directory layout

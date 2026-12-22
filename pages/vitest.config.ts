@@ -16,7 +16,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
-    setupFiles: ['src/__tests__/core/setup.ts'],
+    setupFiles: ['src/__tests__/core/setup/setup.ts'],
     testTimeout: 30000,
     coverage: {
       provider: 'v8',
@@ -31,11 +31,12 @@ export default defineConfig({
         'src/app/router/router.tsx',
         'src/vite-env.d.ts',
       ],
+      // About one point under the measured totals (2026-12: 97.85 / 92.57 / 98.26 / 98.42), so a drop fails.
       thresholds: {
-        statements: 95,
-        branches: 86,
-        functions: 95,
-        lines: 95,
+        statements: 97,
+        branches: 91,
+        functions: 97,
+        lines: 97,
       },
     },
   },

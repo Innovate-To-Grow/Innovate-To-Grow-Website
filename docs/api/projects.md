@@ -98,7 +98,7 @@ The response is the same for every visitor (no authentication is read). A `404` 
 
 The id can also be a current-semester project link (an event `CurrentProject` id) from an earlier schedule: the
 response is then the team's archive project once its semester is imported, else the `CurrentProject` in the same
-shape (`apps/projects/services/current_project_links.py`). A team that schedule only listed (Track `(Fall)` or
+shape (`apps/projects/services/catalog/current_project_links.py`). A team that schedule only listed (Track `(Fall)` or
 `(Spring)`: it presents in another semester) resolves to its row in the schedule it presents in, matched by class,
 Team# and title. That step goes by `is_presenting`, which the sync sets from Track (and gives a slot only when it is
 set). The archive match that follows goes by the slot instead, because admins also toggle `is_presenting` to show or
@@ -118,7 +118,7 @@ Creates a versioned shared-project snapshot.
 1,000 rows, and one member's shares at most 5,000 in all: a create or update that adds rows past that is a `400` on
 `rows` (an update that does not add rows is always allowed, so a member past the bound can still edit and trim).
 
-**Rows come from the catalog** (`apps/projects/services/share_rows.py`): each submitted row must name a published
+**Rows come from the catalog** (`apps/projects/services/shares/`): each submitted row must name a published
 project, by `id` or (for a row without one) by Year-Semester + Class + Team#, and is stored as the archive has it —
 the text a client sends is never stored. The `id` may also be a `CurrentProject` id from any schedule: that row is
 stored as the event has it (its term as "2026 Fall", `is_presenting` "Yes"/"No"), or as its archive project once
@@ -138,15 +138,15 @@ ignored.
 **Name:** optional. A blank or missing `name` here or on a `PUT`, or a blank `name` sent in a `PATCH`, is replaced
 with the first line of the owner's own `note` text, truncated to 60 characters, else `"Project Curation"` when a
 stored row (the rows this write stores, or for a `PATCH` without `rows` the stored ones) has `catalog: "current"`, and
-`"Past Project Curation"` otherwise (`apps/projects/services/share_names.py`). A `PATCH` without `name` keeps the
+`"Past Project Curation"` otherwise (`apps/projects/services/shares/names.py`). A `PATCH` without `name` keeps the
 stored name. Project details added by "Insert projects into note" never count as the owner's text, even once "Clear
 formatting" has made them plain text, so an owner's line that starts like one of their fields (`Organization: …`) is
 skipped as well. The name is never a row's project title.
 
 ### `POST /projects/past-ai-search/`
 
-Ranks past projects against a free-text `query` with the Bedrock model (`limit` 1-10, default 10). Answers `200` with
-`available`, `query`, `results` and `usage`; `available: false` when Bedrock is not configured.
+Ranks past projects against a free-text `query` with the configured AI model (`limit` 1-10, default 10). Answers `200` with
+`available`, `query`, `results` and `usage`. The response includes `available: false` if the selected provider or model is unavailable.
 
 `scope` is optional: `"past"` (the default) ranks the published archive; `"all"` ranks what `/projects/all/` lists
 (up to 20 not-yet-archived current projects first, then the archive, at most 80 candidates). Each result carries
@@ -161,7 +161,7 @@ assistant traffic cannot pause AI search), never to the client IP. Estimated inp
 `429` with `code: "budget_exceeded"` ("AI search has reached its usage limit for now. Please try again later.") means
 the member's budget or the global one is spent; `503` with `code: "budget_unavailable"` means the budget store could
 not be reached; `502` with `code: "ai_search_error"` means the model call failed (nothing is charged). See
-[Assistant and AI search limits](../integrations/assistant-limits.md).
+[Assistant and AI search limits](../integrations/limits/assistant-limits.md).
 
 ### `GET /projects/past-shares/mine/`
 
@@ -210,6 +210,10 @@ Projects are imported via CSV through the Django admin. The import service is at
 CSV columns map to Project model fields. Parsing is side-effect-free; semesters
 and projects are written only inside the non-dry-run transaction. Import is
 triggered from the Semester admin page.
+
+The file must be UTF-8 (Excel: "CSV UTF-8"); any other encoding imports nothing and
+the page says so. A `Year-Semester` other than `YYYY-1 Spring` or `YYYY-2 Fall`
+(for example `2025-3 Summer`) is reported as a row error and imports nothing for that row.
 
 ## Relationship to events
 

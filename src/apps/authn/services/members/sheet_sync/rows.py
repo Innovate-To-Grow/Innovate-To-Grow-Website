@@ -22,12 +22,9 @@ def build_header() -> list[str]:
 
 
 def build_row(member) -> list[str]:
-    phones = getattr(member, "_prefetched_objects_cache", {}).get("contact_phones")
-    if phones is not None:
-        primary_phone = phones[0].phone_number if phones else ""
-    else:
-        phone_obj = member.contact_phones.first()
-        primary_phone = phone_obj.phone_number if phone_obj else ""
+    # The same phone the Members list shows as Primary Phone: the earliest verified one, else the earliest.
+    phone_obj = member.get_primary_contact_phone()
+    primary_phone = phone_obj.phone_number if phone_obj else ""
 
     return [
         str(member.id),

@@ -97,6 +97,7 @@ export const LayoutProvider = ({ children }: LayoutProviderProps) => {
   const value: LayoutContextValue = useMemo(() => ({
     state,
     menus: layoutData?.menus ?? [],
+    headerLinks: layoutData?.header_links ?? null,
     footer: layoutData?.footer ?? null,
     error,
   }), [state, layoutData, error]);

@@ -5,8 +5,8 @@ from apps.core.utils.http_cache import public_json_response
 
 from ..pagination import ChainedRows, CompactPastProjectsPagination
 from ..serializers import AllProjectsArchiveRowSerializer, PastProjectQuerySerializer
-from ..services.all_projects import current_catalog
-from ..services.catalog_filters import archive_queryset
+from ..services.catalog.all_projects import current_catalog
+from ..services.catalog.filters import archive_queryset
 
 
 class AllProjectsAPIView(APIView):
@@ -15,6 +15,9 @@ class AllProjectsAPIView(APIView):
     No server cache: the ETag comes from the content, so a schedule sync or an archive import shows on the next
     uncached request.
     """
+
+    # A paged list (the All Projects page requests about ten pages at once), not a whole-catalog response.
+    rate_limit_scope = "public-read"
 
     permission_classes = [AllowAny]
     authentication_classes = []

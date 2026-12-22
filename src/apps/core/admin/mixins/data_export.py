@@ -3,9 +3,12 @@
 import json
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 
 from django.contrib import admin
+from django.db.models.fields.files import FieldFile
 from django.template.response import TemplateResponse
+from django.utils import timezone
 
 from apps.core.services.db_tools.safe_orm.constants import SENSITIVE_FIELD_RE
 
@@ -61,7 +64,7 @@ class DataExportMixin:
         # No explicit allowlist: fall back to every concrete field, minus anything whose name looks
         # sensitive. Without this the default Member export offered — and previewed inline on the
         # column-picker page — every member's password hash alongside is_superuser and the base64
-        # profile image. SENSITIVE_FIELD_RE is the same denylist the CLI / AI data path already uses.
+        # profile image. SENSITIVE_FIELD_RE is the same denylist the AI data path already uses.
         return [
             (f.name, f.verbose_name.title())
             for f in self.model._meta.fields
@@ -81,6 +84,9 @@ class DataExportMixin:
         if value is None:
             return ""
         if isinstance(value, datetime):
+            # Aware values come from the database in UTC; staff read the admin (and filter sheets) in local time.
+            if timezone.is_aware(value):
+                value = timezone.localtime(value)
             return value.strftime("%Y-%m-%d %H:%M:%S")
         if isinstance(value, date):
             return value.strftime("%Y-%m-%d")
@@ -90,13 +96,18 @@ class DataExportMixin:
             return str(value)
         if isinstance(value, list | dict):
             return json.dumps(value, ensure_ascii=False, default=str)
+        if isinstance(value, FieldFile):
+            return value.name or ""
         if hasattr(value, "pk"):
             return str(value)
         if isinstance(value, str) and len(value) > MAX_EXPORT_CELL_CHARS:
             # Excel rejects a cell longer than 32,767 characters, so an un-truncated base64 blob made
             # the produced workbook unopenable.
             return value[:MAX_EXPORT_CELL_CHARS] + "…"
-        return value
+        if isinstance(value, str | int | float | Decimal):
+            return value
+        # Anything else (a time, a timedelta, a manager...) is not a cell the workbook can hold.
+        return str(value)
 
     def get_excel_export_fields(self):
         return self.get_export_fields()
@@ -156,7 +167,7 @@ class DataExportMixin:
             "confirm_param": EXPORT_CONFIRM_PARAM,
             "media": self.media,
         }
-        return TemplateResponse(request, "admin/core/export_columns.html", context)
+        return TemplateResponse(request, "admin/core/data_export/export_columns.html", context)
 
     def _generate_excel(self, request, queryset):
         return generate_excel_response(self, request, queryset, self._resolve_columns(request))

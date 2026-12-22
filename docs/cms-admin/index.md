@@ -10,7 +10,9 @@ Content management, Django admin operations, and member/mail tooling for the Inn
 - [Operations](operations.md) — Maintenance mode, data management, and operational tasks
 - [CSS contract](css-contract.md) — Classes CMS content may use, and how to change them
 - [Theme: design tokens and custom CSS](theme-and-custom-css.md) — Site-wide CSS changes without a deploy
-- [i2g-admin CLI](cli-admin.md) — Terminal CRUD over `/admin-api/` via OAuth2 + PKCE, riding the admin login
+- [Legacy event pages](legacy-event-pages-cms-html.md) — Copy-paste CMS HTML for the legacy event pages
+- [Staff handbook](../staff/README.md) — Step-by-step admin tasks for non-developer staff
+- [Dynamic forms (staff guide)](../staff/09-dynamic-forms.md) — Building forms, placing them on pages, responses, exports and per-form rights; design notes in [Dynamic Forms architecture](../architecture/dynamic-forms.md)
 
 ## Who this is for
 
@@ -29,8 +31,12 @@ All content management happens through the Django admin interface, which uses th
 
 - **URL**: `/admin/` (custom login at `/admin/login/`)
 - **Login**: Uses the custom `AdminLoginView` from the `authn` app
-- **Superuser creation**: `python manage.py createsuperuser` — prompts for email, not username
-- **Admin invitations**: Staff can send invitations via `AdminInvitation` model
+- **Who can sign in**: Admins only (active members with `is_staff`). There are two kinds of account, Admin and
+  regular member, and every Admin has every permission; see
+  [account types](member-and-mail-tools.md#account-types-admin-and-regular-member)
+- **Admin creation**: `python manage.py createsuperuser` (Django's command name) creates an Admin — prompts for
+  email, not username
+- **Admin invitations**: any Admin can invite a new Admin through the `AdminInvitation` model
 
 ## Related sections
 

@@ -23,8 +23,9 @@ export function formatNationalInputDisplay(nationalDigits: string): string {
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 }
 
+/** Room for a pasted '+1 (XXX) XXX-XXXX'; the parser itself caps the value at 10 national digits. */
 export function nationalInputMaxLength(): number {
-  return 14;
+  return 24;
 }
 
 export function canSubmitNationalPhone(digits: string): boolean {

@@ -32,6 +32,8 @@ test.describe.serial('Registration sheet management', {tag: '@admin'}, () => {
     await expect(page.locator('input[name="sync_mode"][value="manual"]')).toBeChecked();
     await expect(page.locator('#id_header_row')).toHaveValue('3');
 
+    // The field list sits under a collapsed section, below the drag-to-place table editor.
+    await page.locator('summary', {hasText: 'Fields as a list'}).click();
     await page.getByLabel('First Name sheet column', {exact: true}).fill('A');
     await page.getByLabel('Last Name sheet column', {exact: true}).fill('A');
     await page.getByRole('button', {name: 'Save settings', exact: true}).click();

@@ -8,10 +8,16 @@ from unfold.decorators import action
 
 from apps.core.utils.json_helpers import safe_json
 from apps.mail.models import EmailCampaign
-from apps.mail.services.campaign.personalize import personalize
-from apps.mail.services.campaign.preview import HTML_MARKER, SAMPLE_CONTEXT, build_email_render_context
+from apps.mail.services.campaign.content.personalize import personalize
+from apps.mail.services.campaign.content.preview import (
+    HTML_MARKER,
+    SAMPLE_CONTEXT,
+    build_email_render_context,
+    split_html_marker,
+)
 
-from .. import services as campaign_api
+from . import services as campaign_api
+from .lookup import get_campaign_or_404
 
 _PREVIEW_CSP = (
     "sandbox; default-src 'none'; img-src 'self' data: https:; "
@@ -29,26 +35,28 @@ class CampaignPreviewMixin:
         return HttpResponseRedirect(reverse("admin:mail_emailcampaign_preview_recipients", args=[object_id]))
 
     def preview_recipients_view(self, request, object_id):
-        # ``admin_view`` only enforces is_staff, so this custom URL must re-check
-        # per-app access itself.
+        # A plain Admin check, in case the URL is ever mounted without ``admin_view``.
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to view this campaign's recipients.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         recipients = campaign_api.get_recipients(obj)
+        skipped = getattr(recipients, "skipped", [])
         context = {
             **self.admin_site.each_context(request),
             "title": f"Preview Recipients - {obj.name}",
             "campaign": obj,
             "recipients": recipients,
+            "skipped": skipped,
+            "skipped_count": len(skipped),
             "back_url": reverse("admin:mail_emailcampaign_change", args=[object_id]),
         }
-        return TemplateResponse(request, "admin/mail/preview_recipients.html", context)
+        return TemplateResponse(request, "admin/mail/emailcampaign_send/preview_recipients.html", context)
 
     def send_campaign_preview_view(self, request, object_id):
         """Show email preview and step 1 of send flow for drafts."""
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to preview this campaign.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         change_url = reverse("admin:mail_emailcampaign_change", args=[object_id])
 
         recipients = campaign_api.get_recipients(obj)
@@ -60,11 +68,12 @@ class CampaignPreviewMixin:
             "title": f"Preview Email - {obj.name}",
             "campaign": obj,
             "recipient_count": len(recipients),
+            "skipped_count": len(getattr(recipients, "skipped", [])),
             "preview_html_json": safe_json(preview["html"]),
             "confirm_url": reverse("admin:mail_emailcampaign_send_confirm", args=[object_id]) if is_draft else None,
             "cancel_url": change_url,
         }
-        return TemplateResponse(request, "admin/mail/send_preview.html", context)
+        return TemplateResponse(request, "admin/mail/emailcampaign_send/send_preview.html", context)
 
     def inline_preview_view(self, request):
         """Render email preview from POST data."""
@@ -73,7 +82,8 @@ class CampaignPreviewMixin:
         if request.method != "POST":
             return HttpResponseRedirect(reverse("admin:mail_emailcampaign_changelist"))
 
-        body = request.POST.get("body", "")
+        # As in the form's save(): the radio decides the format, a pasted marker does not.
+        body = split_html_marker(request.POST.get("body", ""))[1]
         body_format = request.POST.get("body_format", "plain")
         include_unsubscribe = request.POST.get("include_unsubscribe_header") == "on"
         if body_format == "html":

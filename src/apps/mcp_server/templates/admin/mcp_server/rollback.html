@@ -1,0 +1,59 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+    <p class="mb-4 text-sm">
+        <strong>{{ call.tool }}</strong> · {{ call.created_at }} · {{ call.get_reversibility_display }}
+        {% if call.actor %}· as {{ call.actor }}{% endif %}
+    </p>
+
+    {% if not call.can_roll_back %}
+    <p id="rollback-refused" class="mb-6 text-sm">
+        {% if call.rolled_back_at %}This call was already rolled back on {{ call.rolled_back_at }}.{% else %}This call cannot be rolled back.{% endif %}
+    </p>
+    <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Back to the call</a>
+    {% elif error %}
+    <p id="rollback-error" class="mb-6 text-sm text-red-600">{{ error }}</p>
+    <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Back to the call</a>
+    {% else %}
+    {% if call.side_effects %}
+    <p class="mb-4 text-sm text-orange-600">Not undone (outside the database): {{ call.side_effects }}</p>
+    {% endif %}
+
+    <h2 class="mb-2 text-sm font-semibold">What the rollback does</h2>
+    <ul id="rollback-plan" class="mb-6 list-disc pl-5 text-sm">
+        {% for step in plan %}
+        <li>{{ step.undo|capfirst }} {{ step.model }} <code>{{ step.pk }}</code> {{ step.object }}</li>
+        {% empty %}
+        <li>Nothing left to roll back.</li>
+        {% endfor %}
+    </ul>
+
+    {% if conflicts %}
+    <h2 class="mb-2 text-sm font-semibold text-red-600">Changed since the call</h2>
+    <ul id="rollback-conflicts" class="mb-4 list-disc pl-5 text-sm">
+        {% for conflict in conflicts %}
+        <li>{{ conflict.model }} <code>{{ conflict.pk }}</code> {{ conflict.object }}: {{ conflict.reason }}{% if conflict.fields %} ({{ conflict.fields|join:", " }}){% endif %}</li>
+        {% endfor %}
+    </ul>
+    <p class="mb-4 text-sm">Rolling back would undo these later changes too.</p>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        {% if conflicts %}
+        <label class="mb-4 flex items-center gap-2 text-sm">
+            <input type="checkbox" name="force" id="id_force"> Overwrite later changes
+        </label>
+        {% endif %}
+        <div class="flex gap-3">
+            <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-700">Roll back</button>
+            <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Cancel</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

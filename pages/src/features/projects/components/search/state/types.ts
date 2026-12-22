@@ -1,4 +1,4 @@
-import type {PastProjectsStatusTone} from '../../builder/search/PastProjectsAIStatus';
+import type {PastProjectsStatusTone} from '../../curation/builder/search/PastProjectsAIStatus';
 import type {ProjectGridRow} from '../../grid/contracts/projectGrid';
 
 /** Outcome of saving a table's checked rows, shown inside the table that saved them. */
@@ -32,4 +32,15 @@ export interface SaveProgress {
   count: number;
   done: number;
   total: number;
+}
+
+export interface SearchTableState {
+  id: string;
+  initialRows?: ProjectGridRow[];
+  isLoading?: boolean;
+  message?: string;
+  messageTone?: 'error' | 'loading' | 'success';
+  rowsResetKey?: number;
+  title?: string;
+  type: 'standard' | 'ai';
 }

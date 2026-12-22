@@ -7,6 +7,7 @@ A Menu contains a JSON structure of navigation items that can be:
 - Items can have children (submenus)
 """
 
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.core.models import ProjectControlModel
@@ -25,6 +26,31 @@ def default_menu_items():
     - children: Nested items (for submenus)
     """
     return [{"type": "app", "title": "Home", "url": "/", "icon": "fa-home", "open_in_new_tab": False, "children": []}]
+
+
+MENU_ITEM_TEXT_FIELDS = ("type", "title", "url", "icon")
+
+
+def validate_menu_items(items, parent=None):
+    """Raise ``ValidationError`` unless ``items`` is a list of menu-item objects, ``children`` nested alike.
+
+    The public ``/layout/`` endpoint serves every active menu to all three React roots, so a shape it cannot
+    read (a bare string item, an object where ``children`` should be a list) is refused when it is written.
+    """
+    if not isinstance(items, list):
+        where = f"{parent}: 'children'" if parent else "Menu items"
+        raise ValidationError(f"{where} must be a JSON array of menu items.")
+    for index, item in enumerate(items, start=1):
+        label = f"{parent} > item {index}" if parent else f"Item {index}"
+        if not isinstance(item, dict):
+            raise ValidationError(f'{label} must be an object such as {{"title": "Home", "url": "/"}}.')
+        for key in MENU_ITEM_TEXT_FIELDS:
+            if key in item and not isinstance(item[key], str):
+                raise ValidationError(f"{label}: '{key}' must be text.")
+        if "open_in_new_tab" in item and not isinstance(item["open_in_new_tab"], bool):
+            raise ValidationError(f"{label}: 'open_in_new_tab' must be true or false.")
+        if item.get("children") is not None:
+            validate_menu_items(item["children"], label)
 
 
 class Menu(ProjectControlModel):
@@ -57,6 +83,13 @@ class Menu(ProjectControlModel):
 
     def __str__(self) -> str:
         return self.display_name
+
+    def clean(self):
+        super().clean()
+        try:
+            validate_menu_items(self.items)
+        except ValidationError as exc:
+            raise ValidationError({"items": exc.messages}) from exc
 
     class Meta:
         db_table = "cms_menu"

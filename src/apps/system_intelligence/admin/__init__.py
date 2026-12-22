@@ -1,14 +1,12 @@
-from apps.system_intelligence.services.agents import invoke_system_intelligence_stream
-
-from .model_admin import SystemIntelligenceActionRequestAdmin, SystemIntelligenceConfigAdmin
-from .urls import get_system_intelligence_urls
-from .usage_log import AssistantConversationLogAdmin, AssistantMessageLogAdmin
+from .config.config_admin import SystemIntelligenceConfigAdmin
+from .config.provider_admin import LLMProviderConfigAdmin
+from .usage.admins import AssistantConversationLogAdmin, AssistantMessageLogAdmin
+from .usage.urls import get_system_intelligence_urls
 
 __all__ = [
     "AssistantConversationLogAdmin",
     "AssistantMessageLogAdmin",
-    "SystemIntelligenceActionRequestAdmin",
+    "LLMProviderConfigAdmin",
     "SystemIntelligenceConfigAdmin",
     "get_system_intelligence_urls",
-    "invoke_system_intelligence_stream",
 ]

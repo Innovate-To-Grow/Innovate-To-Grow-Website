@@ -1,0 +1,33 @@
+{% comment %}
+Every tab of the spreadsheet (services/registration_sheet_sync/preview/tabs.py). "Use this tab" only fills in the
+Worksheet ID field, which updates the live preview; nothing is saved until Save settings.
+{% endcomment %}
+<div class="sheet-tabs" role="group" aria-labelledby="sheet-tabs-heading" data-preview-tabs>
+    <h3 id="sheet-tabs-heading" class="sheet-map-heading">Tabs in this spreadsheet</h3>
+    {% if listing.error %}<div class="sheet-sync-notice sheet-sync-notice--error" role="status">{{ listing.error }}</div>{% endif %}
+    {% if listing.tabs %}
+    <div class="sheet-sync-table-scroll">
+        <table class="sheet-sync-table sheet-tabs-table">
+            <caption>{{ listing.tabs|length }} tab{{ listing.tabs|length|pluralize }}. Header labels come from row {{ listing.header_row }}, the header row set below.</caption>
+            <thead><tr><th scope="col">Tab</th><th scope="col">Grid size</th><th scope="col">Registration sync</th><th scope="col">Header row {{ listing.header_row }}</th><th scope="col"><span class="sheet-map-hidden">Choose</span></th></tr></thead>
+            <tbody>
+                {% for tab in listing.tabs %}
+                <tr class="sheet-tabs-row{% if tab.selected %} sheet-tabs-row--selected{% endif %}"{% if tab.selected %} aria-current="true"{% endif %}>
+                    <th scope="row">
+                        {{ tab.title }}
+                        {% if tab.selected %}<span class="sheet-tabs-badge sheet-tabs-badge--selected">Selected</span>{% endif %}
+                        {% if tab.hidden %}<span class="sheet-tabs-badge">Hidden</span>{% endif %}
+                        {% if tab.backup %}<span class="sheet-tabs-badge">Backup copy</span>{% endif %}
+                        <small>gid {{ tab.gid }}</small>
+                    </th>
+                    <td>{% if tab.is_grid %}{{ tab.rows }} rows × {{ tab.columns }} columns (A–{{ tab.last_letter }}){% else %}Chart or object, no cells{% endif %}</td>
+                    <td>{% if tab.managed_by == "this event" %}<span class="sheet-tabs-badge sheet-tabs-badge--managed">Managed by this event</span>{% elif tab.managed_by %}<span class="sheet-tabs-badge sheet-tabs-badge--foreign">Managed by another event</span>{% else %}Not managed{% endif %}</td>
+                    <td>{% if not tab.is_grid %}—{% elif not tab.header_read %}Not read{% elif tab.header %}{{ tab.header|join:", " }}{% if tab.more_labels %} and {{ tab.more_labels }} more{% endif %}{% else %}Empty{% endif %}</td>
+                    <td>{% if tab.is_grid and not tab.selected and can_change %}<button type="button" class="sheet-sync-button sheet-tabs-use" data-use-worksheet="{{ tab.gid }}" aria-label="Use the tab {{ tab.title }}">Use this tab</button>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>

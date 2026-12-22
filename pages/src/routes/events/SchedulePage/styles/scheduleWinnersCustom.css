@@ -1,0 +1,91 @@
+@layer itg.components {
+/* Custom HTML blocks (Winners display page → Custom HTML): the admin's own markup at one of six points, sanitized
+   (no style="…"), so it is styled by class: the design system's (itg-well, …), the centring hook and the classes of
+   the page's ready-made pieces ("Start from an example": banner, card, eyebrow). */
+.schedule-winners-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.schedule-winners-custom-block {
+  min-width: 0;
+  color: var(--itg-color-text);
+  overflow-wrap: anywhere;
+}
+
+.schedule-winners-custom-block > :first-child {
+  margin-top: 0;
+}
+
+.schedule-winners-custom-block > :last-child {
+  margin-bottom: 0;
+}
+
+.schedule-winners-custom-block img,
+.schedule-winners-custom-block iframe {
+  max-width: 100%;
+}
+
+.schedule-winners-custom-block img {
+  height: auto;
+}
+
+.schedule-winners-custom-block table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.schedule-winners-custom-center {
+  text-align: center;
+}
+
+/* "Big congratulations banner": white text, centred, on a navy panel. */
+.schedule-winners-custom-banner {
+  padding: 24px 20px;
+  border-radius: var(--itg-radius-card);
+  background: var(--itg-color-primary);
+  color: var(--itg-color-white);
+  text-align: center;
+}
+
+.schedule-winners-custom-banner :is(h1, h2, h3, h4, h5, h6, a) {
+  color: inherit;
+}
+
+/* "Winner spotlight card": a white card with a gold top rule, centred, no wider than a reading line. */
+.schedule-winners-custom-card {
+  box-sizing: border-box;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 20px;
+  border: 1px solid var(--itg-color-border);
+  border-top: 3px solid var(--itg-color-accent-gold);
+  border-radius: var(--itg-radius-card);
+  background: var(--itg-color-white);
+  text-align: center;
+}
+
+.schedule-winners-custom-banner > :first-child,
+.schedule-winners-custom-card > :first-child {
+  margin-top: 0;
+}
+
+.schedule-winners-custom-banner > :last-child,
+.schedule-winners-custom-card > :last-child {
+  margin-bottom: 0;
+}
+
+/* A small capitalised line above a title, such as the award's name on the spotlight card. */
+.schedule-winners-custom-eyebrow {
+  margin: 0 0 6px;
+  color: var(--itg-color-secondary);
+  font-size: var(--itg-font-size-small);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+}

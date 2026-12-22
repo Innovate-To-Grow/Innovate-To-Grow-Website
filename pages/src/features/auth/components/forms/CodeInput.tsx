@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 
 /** Use for any standalone OTP field that does not render `CodeInput`, so placeholder stays consistent. */
 export const VERIFICATION_CODE_PLACEHOLDER = '000000';
+export const VERIFICATION_CODE_ARIA_LABEL = '6-digit verification code';
 
 interface CodeInputProps {
   value: string;
@@ -10,6 +11,8 @@ interface CodeInputProps {
   disabled?: boolean;
   /** When set, the visible <label htmlFor> can name the field; omit default aria-label. */
   id?: string;
+  /** With an `id`, keeps this accessible name (which contains the visible label's text) instead of dropping it. */
+  ariaLabel?: string;
   className?: string;
   autoFocus?: boolean;
   required?: boolean;
@@ -22,6 +25,7 @@ export const CodeInput = ({
   onChange,
   disabled = false,
   id,
+  ariaLabel,
   className,
   autoFocus = false,
   required = false,
@@ -46,7 +50,7 @@ export const CodeInput = ({
       onChange={handleChange}
       placeholder={VERIFICATION_CODE_PLACEHOLDER}
       disabled={disabled}
-      aria-label={id ? undefined : '6-digit verification code'}
+      aria-label={id ? ariaLabel : VERIFICATION_CODE_ARIA_LABEL}
       aria-describedby={describedBy}
     />
   );

@@ -33,6 +33,7 @@ function slot(trackNumber: number, order: number, overrides: Partial<ScheduleSlo
     student_names: '',
     tooltip: '',
     project_id: null,
+    is_presenting: null,
     ...overrides,
   };
 }
@@ -85,7 +86,7 @@ function payload(sections: ScheduleSection[] = [CAP, CSE]) {
   return schedulePayload({
     show_winners: true,
     grand_winners: [
-      {section: 'CAP', winner: 'CAP-104: MillGuard Systems'},
+      {section: 'CAP', winner: 'CAP-104: MillGuard Systems', award: 'Lakireddy Engineering Award'},
       {section: 'CSE', winner: 'CSE-330: The Kaleidoscope'},
     ],
     sections,

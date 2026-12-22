@@ -14,6 +14,7 @@ from .content import (
     CMSPage,
     CustomCssRevision,
     FooterContent,
+    HeaderLink,
     Menu,
     NewsArticle,
     NewsFeedSource,
@@ -21,6 +22,9 @@ from .content import (
     PageView,
     RouteRedirect,
     SiteSettings,
+    Sponsor,
+    SponsorAlias,
+    SponsorYear,
     validate_block_data,
 )
 from .media import CMSAsset
@@ -29,6 +33,7 @@ __all__ = [
     # Layout
     "Menu",
     "FooterContent",
+    "HeaderLink",
     "SiteSettings",
     "CustomCssRevision",
     # CMS
@@ -46,6 +51,10 @@ __all__ = [
     "NewsArticle",
     "NewsFeedSource",
     "NewsSyncLog",
+    # Sponsors
+    "Sponsor",
+    "SponsorAlias",
+    "SponsorYear",
     # Analytics
     "PageView",
 ]

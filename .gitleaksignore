@@ -6,3 +6,7 @@ e06818c3e86688d03d78bf2e61e6c2b9ee2d1f73:src/apps/core/tests/services/test_graph
 d7f9460fa14f0e4191b394d4d581a42abb357fd2:src/apps/core/tests/services/gmail_api/test_gmail_key_install.py:generic-api-key:34
 # A fake PEM string in a test (the body is "not a key"); the test now assembles it at runtime.
 bb8e708f82dfb5520892e39d33862361d121e341:src/apps/core/tests/services/gmail_api/test_gmail_assertion.py:private-key:50
+# A fake JWT (payload {"exp": 4102444800}) in a test; the test now builds it at runtime.
+48a33b19e4ad530abc98c2f8bf784dbb1db8d16d:pages/src/__tests__/features/auth/components/pages/completeProfile/CompleteProfilePage.returnTo.test.tsx:generic-api-key:30
+# A made-up admin password in the header-link admin test; the test now creates the user with no password.
+f946e770dc63b0911b66c8dc80093222a698ac6b:src/apps/cms/tests/models/layout/test_header_links.py:generic-api-key:94

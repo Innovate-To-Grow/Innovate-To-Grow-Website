@@ -1,4 +1,6 @@
-"""Check what Microsoft lets the Entra app do, against the InfoSec approval (Mail.Send + Mail.Read, scoped mailboxes).
+"""Check what Microsoft lets the Entra app do, against the approved roles and the scoped mailboxes.
+
+The approved roles are ``GRAPH_APPROVED_APPLICATION_ROLES``: what OIT granted (Mail.ReadWrite + Mail.Send).
 
 One run, from ``manage.py verify_graph_access`` or the admin's "Run access check", is recorded as a
 ``MicrosoftGraphAccessCheck`` row, which the production go-live gate requires. In order:
@@ -17,6 +19,10 @@ One run, from ``manage.py verify_graph_access`` or the admin's "Run access check
 
 A refusal counts only when the same kind of request succeeded for a scoped mailbox in the same run (otherwise it is
 INCONCLUSIVE), and a skipped probe is SKIP: either makes the run NOT A COMPLETE VALIDATION.
+
+``permissions`` is the lighter, read-only permission check ("Check permissions"): the token's roles, what they allow
+and a Message Trace probe, recorded as a ``MicrosoftGraphPermissionCheck``; it is never go-live evidence. It is
+imported as a module (not re-exported here), because it reads Message Trace, whose sync imports ``roles``.
 """
 
 from .evidence import record, run_and_record

@@ -94,7 +94,7 @@ Two cases do not get the fallback straight away. An already-used link in a brows
 
 ### AuthProvider
 
-`src/features/auth/components/AuthContext.tsx`
+`src/features/auth/components/AuthContext/index.tsx`
 
 - Manages user state, authentication status, and profile completion requirement
 - Gates its children during the asynchronous authoritative session bootstrap
@@ -134,29 +134,30 @@ Campus users share one public IP, so the backend tells browsers apart by two val
 | Assistant visitor token | `itg-assistant-visitor` | Signed by the backend: taken from `GET /assistant/config/` when none is held, and replaced by any `visitor_token` a chat response (including a `429`) hands back | `visitor_token` in the `POST /assistant/chat/` body |
 | Page-view visitor id | `i2g_visitor_id` | A random UUID generated in the browser | `visitor_id` in the `POST /analytics/pageview/` body |
 
-`sendAssistantMessage()` re-sends a message once when a `429` handed back a replacement token (the request was judged in the bucket shared by token-less callers). Any other `429` shows "The assistant has reached its usage limit for now. Please try again later.", which may be the site-wide budget, so it does not blame the visitor. Both fields are optional on the wire: an older backend ignores them and a newer backend accepts requests without them, so frontend and backend can deploy in either order. Limits are described in [Assistant and AI search limits](../integrations/assistant-limits.md).
+`sendAssistantMessage()` re-sends a message once when a `429` handed back a replacement token (the request was judged in the bucket shared by token-less callers). Any other `429` shows "The assistant has reached its usage limit for now. Please try again later.", which may be the site-wide budget, so it does not blame the visitor. Both fields are optional on the wire: an older backend ignores them and a newer backend accepts requests without them, so frontend and backend can deploy in either order. Limits are described in [Assistant and AI search limits](../integrations/limits/assistant-limits.md).
 
 ## Shared modules
 
-Layer rules (what may import what, and how features expose a public interface) are in [Code Quality Rules](code-quality.md#frontend-layers). Page-only hooks and sections live beside their route (for example `routes/EventRegistrationPage/registration/` and `routes/SubscribePage/subscription/`). Pure formatting helpers shared across features live in `lib/format/` (`eventDates.ts`, `phoneInput.ts`), and form error collection lives in `lib/api/errorMessages.ts`.
+Layer rules (what may import what, and how features expose a public interface) are in [Code Quality Rules](../standards/code-quality.md#frontend-layers). Page-only hooks and sections live beside their route (for example `routes/events/EventRegistrationPage/registration/` and `routes/subscription/SubscribePage/subscription/`). Pure formatting helpers shared across features live in `lib/format/` (`eventDates.ts`, `phoneInput.ts`), and form error collection lives in `lib/api/errorMessages.ts`.
 
 Large components keep rendering in the component and move state into a hook beside it, one hook per
 concern. For example:
 
 - **Projects builder** (`features/projects/components/`). `PastProjectsBuilder` composes
-  `builder/draft/useCurationDraft` (the localStorage draft), `search/state/useSearchTables` (the table stack and AI
-  search) and `builder/selection/useSaveSelectedRows`. Each `SearchTableCard` composes `search/state/useSearchTableRows`,
+  `curation/builder/draft/useCurationDraft` (the localStorage draft), `search/state/useSearchTables` (the table stack and AI
+  search) and `curation/builder/selection/useSaveSelectedRows`. Each `SearchTableCard` composes `search/state/useSearchTableRows`,
   `search/state/useSearchTableSelection` and `search/state/useSearchTableSave`. `useProjectGridTable` builds on
   `grid/state/useRowKeySet` and `grid/state/useGridPagination`. The rich-text editor's DOM work is in
   `richText/dom/richTextEditorDom.ts` and `richText/dom/editorSelection.ts`. Which list the builder searches (its
   rows, server search, AI search scope and wording) comes from `ProjectCatalogContext`
   (`features/projects/catalog/`): Past Projects by default, All Projects under `ALL_PROJECTS_CATALOG`'s provider.
   Both pages render `components/views/pages/CatalogBuilderView`.
-- **Event registration** (`routes/EventRegistrationPage/registration/`). `useRegistrationEvents` (which
-  event and step) loads options through `useEventOptionsLoader`. The phone and secondary-email hooks
-  share `contactChallenge.ts`: a challenge's state, and `runLatestRequest`, which lets only the newest
+- **Event registration** (`routes/events/EventRegistrationPage/registration/`). `events/useRegistrationEvents` (which
+  event and step) loads options through `useEventOptionsLoader`, boots through `useRegistrationBoot` and switches
+  events through `useEventChoice`. The phone and secondary-email hooks
+  share `verification/contactChallenge.ts`: a challenge's state, and `runLatestRequest`, which lets only the newest
   send or verify apply its result.
-- **Shared list edits** (`routes/PastProjectsPage/useSharedListMutations.ts`). Edits are queued and
+- **Shared list edits** (`routes/projects/PastProjectsPage/useSharedListMutations.ts`). Edits are queued and
   rebased onto the latest version, and a stale-snapshot conflict reloads the list. The pure parts
   (`editPatch`, `runnableBaseline`) sit above the hook, and the queue's bookkeeping is
   `useMutationQueueState`.
@@ -165,9 +166,27 @@ concern. For example:
 
 - Plain Axios instance with `/api` base URL for public requests.
 - Does not attach credentials or refresh tokens.
-- Code that can carry a member session uses the auth-specific client in `features/auth/api/client.ts`.
+- Code that can carry a member session uses the auth-specific client in `features/auth/api/session/client.ts`.
 
 The auth-specific client tags each request with the session generation and access token it used. On a 401 it performs one generation-guarded refresh through `/authn/refresh/`, retries once with the fresh access token, and clears only the rejected generation if recovery fails. Session-bearing event and project requests use this client; public fallbacks remain explicit.
+
+**429 Too Many Requests (`lib/api/rateLimit.ts`).** Both clients answer a 429 the same way. An idempotent read
+(GET/HEAD/OPTIONS) waits as long as the server asks — the `Retry-After` header (readable cross-origin because
+`CORS_EXPOSE_HEADERS` lists it), else the body's `retry_after`, else 1 s — plus jitter (a fifth of the wait, 0.25–2 s),
+and is sent once more. A wait over `RATE_LIMIT_MAX_WAIT_MS` (10 s) is not waited out. A 429 that is finally passed on
+carries a visitor-facing `error.message` ("The site is busy right now. Please try again in N seconds."); the server's
+body is untouched. Writes are never resent, `skipAuth` requests pass their 429 straight through, and a request can opt
+out with `{rateLimitRetry: false}`. A 429 on `/authn/refresh/` is resent once the same way (the server refused it before
+the token was used) and otherwise stays a transient refresh failure: it never clears the session or tells the other
+React roots the member signed out. The CMS page fetch keeps its own one retry for 408/5xx but, for a 429, waits the full
+`Retry-After` (up to the same limit) and never retries one the shared client already retried. The catalog's whole-list
+load (`features/projects/api/archive.ts`) requests its pages together; a page that fails transiently (408, 429, 5xx,
+no answer) is asked for once more, alone, after the others answered, instead of failing the whole list.
+
+The admin pages that poll (check-in console and summary, campaign and SMS send status, Delivery Rates, Request Limits,
+the CMS live-preview sync) share `src/apps/core/static/admin/js/poll-backoff.js`: after a 429 they skip polls until the
+server's wait has passed, doubling the wait for each refusal in a row (capped), and the check-in scanner shows
+"Busy — retry" for a refused scan instead of "Unable to check in".
 
 **Opting out with `skipAuth`.** Endpoints that authenticate by a one-time credential in the request body (the emailed login link and impersonation tokens, and the emailed-code exchanges: email-auth-link, unified email-auth and login code verification) pass `{skipAuth: true}` as the axios request config. Such a request sends no `Authorization` header, is never tagged with a session, and a failure never refreshes, retries, or clears the stored session. Without it, an expired or deleted-member bearer left over from an earlier account is rejected before the backend reads the token, the emailed link is reported as invalid, and the failed refresh can destroy the stored session. Use it only for such credential exchanges, and only where the backend view ignores JWT authentication; every call that acts as the signed-in member keeps the default behaviour. The credential-less anonymous sends (the send-verification challenge and status lookups, and the code requests) are not `skipAuth`: they may carry a stale bearer, and they stay safe only because their backend views set `authentication_classes = []`.
 
@@ -198,7 +217,7 @@ The auth-specific client tags each request with the session generation and acces
 
 The frontend uses plain CSS with a design token system.
 
-### Token system (`src/assets/tokens.css`)
+### Token system (`src/styles/base/tokens.css`)
 
 CSS custom properties define the design vocabulary:
 - **Colors**: `--itg-color-primary` (#0f2d52), accent-gold, error, success, etc.
@@ -209,14 +228,14 @@ CSS custom properties define the design vocabulary:
 ### CSS organization
 
 - `src/components/` — Shared presentational components (SafeHtml, SheetsDataTable)
-- `src/assets/` — `tokens.css` (fallback design tokens) and `shared.css` (auth legal notice and phone-consent rules)
+- `src/styles/` — every global stylesheet: `tokens.css` (fallback design tokens), `shared.css` (auth legal notice and phone-consent rules), `layers.css` and the `contract/` tree (both below)
 - `src/index.css` — Imports shared styles, sets up body and app-layout
 - `src/styles/contract/` — the content contract: the design system (`global/`), CMS block styles (`cms-blocks/`), the page classes editors store in content HTML (`cms-pages.css`, `page-home.css`, `legacy-content.css`) and `contract-classes.json`. `index.css` imports `contract/index.css` first, so these rules come before every other stylesheet; `css-contract.test.ts` keeps a rule for every listed class ([CSS contract](../cms-admin/css-contract.md))
-- Component-scoped `.css` files alongside each component. The shell (`features/layout/components/{Container,MainMenu,Footer}`, `app/MaintenanceMode`, `app/ErrorBoundary`) lands in the entry bundle; route CSS (`routes/*`, `features/auth/components/auth.css`) loads with its lazy route chunk. A file that every renderer of a class imports is the rule: a lazy route's CSS is not there when a visitor lands on another route first.
-- One stylesheet owns each selector (`src/__tests__/core/css-ownership.test.ts`): chunk CSS loads in navigation order, so a selector defined in two files would get whichever loaded last. Files that one stylesheet `@import`s count as that stylesheet.
-- Cascade layers (`src/styles/layers.css`, imported first by `main.tsx`): `itg.defaults` < `itg.tokens` < `itg.base` < `itg.components` < `itg.overrides` < `itg.page`. Every bundled stylesheet wraps its rules in `@layer itg.components` (fallback tokens and last-resort defaults in `itg.defaults`); `src/__tests__/core/layers.test.ts` fails on an unlayered rule, which would beat the Site Settings custom CSS. Styles injected at runtime go through `inComponentsLayer()` from `@/lib/css`. The block-preview rules inline in `index.html` stay unlayered on purpose.
+- Component-scoped `.css` files alongside each component. The shell (`features/layout/components/{Container,MainMenu,Footer}`, `app/MaintenanceMode`, `app/ErrorBoundary`) lands in the entry bundle; route CSS (`routes/*`, `features/auth/components/styles/base/auth.css`) loads with its lazy route chunk. A file that every renderer of a class imports is the rule: a lazy route's CSS is not there when a visitor lands on another route first.
+- One stylesheet owns each selector (`src/__tests__/core/css/css-ownership.test.ts`): chunk CSS loads in navigation order, so a selector defined in two files would get whichever loaded last. Files that one stylesheet `@import`s count as that stylesheet.
+- Cascade layers (`src/styles/base/layers.css`, imported first by `main.tsx`): `itg.defaults` < `itg.tokens` < `itg.base` < `itg.components` < `itg.overrides` < `itg.page`. Every bundled stylesheet wraps its rules in `@layer itg.components` (fallback tokens and last-resort defaults in `itg.defaults`); `src/__tests__/core/css/layers.test.ts` fails on an unlayered rule, which would beat the Site Settings custom CSS. Styles injected at runtime go through `inComponentsLayer()` from `@/lib/css`. The block-preview rules inline in `index.html` stay unlayered on purpose.
 - The backend serves the Site Settings design tokens (`itg.tokens`) and custom CSS (`itg.overrides`) from `/api/layout/theme.css`, linked before the bundle; it opens with the same layer statement, so the order holds whichever sheet loads first ([Theme](../cms-admin/theme-and-custom-css.md)).
-- `features/projects/components/styles/cascade/projects.css` is an ordered list of `@import`s of the projects pages' feature-owned sheets (`grid/styles/`, `search/styles/`, `merged/styles/`, `richText/editor/`, `builder/dialog/`, ...). The order is the cascade order and `projectsResponsive.css` must stay last, so add rules to the file that owns them rather than reordering the list.
+- `features/projects/components/styles/cascade/projects.css` is an ordered list of `@import`s of the projects pages' feature-owned sheets (`grid/styles/`, `search/styles/`, `curation/merged/styles/`, `richText/editor/`, `curation/builder/dialog/`, ...). The order is the cascade order and `projectsResponsive.css` must stay last, so add rules to the file that owns them rather than reordering the list.
 
 ## Testing
 

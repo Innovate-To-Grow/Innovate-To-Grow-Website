@@ -54,6 +54,7 @@ export const FooterPreviewPage = () => {
       content && {
         state: 'ready',
         menus: [],
+        headerLinks: null,
         footer: {
           id: 'preview',
           name: 'Preview',

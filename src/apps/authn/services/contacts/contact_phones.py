@@ -100,7 +100,6 @@ def _to_national_digits(phone_number: str, region: str) -> str:
 
 def create_contact_phone(*, member, phone_number: str, region: str, subscribe: bool = False):
     national = _to_national_digits(phone_number, region)
-
     try:
         contact_phone = ContactPhone.objects.create(
             member=member,
@@ -108,6 +107,7 @@ def create_contact_phone(*, member, phone_number: str, region: str, subscribe: b
             region=region,
             verified=False,
             subscribe=subscribe,
+            self_added=True,
         )
     except IntegrityError:
         raise AuthChallengeInvalid("This phone number is already in use.")

@@ -60,6 +60,7 @@ PUBLIC_APP_ROUTES = [
     {"url": "/schedule", "title": "Event Schedule"},
     {"url": "/subscribe", "title": "Subscribe"},
     {"url": "/login-link", "title": "Login Link"},
+    {"url": "/l", "title": "SMS Link"},
     {"url": "/magic-login", "title": "Legacy Magic Login"},
     {"url": "/ticket-login", "title": "Legacy Ticket Login"},
     {"url": "/unsubscribe-login", "title": "Legacy Unsubscribe Link"},
@@ -90,8 +91,12 @@ PUBLIC_APP_ROUTE_PATTERNS = [
     "/projects/:id",
     "/events/:eventSlug",
     "/_embed/:embedSlug",
+    # SMS short links (/l/<token>): the SPA moves the token out of the address at start-up, then shows /l.
+    "/l/:token",
+    # Standalone Dynamic Form pages (CMS > Dynamic Forms, "Allow standalone page"). "/forms" itself stays free.
+    "/forms/:formSlug",
 ]
 
 # React-only utility routes that must never be claimed as CMS pages or legacy
 # redirect sources, but are not valid public redirect destinations.
-PROTECTED_APP_ROUTES = ["/_block-preview", "/_footer-preview"]
+PROTECTED_APP_ROUTES = ["/_block-preview", "/_footer-preview", "/_winners-preview"]

@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from apps.event.models import CurrentProjectSchedule, EventAgendaItem
 from apps.event.services.current_projects import predominant_term
+from apps.event.services.schedule_display import public_winners_display
 
 
 def _serialize_agenda_group(config: CurrentProjectSchedule, section_type: str, title: str) -> dict:
@@ -82,7 +83,7 @@ def _slot_payload(slot) -> dict:
     }
 
 
-def _track_payload(track, slots) -> dict:
+def _track_payload(track, slots, show_winners: bool) -> dict:
     return {
         "id": str(track.pk),
         "track_number": track.track_number,
@@ -90,13 +91,14 @@ def _track_payload(track, slots) -> dict:
         "room": track.room,
         "zoom_link": track.zoom_link,
         "topic": track.topic,
-        "winner": track.winner,
+        # Winners stay private until the reveal: while Show winners is off they are not in this public payload at all.
+        "winner": track.winner if show_winners else "",
         "display_order": track.display_order,
         "slots": [_slot_payload(slot) for slot in slots],
     }
 
 
-def _section_payload(section, scheduled: list) -> dict:
+def _section_payload(section, scheduled: list, show_winners: bool) -> dict:
     """One class's presentation grid; appends each presenting slot, with its track, to ``scheduled``."""
     slot_map = defaultdict(list)
     max_order = 0
@@ -117,7 +119,7 @@ def _section_payload(section, scheduled: list) -> dict:
         "slot_minutes": section.slot_minutes,
         "accent_color": section.accent_color,
         "max_order": max_order,
-        "tracks": [_track_payload(track, slot_map[track.pk]) for track in tracks],
+        "tracks": [_track_payload(track, slot_map[track.pk], show_winners) for track in tracks],
     }
 
 
@@ -145,16 +147,25 @@ def _project_rows(config: CurrentProjectSchedule, scheduled: list) -> list:
 
 def build_schedule_payload(config: CurrentProjectSchedule) -> dict:
     scheduled = []
-    sections = [_section_payload(section, scheduled) for section in config.schedule_sections.all()]
+    sections = [_section_payload(section, scheduled, config.show_winners) for section in config.schedule_sections.all()]
     project_rows = _project_rows(config, scheduled)
+    grand_winners = (config.grand_winners or []) if config.show_winners else []
+    # Custom HTML belongs to the winners section, so it is sent only while visitors see the section.
+    display = public_winners_display(
+        config.winners_display, show_winners=config.show_winners, grand_winners=grand_winners, sections=sections
+    )
 
     return {
         "event": {
             "id": str(config.pk),
             "name": config.name,
+            "date": config.date.isoformat() if config.date else "",
+            "location": (config.location or "").strip(),
+            "description": (config.description or "").strip(),
         },
         "show_winners": config.show_winners,
-        "grand_winners": config.grand_winners or [],
+        "grand_winners": grand_winners,
+        "winners_display": display,
         "expo": _serialize_agenda_group(config, EventAgendaItem.SectionType.EXPO, "EXPO: POSTERS AND DEMOS"),
         "presentations_title": "PRESENTATIONS",
         "sections": sections,

@@ -1,74 +1,31 @@
-from django import forms
-from django.contrib import admin, messages
+from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
-from apps.authn.services.contacts.contact_emails import make_contact_email_primary
-from apps.authn.services.email.challenges import AuthChallengeInvalid
 from apps.core.admin import BaseModelAdmin
 
 from ....models import ContactEmail, Member
-from .guards import PrivilegedOwnerAdminMixin
-
-PRIMARY_EMAIL_EDIT_ERROR = _(
-    "The current primary email's owner, address, and type cannot be edited directly. "
-    "Make another verified email primary first."
+from ..shared.filters import EmailSubscribedFilter, EmailVerifiedFilter, MemberAccountFilter
+from ..shared.search import RankedSearchMixin, contact_email_search_rank
+from ..shared.sign_in_warning import SignInWarningAdminMixin
+from .email_actions import ContactEmailActionsMixin
+from .email_form import (
+    PRIMARY_EMAIL_DELETE_ERROR,
+    PRIMARY_EMAIL_EDIT_ERROR,
+    PRIMARY_EMAIL_PROMOTION_ERROR,
+    ContactEmailAdminForm,
+    _primary_identity_changed,
 )
-PRIMARY_EMAIL_DELETE_ERROR = _(
-    "The current primary email cannot be deleted directly. Make another email primary first."
-)
-PRIMARY_EMAIL_PROMOTION_ERROR = _(
-    "A primary email cannot be assigned directly. Use the 'Make selected email primary' action."
-)
-
-
-def _primary_identity_changed(current, candidate) -> bool:
-    """Return whether an update would rewrite the identity/type of a primary row."""
-    return (
-        current.member_id != candidate.member_id
-        or current.email_address != candidate.email_address
-        or current.email_type != candidate.email_type
-    )
-
-
-class ContactEmailAdminForm(forms.ModelForm):
-    """Reject forged form submissions that bypass primary-email admin controls."""
-
-    class Meta:
-        model = ContactEmail
-        fields = "__all__"
-
-    def clean(self):
-        cleaned_data = super().clean()
-        if not self.instance.pk:
-            return cleaned_data
-
-        current = ContactEmail.objects.filter(pk=self.instance.pk).first()
-        if current is None or current.member_id is None:
-            # An unowned row has no sign-in address to protect; let an admin adopt or fix it.
-            return cleaned_data
-
-        requested_member = cleaned_data.get("member", current.member)
-        requested_email = cleaned_data.get("email_address", current.email_address)
-        requested_type = cleaned_data.get("email_type", current.email_type)
-
-        if current.email_type == "primary" and (
-            requested_member != current.member
-            or requested_email != current.email_address
-            or requested_type != current.email_type
-        ):
-            raise forms.ValidationError(PRIMARY_EMAIL_EDIT_ERROR)
-
-        if current.email_type != "primary" and requested_type == "primary":
-            raise forms.ValidationError(PRIMARY_EMAIL_PROMOTION_ERROR)
-
-        return cleaned_data
 
 
 @admin.register(ContactEmail)
-class ContactEmailAdmin(PrivilegedOwnerAdminMixin, BaseModelAdmin):
-    """Admin for ContactEmail model."""
+class ContactEmailAdmin(ContactEmailActionsMixin, RankedSearchMixin, SignInWarningAdminMixin, BaseModelAdmin):
+    """Admin for ContactEmail model.
+
+    Verified and Subscribed belong to the address; **Account active** is its member's account flag, shown next to them
+    so the two are not confused (an unlinked address has no account).
+    """
 
     form = ContactEmailAdminForm
     list_display = (
@@ -77,10 +34,16 @@ class ContactEmailAdmin(PrivilegedOwnerAdminMixin, BaseModelAdmin):
         "email_type",
         "verified",
         "subscribe",
+        "account_active",
         "created_at",
     )
-    list_filter = ("email_type", "verified", "subscribe", "created_at")
+    list_filter = (EmailVerifiedFilter, EmailSubscribedFilter, "email_type", MemberAccountFilter, "created_at")
+    # ``member`` is nullable, so the changelist's automatic select_related() would not follow it.
+    list_select_related = ("member",)
     search_fields = ("email_address", "member__first_name", "member__last_name")
+    # The address equal to the search comes first, then addresses that start with it (``jdoe`` → ``jdoe@…``).
+    search_rank = staticmethod(contact_email_search_rank)
+    search_help_text = "Email address or member name"
     readonly_fields = ("created_at", "updated_at")
     list_editable = ("verified", "subscribe")
     autocomplete_fields = ["member"]
@@ -93,6 +56,10 @@ class ContactEmailAdmin(PrivilegedOwnerAdminMixin, BaseModelAdmin):
         ),
     )
     actions = ["make_primary", "mark_verified", "mark_unverified", "toggle_subscribe"]
+
+    @admin.display(description="Account active", boolean=True, ordering="member__is_active")
+    def account_active(self, obj):
+        return None if obj.member_id is None else obj.member.is_active
 
     @staticmethod
     def _is_owned_primary(obj) -> bool:
@@ -170,80 +137,10 @@ class ContactEmailAdmin(PrivilegedOwnerAdminMixin, BaseModelAdmin):
                 key=str,
             )
             list(Member.objects.select_for_update().filter(pk__in=member_ids).order_by("pk"))
-            locked = ContactEmail.objects.select_for_update().filter(pk__in=selected_ids)
+            # ``of=("self",)``: should anything read these rows with ``select_related("member")`` (a LEFT JOIN, as
+            # ``member`` is nullable), PostgreSQL refuses FOR UPDATE on the nullable side of an outer join. The
+            # members are already locked just above.
+            locked = ContactEmail.objects.select_for_update(of=("self",)).filter(pk__in=selected_ids)
             if locked.filter(email_type="primary", member__isnull=False).exists():
                 raise PermissionDenied(PRIMARY_EMAIL_DELETE_ERROR)
             super().delete_queryset(request, locked)
-
-    @admin.action(description="Make selected email primary")
-    def make_primary(self, request, queryset):
-        # Apply the owner guard like the sibling actions: the primary address is where a member's
-        # admin login codes are sent, so swapping it is a write on the owner, not just the row.
-        allowed, skipped = self.manageable(request, queryset)
-        self._report_skipped(request, skipped)
-        if allowed.count() != 1:
-            self.message_user(
-                request,
-                "Select exactly one email to make primary.",
-                level=messages.ERROR,
-            )
-            return
-
-        contact_email = allowed.select_related("member").first()
-        if contact_email is None or contact_email.member is None:
-            self.message_user(
-                request,
-                "The selected email must belong to a member.",
-                level=messages.ERROR,
-            )
-            return
-
-        try:
-            updated = make_contact_email_primary(
-                member=contact_email.member,
-                contact_email_id=contact_email.pk,
-            )
-        except AuthChallengeInvalid as exc:
-            self.message_user(request, str(exc), level=messages.ERROR)
-            return
-
-        self.message_user(
-            request,
-            f"{updated.email_address} is now the primary email.",
-            level=messages.SUCCESS,
-        )
-
-    def _report_skipped(self, request, skipped):
-        if skipped:
-            self.message_user(
-                request,
-                f"{skipped} email(s) on staff or superuser accounts skipped — only an I2G Master may change those.",
-                level=messages.WARNING,
-            )
-
-    @admin.action(description="Mark selected emails as verified")
-    def mark_verified(self, request, queryset):
-        # ``queryset.update`` bypasses save_model, so the owner guard has to be applied here too:
-        # marking an email on a staff account verified turns it into an admin-login factor.
-        allowed, skipped = self.manageable(request, queryset)
-        updated = allowed.update(verified=True)
-        self.message_user(request, f"{updated} email(s) marked as verified.")
-        self._report_skipped(request, skipped)
-
-    @admin.action(description="Mark selected emails as unverified")
-    def mark_unverified(self, request, queryset):
-        allowed, skipped = self.manageable(request, queryset)
-        updated = allowed.update(verified=False)
-        self.message_user(request, f"{updated} email(s) marked as unverified.")
-        self._report_skipped(request, skipped)
-
-    @admin.action(description="Toggle subscription status")
-    def toggle_subscribe(self, request, queryset):
-        allowed, skipped = self.manageable(request, queryset)
-        count = 0
-        for email in allowed:
-            email.subscribe = not email.subscribe
-            email.save()
-            count += 1
-        self.message_user(request, f"Toggled subscription for {count} email(s).")
-        self._report_skipped(request, skipped)

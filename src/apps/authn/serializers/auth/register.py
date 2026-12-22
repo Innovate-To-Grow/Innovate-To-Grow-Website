@@ -7,29 +7,30 @@ from __future__ import annotations
 import re
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError
 from django.utils import timezone
 from rest_framework import serializers
 
 from apps.authn.models.security import EmailAuthChallenge
 from apps.authn.services import (
-    claim_unclaimed_contact_email,
     get_pending_registration_member,
     issue_email_challenge,
     normalize_email,
     registration_email_conflicts,
 )
+from apps.authn.services.email.challenges.registration_password import new_registration_token
 
-from ..helpers import decrypt_password_pair
+from ..shared.encrypted_passwords import decrypt_password_pair
+from .pending_member import PendingMemberMixin
 
 Member = get_user_model()
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
-class RegisterSerializer(serializers.Serializer):
+class RegisterSerializer(PendingMemberMixin, serializers.Serializer):
     """
     Serializer for user registration.
     Requires email and password. Optionally accepts first_name, last_name, organization.
@@ -118,37 +119,6 @@ class RegisterSerializer(serializers.Serializer):
         )
         return attrs
 
-    def _create_pending_member(self, email, password, first_name, last_name) -> Member:
-        """Create an inactive member owning ``email``, or reuse the pending registration that already does.
-
-        Claiming the address can race another registration for it; the loser deletes its new row and
-        continues with the winner's pending member (or refuses when the address belongs to an account).
-        """
-        from apps.authn.models import ContactEmail
-
-        member = Member.objects.create_user(
-            password=password,
-            first_name=first_name,
-            last_name=last_name,
-            is_active=False,
-            registration_pending=True,
-        )
-        if claim_unclaimed_contact_email(email, member=member) is not None:
-            return member
-        pending_member = get_pending_registration_member(email)
-        if pending_member is not None:
-            member.delete()
-            return pending_member
-        try:
-            ContactEmail.objects.create(member=member, email_address=email, email_type="primary", verified=False)
-        except IntegrityError as exc:
-            pending_member = get_pending_registration_member(email)
-            member.delete()
-            if pending_member is None:
-                raise serializers.ValidationError({"email": "Unable to register with this email address."}) from exc
-            return pending_member
-        return member
-
     def create(self, validated_data: dict) -> Member:
         """
         Create a new user with the validated data.
@@ -174,12 +144,15 @@ class RegisterSerializer(serializers.Serializer):
 
         member = getattr(self, "_pending_member", None)
         if member is None:
-            member = self._create_pending_member(email, password, first_name, last_name)
+            member = self._create_pending_member(email, first_name, last_name)
 
         member.first_name = first_name
         member.last_name = last_name
         member.is_active = False
-        member.set_password(password)
+        # Whoever calls /register/ need not own the address, so the chosen password waits on this request's
+        # challenge (applied only when this caller's token comes back with the code) and the pending member keeps
+        # an unusable one. See services/email/challenges/registration_password.py.
+        member.set_unusable_password()
 
         member.organization = organization or ""
         member.title = title or ""
@@ -198,12 +171,17 @@ class RegisterSerializer(serializers.Serializer):
         if updated != 1:
             raise serializers.ValidationError({"email": "Unable to register with this email address."})
 
+        token, token_hash = new_registration_token()
         issue_email_challenge(
             member=member,
             purpose=EmailAuthChallenge.Purpose.REGISTER,
             target_email=email,
             link_flow="register",
             link_source="register",
+            pending_password=make_password(password),
+            registration_token_hash=token_hash,
         )
+        # Returned to this caller only (RegisterView); /register/verify-code/ needs it to apply the password.
+        self.registration_token = token
 
         return member

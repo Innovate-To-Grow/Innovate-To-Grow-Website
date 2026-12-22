@@ -32,13 +32,17 @@ def _is_allowed_sns_host(host: str) -> bool:
 
 def validate_aws_sns_https_url(url: str) -> str:
     """Return *url* only when it is an HTTPS URL hosted by AWS SNS."""
-    parsed = urlparse(str(url or ""))
+    try:
+        parsed = urlparse(str(url or ""))
+        port = parsed.port
+    except ValueError as exc:  # a malformed IPv6 host, or a port that is not a number from 0 to 65535
+        raise SecurityValidationError("SNS URL is malformed") from exc
     host = (parsed.hostname or "").lower()
     if parsed.scheme != "https":
         raise SecurityValidationError("SNS URL must be https")
     if parsed.username or parsed.password:
         raise SecurityValidationError("SNS URL must not include credentials")
-    if parsed.port not in (None, 443):
+    if port not in (None, 443):
         raise SecurityValidationError("SNS URL must use the default HTTPS port")
     if not _is_allowed_sns_host(host):
         raise SecurityValidationError("SNS URL host is not allowed")

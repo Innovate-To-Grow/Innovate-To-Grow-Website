@@ -9,6 +9,7 @@ from .constants import (
     DENIED_MODEL_NAME_PARTS,
     DENIED_READ_APP_LABELS,
     DENIED_WRITE_APP_LABELS,
+    DENIED_WRITE_MODEL_LABELS,
     SAFE_LOOKUPS,
     SENSITIVE_FIELD_RE,
 )
@@ -30,6 +31,15 @@ def is_model_denied(model: type[models.Model], *, write: bool) -> bool:
     label = model._meta.label_lower
     denied_apps = DENIED_WRITE_APP_LABELS if write else DENIED_READ_APP_LABELS
     if model._meta.app_label in denied_apps or label in DENIED_MODEL_LABELS:
+        return True
+    # An auto-created many-to-many table (Member.groups, a campaign's selected members) is only ever written through
+    # its parent; written directly, it skips the parent's field denies (``groups``).
+    if write and (label in DENIED_WRITE_MODEL_LABELS or model._meta.auto_created):
+        return True
+    # Read too when the model that owns the table is denied by name: it tells what that model holds (which member is
+    # in which helpdesk assignment group).
+    parent = model._meta.auto_created
+    if parent and parent._meta.label_lower in DENIED_MODEL_LABELS:
         return True
     return any(part in model._meta.model_name for part in DENIED_MODEL_NAME_PARTS)
 

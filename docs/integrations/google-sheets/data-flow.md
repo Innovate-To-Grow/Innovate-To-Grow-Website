@@ -15,7 +15,10 @@ registration UUID, and preserves columns that belong to spreadsheet editors.
 Open an Event and select **Manage sync**. The dedicated management page contains
 connection settings, synchronization timing, field selection and labels, initial
 column mappings, a read-only preview, and execution history. Merely opening the
-page does not call Google or synchronize data.
+page does not call Google or synchronize data. Once a setting changes, the preview
+follows the unsaved form: a map of the selected tab, a warning when the managed
+columns would not start at column A or, on a tab not managed yet, would be split
+by blank columns, and the spreadsheet's other tabs.
 
 `RegistrationSheetSyncConfig` stores per-event settings and durable scheduling
 state. Existing Event destination and last-sync fields remain available for
@@ -29,6 +32,7 @@ synchronization work.
 - **Interval:** Pending changes are collected into a batch with the configured
   delay; later changes do not continuously postpone that batch.
 - **Manual:** Changes remain pending until an administrator chooses **Sync now**.
+  A queued **Sync now** stays queued when later changes arrive, and includes them.
 
 The existing background worker executes durable jobs. When
 `BACKGROUND_JOBS_ENABLED` is false, an in-process timer runs the sync after the
@@ -51,6 +55,18 @@ editable wording. The visible header can be renamed, and whole columns can be
 moved or inserted without changing field identity. The configured header row is
 also recorded in the mapping.
 
+A managed worksheet carries one metadata entry per bound column, one marker on
+the header row and one entry per configured label. Google returns entries on
+rows and columns only inside the grid data (`sheets.data.rowMetadata` and
+`columnMetadata`), so the sync asks for them there; a sheet's own
+`developerMetadata` lists sheet-level entries only. Google allows 30,000
+characters of developer metadata per sheet, so a sync reuses the entries it finds
+and, in the same write, deletes the event's entries it no longer needs: exact
+copies, the binding and label of a deleted question, and markers of a header row
+that is no longer configured. When copies bind one field to several columns, the
+column whose header still shows the field is kept; if none or several do, the
+preview reports the duplicate binding.
+
 The protected, hidden **Registration ID** column identifies rows and may appear
 anywhere. Normal synchronization updates only managed cells; it does not clear
 the worksheet or rewrite complete rows containing custom formulas or annotations.
@@ -58,21 +74,34 @@ New fields can add columns. Disabled or removed fields are left in place rather
 than erased. Writes use literal cell values so attendee input and question labels
 cannot become spreadsheet formulas.
 
+**When Started** and **Last Updated** are written in the site's time zone
+(`TIME_ZONE`, Pacific time) as `YYYY-MM-DD HH:MM`, without a zone suffix: that is
+the form the member import reads a **When Started** cell in. Sheets synced before
+this rule showed UTC, so the next sync rewrites both columns on every row once.
+Legacy adoption still recognizes rows whose **When Started** the earlier exporter
+wrote in UTC.
+
 An explicit display-label change in the management page updates the bound header
 once. Subsequent edits to that visible header in Google Sheets remain intact
 until the configured label changes again. New fields in an already managed sheet
 receive new columns; they never take over a custom column merely because its
 heading matches a question label.
 
-Metadata must be unambiguous. Duplicate field bindings, duplicate registration
-IDs, unknown registration IDs, and missing identity anchors produce actionable
+Metadata must be unambiguous. Duplicate field bindings that the header row
+cannot resolve, two fields bound to one column, duplicate registration IDs,
+unknown registration IDs, and missing identity anchors produce actionable
 conflicts instead of guessed writes. Moving individual cell contents is different
 from moving entire columns or sorting complete rows: it can break the relationship
 between a row and its notes. Editors should operate on complete records.
 
 ### Connecting existing worksheets
 
-An empty worksheet can be initialized automatically. An existing worksheet with
+An empty worksheet can be initialized automatically, with its managed columns
+starting at column A. A worksheet whose cells are all blank or only whitespace
+counts as empty, whatever its grid size. On a worksheet with content, a field
+with no matching header gets a new column after the worksheet's last grid
+column, so blank custom columns are never taken over; an already managed
+worksheet places new fields the same way. An existing worksheet with
 recognizable headers is mapped using unique normalized names and known aliases;
 manual column mappings resolve labels the system cannot recognize. Once metadata
 exists it takes precedence over visible header wording.
@@ -103,8 +132,9 @@ unchanged, deleted, and conflicting rows. Temporary provider failures can retry;
 schema conflicts require an administrator to review the mapping. Old failures
 must not replace the current status of a newer successful run.
 
-Failure logs retain backup and newly created worksheet IDs and indicate whether
-Google had already accepted the managed write. This makes partial cross-system
+Success logs record `metadata_removed`, the number of the event's redundant
+metadata entries the run deleted. Failure logs retain backup and newly created
+worksheet IDs and indicate whether Google had already accepted the managed write. This makes partial cross-system
 completion inspectable without deleting the original sheet or hiding recovery
 artifacts.
 
@@ -157,7 +187,8 @@ synced independently — not only the one marked **Active**.
    deleted. `EventAgendaItem` rows (the Expo and Awards tables) are **not** replaced: the first sync
    of a schedule seeds the defaults from `defaults.py`, and from then on they are edited in the schedule's admin
    change form and never rewritten by a sync
-5. Records grand winners on the schedule and writes a `ScheduleSyncLog` entry
+5. Records the grand winners on the schedule (`grand_winners`, one `{section, winner, award}` entry per `Award:`
+   row; see [Sheet structure](#sheet-structure)) and writes a `ScheduleSyncLog` entry
 6. The active schedule's projects show on `/all-projects` (`GET /projects/all/`) ahead of the archive, with the text
    the sync stored (placeholders included); a team the sheet only lists, without a slot, gets the schedule's term.
    There is no cache to clear: the list's `ETag` comes from its content.
@@ -171,6 +202,15 @@ The schedule sheet is expected to contain:
   blank; it is kept as a non-presenting project and gets no schedule slot. A row with only one of the two filled,
   or with a non-numeric value (e.g. `TBD`), is malformed and skipped entirely.
 - Timing information mapped to schedule sections
+- **Award rows** in the tracks tab name the grand awards: `Award:` in `Track`, the class in `Class`, the award's name
+  in `Topic` and the winning team in `Winner`. With the columns `Track | Room | Zoom live | Class | Topic | # | Winner`:
+  `Award: | TriCal Engineering Award | | CAP | TriCal Engineering Award | | CAP-202: Once Upon a Spine`.
+  The name is read from an `Award` or `Award Name` column when the sheet has one, else from `Topic`, else from
+  `Room`; the first non-blank one wins. A row without a `Winner` is skipped. The schedule page shows the name as
+  the award's label, unless a label is typed for the class on the schedule's **Winners display** admin page (which
+  wins); when both are blank it shows a sponsor-neutral default for the class
+  (CAP and ENGSL "Engineering Award", CSE "Software Award", CEE "Civil & Environmental Award", else "Grand Award").
+  A changed name reaches the site at the next sync of that schedule; a sync never changes a typed label.
 
 ### `CurrentProjectSchedule` fields
 
@@ -181,6 +221,7 @@ The schedule sheet is expected to contain:
 | `sheet_id` | Google Sheets document ID for **this** schedule |
 | `tracks_gid` / `projects_gid` | Worksheet GIDs for the tracks and projects tabs |
 | `auto_sync_enabled` / `sync_interval_minutes` | Per-row cron settings honoured by `sync_schedule` |
+| `show_winners` / `winners_display` | Whether visitors see the winners, and how the winners section looks; set on the row's **Winners display** page ([Django admin](../../cms-admin/django-admin.md#winners-display)), never by a sync |
 
 These are configured per row in Django admin → Events → Current Project and Schedule. CMS pages pick which
 schedule an embedded `/schedule` widget shows — see
@@ -199,11 +240,12 @@ browser** using a hardcoded API key; the key now lives only in the backend servi
 1. An admin clicks **Pull Past Projects** in Django admin (Projects → Past Projects Sheet), or
    `python manage.py sync_past_projects` runs on a schedule.
 2. `fetch_past_project_records()` reads the configured worksheet (by **name**) from the configured spreadsheet.
-3. Each row's `Year-Semester` cell is parsed by `resolve_project_row` into a `Semester` FK (auto-creating and
-   publishing the semester); the other columns are mapped by header text to `Project` fields. Text cells other
-   than Class and Team# (the sync key) have their whitespace tidied the same way as the schedule sync's.
-4. Rows with an unparseable/empty `Year-Semester`, an out-of-range season, a blank title, or a duplicate
-   `(semester, class_code, team_number)` are skipped and counted.
+3. Each row's columns are mapped by header text to `Project` fields. Text cells other than Class and Team# (the
+   sync key) have their whitespace tidied the same way as the schedule sync's.
+4. Rows with an unparseable/empty `Year-Semester`, a season other than 1 (Spring) or 2 (Fall), or a blank title
+   are skipped and counted before anything is written, so a skipped row creates and publishes no semester. For
+   every other row, `resolve_project_row` turns `Year-Semester` into a `Semester` FK (auto-creating and publishing
+   the semester). A duplicate `(semester, class_code, team_number)` is skipped and counted too.
 5. In one transaction, **all `Project` rows with `source="sheet"` are deleted and recreated** from the sheet —
    a full replace. Rows with `source="manual"` (CSV-imported or hand-entered in admin) are **never touched**.
 6. The `projects:past-all` cache is cleared (explicitly, since `bulk_create` does not fire `post_save`), and a

@@ -69,7 +69,13 @@ route redirects so editors are never navigated away from preview mode. At the
 edge, the same active mappings are published as HTTP 301 rules when Amplify
 synchronization is configured.
 
-**Block types:** `hero`, `text`, `image`, `cta`, `cards`, `testimonials`, and others. Each type has a JSON schema defining its `data` structure, validated by `validate_block_data()`.
+**Block types:** `hero`, `text`, `image`, `cta`, `cards`, `testimonials`, `dynamic_form`, and others. Each type has a JSON schema defining its `data` structure, validated by `validate_block_data()`.
+
+A `dynamic_form` block's `data` is only `{form_slug, show_title, show_description, width, show_progress}`. The page
+payload never contains the form's questions, status, responses or settings: the SPA fetches those from
+[`GET /dynamic-forms/<slug>/`](dynamic-forms.md#form-definition), so publishing or closing a form needs no page cache
+flush. `/forms/<slug>` is reserved for each form's standalone page. See
+[Dynamic Form blocks](../cms-admin/content-management.md#dynamic-form-blocks).
 
 **Frontend rendering:** The catch-all route (`*`) in the React router renders `CMSPageComponent`, which fetches the page by the current URL path and renders each block by type.
 
@@ -77,11 +83,11 @@ synchronization is configured.
 
 Returns the short-lived cached editor payload to the live-preview iframe.
 Reading an existing cached payload is anonymous. When the cache is empty, only
-a user with CMS app access may fall back to the current database page;
+an Admin (an active `is_staff` session) may fall back to the current database page;
 anonymous cache misses return 404, so draft database content is not exposed.
 
-`POST` to the same endpoint replaces the cached editor payload and requires CMS
-app access.
+`POST` to the same endpoint replaces the cached editor payload and requires an
+Admin session (otherwise 403 "Admin access is required.").
 
 ### `GET /cms/preview/{token}/`
 
@@ -115,6 +121,7 @@ sections travel the same way (`hidden_sections` in the payload, `?hide-sections=
 | `CMSAsset` | Uploaded media files (images, PDFs) |
 | `SiteSettings` | Global settings including `homepage_route` |
 | `Menu` | Navigation menu structure (header, footer) |
+| `HeaderLink` | University links in the header's blue bar and the phone menu (active ones, by `sort_order`) |
 | `FooterContent` | Customizable footer HTML content |
 
 **Route validation:** Route segments must be alphanumeric with hyphens and underscores only. The `route` field is unique.
@@ -202,7 +209,7 @@ nothing the visitor can see.
   task has its own counters, and a restart forgets them. These are fairness limits over analytics rows; nothing
   about security or money depends on them.
 - A flood from one off-campus address belongs at the edge:
-  [WAF rate limits](../deployment/waf-rate-limits.md), pattern set C.
+  [WAF rate limits](../operations/waf-rate-limits.md), pattern set C.
 
 **Stored fields:** every field is bounded before it is buffered, because a batch is written with one
 `bulk_create` and a value PostgreSQL refuses would lose the whole batch.
@@ -225,14 +232,16 @@ rows recorded without one.
 
 ### `GET /layout/`
 
-Returns combined menu and footer data. Consumed by all three React roots.
+Returns combined menu, header-link and footer data. Consumed by all three React roots.
 
 **Response:**
 ```json
 {
   "menus": [...],
-  "footer": { "content": "..." },
-  "homepage_route": "home"
+  "header_links": [
+    {"id": "…", "label": "Directory", "url": "https://directory.ucmerced.edu/", "open_in_new_tab": true, "created_at": "…", "updated_at": "…"}
+  ],
+  "footer": { "content": "..." }
 }
 ```
 

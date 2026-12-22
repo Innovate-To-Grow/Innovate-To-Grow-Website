@@ -13,6 +13,7 @@ class AuthnConfig(AppConfig):
         except ImportError:
             pass
         register_background_jobs()
+        register_request_limits()
 
 
 def register_background_jobs():
@@ -26,7 +27,17 @@ def register_background_jobs():
     # Security notices: transactional mail, claimed before campaign jobs.
     register_job_kind(
         "authn.notification_email",
-        handler="apps.authn.services.email.notification_jobs.send_notification_email_job",
+        handler="apps.authn.services.email.send_email.notification_jobs.send_notification_email_job",
         family=Family.EMAIL,
         lane=Lane.TRANSACTIONAL,
+    )
+
+
+def register_request_limits():
+    from apps.core.services.request_limits import register_priority_check
+
+    # An anonymous code request is P0 only when it carries a valid anti-abuse proof (a signed-in member is P0
+    # anyway); others are counted as unproven traffic, never promoted.
+    register_priority_check(
+        "auth-code-send", "apps.authn.services.send_verification.proofs.priority.carries_valid_proof"
     )

@@ -7,6 +7,8 @@ PURPOSE_SUBJECTS = {
     "contact_email_verify": "Verify your contact email - Innovate to Grow",
     "event_registration": "Verify your event registration email - Innovate to Grow",
     "admin_login": "Admin login code - Innovate to Grow",
+    "dynamic_form": "Your form verification code - Innovate to Grow",
+    "account_update": "Confirm your account change - Innovate to Grow",
 }
 
 PURPOSE_DISPLAY = {
@@ -18,6 +20,8 @@ PURPOSE_DISPLAY = {
     "contact_email_verify": "verify your contact email",
     "event_registration": "verify your secondary email for event registration",
     "admin_login": "sign in to the admin panel",
+    "dynamic_form": "verify the email address you entered on a form",
+    "account_update": "confirm a change to your account",
 }
 
 PUBLIC_LINK_LABELS = {
@@ -32,4 +36,19 @@ PUBLIC_LINK_DESCRIPTIONS = {
     "subscribe": ("Use this secure link within the next 10 minutes to continue with your newsletter access."),
     "event_registration": ("Use this secure link within the next 10 minutes to continue with event registration."),
     "register": ("Use this secure link within the next 10 minutes to continue setting up your account."),
+}
+
+# The email-monitoring category (``apps.core.models.EmailCategory`` values) each code purpose is filed under on
+# Mail → Delivery Operations → Email Monitoring.
+PURPOSE_CATEGORIES = {
+    "register": "verification",
+    "contact_email_verify": "verification",
+    "event_registration": "verification",
+    "login": "sign_in",
+    "admin_login": "sign_in",
+    "password_reset": "password",
+    "password_change": "password",
+    "account_delete": "account",
+    "dynamic_form": "verification",
+    "account_update": "account",
 }

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuth } from '../AuthContext';
 import {Icon} from '@/components/Icon/Icon';
 import { identifyLoginInput } from '../sections/internal/identifyLoginInput';
@@ -39,6 +39,11 @@ export const LoginForm = ({ returnTo }: LoginFormProps = {}) => {
   const emailInputRef = useRef<HTMLInputElement>(null);
   const form = useLoginForm(returnTo);
   const {identifier, email, password, mode, clearFeedback} = form;
+
+  // An error from the step the visitor came from is not about this form.
+  useEffect(() => {
+    clearError();
+  }, [clearError]);
 
   return (
     <>

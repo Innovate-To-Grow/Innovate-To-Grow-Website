@@ -16,7 +16,7 @@ The auth system is built on `rest_framework_simplejwt` with custom extensions fo
 | Models | `src/apps/authn/models/` |
 | URLs | `src/apps/authn/urls.py` |
 | Throttles | `src/apps/authn/security/throttles.py` |
-| Password-login lockout | `src/apps/authn/services/login_guard.py` |
+| Password-login lockout | `src/apps/authn/services/security/login_guard/` |
 | Mail views | `src/apps/mail/views/` |
 
 ## Rate-limit policy (no client-IP limits on sign-in)
@@ -29,21 +29,22 @@ are therefore not limited per client IP.** What bounds them instead:
 |------|-------|
 | Login link, impersonation, newsletter unsubscribe and resubscribe | The token itself: about 384 bits and single use (login link, impersonation), or HMAC-signed with an expiry (unsubscribe 365 days, resubscribe 1 hour; both idempotent, see [One-click unsubscribe and resubscribe](#one-click-unsubscribe-and-resubscribe)) |
 | Email code request, registration, resend, password reset by email | ALTCHA proof bound to operation, destination and browser session (`enforce` mode only; `observe` mode accepts a request without a proof); per-destination 60-second cooldown and hourly cap; per-member/purpose caps |
-| Code verification (email and SMS) | Per-challenge attempt cap (email 5, SMS `MAX_VERIFY_ATTEMPTS` = 5), cut to 1 for codes issued to a destination with 10+ failed guesses in 24 hours ([code-guess degradation](../deployment/send-verification.md#code-guess-degradation)). The wrong guess that spends such a code is answered like any first wrong guess (`400`, the uniform invalid-code body) on every verify endpoint, email and SMS |
-| SMS code request (phone auth, password reset by phone, and the authenticated SMS flows) | Per-number 60-second cooldown and 10 sends/hour; ALTCHA proof in `enforce` mode; the global SMS daily budget (`sms_daily_limit`), which counts SMS handed to the provider and nothing else ([SMS daily budget](../deployment/send-verification.md#sms-daily-budget)) |
+| Code verification (email and SMS) | Per-challenge attempt cap (email 5, SMS `MAX_VERIFY_ATTEMPTS` = 5), cut to 1 for codes issued to a destination with 10+ failed guesses in 24 hours ([code-guess degradation](../operations/send-verification.md#code-guess-degradation)). The wrong guess that spends such a code is answered like any first wrong guess (`400`, the uniform invalid-code body) on every verify endpoint, email and SMS |
+| SMS code request (phone auth, password reset by phone, and the authenticated SMS flows) | Per-number 60-second cooldown and 10 sends/hour; ALTCHA proof in `enforce` mode; the global SMS daily budget (`sms_daily_limit`), which counts SMS handed to the provider and nothing else ([SMS daily budget](../operations/send-verification.md#sms-daily-budget)) |
 | ALTCHA challenge issuance and status lookup | None per IP: a challenge sends nothing, and the send it authorises is capped per destination |
 | Password login | Identifier-keyed failure lockout (below), plus site-wide spray *detection* (alarm only) |
 
 Still limited per IP, and **only as a fallback while no SMS daily budget (`sms_daily_limit`) is configured**: the anonymous
 SMS request endpoints (`POST /authn/phone-auth/request-code/` and `POST /authn/password-reset/request-code/` with a phone
 identifier, 5/minute). Once the budget is set, SMS spend is bounded by it plus each number's cooldown and hourly cap, and
-the per-IP throttle is no longer attached. Authenticated endpoints keep their per-user throttles. See [Send verification](../deployment/send-verification.md#client-ip-policy-and-residual-risks)
-for the residual risks and [WAF rate limits](../deployment/waf-rate-limits.md) for the campus-aware edge rules.
+the per-IP throttle is no longer attached. Authenticated endpoints keep their per-user throttles. See [Send verification](../operations/send-verification.md#client-ip-policy-and-residual-risks)
+for the residual risks and [WAF rate limits](../operations/waf-rate-limits.md) for the campus-aware edge rules.
 
 **When the SMS daily budget is spent.** The budget is reserved only when an SMS is handed to the provider, so requests
 that send nothing (a password reset for a number without an account, a number over its own hourly cap) do not use it.
-Once it is spent, every flow that always sends an SMS (`POST /authn/phone-auth/request-code/`, password change by SMS,
-contact-phone verification, the event phone code) answers:
+Once it is spent, every flow that answers every number as if it sent an SMS (`POST /authn/phone-auth/request-code/`,
+whose withheld codes are refused the same way, password change by SMS, contact-phone verification, the event phone code)
+answers:
 
 ```http
 HTTP/1.1 429 Too Many Requests
@@ -123,7 +124,7 @@ status is `submitted`, not a delivery-success claim; actual delivery outcomes
 remain internal. Proof/authentication failures and site-wide sending limits
 still reject the request before the protected business action.
 
-See [Send verification](../deployment/send-verification.md) for operations,
+See [Send verification](../operations/send-verification.md) for operations,
 error codes, quotas, and cutover.
 
 ## Registration
@@ -151,11 +152,14 @@ Creates a new member account. Passwords are RSA-encrypted by the frontend before
 ```json
 {
   "message": "Registration started. Check your email for a verification code.",
-  "next_step": "verify_code"
+  "next_step": "verify_code",
+  "registration_token": "<random token>"
 }
 ```
 
 Registration creates or updates an inactive member, sends a registration challenge, and activates the account only when `/authn/register/verify-code/` consumes the code. The verification response returns JWT tokens and user data.
+
+Anyone can call `/authn/register/` for any address, so the chosen password is never put on the pending member. Its hash waits on the registration challenge with the SHA-256 of `registration_token`, which only this response carries (a replayed request gets no token). `/authn/register/verify-code/` applies the password only when the same `registration_token` comes back with the code; the SPA keeps it in memory and in `localStorage` for 24 hours, so the emailed link opened in the same browser still applies it. Every other activation (a request without the token or with another registration's token, the passwordless `/authn/email-auth/` flow, a pending member created before this rule) activates the account with no usable password: the member is signed in and can set a password later. A resent code carries the newest registration's password and token digest over.
 
 **Validation:**
 - HTML tags rejected in `first_name` and `last_name` (XSS prevention)
@@ -183,7 +187,7 @@ Password-based login with an **email or phone** identifier and an RSA-encrypted 
 The `email` field accepts an email address or a phone number and is kept for backward
 compatibility; an explicit `identifier` field is also accepted and takes precedence when
 both are sent. The identifier is resolved via `resolve_login_identifier`
-(`services/email/auth_email.py`): an `@`-containing value matches a **verified** `ContactEmail`
+(`services/email/auth_email/`): an `@`-containing value matches a **verified** `ContactEmail`
 (email-first), otherwise the digits are normalized and matched against a **verified**
 `ContactPhone`. Unverified contacts never authenticate.
 
@@ -207,7 +211,7 @@ both are sent. The identifier is resolved via `resolve_login_identifier`
 - Generic error message ("Invalid credentials.") for every failure mode (wrong password,
   unknown identifier, unverified phone, inactive account) to prevent account enumeration
 - Phone-only accounts can sign in here once they have set a password (see *Password management*),
-  and continue to use the passwordless phone-OTP flow (`/authn/phone-auth/*`)
+  and continue to use the passwordless phone-OTP flow (`/authn/phone-auth/*`); both need a verified number
 - The supplied `key_id` selects the exact active or retained RSA key; the backend never tries another key
 - Not throttled per IP; guessing is bounded per identifier by the failure lockout below
 
@@ -251,7 +255,7 @@ leaves ended ones to that purge, so a sign-in and the purge do not delete the sa
 
 **Spray detection.** Every counted failure also increments one site-wide row per 5-minute window. The failure that brings it to
 `SPRAY_ALERT_THRESHOLD` (200) logs one WARNING, `login_guard.failure_spike failures=200 window=5m threshold=200`, for a
-CloudWatch Logs metric filter and alarm ([Monitoring](../deployment/send-verification.md#monitoring)). Nothing is refused: a
+CloudWatch Logs metric filter and alarm ([Monitoring](../operations/send-verification.md#monitoring)). Nothing is refused: a
 global block would lock the whole campus out at once. A successful sign-in clears only that identifier's rows, not the
 site-wide count.
 
@@ -313,7 +317,7 @@ Starts passwordless signup or login with a US phone number.
 
 `source` may be `login`, `subscribe`, or `event_registration`; it is currently validated for parity with email auth but does not change phone-auth behavior.
 
-The SMS service caps each destination at 10 sends/hour, send verification adds a 60-second per-destination cooldown, and the global SMS daily budget (`sms_daily_limit`), when configured, caps all SMS sends together. Because every number that asks does get an SMS here, a spent budget is answered truthfully: `429` with `code: "send_throttled"`, `detail: "The SMS sending budget for today has been reached."`, `retry_after: 3600` and a `Retry-After: 3600` header. The public request takes a 5/minute per-IP throttle **only as a fallback while no SMS daily budget is configured** (`sms_request_throttles()`); setting the budget in Site Settings removes it without a deploy. Verification (`verify-code`) has no per-IP throttle, only the per-challenge attempt cap (5, or 1 for codes sent to a number with 10+ failed guesses in 24 hours).
+The SMS service caps each destination at 10 sends/hour, send verification adds a 60-second per-destination cooldown, and the global SMS daily budget (`sms_daily_limit`), when configured, caps all SMS sends together. Because every number that asks is answered as if it got an SMS here (see [Only verified numbers sign in](#only-verified-numbers-sign-in)), a spent budget is answered the same way for every number: `429` with `code: "send_throttled"`, `detail: "The SMS sending budget for today has been reached."`, `retry_after: 3600` and a `Retry-After: 3600` header. The public request takes a 5/minute per-IP throttle **only as a fallback while no SMS daily budget is configured** (`sms_request_throttles()`); setting the budget in Site Settings removes it without a deploy. Verification (`verify-code`) has no per-IP throttle, only the per-challenge attempt cap (5, or 1 for codes sent to a number with 10+ failed guesses in 24 hours).
 
 **Response (`202 Accepted`):**
 
@@ -336,11 +340,44 @@ The SMS service caps each destination at 10 sends/hour, send verification adds a
 }
 ```
 
-On success, the endpoint atomically consumes the challenge, resolves or creates the phone member, and returns the standard JWT auth payload. Deactivated accounts receive the same generic invalid-code response as other failures.
+On success, the endpoint atomically consumes the challenge, resolves or creates the phone member, and returns the standard JWT auth payload. Deactivated accounts, and numbers saved on an account but not verified, receive the same generic invalid-code response as other failures.
 
 A wrong code answers `400` with `{"detail": "Verification code is invalid or has expired."}`. The wrong guess that uses up a normal code's fifth attempt answers `429` (`"Too many verification attempts. Please try again later."`) and the code is spent. A code sent to a number under guessing attack allows one guess: a wrong guess spends it and still answers the plain `400` above, exactly like a first wrong guess on any other number, so the answer does not show that the number is degraded. Either way a new code must be requested.
 
 For one compatibility release, callers may omit `challenge_id` and send `phone_number` instead. That path resolves the latest pending `phone_auth` challenge for the normalized number. New clients must persist the request response's `challenge_id` and send it back; the compatibility lookup will be removed.
+
+### Only verified numbers sign in
+
+A phone number signs in only once it is **verified**, that is once someone proved they hold it with a one-time code
+from inside the account (the account page's contact-phone verification, the staff **Verify by SMS code** page, an event
+registration that verifies the phone, or the signup that created the account with it). A number staff or a member
+import saved on an account was never proven to be the member's (it may be mistyped or recycled), so holding it must not
+open the account. The rule, per number (the stored national digits, which are unique):
+
+| The number is | `request-code` | `verify-code` |
+|---|---|---|
+| verified on an active account | sends a code | signs in |
+| saved on an account but not verified | **withheld code**: no SMS, no budget | always the generic `400` |
+| on no account (or on a member-less legacy row) | sends a code | creates the account (signup) |
+| verified on a deactivated account | sends a code | the generic `400` |
+
+A withheld code is answered exactly like a sent one, so the response says nothing about the number: the same `202`
+body with a `challenge_id`, the same send-request status (`provider_accepted`), the same refusals in the same order (SMS
+not configured, the number's 10/hour cap, which withheld codes count toward, a held-back SMS lane, a spent daily
+budget), and the same verification answers (wrong code `400`, the fifth `429`), because the challenge is a real
+`PhoneVerificationChallenge` hashed from a secret no code can equal. No SMS is sent and no budget unit is spent; the
+delivery slot it takes is given back. It answers after about as long as a real provider call takes (a duration drawn
+from this process's recent sends, or from `SMS_WITHHELD_SEND_DELAY_SECONDS` until it has sent one). Residual
+differences: a number AWS would reject as invalid gets `400` when unknown and `202` when saved unverified, and while
+AWS fails before the delivery-rate breaker opens real sends answer `503`.
+
+`verify-code` re-checks the rule when it resolves the member, so a code sent while the number was verified (or before
+it was saved on an account) does not sign in once the number is unverified. It no longer marks a number verified.
+Password sign-in, password reset and the change-password channel already resolve only verified numbers.
+
+A member whose number is unverified signs in with a verified email and verifies the number under **Account → Phone
+Numbers**; a phone-only member with no other way in asks staff, who use **Verify by SMS code** (the member reads the
+code back). Nothing is verified automatically.
 
 ## Email auth challenges
 
@@ -425,7 +462,7 @@ use fragments.
 
 - `flow=auth` -> `POST /authn/email-auth/verify-code/`
 - `flow=login` -> `POST /authn/login/verify-code/`
-- `flow=register` -> `POST /authn/register/verify-code/`
+- `flow=register` -> `POST /authn/register/verify-code/` (with the stored `registration_token`, if this browser registered)
 
 On success it stores JWT credentials in the SPA and routes based on `source`.
 
@@ -570,10 +607,77 @@ Updates profile fields. JSON supports `first_name`, `last_name`, `middle_name`, 
 
 `email_subscribe` is not a member field: it reads and writes the `subscribe` flag of the primary contact email only (see [Contact emails](#contact-emails)).
 
+### Verified profile updates (step-up)
+
+Surfaces outside the account page (for example a dynamic form that offers to update a signed-in member's
+profile) change account data only after a fresh identity check: a 6-digit code sent to one of the member's own
+**verified** contacts. All three endpoints require authentication (`401` otherwise). Codes are never echoed,
+destinations are returned masked, and every response is `Cache-Control: no-store` where a grant or profile data is
+involved.
+
+**`POST /authn/profile/step-up/request-code/`** (rate-limit scope `auth-code-send`; send-verification operation
+`account_update.request_code`, so the body also carries the ALTCHA fields from [Send verification](#send-verification-altcha))
+
+```json
+{"contact_kind": "email", "contact_id": "<ContactEmail uuid>"}
+```
+
+`contact_kind` is `email` or `phone`; `contact_id` must be a verified `ContactEmail` or a verified US (`1-US`)
+`ContactPhone` of the caller. Anything else is `400` with
+`{"detail": "Choose a verified email address or phone number from your account.", "code": "step_up_contact_invalid"}`
+and nothing is sent. Success (`200`):
+
+```json
+{"detail": "Verification code sent.", "challenge_id": "<uuid>", "channel": "email", "destination": "o••••@example.com"}
+```
+
+`channel` is `email` or `sms`; SMS destinations look like `(•••) •••-0123`. Email codes use purpose `account_update`
+(10-minute TTL, the usual per-address cooldown and hourly cap); SMS codes use the same purpose with the phone OTP
+limits. Throttling and send failures use the standard send-verification and challenge error bodies.
+
+**`POST /authn/profile/step-up/verify-code/`** (scope `auth-code-verify`)
+
+```json
+{"contact_kind": "email", "contact_id": "<uuid>", "challenge_id": "<uuid>", "code": "123456"}
+```
+
+Success (`200`): `{"detail": "Identity confirmed.", "grant": "<opaque secret>", "expires_at": "<iso8601>"}`. The code
+is single-use; a wrong, expired, replayed or foreign code is `400` with
+`{"detail": "...", "code": "verification_invalid"}`; too many attempts use the standard challenge throttle body
+(`429`). The grant is stored as a SHA-256 hash bound to the member's current login session. Refreshing a token
+preserves the session identifier. Older access tokens without this identifier require a new check on their
+first refresh. The grant lasts 10 minutes, may be used for
+several edits within that window, and is revoked whenever the member's sessions are revoked (password change or
+reset) and when the member signs out (`POST /authn/logout/` revokes every live grant of the refresh token's member,
+since an access token issued before the logout stays valid for up to an hour). Keep it in memory only.
+
+**`PATCH /authn/profile/verified-update/`** (scope `member-write`)
+
+```json
+{
+  "grant": "<secret from verify-code>",
+  "changes": {"organization": "Analytical Engines", "title": "Analyst"},
+  "expected": {"organization": "", "title": ""}
+}
+```
+
+Only `first_name`, `middle_name`, `last_name`, `organization` and `title` can be changed; any other key in `changes`
+(email, phone, `email_subscribe`, `is_staff`, password, ...) is `400 {"changes": [...]}` and nothing is written.
+`expected` must hold the value the caller showed the member for **every** field in `changes` (`400 {"expected": [...]}`
+otherwise); values are validated like `PATCH /authn/profile/` (`400 {"<field>": [...]}`). Outcomes, checked in this
+order:
+
+| Status | Body | Meaning |
+|--------|------|---------|
+| `403` | `{"detail": "Confirm your identity to update your account.", "code": "step_up_required"}` | Missing, wrong, expired, revoked or issued in another session |
+| `400` | field errors | Malformed or disallowed change |
+| `409` | `{"detail": "...", "code": "profile_conflict", "current": {"first_name": "...", ...}}` | An `expected` value no longer matches the account; nothing is written |
+| `200` | the same body as `GET /authn/profile/` | Saved; the member's admin history records the changed field names (not values) |
+
 ## Contact emails
 
 Every contact email has its own `subscribe` flag, and that flag alone decides whether the address receives newsletters
-(the *All Email Subscribers* campaign audience; see
+(the *All subscribers* campaign audience; see
 [Member & Mail Tools](../cms-admin/member-and-mail-tools.md#audience-types)). There is no member-level subscription
 setting: the account page and the Subscribe page edit these per-address flags, and the
 [one-click unsubscribe link](#one-click-unsubscribe-and-resubscribe) turns off all of them at once.
@@ -661,7 +765,7 @@ unverified phone is always allowed.
 
 ### `POST /authn/delete-account/{request-code,verify-code,confirm}/`
 
-Authenticated three-step email challenge. `verify-code` mints a one-time `verification_token`; `confirm` consumes it before permanently deleting the member account. An account without a verified primary email must add and verify one before deletion.
+Authenticated three-step email challenge. `verify-code` mints a one-time `verification_token`; `confirm` consumes it before permanently deleting the member account. An account without a verified primary email must add and verify one before deletion. An active Admin cannot delete their own account this way: each step answers `400` with `detail` "You cannot delete your own Admin account. Ask another Admin to do it." (a list on `request-code` and `verify-code`, a string on `confirm`), no code is sent, and `confirm` re-checks under a row lock before it spends the token.
 
 ## Auto-login endpoints
 
@@ -669,23 +773,23 @@ Token-based paths for email-originated actions:
 
 | Endpoint | Token source | Service |
 |----------|-------------|---------|
-| `POST /authn/impersonate-login/` | Five-minute admin-issued impersonation token | `src/apps/authn/views/admin/impersonate_login.py` |
+| `POST /authn/impersonate-login/` | Five-minute admin-issued impersonation token (**Login as Member**; never issued for an Admin account) | `src/apps/authn/views/auth/session/impersonate_login.py` |
 | `POST /mail/login-link/` | Login link in campaign and ticket emails (`LoginLinkToken`) | `src/apps/mail/views/login_link.py` |
 | `POST /mail/magic-login/` | Legacy alias of `/mail/login-link/` for already-sent emails | `src/apps/mail/views/login_link.py` |
 
 `/mail/login-link/` validates the token (validity frozen at send time; one-time by default, reusable per campaign/event opt-in) and returns JWT access/refresh tokens plus `redirect_to`.
 
-`/authn/impersonate-login/` accepts `{ "token": "..." }`. It conditionally marks an unused, unexpired token as used before issuing JWTs. Exactly one request can win a concurrent exchange; later requests receive an already-used or expired `400` response.
+`/authn/impersonate-login/` accepts `{ "token": "..." }`. It conditionally marks an unused, unexpired token as used before issuing JWTs. Exactly one request can win a concurrent exchange; later requests receive an already-used or expired `400` response. The winning request then re-checks both accounts: if the target has since become an Admin, or the issuing Admin is no longer an active Admin, the spent token answers `400` "Invalid impersonation link." and no JWTs are issued.
 
 **Removed endpoints.** `POST /authn/unsubscribe-login/` (the exchange behind the old `/unsubscribe-login#token=X` email links) and `POST /authn/subscribe/` (an anonymous newsletter sign-up with a 30/minute per-IP throttle, which the SPA no longer called) no longer exist and return `404`. Newsletter opt-out is the backend page behind the [one-click unsubscribe link](#one-click-unsubscribe-and-resubscribe), plus the per-address flags on `/account`; the SPA keeps `/unsubscribe-login` only as a redirect to `/account` that drops the old token and calls nothing.
 
-The emailed links carry their token in the URL fragment (`/login-link#token=X`, `/impersonate-login#token=X`); the frontend still accepts the legacy `?token=X` query form. A missing, blank, or non-string `token` (or a non-object body) returns `400 "Token is required."`; so does a token that could never be real and is therefore never looked up: one the database layer cannot take (a lone UTF-16 surrogate, or a NUL character) or one longer than 2048 characters once trimmed (real tokens are at most 128; `MAX_CREDENTIAL_LENGTH` in `src/apps/authn/views/helpers.py`).
+The emailed links carry their token in the URL fragment (`/login-link#token=X`, `/impersonate-login#token=X`); the frontend still accepts the legacy `?token=X` query form. A missing, blank, or non-string `token` (or a non-object body) returns `400 "Token is required."`; so does a token that could never be real and is therefore never looked up: one the database layer cannot take (a lone UTF-16 surrogate, or a NUL character) or one longer than 2048 characters once trimmed (real tokens are at most 128; `MAX_CREDENTIAL_LENGTH` in `src/apps/authn/views/shared/responses.py`).
 
-The application-level `400` rejections of `/mail/login-link/` (`token_required`, `invalid_link`, `expired`, `already_used`) carry a stable machine-readable `code` next to the unchanged `detail`; `invalid_link` covers both an unknown token and an inactive member, which are deliberately indistinguishable. Framework-generated errors (`415` unsupported media type, unparseable JSON) carry only `detail`, so clients branch on the HTTP status for those and use `code` only for the four rejections above. None of the token endpoints (login link, impersonation, one-click unsubscribe and resubscribe) is throttled per client IP (campus users share one address; the token is the control), so they never answer `429`.
+The application-level `400` rejections of `/mail/login-link/` (`token_required`, `invalid_link`, `expired`, `already_used`) carry a stable machine-readable `code` next to the unchanged `detail`; `invalid_link` covers both an unknown token and an inactive member, which are deliberately indistinguishable. Framework-generated errors (`415` unsupported media type, unparseable JSON) carry only `detail`, so clients branch on the HTTP status for those and use `code` only for the four rejections above. None of the token endpoints (login link, impersonation, one-click unsubscribe and resubscribe) has a per-view throttle (campus users share one address; the token is the control). The request limiter exempts one-click unsubscribe (a legal opt-out) and counts the login-link and impersonation exchanges only in their site-wide P0 cap (`auth-email-link`, 1,200/minute, never per IP); resubscribe is in `tokenized-link` (60/minute per anonymous client IP). Only those caps can answer `429` (`code: "rate_limited"`, see [Throttling](index.md#the-429-answer)).
 
 The `expired` and `already_used` rejections also carry `redirect_to`: the link's own post-login destination, the same value a successful exchange returns (the campaign's post-login destination, or the ticket link's `/event-registration?event=<slug>`; the server keeps a stored path only when it starts with a single `/`, and returns `/account` when the link has none or an unsafe one). A client that cannot use the link and falls back to another sign-in method can send the member where the email intended. It is not account state, and only a caller holding the real token gets it: `token_required` and `invalid_link` (unknown token or inactive member) never include it, so an inactive member's response stays byte-identical to an unknown token's. `redirect_to` is optional for clients; when it is absent (an older backend), use the default landing.
 
-**Clients MUST re-validate `redirect_to` before navigating to it, on the `400` bodies and on the `200` body alike.** The server-side check is deliberately weaker than the SPA's: it only requires a leading `/` and no leading `//`, so it does not reject backslashes (`/\evil.example`), control or whitespace characters, or percent-encoded slashes (`/%2f/evil.example`), which some browsers or downstream parsers fold into an off-site target. The SPA passes every `redirect_to` through `getSafeInternalRedirectPath` (`pages/src/features/auth/api/redirects.ts`) and falls back to `/account` when it returns `null`; other clients must apply an equivalent check.
+**Clients MUST re-validate `redirect_to` before navigating to it, on the `400` bodies and on the `200` body alike.** The server-side check is deliberately weaker than the SPA's: it only requires a leading `/` and no leading `//`, so it does not reject backslashes (`/\evil.example`), control or whitespace characters, or percent-encoded slashes (`/%2f/evil.example`), which some browsers or downstream parsers fold into an off-site target. The SPA passes every `redirect_to` through `getSafeInternalRedirectPath` (`pages/src/features/auth/api/navigation/redirects.ts`) and falls back to `/account` when it returns `null`; other clients must apply an equivalent check.
 
 **Credential-exchange views set `authentication_classes = []`** (login-link, impersonation, logout, one-click unsubscribe, resubscribe; refresh inherits it from SimpleJWT). Each is authenticated by a credential the request itself carries (an emailed token or a refresh token), but the SPA attaches its stored access token to every request and DRF authenticates before checking permissions, so a stale, expired, or other-account `Authorization: Bearer` header would return `401` before the credential was consumed. A refresh token whose member was deleted returns `401`, never `500`.
 
@@ -693,7 +797,7 @@ The `expired` and `already_used` rejections also carry `redirect_to`: the link's
 
 ### `GET|POST /authn/invite/{token}/`
 
-Server-rendered invitation form. A valid pending token either upgrades an existing verified member or collects profile/password fields and creates the staff account. Invalid or expired tokens return the invitation error page.
+Server-rendered invitation form. A valid pending token either makes an existing active, verified member an Admin or collects profile/password fields and creates the Admin account (always a full Admin: every Admin has every permission). It never reactivates a deactivated account: for an inactive member's address, `GET` and `POST` answer `403` with a page asking the person to have an Admin reactivate the account first, and the invitation stays pending. Invalid or expired tokens return the invitation error page, and so does a pending token whose sender is no longer an active Admin (demoted, deactivated or deleted); opening it cancels that invitation.
 
 ## Mail system
 
@@ -701,11 +805,11 @@ The mail app (`src/apps/mail/`) handles email campaigns and exposes login-link e
 
 ### One-click unsubscribe and resubscribe
 
-Standalone backend HTML pages (`src/apps/mail/views/subscriptions.py`, logic in `src/apps/mail/services/subscriptions.py`), authenticated only by the signed token in the URL. They read no JWT, CSRF token or request body, have no throttle (the token is the control), are never cached (`never_cache`), are `noindex`, and never list the member's addresses. They always answer with their HTML page, so an unusual `Accept` header or a `?format=` parameter cannot turn a request into a `406` or `404`. When `FRONTEND_URL` is set, each page links to `FRONTEND_URL/account` ("Manage email preferences"), where every address has its own flag.
+Standalone backend HTML pages (`src/apps/mail/views/subscriptions.py`, logic in `src/apps/mail/services/audience/subscriptions.py`), authenticated only by the signed token in the URL. They read no JWT, CSRF token or request body, have no throttle (the token is the control), are never cached (`never_cache`), are `noindex`, and never list the member's addresses. They always answer with their HTML page, so an unusual `Accept` header or a `?format=` parameter cannot turn a request into a `406` or `404`. When `FRONTEND_URL` is set, each page links to `FRONTEND_URL/account` ("Manage email preferences"), where every address has its own flag.
 
 #### `GET|HEAD|POST /mail/unsubscribe/{token}/`
 
-The link behind a campaign's footer "Unsubscribe from newsletters" and its RFC 8058 `List-Unsubscribe` / `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers. A campaign adds both when **Include one-click unsubscribe** is on (the default), for every recipient that is a member, whatever the audience; manual addresses get neither, and nothing is added while `BACKEND_URL` is unset. The token is the member id signed with `SECRET_KEY` (salt `rfc8058-one-click-unsubscribe`, unchanged, so links already in inboxes keep working). It is valid for **365 days** and reusable until then. Rotating `SECRET_KEY` breaks every link already sent: the settings define no `SECRET_KEY_FALLBACKS`.
+The link behind a campaign's footer "Unsubscribe from newsletters" and its RFC 8058 `List-Unsubscribe` / `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers. A campaign adds both when **Include one-click unsubscribe** is on (the default), for every recipient that is a member, whatever the audience (a Manual Emails address counts when it is an active member's contact email); other manual addresses get neither, and nothing is added while `BACKEND_URL` is unset. The token is the member id signed with `SECRET_KEY` (salt `rfc8058-one-click-unsubscribe`, unchanged, so links already in inboxes keep working). It is valid for **365 days** and reusable until then. Rotating `SECRET_KEY` breaks every link already sent: the settings define no `SECRET_KEY_FALLBACKS`.
 
 - **`GET` and `HEAD` change nothing.** Link scanners and mailbox prefetchers fetch every link in a message. If any address of the member is still subscribed, `GET` shows a confirmation page whose form posts back to the same URL; otherwise it shows the "you've been unsubscribed" page, without a resubscribe button.
 - **`POST` unsubscribes the person:** it turns off `subscribe` on **every** contact email of the member, not only the address the message went to. The RFC 8058 one-click request from the mailbox provider (any content type, body ignored) and the confirmation form both land here. It is idempotent: a replay, a second click or an already-unsubscribed member gets the same `200` page and changes nothing. Inactive members can unsubscribe too. An address added later has its own flag: one added on `/account` gets the flag chosen there, and one an event registration adds is subscribed only while another address of the member is, so a registration never undoes the opt-out.

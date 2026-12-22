@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 from django.conf import settings
 
+from apps.core.services.credential_store.secrets_manager import _mapped_error as classified_store_error
+
 from .secret_store import read_credentials
 
 
@@ -17,7 +19,15 @@ class AwsCredentials:
 
 
 class AwsCredentialsError(RuntimeError):
-    """Raised when no AWS credentials are configured."""
+    """Raised when no AWS credentials are configured, or they could not be read.
+
+    ``transient`` is True when Secrets Manager was busy, throttled or unreachable: a later attempt can succeed. A
+    missing, refused or malformed secret is not transient.
+    """
+
+    def __init__(self, *args, transient: bool = False):
+        super().__init__(*args)
+        self.transient = transient
 
 
 def aws_credentials_available() -> bool:
@@ -44,8 +54,12 @@ def resolve_aws_credentials(service: str = "default", *, config=None) -> AwsCred
     if getattr(aws, "credentials_secret_arn", ""):
         try:
             access_key, secret_key = read_credentials(aws.credentials_secret_arn)
-        except Exception:
-            raise AwsCredentialsError("AWS credentials could not be read from Secrets Manager.") from None
+        except Exception as exc:
+            # Classified as the credential store classifies its own reads; never chained (it may echo the secret).
+            transient = classified_store_error(exc, "").transient
+            raise AwsCredentialsError(
+                "AWS credentials could not be read from Secrets Manager.", transient=transient
+            ) from None
     elif getattr(settings, "AWS_CREDENTIALS_REQUIRE_SECRETS_MANAGER", False):
         raise AwsCredentialsError("Production AWS credentials must use Secrets Manager.")
     else:

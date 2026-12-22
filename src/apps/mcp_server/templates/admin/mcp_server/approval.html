@@ -1,0 +1,56 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+    <p class="mb-2 text-sm">
+        <strong>{{ approval.tool }}</strong> · asked {{ approval.created_at }} · <span id="approval-state">{{ approval.state_label }}</span>
+    </p>
+    <p id="approval-reason" class="mb-4 text-sm font-semibold">{{ approval.reason }}</p>
+    {% if approver_note %}
+    <p id="approval-approver-note" class="mb-4 text-sm font-semibold text-red-600 dark:text-red-400">
+        {{ approver_note }} <span class="font-normal">(Shown only to you: the AI client is not told this.)</span>
+    </p>
+    {% endif %}
+
+    <h2 class="mb-2 text-sm font-semibold">Who asks</h2>
+    <p id="approval-connection" class="mb-4 text-sm">
+        {% if connection %}
+        {{ connection.name }} · owner {{ connection.owner }} · {{ connection.client_name|default:"unnamed client" }} · {{ connection.get_access_level_display }}
+        {% else %}
+        A connection that no longer exists.
+        {% endif %}
+    </p>
+
+    <h2 class="mb-2 text-sm font-semibold">What it would do</h2>
+    <div id="approval-preview" class="mb-4">{{ preview_html }}</div>
+
+    <h2 class="mb-2 text-sm font-semibold">Exact arguments</h2>
+    <div id="approval-arguments" class="mb-6">{{ arguments_html }}</div>
+
+    {% if approval.is_open %}
+    <p class="mb-4 text-sm">
+        Approve only if you, or someone you trust, asked the AI client for exactly this. Approving lets the client run
+        this call once, with these arguments, within ten minutes; nothing else.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        {% if typing_required %}
+        <label for="id_confirmation_word" class="mb-1 block text-sm">To approve, type <strong>{{ confirmation_word }}</strong>:</label>
+        <input type="text" name="confirmation_word" id="id_confirmation_word" autocomplete="off"
+               class="mb-4 w-64 border border-base-300 dark:border-base-600 rounded-md px-3 py-2 text-sm">
+        {% endif %}
+        <div class="flex gap-3">
+            <button type="submit" name="decision" value="approve" class="bg-primary-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-700">Approve</button>
+            <button type="submit" name="decision" value="deny" class="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700">Deny</button>
+            <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Cancel</a>
+        </div>
+    </form>
+    {% else %}
+    <p id="approval-closed" class="mb-6 text-sm">There is nothing to decide: this request is {{ approval.state_label|lower }}.</p>
+    <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Back to the request</a>
+    {% endif %}
+</div>
+{% endblock %}

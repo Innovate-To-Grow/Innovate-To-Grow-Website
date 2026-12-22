@@ -31,6 +31,8 @@ export default defineConfig({
     timeout: 10_000,
   },
   fullyParallel: true,
+  // A committed `test.only` would make a CI leg run one spec and pass; fail the run instead.
+  forbidOnly: isCI,
   // In CI a failed test is retried up to twice within its matrix leg; a pass on
   // retry is reported as flaky and does not fail the leg, so a one-off browser
   // hiccup needs no manual re-run. Locally a failure stays red to be debugged.

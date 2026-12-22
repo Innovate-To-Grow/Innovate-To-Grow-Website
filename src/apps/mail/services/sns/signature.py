@@ -79,6 +79,9 @@ def verify_sns_message(envelope: dict, *, allowed_topic_arns: set[str] | None = 
     ``allowed_topic_arns`` — optional allowlist; when provided, reject messages
     whose ``TopicArn`` is not in the set.
     """
+    for field in ("SigningCertURL", "SigningCertUrl", "Signature", "SignatureVersion", "TopicArn", "Type"):
+        if not isinstance(envelope.get(field, ""), str):
+            raise SnsVerificationError(f"SNS {field} must be a string")
     cert_url = envelope.get("SigningCertURL") or envelope.get("SigningCertUrl") or ""
     signature_b64 = envelope.get("Signature") or ""
     signature_version = envelope.get("SignatureVersion") or "1"

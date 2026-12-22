@@ -3,7 +3,7 @@ import logging
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.authn.models import ContactEmail
+from apps.authn.models import ContactEmail, Member
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,8 @@ def sync_secondary_email_to_account(member, email_address: str, *, verified: boo
     - Already on this member → preserve or upgrade verification.
     - Owned by a different member → skip (don't steal).
     - Brand new → create with the server-verified registration status; subscribed to newsletters only when
-      another address of the member is.
+      another address of the member is. It becomes the member's one secondary: an earlier secondary becomes
+      "other", as the member import does.
     - Race condition (concurrent create) → swallow IntegrityError.
     """
     if not email_address or not email_address.strip():
@@ -41,6 +42,11 @@ def sync_secondary_email_to_account(member, email_address: str, *, verified: boo
 
     try:
         with transaction.atomic():
+            # Serialize with other contact changes of this member (as authn does), then keep one secondary.
+            Member.objects.select_for_update().get(pk=member.pk)
+            for previous in ContactEmail.objects.select_for_update().filter(member=member, email_type="secondary"):
+                previous.email_type = "other"
+                previous.save(update_fields=["email_type", "updated_at"])
             ContactEmail.objects.create(
                 member=member,
                 email_address=normalized,

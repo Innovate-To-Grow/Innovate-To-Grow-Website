@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 import {readdirSync, readFileSync} from 'node:fs';
-import {dirname, join, relative, resolve} from 'node:path';
+import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import postcss, {type AtRule, type Container, type Rule} from 'postcss';
@@ -25,7 +25,7 @@ const listFiles = (dir: string, pattern: RegExp): string[] =>
   });
 
 const CSS_FILES = listFiles(SRC_DIR, /\.css$/).sort();
-const sourcePath = (file: string) => relative(SRC_DIR, file);
+const sourcePath = (file: string) => relative(SRC_DIR, file).split(sep).join('/');
 
 /** The classes the pager's buttons carry: .itg-pagination-link and every class written beside it in the markup. */
 const PAGER_BUTTON_CLASSES = (() => {
@@ -172,16 +172,16 @@ describe('the site pager', () => {
 
     // News shows its page line, visually hidden on wide screens, on paper as it does on phones, in place of the numbers.
     const shownFor: string[] = [];
-    postcss.parse(readFileSync(join(SRC_DIR, 'routes/NewsPage/NewsPage.css'), 'utf8')).walkRules('.news-pagination-info', (rule) => {
+    postcss.parse(readFileSync(join(SRC_DIR, 'routes/news/NewsPage/NewsPage.css'), 'utf8')).walkRules('.news-pagination-info', (rule) => {
       if (rule.some((node) => node.type === 'decl' && node.prop === 'position' && node.value === 'static')) {
         shownFor.push((rule.parent as AtRule).params);
       }
     });
     expect(shownFor).toEqual(['(max-width: 768px), print']);
-    expect(printDisplay('routes/NewsPage/NewsPage.css')).toContainEqual(['.news-pagination-pages', 'none']);
+    expect(printDisplay('routes/news/NewsPage/NewsPage.css')).toContainEqual(['.news-pagination-pages', 'none']);
 
     // The projects lists' status line says which rows they show ("showing 1–10"), so their pager leaves the paper whole.
-    expect(printDisplay('features/projects/components/styles/cascade/projectsResponsive.css')).toContainEqual([
+    expect(printDisplay('features/projects/components/styles/cascade/projectsResponsiveModes.css')).toContainEqual([
       '.project-grid-pagination',
       'none',
     ]);

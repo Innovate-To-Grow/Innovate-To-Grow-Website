@@ -28,7 +28,7 @@ Thanks for your interest in helping build the UC Merced Innovate to Grow (ITG) w
 
 | Tool | Recommended Version | Notes |
 | --- | --- | --- |
-| Python | 3.11 | CI, the Docker image, and Ruff all target 3.11 (Django 5.2). |
+| Python | 3.11–3.13 | Use 3.11–3.13 for the dev venv and pre-commit: the pinned Bandit 1.7.10 (`lint.yml` and the pre-push hook) cannot parse files on 3.14 and silently scans nothing. The Docker image and the Django test jobs run 3.14; Ruff targets 3.11 (Django 5.2). |
 | Node.js | 22.22.2 | Other supported releases are listed in `pages/package.json`. |
 | npm | 10+ | Ships with Node LTS installers. |
 | SQLite | 3.35+ | Used for local dev database. |
@@ -87,9 +87,13 @@ Follow these steps after cloning the repository:
 This project uses automated code style checks in CI/CD. All pull requests must pass these checks before merging.
 
 ### Automated CI/CD Checks
-On every push and pull request, GitHub Actions runs:
-- **Python (Backend):** Ruff linter and formatter check
+On every pull request that touches code or CI configuration (`src/`, `pages/`, `archive/`, `aws/`, `scripts/`, `.github/`, or the root lint and security configs), GitHub Actions runs:
+- **Python (Backend):** Ruff linter and formatter check, Bandit, and code-structure checks
 - **TypeScript (Frontend):** ESLint and TypeScript type check
+- **Tests:** Django on PostgreSQL, Vitest, and the Playwright E2E matrix
+- **Security:** gitleaks, Semgrep, `npm audit`, and `pip-audit`
+
+A pull request that touches none of those paths (docs or README only) runs just the preflight checks, gitleaks, `npm audit`, and `pip-audit`. The required `CI Result` check summarizes whichever jobs ran and counts skipped ones as passing; see [CI/CD](docs/deployment/ci-cd.md).
 
 ### Local Linting Setup
 
@@ -117,11 +121,11 @@ npx tsc --noEmit         # Type check
 npm run check:structure  # Layer boundaries, import cycles, directory sizes
 
 # Size / complexity / dependency rules (from the project root, venv active)
-python scripts/ci/check_python_quality.py
-python scripts/ci/check_python_dependencies.py
+python -m scripts.ci.python_quality
+python -m scripts.ci.python_dependencies
 ```
 The rules, how lines and complexity are counted, and how to record a justified exception are in
-[docs/architecture/code-quality.md](docs/architecture/code-quality.md). `npm run quality:report` lists the
+[docs/standards/code-quality.md](docs/standards/code-quality.md). `npm run quality:report` lists the
 advisory (non-blocking) findings.
 
 ---
@@ -136,7 +140,7 @@ advisory (non-blocking) findings.
 - When touching authentication, remember the custom `authn.Member` model (UUIDs, custom fields).
 - Settings live in `src/config/settings/`: `base/` contains shared configuration, `production/` contains production overrides, and `environments/` contains the entrypoints; use `config.settings.environments.local` for development, `config.settings.environments.test` in CI, and `config.settings.environments.production` in deployment.
 - Keep the API contract in sync with the frontend TypeScript interfaces in each feature's `api/` module (`pages/src/features/<domain>/api/`). Payloads stay snake_case.
-- Respect the app dependency directions in [docs/architecture/code-quality.md](docs/architecture/code-quality.md#dependency-directions): `core` never imports a business app; register with shared machinery (e.g. `register_job_kind` in `AppConfig.ready()`) instead.
+- Respect the app dependency directions in [docs/standards/code-quality.md](docs/standards/code-quality.md#dependency-directions): `core` never imports a business app; register with shared machinery (e.g. `register_job_kind` in `AppConfig.ready()`) instead.
 
 ### Frontend (React + TypeScript)
 - All components should be functional components with hooks; avoid class components.
@@ -192,7 +196,7 @@ For asynchronous frontend tests, wait for the behavior being asserted. A `findBy
 - [ ] PR references related issue(s) and describes the change, motivation, and testing.
 - [ ] Code follows the guidelines above and is scoped to a single concern.
 - [ ] **CI checks pass:** All GitHub Actions workflows (linting, type checks) succeed.
-- [ ] Backend: `ruff check .` and `ruff format --check .` pass, migrations added (if models changed), and `python manage.py test --settings=config.settings.environments.local` passes; `python scripts/ci/check_python_quality.py` and `python scripts/ci/check_python_dependencies.py` pass.
+- [ ] Backend: `ruff check .` and `ruff format --check .` pass, migrations added (if models changed), and `python manage.py test --settings=config.settings.environments.local` passes; `python -m scripts.ci.python_quality` and `python -m scripts.ci.python_dependencies` pass.
 - [ ] Frontend: `npm run lint`, `npm run check:structure`, and `npm run build` succeed locally.
 - [ ] API contracts updated in both backend serializers and frontend TypeScript types.
 - [ ] Screenshots or GIFs attached when UI changes are visible.

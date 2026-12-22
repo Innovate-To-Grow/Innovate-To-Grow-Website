@@ -8,12 +8,11 @@ from .checks import (
     check_address_alignment,
     check_authentication,
     check_body,
-    check_links,
     check_sender,
     check_structure,
     check_subject,
-    link_warning_details,
 )
+from .links import check_links, link_warning_details
 from .patterns import BRAND_NAMES, HIGH_THRESHOLD, MEDIUM_THRESHOLD
 
 
@@ -64,7 +63,7 @@ def assess_email(msg: dict[str, Any], *, folder: str = "INBOX") -> dict[str, Any
     Sent mail (the Sent folder, or a message from the site's own address) never goes to the AI reviewer: the site
     wrote it, so a scam verdict means nothing, and it can hold live sign-in codes and links. It keeps the rule score.
     """
-    from apps.mail.services.inbox.connection import SENT_FOLDER
+    from apps.mail.services.inbox.reading.connection import SENT_FOLDER
 
     from .llm_classifier import llm_review
 

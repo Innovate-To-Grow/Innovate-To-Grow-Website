@@ -1,6 +1,7 @@
 import re
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.event.models import EventRegistration
 
@@ -47,6 +48,7 @@ def apply_phone_changes(phone_changes, registration_changes) -> tuple[int, int, 
                 ContactPhone.objects.filter(pk=change["pk"]).update(
                     phone_number=change["new_number"],
                     region=change["new_region"],
+                    updated_at=timezone.now(),
                 )
                 updated_phones += 1
 
@@ -56,6 +58,11 @@ def apply_phone_changes(phone_changes, registration_changes) -> tuple[int, int, 
             )
             updated_registrations += 1
 
+    if updated_phones or deleted_duplicates:
+        # ``.update()`` sends no ``post_save`` (the ``.delete()`` above does, but only per row it removes).
+        from ....signals import schedule_member_sync_on_change
+
+        schedule_member_sync_on_change(ContactPhone)
     return updated_phones, deleted_duplicates, updated_registrations
 
 

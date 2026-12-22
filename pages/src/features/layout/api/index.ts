@@ -48,6 +48,18 @@ export interface FooterContentResponse {
   updated_at: string;
 }
 
+// ======================== Header links ========================
+
+/** A university link in the header's blue bar and the phone menu (Admin → Content Management → Header Links). */
+export interface HeaderLink {
+  id: string;
+  label: string;
+  url: string;
+  open_in_new_tab: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 // ======================== Menu Types ========================
 
 export interface MenuItem {
@@ -71,6 +83,8 @@ export interface Menu {
 
 export interface LayoutData {
   menus: Menu[];
+  /** Absent from a backend older than the Header Links admin; the header then shows its built-in defaults. */
+  header_links?: HeaderLink[];
   footer: FooterContentResponse | null;
 }
 
@@ -90,12 +104,16 @@ function isLayoutDataShape(value: unknown): value is LayoutData {
   return Array.isArray(o.menus) && ('footer' in o);
 }
 
+/** sessionStorage, or null when absent; reading the property itself throws when site data is blocked. */
+function getSessionStorage(): Storage | null {
+  return typeof window === 'undefined' ? null : (window.sessionStorage ?? null);
+}
+
 export function readLayoutCache(): LayoutData | null {
-  if (typeof window === 'undefined' || !window.sessionStorage) {
-    return null;
-  }
   try {
-    const raw = window.sessionStorage.getItem(LAYOUT_CACHE_STORAGE_KEY);
+    const storage = getSessionStorage();
+    if (!storage) return null;
+    const raw = storage.getItem(LAYOUT_CACHE_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return null;
@@ -110,15 +128,14 @@ export function readLayoutCache(): LayoutData | null {
 }
 
 export function writeLayoutCache(data: LayoutData): void {
-  if (typeof window === 'undefined' || !window.sessionStorage) {
-    return;
-  }
   try {
+    const storage = getSessionStorage();
+    if (!storage) return;
     const payload: StoredLayoutPayload = {
       v: LAYOUT_CACHE_VERSION,
-      data: {menus: data.menus, footer: data.footer},
+      data: {menus: data.menus, header_links: data.header_links, footer: data.footer},
     };
-    window.sessionStorage.setItem(LAYOUT_CACHE_STORAGE_KEY, JSON.stringify(payload));
+    storage.setItem(LAYOUT_CACHE_STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // QuotaExceededError or private mode — ignore
   }
@@ -131,7 +148,11 @@ export const fetchLayoutData = async (): Promise<LayoutData> => {
   if (!layoutFetchInFlight) {
     layoutFetchInFlight = api
       .get<LayoutData>('/layout/')
-      .then((response) => ({menus: response.data.menus, footer: response.data.footer}))
+      .then((response) => ({
+        menus: response.data.menus,
+        header_links: response.data.header_links,
+        footer: response.data.footer,
+      }))
       .finally(() => {
         layoutFetchInFlight = null;
       });
@@ -140,11 +161,8 @@ export const fetchLayoutData = async (): Promise<LayoutData> => {
 };
 
 export const clearLayoutCache = (): void => {
-  if (typeof window === 'undefined' || !window.sessionStorage) {
-    return;
-  }
   try {
-    window.sessionStorage.removeItem(LAYOUT_CACHE_STORAGE_KEY);
+    getSessionStorage()?.removeItem(LAYOUT_CACHE_STORAGE_KEY);
   } catch {
     // ignore
   }

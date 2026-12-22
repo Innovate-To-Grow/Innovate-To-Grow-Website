@@ -2,10 +2,17 @@ name: CodeQL
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
+  # Analyze pull requests too, so a new alert is reported on the pull request
+  # that introduces it instead of only after it reaches main. Informational:
+  # `CI Result` stays the only required check. `pull_request` (never
+  # `pull_request_target`) runs a fork's code with no secrets and a token
+  # GitHub caps at read-only for forks.
+  pull_request:
+    branches: [main]
   schedule:
-    # Weekly full-repo scan Mondays 03:00 UTC — catches drift when no PRs
-    # touched the scanned paths.
+    # Weekly rescan of main (Mondays 03:00 UTC): new CodeQL queries surface
+    # alerts even in a week without pushes.
     - cron: "0 3 * * 1"
 
 permissions:
@@ -18,7 +25,7 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: ${{ fromJSON(vars.AWS_RUNNERS_ENABLED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted", "Linux", "X64", "i2g-aws"]' || '["ubuntu-24.04"]') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       # Required for CodeQL to upload results to the Security tab.
@@ -34,10 +41,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4.39.1
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           # Excludes vendored, minified Drupal-7-era bundles under
@@ -49,6 +56,6 @@ jobs:
           queries: security-extended
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v4.39.1
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"

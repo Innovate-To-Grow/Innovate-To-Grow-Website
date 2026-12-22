@@ -1,0 +1,11 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+    <div class="i2g-admin-object-tools">
+        <a href="{% url 'admin:dynamic_forms_dynamicformexport_request' %}" class="i2g-admin-action i2g-admin-action--primary">
+            <span class="material-symbols-outlined">download</span>
+            Export responses
+        </a>
+        {{ block.super }}
+    </div>
+{% endblock %}

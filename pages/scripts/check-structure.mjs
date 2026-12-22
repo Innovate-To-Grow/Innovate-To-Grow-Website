@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Enforce dependency directions between pages/src layers, forbid new import
-// cycles, and keep directories small (policy: docs/architecture/code-quality.md).
+// cycles, and keep directories small (policy: docs/standards/code-quality.md).
 //
 // Layers, lowest first. A module may import its own layer and anything below
 // it, never upward:
 //
-//   types, assets  <  lib  <  hooks, components  <  features  <  routes  <  app, main.tsx
+//   types, styles  <  lib  <  hooks, components  <  features  <  routes  <  app, main.tsx
 //
 // A feature imports another feature only through that feature's public entry
 // points: `features/<name>/index.ts` or its data layer `features/<name>/api/**`.
@@ -27,12 +27,13 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
+import { stronglyConnected } from './structure-graph.mjs'
 
 const pagesDir = resolve(fileURLToPath(import.meta.url), '../..')
 const srcDir = join(pagesDir, 'src')
 const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx']
 
-const LAYER_RANK = { types: 0, assets: 0, lib: 1, hooks: 2, components: 2, features: 3, routes: 4, app: 5 }
+const LAYER_RANK = { types: 0, styles: 0, lib: 1, hooks: 2, components: 2, features: 3, routes: 4, app: 5 }
 
 // Each entry: sorted module paths (relative to src/) and why it is tolerated.
 const KNOWN_CYCLES = []
@@ -60,7 +61,7 @@ function resolveSpecifier(fromFile, specifier) {
   for (const extension of EXTENSIONS) {
     if (existsSync(base + extension)) return base + extension
   }
-  return null // assets, CSS, JSON
+  return null // CSS, JSON, static assets
 }
 
 function collectImports(file) {
@@ -105,42 +106,6 @@ export function boundaryError(fromRel, toRel) {
     return `import features/${toFeature} through its index.ts or api/, not ${toRel}`
   }
   return null
-}
-
-function stronglyConnected(graph) {
-  let counter = 0
-  const index = new Map()
-  const low = new Map()
-  const stack = []
-  const onStack = new Set()
-  const components = []
-  const connect = (node) => {
-    index.set(node, counter)
-    low.set(node, counter)
-    counter += 1
-    stack.push(node)
-    onStack.add(node)
-    for (const next of graph.get(node) ?? []) {
-      if (!index.has(next)) {
-        connect(next)
-        low.set(node, Math.min(low.get(node), low.get(next)))
-      } else if (onStack.has(next)) {
-        low.set(node, Math.min(low.get(node), index.get(next)))
-      }
-    }
-    if (low.get(node) === index.get(node)) {
-      const component = []
-      let member
-      do {
-        member = stack.pop()
-        onStack.delete(member)
-        component.push(member)
-      } while (member !== node)
-      if (component.length > 1) components.push(component.sort())
-    }
-  }
-  for (const node of [...graph.keys()].sort()) if (!index.has(node)) connect(node)
-  return components
 }
 
 function listAllTypeScript(dir) {

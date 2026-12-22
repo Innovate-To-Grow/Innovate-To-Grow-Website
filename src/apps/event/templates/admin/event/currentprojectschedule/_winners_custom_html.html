@@ -1,0 +1,39 @@
+                <section class="winners-display-card" aria-labelledby="winners-custom-html-heading" data-custom-html data-max-blocks="{{ custom_html_max }}">
+                    <h2 id="winners-custom-html-heading">Custom HTML</h2>
+                    <p class="winners-display-hint">Your own HTML at a chosen point of the winners section, such as a congratulations banner or a sponsor link. It shows only together with the winners, and blocks at the same point show in this order. A new block starts with an example to edit, and the Start from an example buttons above its HTML box offer others. Reset to defaults leaves these blocks as they are.</p>
+                    <p class="winners-display-hint">To show a winner, an award or the event's name, use the Insert synced info buttons above each HTML box. Each adds a short code such as <code>{% verbatim %}{{winner 1}}{% endverbatim %}</code>, and the site shows the synced value in its place, so the block stays right after the next sync.</p>
+                    <p class="winners-display-hint" id="winners-custom-html-help">The site keeps headings, paragraphs, lists, links, images, tables and <code>class="…"</code> (for example <code>itg-well</code> for a box). It leaves out scripts, <code>style="…"</code>, <code>on…=</code> attributes and <code>javascript:</code> links; the preview's notes say what it left out.</p>
+                    <ol class="winners-custom-html-list" data-custom-html-list>
+                        {% for row in custom_html_rows %}
+{% include "admin/event/currentprojectschedule/_winners_custom_html_row.html" %}
+                        {% endfor %}
+                    </ol>
+                    <p class="winners-display-hint" data-custom-html-empty{% if custom_html_rows %} hidden{% endif %}>No custom HTML yet.</p>
+                    <div data-field-errors="__all__"></div>
+                    {% if can_change %}<button type="button" class="winners-display-button" data-custom-html-add hidden>Add HTML block</button>{% endif %}
+                    <p class="winners-display-hint" data-custom-html-limit hidden>That is the most a section takes: {{ custom_html_max }} blocks.</p>
+                    <details class="winners-placeholder-guide" data-placeholder-guide open>
+                        <summary>Synced info you can insert, and what it shows now</summary>
+                        <p class="winners-display-hint">Type a code from the first column into the HTML, or use the buttons. Capitals, spaces and underscores make no difference: {% verbatim %}<code>{{Winner 1}}</code>, <code>{{winner_1}}</code> and <code>{{winner1}}</code>{% endverbatim %} all show the same. Grand awards are numbered in the order the section shows them, and track winners the same way, class by class.</p>
+                        <div class="winners-placeholder-scroll">
+                            <table class="winners-placeholder-table">
+                                <thead><tr><th scope="col">Type this</th><th scope="col">It shows</th><th scope="col">Now, for this event</th></tr></thead>
+                                {% for group in placeholder_groups %}
+                                <tbody>
+                                    <tr><th scope="rowgroup" colspan="3">{{ group.title }}</th></tr>
+                                    {% for item in group.entries %}
+                                    <tr><td><code>{{ item.token }}</code></td><td>{{ item.about }}</td><td data-placeholder-now="{{ item.token }}">{{ item.value|default:"(blank)" }}</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                                {% endfor %}
+                            </table>
+                        </div>
+                        {% if placeholder_groups|length < 2 %}<p class="winners-display-hint" data-placeholder-none>No winners are synced yet, so only the event's info is listed. The winners join it once the sheet is pulled.</p>{% endif %}
+                        <p class="winners-display-hint">A code that matches nothing in this table, such as {% verbatim %}<code>{{winner 9}}</code>{% endverbatim %} when there are fewer grand awards, shows nothing on the site. The preview warns about it and lists it.</p>
+                    </details>
+                    <template data-custom-html-template>
+                        {% with row=custom_html_template %}
+{% include "admin/event/currentprojectschedule/_winners_custom_html_row.html" %}
+                        {% endwith %}
+                    </template>
+                </section>

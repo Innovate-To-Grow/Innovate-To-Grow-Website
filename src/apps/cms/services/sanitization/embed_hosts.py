@@ -7,12 +7,20 @@ cached for a short TTL to keep block validation cheap.
 
 import hashlib
 import json
+import re
 from urllib.parse import urlparse
 
 from django.core.cache import cache
 
 CACHE_KEY = "cms:embed-allowed-hosts:v1"
 CACHE_TTL = 60
+
+# Browsers parse URLs with the WHATWG algorithm, which reads "\" as "/" and drops
+# tabs/newlines, while urllib keeps them as ordinary characters. A src that the two
+# parsers could read differently is rejected instead of being interpreted.
+_AMBIGUOUS_URL_CHARS_RE = re.compile(r"[\\\x00-\x1f\x7f]")
+# A plain DNS name (IDNs in their xn-- form): no percent-escapes, Unicode, spaces or brackets.
+_PLAIN_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$")
 
 
 class InvalidEmbedURL(ValueError):
@@ -22,20 +30,36 @@ class InvalidEmbedURL(ValueError):
 def parse_embed_url(src: str) -> tuple[str, str]:
     """Return `(scheme, host)` for a well-formed https embed URL.
 
-    Raises `InvalidEmbedURL` if the URL is empty, relative, non-https, or has
-    no host. The returned host is lowercase with any port stripped.
+    Raises `InvalidEmbedURL` if the URL is empty, relative, non-https, has no
+    host, or is ambiguous (backslashes, control characters, credentials before
+    the host, a host that is not a plain DNS name, an invalid port). The
+    returned host is lowercase with any port stripped.
     """
     if not src or not isinstance(src, str):
         raise InvalidEmbedURL("Embed 'src' is required.")
 
-    parsed = urlparse(src.strip())
+    candidate = src.strip()
+    if _AMBIGUOUS_URL_CHARS_RE.search(candidate):
+        raise InvalidEmbedURL("Embed 'src' must not contain backslashes or control characters.")
+
+    try:
+        parsed = urlparse(candidate)
+        _ = parsed.port  # raises ValueError for a non-numeric or out-of-range port
+    except ValueError as exc:
+        raise InvalidEmbedURL("Embed 'src' is not a valid URL.") from exc
+
     scheme = (parsed.scheme or "").lower()
     if scheme != "https":
         raise InvalidEmbedURL("Embed 'src' must use https.")
 
+    if "@" in parsed.netloc:
+        raise InvalidEmbedURL("Embed 'src' must not contain a user name or password before the host.")
+
     host = (parsed.hostname or "").lower()
     if not host:
         raise InvalidEmbedURL("Embed 'src' must include a host.")
+    if not _PLAIN_HOST_RE.match(host):
+        raise InvalidEmbedURL("Embed 'src' host must be a plain domain name (letters, digits, hyphens and dots).")
 
     return scheme, host
 

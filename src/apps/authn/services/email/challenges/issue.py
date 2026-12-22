@@ -11,7 +11,7 @@ from apps.authn.services.email.auth_email import normalize_email
 from apps.core.services.background_jobs.delivery import deferral_of
 
 from .degradation import max_attempts_for, recent_email_failures
-from .queries import assert_within_limit, expire_queryset
+from .queries import assert_within_limit, expire_queryset, require_guest_scope
 
 logger = logging.getLogger(__name__)
 # The delivery-rate limiter held the code back (the provider asked to wait, or a limit is reached): nothing was sent.
@@ -25,9 +25,14 @@ def create_challenge_record(
     purpose: str,
     target_email: str,
     context_identifier: str = "",
+    pending_password: str = "",
+    registration_token_hash: str = "",
 ) -> tuple[EmailAuthChallenge, str]:
     import apps.authn.services.email.challenges as api
 
+    if member is None and purpose not in EmailAuthChallenge.GUEST_PURPOSES:
+        raise ValueError(f"An email challenge for {purpose!r} needs a member.")
+    require_guest_scope(purposes=[purpose], context_identifier=context_identifier)
     normalized_email = normalize_email(target_email)
     now = timezone.now()
     assert_within_limit(
@@ -35,6 +40,7 @@ def create_challenge_record(
         purpose=purpose,
         target_email=normalized_email,
         now=now,
+        context_identifier=context_identifier,
     )
     expire_queryset(
         EmailAuthChallenge.objects.filter(
@@ -62,6 +68,8 @@ def create_challenge_record(
         expires_at=now + api.CHALLENGE_TTL,
         max_attempts=max_attempts,
         last_sent_at=now,
+        pending_password=pending_password,
+        registration_token_hash=registration_token_hash,
     )
     return challenge, code
 
@@ -96,10 +104,20 @@ def issue_email_challenge(
     link_source: str | None = None,
     link_event: str | None = None,
     context_identifier: str = "",
+    pending_password: str = "",
+    registration_token_hash: str = "",
 ) -> EmailAuthChallenge:
+    """Create a challenge for ``member`` and email its code.
+
+    ``member`` may be ``None`` only for a guest purpose (``EmailAuthChallenge.GUEST_PURPOSES``: a form-scoped proof),
+    which also needs a ``context_identifier``; verify and consume it with the same member (or ``None``) and context.
+
+    ``pending_password``/``registration_token_hash`` bind a password chosen at /register/ to this challenge: it is
+    applied only when the same registration's token accompanies the code (see ``_complete_registration``).
+    """
     import apps.authn.services.email.challenges as api
     from apps.authn.services.email.send_email import send_verification_email
-    from apps.authn.services.send_verification.outcomes import record_otp_challenge
+    from apps.authn.services.send_verification.guard.outcomes import record_otp_challenge
     from apps.core.services.aws.provider_outcomes import PROVIDER_OUTCOME_UNCERTAIN
 
     challenge, plain_code = create_challenge_record(
@@ -107,6 +125,8 @@ def issue_email_challenge(
         purpose=purpose,
         target_email=target_email,
         context_identifier=context_identifier,
+        pending_password=pending_password,
+        registration_token_hash=registration_token_hash,
     )
 
     try:

@@ -1,12 +1,25 @@
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
-from apps.core.models import ProjectControlModel
-from apps.core.models.mixins import ActiveModel
+from apps.core.models import ActiveModel, ProjectControlModel
 
 
 class CurrentProjectSchedule(ActiveModel, ProjectControlModel):
     name = models.CharField(max_length=255, blank=True, default="", verbose_name="Event Name")
+    date = models.DateField(
+        null=True, blank=True, verbose_name="Event Date", help_text="Shown under the schedule title."
+    )
+    location = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="Event Location",
+        help_text="Shown under the schedule title, after the date.",
+    )
+    description = models.TextField(
+        blank=True, default="", db_default="", help_text="Shown as the lead paragraph of the schedule page."
+    )
     sheet_id = models.CharField(
         max_length=255,
         blank=True,
@@ -31,6 +44,13 @@ class CurrentProjectSchedule(ActiveModel, ProjectControlModel):
     )
     grand_winners = models.JSONField(
         default=list, blank=True, verbose_name="Grand Winners", help_text="Auto-synced from Google Sheet Award rows."
+    )
+    winners_display = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        verbose_name="Winners display",
+        help_text="How the winners section looks. Edit it on the schedule's Winners display page.",
     )
     last_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
     sync_error = models.TextField(blank=True, default="")

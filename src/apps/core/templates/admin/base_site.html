@@ -7,8 +7,10 @@
 {% block extrahead %}
     {{ block.super }}
     <script src="{% static 'admin/js/i2g-admin-theme-runtime.js' %}?v=20260608-admin-theme-global"></script>
-    <link rel="stylesheet" href="{% static 'admin/css/google-material-admin-overrides.css' %}?v=20260622-admin-no-root-cloak">
-    <script nonce="{{ request.csp_nonce }}" src="{% static 'admin/js/csp-actions.js' %}?v=20260915-csp"></script>
+    <link rel="stylesheet" href="{% static 'admin/css/material/google-material-admin-overrides.css' %}?v=20260622-admin-no-root-cloak">
+    <link rel="stylesheet" href="{% static 'admin/css/components/changelist.css' %}?v=20261218-1">
+    <link rel="stylesheet" href="{% static 'admin/css/components/changelist-filter.css' %}?v=20261218-1">
+    <script nonce="{{ request.csp_nonce }}" src="{% static 'admin/js/csp-actions.js' %}?v=20261217-dynamic-form"></script>
     <script src="{% static 'admin/js/sidebar-scroll.js' %}?v=20260725-csp"></script>
     <script src="{% static 'admin/js/material-web-text-field.js' %}" defer></script>
 {% endblock %}

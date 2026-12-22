@@ -1,0 +1,11 @@
+/* registration_sheet_sync.css, split into ordered sections. They are imported in their original cascade order
+   (later files override earlier ones at equal specificity), so do not reorder this list;
+   add new rules to the file that owns them; bump a part's ?v= (and the page link's) when you change it. */
+@import './registration_sheet_sync_page.css?v=4';
+@import './registration_sheet_sync_form.css?v=1';
+@import './registration_sheet_sync_fields.css?v=2';
+@import './registration_sheet_sync_map.css?v=1';
+@import './registration_sheet_sync_tabs.css?v=1';
+@import '../sheet_editor/grid.css?v=1';
+@import '../sheet_editor/table.css?v=4';
+@import '../sheet_editor/controls.css?v=2';

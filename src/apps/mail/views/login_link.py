@@ -11,7 +11,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.authn.views.helpers import build_auth_success_payload, read_body_string
+from apps.authn.views.shared.responses import build_auth_success_payload, read_body_string
 from apps.mail.models import LoginLinkToken
 
 logger = logging.getLogger(__name__)
@@ -57,6 +57,8 @@ def _reject_spent(request, link, detail, code):
 
 class LoginLinkView(APIView):
     """Exchange an emailed login-link token for JWT credentials."""
+
+    rate_limit_scope = "auth-email-link"
 
     permission_classes = [AllowAny]
     # Authenticated by the one-time token in the body: a stale, expired or other-account Bearer must never 401 this.

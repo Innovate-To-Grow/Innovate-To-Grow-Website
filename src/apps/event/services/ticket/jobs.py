@@ -9,7 +9,7 @@ def send_ticket_email_job(job) -> None:
     from apps.core.services.aws.provider_outcomes import ProviderDeliveryError
     from apps.core.services.background_jobs import JobClaimLost
     from apps.event.models import EventRegistration
-    from apps.event.services.ticket.mail import send_ticket_email
+    from apps.event.services.ticket.mail import TicketEmailNoRecipient, send_ticket_email
 
     registration = EventRegistration.objects.select_related("event", "ticket", "member").get(
         pk=job.payload["registration_id"]
@@ -31,5 +31,7 @@ def send_ticket_email_job(job) -> None:
             before_provider_call=provider_call_guard(job),
             raise_provider_errors=True,
         )
+    except TicketEmailNoRecipient:
+        return  # A phone-only registrant: nothing to email (a ticket text may cover them).
     except ProviderDeliveryError as exc:
         raise provider_job_error(exc) from exc

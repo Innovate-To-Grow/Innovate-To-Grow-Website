@@ -1,31 +1,36 @@
 import './MaintenanceMode.css';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Icon } from '@/components/Icon/Icon';
+
+/** true = accepted, false = wrong password, string = the server's reason it could not check. */
+export type BypassOutcome = boolean | string;
 
 interface MaintenanceModeProps {
   message?: string;
   maintenance?: boolean;
-  onBypass?: (password: string) => Promise<boolean>;
+  onBypass?: (password: string) => Promise<BypassOutcome>;
 }
 
-/** The UC Merced navy bar with the gold rule, and the site-name band. */
-const MaintenanceHeader = () => (
-  <>
-    <header className="maintenance-bar">
-      <div className="maintenance-bar-inner">
-        <a href="https://www.ucmerced.edu" className="maintenance-ucm-link">
-          <img src="/assets/images/ucmlogo.png" alt="UC Merced" className="maintenance-ucm-logo" width={138} height={34} />
-        </a>
-      </div>
-    </header>
+const COVERED_ROOTS = ['menu-root', 'footer-root', 'chatbot-root'];
 
-    <div className="maintenance-band">
-      <div className="maintenance-band-inner">
-        <p className="maintenance-site-name">Innovate To Grow</p>
-        <p className="maintenance-site-school">School of Engineering</p>
-      </div>
-    </div>
-  </>
-);
+/** Keeps the header, footer and chat launcher under the overlay out of focus and the reading order. */
+const useInertCoveredRoots = () => {
+  useEffect(() => {
+    const roots = COVERED_ROOTS.map((id) => document.getElementById(id)).filter(
+      (el): el is HTMLElement => el !== null,
+    );
+    roots.forEach((el) => {
+      el.setAttribute('inert', '');
+      el.setAttribute('aria-hidden', 'true');
+    });
+    return () => {
+      roots.forEach((el) => {
+        el.removeAttribute('inert');
+        el.removeAttribute('aria-hidden');
+      });
+    };
+  }, []);
+};
 
 /** The staff bypass state; kept by the page so the typed password survives hiding the form. */
 const useBypassForm = (onBypass: MaintenanceModeProps['onBypass']) => {
@@ -40,8 +45,10 @@ const useBypassForm = (onBypass: MaintenanceModeProps['onBypass']) => {
     setError('');
     setLoading(true);
     try {
-      const success = await onBypass(password);
-      if (!success) {
+      const outcome = await onBypass(password);
+      if (typeof outcome === 'string') {
+        setError(outcome);
+      } else if (!outcome) {
         setError('Incorrect password.');
       }
     } catch {
@@ -59,89 +66,104 @@ const BypassForm = ({ form }: { form: ReturnType<typeof useBypassForm> }) => {
   const { password, setPassword, error, loading, handleSubmit } = form;
   return (
     <form className="bypass-form" onSubmit={handleSubmit}>
-      <label className="itg-label bypass-label" htmlFor="maintenance-bypass-password">
+      <label className="bypass-label" htmlFor="maintenance-bypass-password">
         Bypass password
       </label>
       <div className="bypass-row">
         <input
           id="maintenance-bypass-password"
           type="password"
-          className="itg-input bypass-input"
+          className="bypass-input"
           placeholder="Enter bypass password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoFocus
           disabled={loading}
         />
-        <button type="submit" className="itg-btn itg-btn-primary bypass-submit" disabled={loading || !password.trim()}>
+        <button type="submit" className="bypass-submit" disabled={loading || !password.trim()}>
           {loading ? 'Verifying...' : 'Enter'}
         </button>
       </div>
-      {error && <p className="itg-error bypass-error" role="alert">{error}</p>}
+      {error && <p className="bypass-error" role="alert">{error}</p>}
     </form>
   );
 };
 
 /**
  * Full-screen maintenance page. It replaces the whole app (menu, footer and the
- * layout data may be unavailable), so it carries its own UC Merced chrome: the
- * navy bar with the gold rule, the site-name band, and a footer.
+ * layout data may be unavailable), so the UC Merced card and footer are styled
+ * entirely by the frontend bundle.
  */
 export const MaintenanceMode = ({ message, maintenance, onBypass }: MaintenanceModeProps) => {
   const displayMessage = message || 'The system is currently temporarily down for maintenance. We apologize for the inconvenience and appreciate your patience.';
 
   const [showForm, setShowForm] = useState(false);
   const bypassForm = useBypassForm(onBypass);
+  useInertCoveredRoots();
 
   const canBypass = Boolean(maintenance && onBypass);
 
   return (
     <div className="maintenance-container">
-      <MaintenanceHeader />
+      <div className="maintenance-shell">
+        {/* The shell already supplies <main id="main">, so this must not add another main. */}
+        <div className="maintenance-content">
+          <div className="maintenance-card">
+            <div className="maintenance-title-row">
+              <img src="/assets/images/ucmlogo.png" alt="UC Merced" className="maintenance-ucm-logo" width={138} height={34} />
+              <div className="maintenance-gear" aria-hidden="true">
+                <Icon name="cog" />
+              </div>
+            </div>
 
-      {/* A div, not <main>: this page renders inside the shell's own <main id="main">, and
-          a second main landmark nested in it is an accessibility error. */}
-      <div className="maintenance-content">
-        <h1 className="maintenance-title">Service Unavailable</h1>
-        <p className="maintenance-meta">Scheduled maintenance</p>
-        <p className="maintenance-lead" role="status">{displayMessage}</p>
+            <div className="maintenance-alert">
+              <div className="maintenance-alert-icon" aria-hidden="true">
+                <Icon name="exclamation-triangle" />
+              </div>
+              <div className="maintenance-alert-content">
+                <h1 className="maintenance-title">Service Unavailable</h1>
+                <p className="maintenance-lead" role="status">{displayMessage}</p>
+              </div>
+            </div>
 
-        <section className="maintenance-info" aria-label="Maintenance details">
-          <div className="itg-panel maintenance-info-block">
-            <h2>What happened?</h2>
-            <p>We are performing maintenance on this service.</p>
+            <section className="maintenance-info" aria-label="Maintenance details">
+              <div className="maintenance-info-block">
+                <h2>What happened?</h2>
+                <p>We are performing maintenance on this service.</p>
+              </div>
+              <div className="maintenance-info-block">
+                <h2>What can I do?</h2>
+                <p>Please try again in a few minutes. This page will refresh automatically.</p>
+              </div>
+            </section>
           </div>
-          <div className="itg-panel maintenance-info-block">
-            <h2>What can I do?</h2>
-            <p>Please try again in a few minutes. This page will refresh automatically.</p>
-          </div>
-        </section>
-      </div>
+        </div>
 
-      <footer className="maintenance-footer">
-        <div className="maintenance-footer-inner">
+        <footer className="maintenance-footer">
           <nav className="maintenance-footer-links" aria-label="University links">
             <a href="https://www.ucmerced.edu" target="_blank" rel="noopener noreferrer">UC Merced</a>
+            <span className="maintenance-footer-divider" aria-hidden="true">|</span>
             <a href="https://engineering.ucmerced.edu" target="_blank" rel="noopener noreferrer">School of Engineering</a>
             {canBypass && (
-              <button
-                type="button"
-                className="itg-btn itg-btn-text bypass-toggle-link"
-                aria-expanded={showForm}
-                onClick={() => setShowForm(!showForm)}
-              >
-                Bypass with Password
-              </button>
+              <>
+                <span className="maintenance-footer-divider" aria-hidden="true">|</span>
+                <button
+                  type="button"
+                  className="bypass-toggle-link"
+                  aria-expanded={showForm}
+                  onClick={() => setShowForm(!showForm)}
+                >
+                  Bypass with Password
+                </button>
+              </>
             )}
           </nav>
 
           {showForm && canBypass ? <BypassForm form={bypassForm} /> : null}
-        </div>
 
-        <div className="maintenance-footer-bottom">
           <p className="maintenance-copyright">&copy; {new Date().getFullYear()} The Regents of the University of California</p>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 };

@@ -1,0 +1,158 @@
+"""Email campaign admin: Gmail import, admin access, and redirects."""
+
+from unittest.mock import patch
+
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.core.models import AWSCredentialConfig, EmailServiceConfig, GmailAccessAccount
+from apps.event.tests.helpers import make_admin, make_superuser
+from apps.mail.models import EmailCampaign
+from apps.mail.services import GMAIL_FOLDER_DISPLAY
+from apps.mail.services.campaign.content.preview import HTML_MARKER
+
+
+class EmailCampaignAdminImportTest(TestCase):
+    def setUp(self):
+        self.admin_user = make_superuser()
+        self.client.login(username="admin@example.com", password="testpass123")
+        self.campaign = EmailCampaign.objects.create(
+            subject="Spring Update",
+            body="Draft body",
+            login_redirect_path="/account",
+        )
+        self.gmail_import_config = GmailAccessAccount.objects.create(
+            name="Primary Gmail Access Account",
+            is_active=True,
+            imap_host="imap.gmail.com",
+            gmail_username="campaigns@ucmerced.edu",
+            gmail_password="app-password",
+        )
+
+        AWSCredentialConfig.objects.all().delete()
+        self.aws_config = AWSCredentialConfig.objects.create(
+            name="Primary AWS",
+            is_active=True,
+            access_key_id="AKIAXXXXXXXX",
+            secret_access_key="secret",
+            default_region="us-west-2",
+        )
+        self.email_config = EmailServiceConfig.objects.create(
+            name="Primary SES",
+            is_active=True,
+            from_email="campaigns@ucmerced.edu",
+            from_name="Innovate to Grow",
+        )
+
+    def test_changelist_shows_loaded_gmail_import_account_and_mailboxes(self):
+        response = self.client.get(reverse("admin:mail_emailcampaign_changelist"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Gmail Access Account")
+        self.assertContains(response, "imap.gmail.com")
+        self.assertContains(response, "campaigns@ucmerced.edu")
+        self.assertContains(response, GMAIL_FOLDER_DISPLAY)
+        self.assertContains(response, "Innovate to Grow &lt;campaigns@ucmerced.edu&gt;")
+        self.assertContains(response, 'href="/admin/mail/settings/"')
+        self.assertContains(response, "Edit Notification Delivery")
+
+    def test_import_gmail_html_view_renders_recent_messages(self):
+        with patch("apps.mail.admin.campaign.views.services.list_recent_sent_messages") as mock_list:
+            mock_list.return_value = [
+                {
+                    "message_id": "msg-1",
+                    "subject": "Sent Newsletter",
+                    "sent_at": "2026-04-06 09:00 AM PDT",
+                    "snippet": "Recent Gmail snippet",
+                    "has_html": True,
+                }
+            ]
+
+            response = self.client.get(reverse("admin:mail_emailcampaign_import_gmail_html", args=[self.campaign.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        mock_list.assert_called_once_with(limit=5, mailbox="campaigns@ucmerced.edu", force_refresh=False)
+        self.assertContains(response, "Sent Newsletter")
+        self.assertContains(response, "Import will replace the current campaign body")
+        self.assertContains(response, "imap.gmail.com")
+        self.assertContains(response, "campaigns@ucmerced.edu")
+        self.assertContains(response, GMAIL_FOLDER_DISPLAY)
+
+    def test_import_gmail_html_view_redirects_for_non_draft_campaign(self):
+        self.campaign.status = "sent"
+        self.campaign.save(update_fields=["status", "updated_at"])
+
+        response = self.client.get(reverse("admin:mail_emailcampaign_import_gmail_html", args=[self.campaign.pk]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse("admin:mail_emailcampaign_change", args=[self.campaign.pk]),
+        )
+
+    def test_import_gmail_html_confirm_overwrites_body(self):
+        def _fake_import(campaign, message_id, mailbox):
+            campaign.body = HTML_MARKER + "<p>Imported from Gmail</p>"
+            campaign.save(update_fields=["body", "updated_at"])
+            return campaign.body
+
+        with patch(
+            "apps.mail.admin.campaign.views.services.import_message_into_campaign", side_effect=_fake_import
+        ) as mock_import:
+            response = self.client.post(
+                reverse("admin:mail_emailcampaign_import_gmail_html_confirm", args=[self.campaign.pk]),
+                {"message_id": "msg-1"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse("admin:mail_emailcampaign_change", args=[self.campaign.pk]),
+        )
+        mock_import.assert_called_once_with(self.campaign, "msg-1", mailbox="campaigns@ucmerced.edu")
+        self.campaign.refresh_from_db()
+        self.assertTrue(self.campaign.body.startswith(HTML_MARKER))
+        self.assertIn("Imported from Gmail", self.campaign.body)
+
+    def test_send_preview_remains_available_for_imported_html(self):
+        self.campaign.body = HTML_MARKER + "<p><strong>Imported</strong> HTML</p>"
+        self.campaign.save(update_fields=["body", "updated_at"])
+
+        response = self.client.get(reverse("admin:mail_emailcampaign_send_preview", args=[self.campaign.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Preview Email")
+
+    def test_change_view_renders_for_sent_campaign(self):
+        self.campaign.status = "sent"
+        self.campaign.login_redirect_path = "/event-registration"
+        self.campaign.save(update_fields=["status", "login_redirect_path", "updated_at"])
+
+        response = self.client.get(reverse("admin:mail_emailcampaign_change", args=[self.campaign.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.campaign.subject)
+
+
+class MailAdminAccessTest(TestCase):
+    """End-to-end admin access via the Django admin test client: every Admin reaches the mail and the other apps'
+    changelists; a signed-in member who is not an Admin is sent to the admin login."""
+
+    def test_an_admin_opens_mail_and_other_app_changelists(self):
+        make_admin(email="admin-access@example.com")
+        self.client.login(username="admin-access@example.com", password="testpass123")
+
+        mail_response = self.client.get(reverse("admin:mail_emailcampaign_changelist"))
+        event_response = self.client.get(reverse("admin:event_event_changelist"))
+
+        self.assertEqual(mail_response.status_code, 200)
+        self.assertEqual(event_response.status_code, 200)
+
+    def test_a_member_who_is_not_an_admin_is_sent_to_the_login(self):
+        make_admin(email="member-access@example.com", is_staff=False)
+        self.client.login(username="member-access@example.com", password="testpass123")
+
+        response = self.client.get(reverse("admin:mail_emailcampaign_changelist"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith(reverse("admin:login")))

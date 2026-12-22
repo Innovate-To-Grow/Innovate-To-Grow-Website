@@ -12,11 +12,14 @@ from apps.cms.models import (
     CMSEmbedWidget,
 )
 from apps.cms.models.content.cms.block_types import DEFAULT_SANDBOX
+from apps.cms.models.content.cms.block_types.extensions import extension_editor_context
 from apps.cms.models.media import ALLOWED_ASSET_EXTENSIONS, IMAGE_ASSET_EXTENSIONS, MAX_ASSET_UPLOAD_BYTES
-from apps.cms.services.embed.embed_sections import hidden_section_presets_payload
+from apps.cms.services.embed import hidden_section_presets_payload
+from apps.cms.services.pages.sponsors.wall import build_sponsor_wall
 from apps.event.models import CurrentProjectSchedule
 
 from .json_utils import _safe_json
+from .posted_blocks import posted_blocks
 
 
 def _format_widget_label(widget):
@@ -38,7 +41,7 @@ def _schedule_choices():
     ]
 
 
-def build_editor_context(obj=None):
+def build_editor_context(obj=None, request=None):
     allowed_hosts = list(
         CMSEmbedAllowedHost.objects.filter(is_active=True).order_by("hostname").values_list("hostname", flat=True)
     )
@@ -61,14 +64,25 @@ def build_editor_context(obj=None):
         "embed_allowed_hosts_json": _safe_json(allowed_hosts),
         "embed_widgets_json": _safe_json(embed_widgets),
         "schedules_json": _safe_json(_schedule_choices()),
+        # What a sponsor_custom_wall block can pick from: the sponsor wall as the site shows it, read fresh.
+        "sponsor_wall_json": _safe_json(build_sponsor_wall()),
         "hidden_section_presets_json": _safe_json(hidden_section_presets_payload()),
         "asset_manager_config_json": _safe_json(_asset_manager_config()),
+        # Pickers of block types owned by other apps (e.g. dynamic_form), keyed by block type; read per request
+        # because what they list can depend on the admin's own permissions.
+        "block_extensions_json": _safe_json(extension_editor_context(request), cls=DjangoJSONEncoder),
         "embed_default_sandbox": DEFAULT_SANDBOX,
         "route_check_url": reverse("admin:cms_cmspage_route_conflict"),
         "current_page_id": str(obj.pk) if obj else "",
         "current_page_route": obj.route if obj else "",
         "frontend_url": (getattr(django_settings, "FRONTEND_URL", "") or "").rstrip("/"),
     }
+    submitted = posted_blocks(request)
+    if submitted is not None:
+        # A POST rendered again failed validation: the editor keeps the blocks the admin submitted instead of
+        # reloading the stored ones, so a form error never throws the block edits away.
+        context["initial_blocks_json"] = _safe_json(submitted, cls=DjangoJSONEncoder)
+        return context
     if not obj:
         context["initial_blocks_json"] = "[]"
         return context
@@ -77,6 +91,8 @@ def build_editor_context(obj=None):
     context["initial_blocks_json"] = _safe_json(
         [
             {
+                # The block's identity: a save re-creates it with this id, so embed widgets keep pointing at it.
+                "id": str(block.id),
                 "block_type": block.block_type,
                 "sort_order": block.sort_order,
                 "admin_label": block.admin_label,

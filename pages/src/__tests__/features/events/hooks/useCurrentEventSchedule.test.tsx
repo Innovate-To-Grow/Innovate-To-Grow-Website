@@ -20,7 +20,6 @@ const makePayload = (overrides: Partial<EventSchedulePayload> = {}): EventSchedu
   event: {
     id: 'ev-1',
     name: 'Demo Day',
-    slug: 'demo-day',
     date: '2026-05-07',
     location: 'Conference Center',
     description: 'Presentation schedule',

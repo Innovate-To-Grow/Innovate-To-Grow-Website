@@ -48,6 +48,9 @@ class ContactEmail(ProjectControlModel):
         default=False, help_text="Whether the email address has been verified", verbose_name="Verified"
     )
 
+    # Typed in by a signed-in member: unproven, so until verified it must not block the real owner's signup.
+    self_added = models.BooleanField(default=False, db_default=False, editable=False)
+
     class Meta:
         verbose_name = "Contact Email"
         verbose_name_plural = "Contact Emails"
@@ -126,6 +129,9 @@ class ContactPhone(ProjectControlModel):
         help_text="Whether the phone number has been verified",
         verbose_name="Verified",
     )
+
+    # Typed in by a signed-in member: unproven, so until verified it must not block the real owner's signup.
+    self_added = models.BooleanField(default=False, db_default=False, editable=False)
 
     class Meta:
         verbose_name = "Contact Phone"

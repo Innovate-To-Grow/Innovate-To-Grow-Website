@@ -1,14 +1,70 @@
 """Inbox admin helper functions."""
 
+import hashlib
+import json
 from html import escape
+from urllib.parse import urlencode
+
+from django.core.cache import cache
+
+from apps.mail.services.inbox.reading.connection import INBOX_MSG_CACHE_TTL
 
 from . import services as inbox_api
+
+# A message's security assessment is kept as long as the opened message itself (``INBOX_MSG_CACHE_TTL``), so opening
+# it again repeats neither the rule scoring nor the AI review of a medium-risk message.
+ASSESSMENT_CACHE_PREFIX = "inbox:assessment:"
+ASSESSMENT_CACHE_TTL = INBOX_MSG_CACHE_TTL
+# What the assessment reads of a message (``scam_detector``); a message whose content changed is assessed again.
+_ASSESSED_FIELDS = (
+    "account",
+    "uid",
+    "subject",
+    "from_name",
+    "from_email",
+    "reply_to",
+    "return_path",
+    "authentication_results",
+    "from_own_mailbox",
+    "html",
+    "text",
+)
 
 
 def message_load_error(exc) -> str:
     """What staff see when a message cannot be shown: when to try again while reads are held back, else the generic
     message (other errors may name hosts or accounts)."""
     return str(exc) if isinstance(exc, inbox_api.InboxBusy) else inbox_api.INBOX_MESSAGE_ERROR_MESSAGE
+
+
+def cached_assessment(msg: dict, *, folder: str) -> dict:
+    """``assess_email`` of an opened message, cached at this call site (the shared scam detector is unchanged)."""
+    fields = {name: msg.get(name) for name in _ASSESSED_FIELDS}
+    digest = hashlib.sha256(json.dumps([folder, fields], sort_keys=True, default=str).encode()).hexdigest()
+    key = f"{ASSESSMENT_CACHE_PREFIX}{digest}"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    assessment = inbox_api.assess_email(msg, folder=folder)
+    cache.set(key, assessment, ASSESSMENT_CACHE_TTL)
+    return assessment
+
+
+def inbox_account_summary(accounts: list, selected: str) -> dict[str, str]:
+    """Which mailbox the inbox shows and where it is read from (Microsoft Graph or Gmail IMAP)."""
+    for account in accounts:
+        if account.key == selected:
+            return {"account": account.address, "source_label": account.source_label, "source": account.source}
+    if not accounts:
+        return {"account": "Not configured", "source_label": "Source", "source": "N/A"}
+    if len(accounts) == 1:
+        only = accounts[0]
+        return {"account": only.address, "source_label": only.source_label, "source": only.source}
+    return {
+        "account": f"All accounts ({len(accounts)})",
+        "source_label": "Sources",
+        "source": ", ".join(sorted({account.source for account in accounts})),
+    }
 
 
 def parse_limit(request) -> int:
@@ -26,39 +82,17 @@ def parse_folder(request) -> str:
     return folder if folder in inbox_api.INBOX_FOLDER_CHOICES else inbox_api.INBOX_FOLDER
 
 
-def sent_mail_restricted(user) -> bool:
-    """Whether *user* may not read Sent mail: only superusers may while the inbox reads the Graph mailbox, or while
-    the Gmail account it reads is one the site sends as through the Gmail API.
-
-    That folder holds what the site sends: Graph keeps what carries no credential flag there (campaigns, replies),
-    and Gmail keeps a copy of everything, sign-in codes included (the list and the import leave tagged credential mail out, which is
-    a second line of defence, not this one). Mail-app staff could otherwise read other people's links and codes.
-    When the backend cannot be resolved, the answer is "restricted".
-    """
-    if user.is_superuser:
-        return False
-    try:
-        return inbox_api.graph_inbox_active() or inbox_api.gmail_sent_copies_kept()
-    except Exception:
-        inbox_api.logger.exception("Could not resolve the inbox backend; Sent mail stays restricted.")
-        return True
+def parse_account(request, *, default: str = "") -> str:
+    """The requested inbox account key (``?account=``). The inbox services accept only a configured account's key,
+    so this only trims it; ``default`` stands in when none is named."""
+    value = str(request.GET.get("account", "") or "").strip()
+    return value[:300] or default
 
 
-def sent_mail_denied(request, folder: str, msg: dict | None = None) -> bool:
-    """Whether the request reaches Sent mail (the folder, or a message from the site's own address) it may not read."""
-    is_sent_mail = folder == inbox_api.SENT_FOLDER or bool(msg and msg.get("from_own_mailbox"))
-    return is_sent_mail and sent_mail_restricted(request.user)
-
-
-OWN_MAIL_SUBJECT = "(Sent from the site's own address: shown to superusers only)"
-
-
-def hide_own_mail(messages: list[dict]) -> list[dict]:
-    """List rows for a user who may not read Sent mail: a message from the site's own address keeps its row, sender
-    and date, but not its subject or opening text (opening it is refused as well)."""
-    return [
-        {**msg, "subject": OWN_MAIL_SUBJECT, "snippet": ""} if msg.get("from_own_mailbox") else msg for msg in messages
-    ]
+def with_query(url: str, **params) -> str:
+    """``url`` with the non-empty ``params`` as its query string (``urlencode``d)."""
+    query = urlencode({key: value for key, value in params.items() if value})
+    return f"{url}?{query}" if query else url
 
 
 def message_body_html(msg: dict) -> str:

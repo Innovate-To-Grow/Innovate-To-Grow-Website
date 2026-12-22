@@ -6,18 +6,29 @@ Uses AWS SES through the shared Notification Delivery configuration.
 """
 
 import logging
-from urllib.parse import quote
 
 from django.db import transaction
-from django.template.loader import render_to_string
 from django.utils import timezone
 
 from apps.core.services.aws.provider_outcomes import NO_PROVIDER_RETRIES, ProviderDeliveryError
-from apps.core.services.email import EmailAttachment, EmailDeliveryError, EmailMessage, deliver_email
+from apps.core.services.email import (
+    EmailDeliveryError,
+    deliver_email,
+    email_tracking,
+)
 from apps.event.models import EventRegistration
-from apps.event.services.ticket.assets import generate_ticket_barcode_png_bytes
-from apps.event.services.ticket.calendar import build_google_calendar_url, generate_ics
-from apps.event.services.ticket.date_ranges import format_event_date_range
+
+from .message import (
+    TicketEmailNoRecipient,
+    _build_ticket_message,
+    _prepare_ticket_login_link,
+    split_ticket_recipients,
+    # Re-exported: mail.services.sms.ticket imports it from here (lazily, inside a function).
+    ticket_login_redirect_path,  # noqa: F401
+    ticket_page_url,
+    ticket_recipients,
+)
+from .unverified_copy import send_unverified_copy
 
 logger = logging.getLogger(__name__)
 
@@ -26,30 +37,6 @@ def _load_config():
     from apps.core.models import EmailServiceConfig
 
     return EmailServiceConfig.load()
-
-
-def _build_mime_message(*, subject, from_address, recipients, html_body, barcode_bytes, ics_data):
-    """Build the provider-neutral ticket message with PDF417 and ICS attachments.
-
-    The ticket code and the member's login link are credentials, so the message leaves no Sent Items copy.
-    """
-    del from_address  # The active provider owns the configured sender address.
-    return EmailMessage(
-        subject=subject,
-        to=tuple(recipients),
-        html_body=html_body,
-        keep_sent_copy=False,
-        attachments=(
-            EmailAttachment(
-                "ticket-barcode.png",
-                barcode_bytes,
-                "image/png",
-                disposition="inline",
-                content_id="ticket-barcode",
-            ),
-            EmailAttachment("event.ics", ics_data.encode("utf-8"), "text/calendar"),
-        ),
-    )
 
 
 def _send_via_ses(
@@ -75,100 +62,6 @@ def _send_via_ses(
         if raise_provider_errors:
             raise ProviderDeliveryError(str(exc), outcome=exc.outcome, retry_after=exc.retry_after) from exc
         return False
-
-
-TICKET_LOGIN_REDIRECT_PATH = "/event-registration"
-
-
-def ticket_login_redirect_path(registration: EventRegistration) -> str:
-    return f"{TICKET_LOGIN_REDIRECT_PATH}?event={quote(registration.event.slug)}"
-
-
-def _issue_ticket_login_link(registration: EventRegistration) -> str:
-    """Issue a unified login link for a ticket email, replacing any earlier one.
-
-    Resending a ticket email revokes the previous link so only the most recent
-    email's link works — same semantics as the old per-registration token slot.
-    """
-    from apps.mail.services.tokens.login_links import create_login_link, revoke_login_links
-
-    if not registration.member_id:
-        return ""
-
-    with transaction.atomic():
-        revoke_login_links(registration.login_tokens.all())
-        url, _login_link = create_login_link(
-            member_id=registration.member_id,
-            registration=registration,
-            redirect_path=ticket_login_redirect_path(registration),
-            validity_days=registration.event.ticket_login_validity_days,
-        )
-    return url
-
-
-def _prepare_ticket_login_link(registration: EventRegistration):
-    """Issue a provisional link without invalidating the last delivered link."""
-    from apps.mail.services.tokens.login_links import create_login_link
-
-    if not registration.member_id:
-        return "", None
-
-    return create_login_link(
-        member_id=registration.member_id,
-        registration=registration,
-        redirect_path=ticket_login_redirect_path(registration),
-        validity_days=registration.event.ticket_login_validity_days,
-    )
-
-
-def _build_ticket_message(registration: EventRegistration, *, config, login_url: str):
-    """The ticket email: confirmation body, inline barcode and calendar invite, to both attendee addresses."""
-    event = registration.event
-    google_cal_url = build_google_calendar_url(
-        event_name=event.name,
-        event_start_date=event.date,
-        event_end_date=event.effective_end_date,
-        event_location=event.location,
-        event_description=event.description,
-    )
-    html_body = render_to_string(
-        "event/email/ticket_confirmation.html",
-        {
-            "attendee_name": registration.attendee_name or registration.attendee_email,
-            "event_name": event.name,
-            "event_date_range": format_event_date_range(event.date, event.effective_end_date),
-            "event_location": event.location,
-            "ticket_name": registration.ticket.name,
-            "ticket_code": registration.ticket_code,
-            "event_description": event.description,
-            "login_url": login_url,
-            "google_calendar_url": google_cal_url,
-        },
-    )
-
-    barcode_bytes = generate_ticket_barcode_png_bytes(registration)
-    ics_data = generate_ics(
-        event_uid=str(event.pk),
-        event_name=event.name,
-        event_start_date=event.date,
-        event_end_date=event.effective_end_date,
-        event_location=event.location,
-        event_description=event.description,
-    )
-
-    recipients = [registration.attendee_email]
-    if registration.attendee_secondary_email:
-        recipients.append(registration.attendee_secondary_email)
-
-    subject = f"Your Ticket: {event.name} - Innovate to Grow"
-    return _build_mime_message(
-        subject=subject,
-        from_address=config.source_address,
-        recipients=recipients,
-        html_body=html_body,
-        barcode_bytes=barcode_bytes,
-        ics_data=ics_data,
-    )
 
 
 class _TicketDelivery:
@@ -209,15 +102,19 @@ def _deliver_ticket(delivery: _TicketDelivery, *, before_token_mutation) -> None
     if not config.delivery_configured:
         raise RuntimeError("Ticket email delivery provider failed or is not configured.")
 
+    # Only addresses that may sign in get the one-tap link; an unverified secondary gets a copy without it.
+    linked, plain = split_ticket_recipients(registration)
+    login_url = ticket_page_url(registration)
     # The callback locks and verifies a durable-job claim. Keeping it in the
     # same transaction as token creation prevents recovery from replacing
     # the claim between the fence and this side effect.
     with transaction.atomic():
         if before_token_mutation is not None:
             before_token_mutation()
-        login_url, delivery.issued_login_link = _prepare_ticket_login_link(registration)
+        if linked:
+            login_url, delivery.issued_login_link = _prepare_ticket_login_link(registration)
 
-    mime_message = _build_ticket_message(registration, config=config, login_url=login_url)
+    mime_message = _build_ticket_message(registration, config=config, login_url=login_url, recipients=linked or plain)
     send_kwargs = {
         "config": config,
         "mime_message": mime_message,
@@ -226,7 +123,9 @@ def _deliver_ticket(delivery: _TicketDelivery, *, before_token_mutation) -> None
         # its provisional link valid even for a direct/admin resend.
         "raise_provider_errors": True,
     }
-    if not _send_via_ses(**send_kwargs):
+    with email_tracking(category="event_ticket", source_type="event.eventregistration", source_id=registration.pk):
+        sent = _send_via_ses(**send_kwargs)
+    if not sent:
         raise RuntimeError("Ticket email delivery provider failed or is not configured.")
     delivery.provider_accepted = True
     logger.info("Ticket email accepted for registration %s", registration.pk)
@@ -235,10 +134,13 @@ def _deliver_ticket(delivery: _TicketDelivery, *, before_token_mutation) -> None
 
     with transaction.atomic():
         if delivery.issued_login_link is not None:
-            revoke_login_links(registration.login_tokens.exclude(pk=delivery.issued_login_link.pk))
+            # Only links issued before this one: a concurrent newer send's link must stay valid.
+            revoke_login_links(registration.login_tokens.filter(pk__lt=delivery.issued_login_link.pk))
         registration.ticket_email_sent_at = timezone.now()
         registration.ticket_email_error = ""
         registration.save(update_fields=["ticket_email_sent_at", "ticket_email_error"])
+    if linked and plain:
+        send_unverified_copy(registration, config=config, recipients=plain, send=_send_via_ses)
 
 
 def _record_ticket_failure(delivery: _TicketDelivery, exc: Exception, reported_exc: Exception) -> None:
@@ -272,8 +174,14 @@ def send_ticket_email(
     Send a ticket confirmation email with an inline barcode.
 
     Updates registration.ticket_email_sent_at on success or
-    registration.ticket_email_error on failure.
+    registration.ticket_email_error on failure. A registration without any
+    email address raises ``TicketEmailNoRecipient`` and records no error.
     """
+    if not ticket_recipients(registration):
+        if registration.ticket_email_error:
+            registration.ticket_email_error = ""
+            registration.save(update_fields=["ticket_email_error"])
+        raise TicketEmailNoRecipient("This registration has no email address to send the ticket to.")
     delivery = _TicketDelivery(registration, before_provider_call)
     try:
         _deliver_ticket(delivery, before_token_mutation=before_token_mutation)

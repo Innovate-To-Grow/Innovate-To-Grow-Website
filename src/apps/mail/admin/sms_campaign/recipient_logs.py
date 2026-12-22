@@ -4,12 +4,11 @@ from django.contrib import admin
 from unfold.admin import TabularInline
 from unfold.decorators import display
 
-from apps.core.admin import ReadOnlyModelAdmin
-from apps.core.utils.access import user_can_access_app
+from apps.core.admin import AppAccessInlineMixin, ReadOnlyModelAdmin
 from apps.mail.models import SmsRecipientLog
 
 
-class SmsRecipientLogInline(TabularInline):
+class SmsRecipientLogInline(AppAccessInlineMixin, TabularInline):
     model = SmsRecipientLog
     fields = ("phone_number", "recipient_name", "status", "error_message", "provider", "sent_at")
     readonly_fields = fields
@@ -44,11 +43,11 @@ class SmsRecipientLogAdmin(ReadOnlyModelAdmin):
     )
 
     def has_delete_permission(self, request, obj=None):
-        return user_can_access_app(request.user, "mail")
+        return self._has_app_access(request)
 
     @display(description="Status", label=True)
     def status_badge(self, obj):
-        colors = {"pending": "info", "sent": "success", "failed": "danger"}
+        colors = {"pending": "info", "sent": "success", "failed": "danger", "opted_out": "warning"}
         return obj.get_status_display(), colors.get(obj.status, "info")
 
     @display(description="Error")

@@ -10,7 +10,8 @@ from unfold.decorators import action
 from apps.core.models import GmailAccessAccount
 from apps.mail.models import EmailCampaign
 
-from .. import services as campaign_api
+from . import services as campaign_api
+from .lookup import get_campaign_or_404
 
 
 class CampaignGmailMixin:
@@ -19,12 +20,11 @@ class CampaignGmailMixin:
         return HttpResponseRedirect(reverse("admin:mail_emailcampaign_import_gmail_html", args=[object_id]))
 
     def import_gmail_html_view(self, request, object_id):
-        # ``admin_view`` only enforces is_staff, so this custom URL must re-check
-        # per-app access itself. This stages a mutation of the campaign body —
-        # require change access.
+        # A plain Admin check, in case the URL is ever mounted without ``admin_view``. This stages a mutation
+        # of the campaign body.
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to import Gmail HTML into this campaign.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         change_url = reverse("admin:mail_emailcampaign_change", args=[object_id])
         if obj.status != "draft":
             messages.warning(request, "Only draft campaigns can import Gmail HTML.")
@@ -55,14 +55,14 @@ class CampaignGmailMixin:
             "refresh_url": request.path + "?refresh=1",
             "cancel_url": change_url,
         }
-        return TemplateResponse(request, "admin/mail/import_gmail_html.html", context)
+        return TemplateResponse(request, "admin/mail/emailcampaign/import_gmail_html.html", context)
 
     def import_gmail_html_confirm_view(self, request, object_id):
         # State-changing flow (writes the imported HTML into the campaign body) —
         # require change access.
         if not self.has_change_permission(request):
             raise PermissionDenied("You do not have permission to import Gmail HTML into this campaign.")
-        obj = EmailCampaign.objects.get(pk=object_id)
+        obj = get_campaign_or_404(EmailCampaign, object_id)
         change_url = reverse("admin:mail_emailcampaign_change", args=[object_id])
         selection_url = reverse("admin:mail_emailcampaign_import_gmail_html", args=[object_id])
 

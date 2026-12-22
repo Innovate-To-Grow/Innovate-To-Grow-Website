@@ -2,11 +2,12 @@ from django.apps import AppConfig
 
 
 class SystemIntelligenceConfig(AppConfig):
-    """Admin AI assistant and agent integration."""
+    """The public assistant, past-project AI search and their AI provider settings."""
 
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.system_intelligence"
     label = "system_intelligence"
+    verbose_name = "System Intelligence"
 
     def ready(self):
         from django.contrib import admin

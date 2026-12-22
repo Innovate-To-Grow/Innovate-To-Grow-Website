@@ -1,0 +1,74 @@
+/* Admin error page for signed-in admins (core/admin_error.html). Theme tokens keep it right in light and dark mode. */
+
+.i2g-admin-error {
+    max-width: 72rem;
+    font-size: 0.875rem;
+    color: var(--md-sys-color-on-surface, inherit);
+}
+
+.i2g-admin-error__message {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--md-sys-color-error-container, #ffdad6);
+    color: var(--md-sys-color-on-surface, inherit);
+}
+
+.i2g-admin-error__facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.375rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.i2g-admin-error__facts dt {
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface-variant, inherit);
+}
+
+.i2g-admin-error__facts dd {
+    margin: 0;
+    min-width: 0;
+}
+
+.i2g-admin-error code,
+.i2g-admin-error__pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+}
+
+.i2g-admin-error__pre {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.i2g-admin-error__traceback {
+    margin-bottom: 1rem;
+    border: 1px solid var(--md-sys-color-outline-variant, #c4c7ca);
+    border-radius: 0.5rem;
+    background: var(--md-sys-color-surface-container-low, transparent);
+}
+
+.i2g-admin-error__traceback summary {
+    cursor: pointer;
+    padding: 0.5rem 1rem;
+    font-weight: 600;
+}
+
+.i2g-admin-error__traceback .i2g-admin-error__pre {
+    padding: 0 1rem 1rem;
+    max-height: 40rem;
+    overflow: auto;
+}
+
+.i2g-admin-error__links {
+    display: flex;
+    gap: 1.5rem;
+}
+
+.i2g-admin-error__links a {
+    color: var(--md-sys-color-primary, inherit);
+    font-weight: 600;
+    text-decoration: underline;
+}

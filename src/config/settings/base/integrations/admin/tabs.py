@@ -1,6 +1,23 @@
 """Unfold tab groups for related models and custom admin pages."""
 
+from .dynamic_forms import DYNAMIC_FORMS_TABS
+from .helpdesk import HELPDESK_TABS
+from .mcp_server import MCP_SERVER_TABS
+from .system_intelligence import SYSTEM_INTELLIGENCE_TABS
+
 _DELIVERY_RATES_PATH = "/admin/mail/settings/rates/"
+
+# Site Settings → Service Credentials: every provider credential, in the order Notification Delivery lists them.
+SERVICE_CREDENTIAL_MODELS = (
+    "core.awscredentialconfig",
+    "core.smtpproviderconfig",
+    "core.microsoftgraphproviderconfig",
+    "core.microsoftgraphaccesscheck",
+    "core.gmailapiproviderconfig",
+    "core.gmailaccessaccount",
+    "core.googlecredentialconfig",
+    "core.sendverificationconfig",
+)
 
 
 def _is_notification_delivery(request):
@@ -10,16 +27,17 @@ def _is_notification_delivery(request):
 
 
 TABS = [
+    *HELPDESK_TABS,
+    *DYNAMIC_FORMS_TABS,
     {
-        "models": [
-            "core.awscredentialconfig",
-            "core.gmailaccessaccount",
-            "core.googlecredentialconfig",
-            "core.sendverificationconfig",
-        ],
+        "models": list(SERVICE_CREDENTIAL_MODELS),
         "items": [
             {"title": "AWS Credentials", "link": "/admin/core/awscredentialconfig/"},
-            {"title": "Gmail Access Account", "link": "/admin/core/gmailaccessaccount/"},
+            {"title": "SMTP", "link": "/admin/core/smtpproviderconfig/"},
+            {"title": "Microsoft Graph", "link": "/admin/core/microsoftgraphproviderconfig/"},
+            {"title": "Graph Access Checks", "link": "/admin/core/microsoftgraphaccesscheck/"},
+            {"title": "Gmail API", "link": "/admin/core/gmailapiproviderconfig/"},
+            {"title": "Gmail IMAP (Template Import)", "link": "/admin/core/gmailaccessaccount/"},
             {"title": "Google Credentials", "link": "/admin/core/googlecredentialconfig/"},
             {"title": "Send Verification", "link": "/admin/core/sendverificationconfig/"},
         ],
@@ -83,20 +101,24 @@ TABS = [
         "models": [
             "cms.sitesettings",
             "cms.cmspage",
+            "cms.cmsasset",
+            "cms.sponsor",
             "cms.cmsembedwidget",
             "cms.cmsembedallowedhost",
             "cms.menu",
+            "cms.headerlink",
             "cms.footercontent",
-            "cms.stylesheet",
         ],
         "items": [
             {"title": "Home Page", "link": "/admin/cms/sitesettings/"},
             {"title": "Pages", "link": "/admin/cms/cmspage/"},
+            {"title": "Assets", "link": "/admin/cms/cmsasset/"},
+            {"title": "Sponsors", "link": "/admin/cms/sponsor/"},
             {"title": "Embed Widgets", "link": "/admin/cms/cmsembedwidget/"},
             {"title": "Embed Allowed Hosts", "link": "/admin/cms/cmsembedallowedhost/"},
             {"title": "Menus", "link": "/admin/cms/menu/"},
+            {"title": "Header Links", "link": "/admin/cms/headerlink/"},
             {"title": "Footer", "link": "/admin/cms/footercontent/"},
-            {"title": "Style Sheets", "link": "/admin/cms/stylesheet/"},
         ],
     },
     {
@@ -106,6 +128,11 @@ TABS = [
             "mail.loginlinktoken",
             "mail.smscampaign",
             "mail.smsrecipientlog",
+            "mail.smsoptout",
+            "mail.smslinktoken",
+            "mail.smslinkrevocation",
+            "mail.ticketsms",
+            "mail.smsconfig",
         ],
         "items": [
             {"title": "Broadcast Email", "link": "/admin/mail/emailcampaign/"},
@@ -113,53 +140,37 @@ TABS = [
             {"title": "Login Links", "link": "/admin/mail/loginlinktoken/"},
             {"title": "Broadcast SMS", "link": "/admin/mail/smscampaign/"},
             {"title": "SMS Log", "link": "/admin/mail/smsrecipientlog/"},
+            {"title": "SMS Opt-outs", "link": "/admin/mail/smsoptout/"},
+            {"title": "SMS Links", "link": "/admin/mail/smslinktoken/"},
+            {"title": "Ticket SMS", "link": "/admin/mail/ticketsms/"},
+            {"title": "SMS Settings", "link": "/admin/mail/smsconfig/"},
         ],
     },
     {
+        # Email Monitoring holds every delivery figure: its tabs are Overview, Email log, Bounce reports, Bounced
+        # addresses and Amazon SES (the former Delivery Dashboard, whose old address redirects there). Unfold marks
+        # this tab active on every page under its link.
         "page": "mail_delivery_operations",
         "items": [
-            {"title": "Delivery Dashboard", "link": "/admin/mail/delivery-dashboard/"},
+            {"title": "Email Monitoring", "link": "/admin/mail/email-monitoring/"},
             {"title": "Notification Delivery", "link": "/admin/mail/settings/", "active": _is_notification_delivery},
             {"title": "Delivery Rates", "link": _DELIVERY_RATES_PATH},
         ],
     },
     {
-        "models": ["authn.member", "authn.membersheetsyncconfig", "authn.membersheetsynclog"],
+        "models": [
+            "authn.member",
+            "authn.membersheetsyncconfig",
+            "authn.membersheetsynclog",
+            "authn.memberimportbatch",
+        ],
         "items": [
             {"title": "Members", "link": "/admin/authn/member/"},
             {"title": "Member Sheet Sync", "link": "/admin/authn/membersheetsyncconfig/"},
             {"title": "Sync Logs", "link": "/admin/authn/membersheetsynclog/"},
+            {"title": "Member Imports", "link": "/admin/authn/memberimportbatch/"},
         ],
     },
-    {
-        "models": [
-            "cli_admin.cliaccesstoken",
-            "cli_admin.cliauthorizationcode",
-            "cli_admin.cliauditlog",
-        ],
-        "items": [
-            {"title": "Access Tokens", "link": "/admin/cli_admin/cliaccesstoken/"},
-            {"title": "Authorization Codes", "link": "/admin/cli_admin/cliauthorizationcode/"},
-            {"title": "Audit Log", "link": "/admin/cli_admin/cliauditlog/"},
-        ],
-    },
-    {
-        "models": [
-            "system_intelligence.systemintelligenceconfig",
-            "system_intelligence.assistantconversationlog",
-        ],
-        "items": [
-            {"title": "Assistant Settings", "link": "/admin/system_intelligence/systemintelligenceconfig/"},
-            {"title": "Usage Dashboard", "link": "/admin/system-intelligence/usage/"},
-            {"title": "Conversation Logs", "link": "/admin/system_intelligence/assistantconversationlog/"},
-        ],
-    },
-    {
-        "page": "system_intelligence_assistant_tools",
-        "items": [
-            {"title": "Assistant Settings", "link": "/admin/system_intelligence/systemintelligenceconfig/"},
-            {"title": "Usage Dashboard", "link": "/admin/system-intelligence/usage/"},
-            {"title": "Conversation Logs", "link": "/admin/system_intelligence/assistantconversationlog/"},
-        ],
-    },
+    *SYSTEM_INTELLIGENCE_TABS,
+    *MCP_SERVER_TABS,
 ]

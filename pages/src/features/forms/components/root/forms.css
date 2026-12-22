@@ -1,0 +1,199 @@
+@layer itg.components {
+/* Dynamic forms: the instance frame, notices, progress, error summary and controls (fields: fields.css).
+   Loaded with the lazily imported renderer, so pages without a form never download it. */
+
+.dynamic-form {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: min(1024px, var(--itg-page-max-width));
+  min-width: 0;
+  margin-inline: auto;
+  padding: clamp(16px, 4%, 32px);
+  border: 1px solid var(--itg-color-border);
+  border-top: 6px solid var(--itg-color-sidebar-rule);
+  border-radius: var(--itg-radius-card);
+  background: var(--itg-color-bg-page);
+  color: var(--itg-color-text);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.dynamic-form--narrow {
+  max-width: 560px;
+}
+
+.dynamic-form--wide {
+  max-width: var(--itg-page-max-width);
+}
+
+.dynamic-form .dynamic-form-title {
+  margin: 0;
+  color: var(--itg-color-primary);
+  line-height: 1.25;
+}
+
+.dynamic-form-title + .dynamic-form-intro {
+  margin-top: -12px;
+  color: var(--itg-color-text-secondary);
+}
+
+.dynamic-form-intro,
+.dynamic-form-text {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-form-body,
+.dynamic-form-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.dynamic-form-page:focus,
+.dynamic-form-summary:focus,
+.dynamic-form-notice:focus,
+.dynamic-form-confirmation:focus,
+.dynamic-form-submit-error:focus {
+  outline: 2px solid var(--itg-color-secondary);
+  outline-offset: 4px;
+}
+
+.dynamic-form-status,
+.dynamic-form-gate,
+.dynamic-form-embedded,
+.dynamic-form-existing,
+.dynamic-form-notice,
+.dynamic-form-confirmation,
+.dynamic-form-summary,
+.dynamic-form-submit-error,
+.dynamic-form-preview-note {
+  margin: 0;
+}
+
+.dynamic-form-loading {
+  min-height: 40px;
+}
+
+.dynamic-form-linked-note {
+  margin: 0;
+}
+
+.dynamic-form-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dynamic-form-progress-text {
+  margin: 0;
+  color: var(--itg-color-secondary);
+  font-size: var(--itg-font-size-small);
+  font-weight: 600;
+}
+
+.dynamic-form-progress-bar {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--itg-color-primary);
+}
+
+.dynamic-form-summary-title {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.dynamic-form-summary-list {
+  margin: 0;
+  padding-left: var(--itg-list-indent);
+}
+
+.dynamic-form-summary-list a {
+  color: var(--itg-color-error);
+  text-decoration: underline;
+}
+
+.dynamic-form-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.dynamic-form-body > .dynamic-form-controls {
+  padding-block-start: 20px;
+  border-top: 1px solid var(--itg-color-border);
+}
+
+.dynamic-form .itg-btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-form-confirmation .dynamic-form-controls:empty {
+  display: none;
+}
+
+.dynamic-form-example {
+  margin-block: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--itg-color-accent-gold);
+}
+
+.dynamic-form-progress-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.dynamic-form-section,
+.dynamic-form-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dynamic-form-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--itg-color-border);
+}
+
+.dynamic-form-section-title,
+.dynamic-form-heading-title {
+  margin: 0;
+  color: var(--itg-color-primary);
+  font-size: var(--itg-font-size-h3);
+  line-height: var(--itg-line-height-heading);
+}
+
+.dynamic-form-heading-title {
+  font-size: var(--itg-font-size-h4);
+}
+
+.dynamic-form-divider {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--itg-color-border);
+}
+
+@container (max-width: 440px) {
+  .dynamic-form-controls > .itg-btn {
+    flex: 1 1 auto;
+  }
+
+  .dynamic-form-section-title {
+    font-size: var(--itg-font-size-h3-mobile);
+  }
+
+  .dynamic-form-heading-title {
+    font-size: var(--itg-font-size-h4-mobile);
+  }
+}
+}

@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
@@ -11,6 +13,7 @@ from .payloads import attendee_payload, duplicate_response, parse_ticket_code
 
 
 class CheckInScanView(APIView):
+    rate_limit_scope = "checkin-scan"
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAdminUser]
 
@@ -21,7 +24,8 @@ class CheckInScanView(APIView):
             return check_in_response
         check_in = check_in_response
 
-        raw = request.data.get("barcode", "") or request.data.get("ticket_code", "")
+        body = request.data if isinstance(request.data, Mapping) else {}  # A JSON array body reads as empty.
+        raw = body.get("barcode", "") or body.get("ticket_code", "")
         if not raw:
             return Response(
                 {"status": "error", "detail": "Barcode or ticket code is required."},

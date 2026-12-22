@@ -1,0 +1,5 @@
+/* mobile-dialog.css, split into ordered sections. They are imported in their original cascade order
+   (later files override earlier ones at equal specificity), so do not reorder this list;
+   add new rules to the file that owns them. */
+@import './mobile-dialog-panel.css';
+@import './mobile-dialog-footer.css';

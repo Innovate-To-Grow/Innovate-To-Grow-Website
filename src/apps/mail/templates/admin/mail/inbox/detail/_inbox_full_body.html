@@ -1,0 +1,102 @@
+<div class="i2g-mail-shell is-account-collapsed" data-inbox-auto-refresh="{{ auto_refresh_seconds|default:0 }}">
+{% include "admin/mail/inbox/list/_inbox_toolbar.html" %}
+
+    <div id="inbox-account-panel"
+         data-inbox-account-panel
+         class="i2g-mail-account-panel">
+        <div class="i2g-mail-account-field">
+            <span class="i2g-mail-account-field__label">Account</span>
+            <span class="i2g-mail-account-field__value">{{ inbox_account.account }}</span>
+        </div>
+        <div class="i2g-mail-account-field">
+            <span class="i2g-mail-account-field__label">{{ inbox_account.source_label }}</span>
+            <span class="i2g-mail-account-field__value">{{ inbox_account.source }}</span>
+        </div>
+        <div class="i2g-mail-account-field">
+            <span class="i2g-mail-account-field__label">Folder</span>
+            <span class="i2g-mail-account-field__value">{{ folder|default:"INBOX" }}</span>
+        </div>
+        {% if show_account_column %}
+        <div class="i2g-mail-account-field">
+            <span class="i2g-mail-account-field__label">Mailboxes</span>
+            <span class="i2g-mail-account-field__value">{% for item in inbox_accounts %}{{ item.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if hidden_message %}
+    <div data-inbox-hidden class="i2g-inbox-status i2g-inbox-status--warning">
+        <span class="material-symbols-outlined !text-[18px]">cloud_off</span>
+        <span>{{ hidden_message }}</span>
+    </div>
+    {% endif %}
+
+    {% if error_message %}
+    <div data-inbox-status class="i2g-inbox-status i2g-inbox-status--error">
+        <span class="material-symbols-outlined !text-[18px]">error</span>
+        <span>{{ error_message }}</span>
+        <button type="button" data-inbox-refresh class="i2g-inbox-retry-btn cursor-pointer font-sans">Retry</button>
+    </div>
+    {% elif busy_message %}
+    {% comment %}Reads are held back by the delivery rate: the list below is the last one read, if any.{% endcomment %}
+    <div data-inbox-status data-inbox-busy class="i2g-inbox-status i2g-inbox-status--warning">
+        <span class="material-symbols-outlined !text-[18px]">schedule</span>
+        <span>{{ busy_message }}{% if showing_stale %} Showing the messages as last loaded.{% endif %}</span>
+    </div>
+    {% endif %}
+
+    {% if inbox_messages %}
+    <div class="i2g-inbox-split">
+        <div class="i2g-inbox-list-panel">
+            <div class="i2g-inbox-list-head">
+                <span class="i2g-inbox-list-head__title">Messages</span>
+                <span class="i2g-inbox-list-head__actions">
+                    <span class="i2g-inbox-list-head__count" data-inbox-count>{{ inbox_messages|length }} loaded</span>
+                    <button type="button"
+                            data-inbox-list-toggle
+                            aria-expanded="true"
+                            aria-controls="inbox-message-list"
+                            aria-label="Collapse message list"
+                            title="Collapse message list"
+                            class="i2g-inbox-list-toggle cursor-pointer font-sans">
+                        <span class="material-symbols-outlined i2g-inbox-list-toggle__icon">chevron_left</span>
+                    </button>
+                </span>
+            </div>
+
+            {% comment %}A quick filter of the rows already loaded (inbox-filter.js); the server is not searched.{% endcomment %}
+            <div class="i2g-inbox-filter" data-inbox-filter-bar>
+                <label class="i2g-inbox-filter__search">
+                    <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">search</span>
+                    <input type="search" data-inbox-filter autocomplete="off" spellcheck="false"
+                           placeholder="Filter messages"
+                           aria-label="Filter the loaded messages by sender, subject or text">
+                </label>
+                <button type="button" data-inbox-unread-only aria-pressed="false" class="i2g-inbox-chip cursor-pointer font-sans">Unread only</button>
+            </div>
+            <p class="i2g-inbox-filter__empty" data-inbox-filter-empty hidden>No loaded message matches the filter.</p>
+
+            <div id="inbox-message-list" class="i2g-inbox-list" data-inbox-list data-inbox-pages="1">
+{% include "admin/mail/inbox/list/_inbox_rows.html" %}
+{% include "admin/mail/inbox/list/_inbox_list_footer.html" %}
+            </div>
+        </div>
+
+        <div id="inbox-preview-pane"
+             class="i2g-inbox-preview">
+            <div id="inbox-preview-content" class="min-w-0 p-5">
+                <div id="inbox-preview-empty" class="i2g-inbox-empty-preview flex flex-col items-center justify-center text-base-400">
+                    <span class="material-symbols-outlined !text-[48px] mb-2">mail</span>
+                    <p class="text-sm">Select a message to preview</p>
+                    <p class="i2g-inbox-keys-hint">Keys: j / k next and previous, Enter open, r reply, Esc close, / filter</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% elif not error_message and not busy_message %}
+    <div class="i2g-inbox-empty-state">
+        <span class="material-symbols-outlined !text-[48px] mb-2 block">{% if folder == 'SENT' %}send{% else %}inbox{% endif %}</span>
+        <p class="text-sm">No messages in {% if folder == 'SENT' %}Sent{% else %}Inbox{% endif %}.</p>
+    </div>
+    {% endif %}
+</div>

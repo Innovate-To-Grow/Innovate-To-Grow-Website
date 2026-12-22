@@ -1,0 +1,102 @@
+/*
+ * Changelist layout: surfaces, the stacked-card view below Unfold's lg breakpoint, and the actions bar.
+ * Loaded from admin/base_site.html after Unfold's compiled stylesheet.
+ */
+
+/* Changelist surfaces. #changelist carries Unfold's .module class, so the theme's panel rule painted the whole
+   changelist as one card (a lighter block behind the toolbar and the rows, in dark mode most of all). It is only a
+   layout container: the page surface shows through it, and the toolbar and results draw their own surfaces. */
+#changelist.module,
+.dark #changelist.module {
+    background-color: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Unfold's base-200 / base-800 borders are its own blue-tinted greys; use the theme's divider colour. */
+#changelist [class*="border-base-"] {
+    border-color: var(--md-sys-color-outline-variant) !important;
+}
+
+/* From Unfold's lg breakpoint up the results are a table: the toolbar box above it gets the same surface as the
+   table, which overlaps its bottom edge, so the two read as one card. */
+@media (min-width: 64rem) {
+    #changelist [class*="lg:rounded-t-default"] {
+        background-color: var(--md-sys-color-surface-container-lowest) !important;
+    }
+
+    .dark #changelist [class*="lg:rounded-t-default"] {
+        background-color: var(--md-sys-color-surface-container) !important;
+    }
+}
+
+/* Below it each row is a stacked card. The results wrapper keeps its lg:bg-white / lg:dark:bg-base-900 classes,
+   which the theme's panel rule matched at every width, and every other tbody keeps Unfold's striping tint, which
+   filled the gap between cards; both stay clear so the cards sit on the page surface like the toolbar. */
+@media (max-width: 63.999rem) {
+    #changelist-form [class*="lg:bg-white"],
+    .dark #changelist-form [class*="lg:dark:bg-base-900"],
+    #result_list > tbody {
+        background-color: transparent !important;
+    }
+
+    #result_list > tbody > tr.block {
+        background-color: var(--md-sys-color-surface-container-lowest);
+        box-shadow: none;
+        overflow: hidden;
+    }
+
+    .dark #result_list > tbody > tr.block {
+        background-color: var(--md-sys-color-surface-container);
+    }
+}
+
+/* Changelist actions bar (Select action / Run / "n of m selected"). Unfold fixes it to the viewport bottom, where it
+   covered the last rows once you scrolled to the end. It is now sticky inside #changelist-form and ordered after the
+   results: while the list runs past the viewport it still floats at the bottom, and at the end of the list it docks
+   under the last row instead of covering it. */
+#changelist-form {
+    display: flex;
+    flex-direction: column;
+}
+
+#changelist-form > div:has(> #changelist-actions-wrapper) {
+    bottom: 0;
+    height: auto !important;
+    left: auto;
+    order: 1;
+    padding: 0.75rem 0 !important;
+    position: sticky !important;
+    right: auto;
+}
+
+@media (min-width: 64rem) {
+    /* Unfold's footer bar is 64px tall from lg up; stay above it. */
+    #changelist-form > div:has(> #changelist-actions-wrapper) {
+        bottom: 64px;
+    }
+}
+
+#changelist-actions-wrapper {
+    margin-left: 0 !important;
+}
+
+#changelist-actions {
+    margin: 0 !important;
+    width: auto !important;
+}
+
+#changelist-actions > div {
+    box-shadow: var(--md-sys-elevation-2);
+    margin: 0 !important;
+}
+
+/* The theme paints every submit button primary, which made Run vanish into the primary bar. */
+#changelist-actions button[type="submit"] {
+    background-color: var(--md-sys-color-on-primary) !important;
+    color: var(--md-sys-color-primary) !important;
+}
+
+#changelist-actions button[type="submit"]:hover {
+    background-color: color-mix(in srgb, var(--md-sys-color-on-primary) 88%, var(--md-sys-color-primary)) !important;
+}

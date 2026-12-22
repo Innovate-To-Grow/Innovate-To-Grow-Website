@@ -6,7 +6,7 @@ Maintenance tasks, data management, and operational guidance for administrators.
 
 ### Enabling
 
-The `SiteMaintenanceControl` model (`src/apps/core/models/base/web.py`) controls maintenance mode:
+The `SiteMaintenanceControl` model (`src/apps/core/models/base/site_controls/maintenance.py`) controls maintenance mode:
 
 1. In Django admin → Site Settings → Site Maintenance Control
 2. Set `is_maintenance = True`
@@ -48,6 +48,15 @@ Migration `event.0008_event_date_range_and_registration_status` uses an expand/c
 
 After the new revision is fully deployed and every old task has drained, add a follow-up migration that backfills `end_date IS NULL` rows from `date`, materializes the `event_end_date_gte_start_date` check constraint, makes `end_date` physically `NOT NULL`, and drops the physical `is_live` column. Normalize invalid phone settings again before the contract step as a defensive check. Do not combine that contract step into the first rolling deployment.
 
+#### Admin role rollout cleanup
+
+`authn.0025_retire_member_admin_apps` retires `Member.admin_apps` the same way: the field is gone from Django's state,
+but its physical column stays, with a database default of `[]`, so tasks of the previous release can still read and
+write it during the rolling deploy and after an image rollback. **Follow-up (tracked):** once no task of a release
+before the single Admin role can run, add a contract migration in `authn` that adds the field back to the state and
+then removes it (as `event.0012` does for `is_live`), dropping the column. Do not combine it with the first
+deployment. The release steps are in [Production → Single Admin role release](../deployment/production.md#single-admin-role-release).
+
 ## Service configuration
 
 ### Seeding skeleton configs
@@ -64,7 +73,7 @@ Creates an empty active `EmailServiceConfig` row for backend defaults; it select
 cd src && python manage.py verify_service_configs --strict
 ```
 
-Confirms the active `EmailServiceConfig` has a valid From address and that the provider it selects is structurally configured: an AWS credential reference for SES, an active `SMTPProviderConfig` for SMTP, an active `MicrosoftGraphProviderConfig` (tenant ID, client ID, an installed certificate that is valid now, and a mailbox scope that lets the sender mailbox and From address send) for Microsoft Graph, or an active `GmailApiProviderConfig` (an installed key, the From address on the account allow-list, and a passed access check for the installed key) for the Gmail API; it also warns `GRAPH_CERTIFICATE_EXPIRY_WARNING_DAYS` (default 60) days before the Graph certificate expires, and from `GRAPH_CERTIFICATE_EXPIRY_CRITICAL_DAYS` (default 14) days before it fails `--strict` while Graph is the selected provider. This does not prove that Secrets Manager or provider calls succeed. Providers that are not selected only produce warnings, and `MicrosoftGraphProviderConfig` is reported only when Graph is selected or configured. The Graph and Gmail API checks read the stored settings and contact neither Microsoft nor Google (the Gmail API's own access check is **Run access check** on its configuration page, or `python manage.py verify_gmail_access`); the access check (**Run access check** on the Graph configuration's page, or `python manage.py verify_graph_access`, against the designated deny mailbox) proves the credentials, the mailbox restriction and the token's roles against Microsoft and records the evidence that production's go-live gate requires; **Send Test Email** under Mail → Notification Delivery proves delivery ([Microsoft Graph email](../integrations/microsoft-graph-email.md)). Add `--require-sms`, `--require-google`, or `--require-aws` to harden the check before removing env vars or rotating secrets.
+Confirms the active `EmailServiceConfig` has a valid From address and that the provider it selects is structurally configured: an AWS credential reference for SES, an active `SMTPProviderConfig` for SMTP, an active `MicrosoftGraphProviderConfig` (tenant ID, client ID, an installed certificate that is valid now, and a mailbox scope that lets the sender mailbox and From address send) for Microsoft Graph, or an active `GmailApiProviderConfig` (an installed key, the From address on the account allow-list, and a passed access check for the installed key) for the Gmail API; it also warns `GRAPH_CERTIFICATE_EXPIRY_WARNING_DAYS` (default 60) days before the Graph certificate expires, and from `GRAPH_CERTIFICATE_EXPIRY_CRITICAL_DAYS` (default 14) days before it fails `--strict` while Graph is the selected provider. This does not prove that Secrets Manager or provider calls succeed. Providers that are not selected only produce warnings, and `MicrosoftGraphProviderConfig` is reported only when Graph is selected or configured. The Graph and Gmail API checks read the stored settings and contact neither Microsoft nor Google (the Gmail API's own access check is **Run access check** on its configuration page, or `python manage.py verify_gmail_access`); the access check (**Run access check** on the Graph configuration's page, or `python manage.py verify_graph_access`, against the designated deny mailbox) proves the credentials, the mailbox restriction and the token's roles against Microsoft and records the evidence that production's go-live gate requires; **Send test** on each method's card under Broadcast Delivery → Email Sending Method proves delivery through that method ([Microsoft Graph email](../integrations/messaging/microsoft-graph-email.md)). Add `--require-sms`, `--require-google`, or `--require-aws` to harden the check before removing env vars or rotating secrets.
 
 ### Managing via admin
 
@@ -73,18 +82,18 @@ Configuration models are available in Django admin:
 | Model | Admin area | Purpose |
 |-------|------------|---------|
 | `AWSCredentialConfig` | Site Settings | Shared AWS Secrets Manager reference, region, SMS origination number, and OTP template for SES, SMS, and Bedrock |
-| `EmailServiceConfig` | Mail → Notification Delivery | Sender identity and the selected email provider (AWS SES, SMTP, Microsoft Graph or the Gmail API) |
-| `DeliveryRatePolicy` | Mail → Delivery Rates | One row per delivery channel (email providers, SMS, inbox reading): the Smart rate switch, the manual rate and the provider limits, seeded from `DELIVERY_RATES`; staff with the Mail app can lower a documented limit, never raise it |
-| `SMTPProviderConfig` | Mail → Notification Delivery | SMTP host, port, TLS/SSL, optional authentication, and timeout |
-| `MicrosoftGraphProviderConfig` | `/admin/core/microsoftgraphproviderconfig/` (Core app; shown read-only under Mail → Notification Delivery) | Entra tenant ID, client ID and optional sender mailbox for Microsoft Graph (its rate is on Mail → Delivery Rates), plus the installed certificates (`MicrosoftGraphCertificate`: public data and the pinned credential-store version; the private key is in AWS Secrets Manager in production, never the database); its **mailbox scope** (mailboxes and permission levels, `MicrosoftGraphMailboxScope`) is edited on the same page (not in the sidebar; linked from the Graph panel for staff with the Core app); certificates are installed, rolled back and removed there by a superuser |
-| `GmailApiProviderConfig` | `/admin/core/gmailapiproviderconfig/` (Core app, superusers only; shown read-only under Mail → Notification Delivery) | The Gmail API service account's public facts (key ID, service account, numeric client ID, project) and the pinned credential-store version of its key (the key is in AWS Secrets Manager in production, never the database), the **account allow-list** (`GmailApiSubject`, edited on the same page), the access-check evidence, and what to do with mail that carries a sign-in code or link. Install key, Remove key and Run access check are on the same page ([Gmail API email](../integrations/gmail-api-email.md)) |
-| `MicrosoftGraphAccessCheck` | `/admin/core/microsoftgraphaccesscheck/` (Core app, read-only; linked from the Graph certificate panel) | One row per Microsoft Graph access check (**Run access check** or `verify_graph_access`): the certificate, the deny mailbox, every probe line, the token's roles and the verdict. Production's go-live gate reads the latest one for the current certificate. A Graph configuration with recorded checks cannot be deleted |
+| `EmailServiceConfig` | Mail → Notification Delivery | Sender identity and the selected email provider (AWS SES, SMTP, Microsoft Graph or the Gmail API), switched with **Use for email** under Broadcast Delivery → **Email Sending Method** or **Provider** on the edit page |
+| `DeliveryRatePolicy` | Mail → Delivery Rates | One row per delivery channel (email providers, SMS, inbox reading): the Smart rate switch, the manual rate and the provider limits, seeded from `DELIVERY_RATES`; an Admin can lower a documented limit, never raise it |
+| `SMTPProviderConfig` | Mail → Notification Delivery, or Site Settings → Service Credentials → SMTP | SMTP host, port, TLS/SSL, optional authentication, and timeout |
+| `MicrosoftGraphProviderConfig` | Site Settings → Service Credentials → Microsoft Graph (`/admin/core/microsoftgraphproviderconfig/`; shown read-only under Mail → Notification Delivery) | Entra tenant ID, client ID and optional sender mailbox for Microsoft Graph (its rate is on Mail → Delivery Rates), plus the installed certificates (`MicrosoftGraphCertificate`: public data and the pinned credential-store version; the private key is in AWS Secrets Manager in production, never the database); its **mailbox scope** (mailboxes and permission levels, `MicrosoftGraphMailboxScope`) is edited on the same page (the Service Credentials tab bar also lists **Graph Access Checks**, the access-check history); certificates are installed, rolled back and removed there by an Admin, who also runs the access check |
+| `GmailApiProviderConfig` | Site Settings → Service Credentials → Gmail API (`/admin/core/gmailapiproviderconfig/`; shown read-only under Mail → Notification Delivery) | The Gmail API service account's public facts (key ID, service account, numeric client ID, project) and the pinned credential-store version of its key (the key is in AWS Secrets Manager in production, never the database), the **account allow-list** (`GmailApiSubject`, edited on the same page), the access-check evidence, and what to do with mail that carries a sign-in code or link. Install key, Remove key and Run access check are on the same page ([Gmail API email](../integrations/messaging/gmail-api-email.md)) |
+| `MicrosoftGraphAccessCheck` | Site Settings → Service Credentials → Graph Access Checks (`/admin/core/microsoftgraphaccesscheck/`, read-only; also linked from the Graph certificate panel) | One row per Microsoft Graph access check (**Run access check** or `verify_graph_access`): the certificate, the deny mailbox, every probe line, the token's roles and the verdict. Production's go-live gate reads the latest one for the current certificate. A Graph configuration with recorded checks cannot be deleted |
 | `GoogleCredentialConfig` | Site Settings | Google service-account JSON |
-| `GmailAccessAccount` | Site Settings | Gmail IMAP import account |
+| `GmailAccessAccount` | Site Settings → Service Credentials → Gmail IMAP (Template Import) | Gmail IMAP import account (not the Gmail API sender) |
 | `MemberSheetSyncConfig` | Members & Auth | Member-to-Sheets selection |
 | `CurrentProjectSchedule` | Events | Published current-project schedule/source |
 | `PastProjectsSheetConfig` | Projects | Past-project Sheets source |
-| `SystemIntelligenceConfig` | System Intelligence | Bedrock and public-assistant behavior, including the per-visitor/member and global token limits that bound assistant and AI-search spend ([sizing](../integrations/assistant-limits.md#sizing-the-global-limit)) |
+| `SystemIntelligenceConfig` | System Intelligence | Bedrock and public-assistant behavior, including the per-visitor/member and global token limits that bound assistant and AI-search spend ([sizing](../integrations/limits/assistant-limits.md#sizing-the-global-limit)) |
 | `SiteMaintenanceControl` | Site Settings | Maintenance mode toggle |
 
 The selector models permit only one active/enabled row in their scope; saving a replacement demotes the previous row. `SiteMaintenanceControl` is a separate true singleton stored at primary key `1`.
@@ -169,8 +178,14 @@ SMS request endpoints need an explicitly active, configured AWS record to send. 
 Inspect recent challenge metadata without displaying phone numbers or code hashes:
 
 ```bash
-python manage.py shell -c "from apps.authn.models import PhoneVerificationChallenge as C; print(list(C.objects.order_by('-created_at').values('id', 'purpose', 'status', 'attempts', 'max_attempts', 'expires_at', 'consumed_at')[:20]))"
+python manage.py shell -c "from apps.authn.models import PhoneVerificationChallenge as C; print(list(C.objects.order_by('-created_at').values('id', 'purpose', 'status', 'attempts', 'max_attempts', 'expires_at', 'sent_at', 'consumed_at')[:20]))"
 ```
+
+A `phone_auth` row that is `pending` with no `sent_at` is a **withheld** code: a sign-in request for a number saved
+on an account but not verified. No SMS went out and none will (the log line is `Phone verification withheld, nothing
+sent`); its send request still reads `provider_accepted`, so that its public status matches a real send. The member
+verifies the number from the account page, or staff use **Verify by SMS code** (see
+[Member & Mail Tools](member-and-mail-tools.md#phone-numbers-and-sms-sign-in)).
 
 The supported purposes are `phone_auth`, `contact_phone_verify`,
 `password_reset`, `password_change`, and `event_registration`. A successful
@@ -205,7 +220,7 @@ intentionally fails closed.
 - If no active row exists, requesting `/authn/public-key/` creates one. The equivalent controlled recovery command is:
 
   ```bash
-  python manage.py shell -c "from apps.authn.services.security.rsa_manager import get_or_create_auth_keypair; key = get_or_create_auth_keypair(); print({'key_id': str(key.key_id), 'created': key.created_at.isoformat()})"
+  python manage.py shell -c "from apps.authn.services.security.rsa.rsa_manager import get_or_create_auth_keypair; key = get_or_create_auth_keypair(); print({'key_id': str(key.key_id), 'created': key.created_at.isoformat()})"
   ```
 
 - If private-key decryption began failing after `DJANGO_SECRET_KEY` changed,
@@ -346,6 +361,8 @@ Google Sheet):
   just one)
 - **Sync from Google Sheets** (per-row action and change-form button) syncs *that* row — previous years can be
   refreshed without activating them
+- **Open Google Sheet** (change-form button under the Sheet ID) opens that row's sheet in a new tab; it appears
+  once the row is saved with a Sheet ID
 - `python manage.py sync_schedule` syncs every row whose auto-sync is enabled and due; `--schedule <uuid>` syncs
   one row now regardless of its auto-sync settings; `--force` syncs the active row now regardless of its interval
 - A sync replaces that row's `CurrentProject` and schedule sections/tracks/slots only. Agenda items (the Expo and
@@ -364,7 +381,11 @@ Projects are imported via CSV in the Semester admin page. The CSV service (`src/
 
 ## Member operations
 
-### Superuser creation
+### Admin creation
+
+`createsuperuser` (Django's name, kept) creates an **Admin**; there is no separate superuser tier. Every Admin has
+every permission ([account types](member-and-mail-tools.md#account-types-admin-and-regular-member)). In a running
+site, prefer an Admin invitation.
 
 ```bash
 cd src && python manage.py createsuperuser
@@ -377,8 +398,83 @@ cd src && python manage.py createsuperuser --email admin@example.com
 ### Member import/export
 
 Available through the Member admin:
-- Import from Excel (openpyxl)
-- Export to Excel
+- **Import Members** (Members → Import): `.xlsx` only, up to 2,000 rows per file
+- **Export to Excel**: its file can be edited and imported again; its **Member UUID** column matches each row to its
+  member
+
+**Import: Upload → Review → Confirm → Result** (`src/apps/authn/services/members/import_/`). Nothing is written to
+member data until you confirm.
+
+1. **Upload** the sheet. Choose what a row that matches an existing member does by default (**Update them** or **Skip
+   them**) and, optionally, a default password for new members (only its hash is kept, until the import is applied).
+   Uploading a file that is already in review, or was imported in the last 30 days, asks first.
+2. **Review.** Each row is one of:
+   - **Ready**: a new member, or an update of the member whose primary email (or Member UUID) the row names. Applied
+     unless you tick its **Skip** box. Updates list each change ("Organization: 'A' → 'B'").
+   - **Needs a decision**: skipped until you choose otherwise. Each card shows the sheet's cells, every member and
+     contact involved (with their roles and Verified/Subscribed flags), why the row needs a decision, the choices, and
+     exactly what the selected choice will change.
+   - **Cannot import**: no Primary Email, an invalid new address, or a new member without a first and last name. Fix
+     the sheet and upload it again.
+3. **Confirm**: the counts per outcome and per decision, and every risky change spelled out. Type `import`.
+4. **Result**: one line per row with what changed and a link to the member. Each member's History shows the change
+   ("Member import 1a2b3c4d, row 5: matched by secondary email; …").
+
+**Decisions** (each group has an "apply to all N rows" control that offers only the choices that are safe in bulk):
+
+| Code | When | Choices |
+|---|---|---|
+| C1 | The same person is in several rows (one member, or one new address) | Use one of the rows; skip the others |
+| C2 | Retired (staff and superuser accounts are ordinary rows now); a stored row that still carries it is listed under "Analysed under a rule that no longer applies; it is checked again when you confirm" | Skip |
+| C3 | The address exists more than once, differing only in letter case | Use one of the members; skip. Merge the duplicates under Contact Emails |
+| C4 | The Member UUID and the Primary Email name different members | Use the UUID's member (the address is not moved), use the address's member, or skip |
+| C5 | The Member UUID matches nobody (deleted member, typo, a staging export) | Match by email instead, or skip |
+| C6 | Found by email, but the name differs | Same person (with or without the name), or skip |
+| C7 | The address is a member's **secondary** or "other" email (the "Row 5" case) | Update the member and keep the email roles; update and make the address the primary (only if it is verified: the old primary becomes secondary, nothing is deleted); or skip |
+| C8 | The address exists but belongs to no member | Create a new member with it; attach it to the member the row's other cells found; or skip |
+| C9 | The row matches a member and the upload said "Skip them" | Skip, or update the member |
+
+**Risky changes** are never made unless you tick them, one tick per change: removing a secondary email (the Secondary
+cell is blank, or names another address), removing a phone number (blank cell, or a new number), re-subscribing an
+address or number (only with the person's consent), marking an email address unverified, **marking one verified** (a
+verified address is a working sign-in: email codes), and deactivating or reactivating a member. There is no
+tick to verify or un-verify a phone number (see Phone Verified below). A tick is disabled for the address the row was
+matched on, for a member's last verified sign-in contact, and for a deactivation of your own Admin account or of the
+last active Admin. A self-service sign-up the person never finished can't be activated or verified by an import:
+only the person can finish it. Confirm lists every risky change and every change to an Admin account. An import
+never grants or removes Admin access: the Admin column (Staff in older exports) is ignored.
+
+**Always:**
+- A blank cell, or a missing column, keeps the stored value. Nothing is deleted, re-subscribed or un-verified without
+  its tick, Active never changes without its tick, and Admin access never changes.
+- The Primary/Secondary Verified and the Subscribed cells apply only to the contact the cell names, and only when the
+  member owns it: FALSE unsubscribes; verifying, un-verifying and re-subscribing need their ticks.
+- The **Phone Verified** column is ignored: an import never verifies or un-verifies a phone number. Every number it
+  adds, for a new or an existing member, is saved unverified, and a stored number keeps its status. A verified number
+  is a sign-in factor, so only the member's own one-time code (sent by SMS) verifies it; there is no override.
+  Export to Excel still writes the column: the review lists it under "Not imported", and the
+  review, confirm and result pages say it was ignored. The download template no longer has it.
+- A new address or number on an existing member starts unverified; a new secondary becomes the secondary and the old
+  one becomes "other"; a new number is added next to the old ones. A contact email that belongs to no member is
+  attached (unverified), or taken by a new member (C8), and keeps its Subscribed flag: the sheet can unsubscribe it
+  but never re-subscribe it (it may carry the person's opt-out). An address or number held by another member is never
+  moved.
+- No email or SMS is sent. TRUE/FALSE cells accept TRUE, FALSE, Yes, No, Y, N, 1 and 0; other text is ignored.
+  Malformed addresses, non-US phone numbers and unreadable dates are reported and ignored.
+- The apply is all or nothing. If a member or contact the review showed changed in the meantime, nothing is written
+  and those rows go back to the review, marked "Changed since you reviewed it".
+- Any Admin can change, apply or discard an import, whoever uploaded it (an import whose uploader was deleted
+  included). The apply runs for the Admin who applies it: a deactivation of their own Admin account goes back to the
+  review.
+
+**History and retention** (Members → Member Imports, read-only, no export): an import that is not applied is deleted
+24 hours after the upload. An applied import keeps its sheet values and change details for 30 days and its record (who
+chose what for each row, and the outcome) for a year. The members' History entries stay. The defaults are in
+`settings.MEMBER_IMPORT`; the background worker's hourly maintenance and each visit to the upload page apply them.
+
+The import without a review (`import_members_from_excel`) remains for scripts and tests: it applies the ready rows,
+skips every row that needs a decision, and makes no risky change. Design notes:
+[Member import review](../architecture/member-import-review.md).
 
 ## Stylesheets and design tokens
 
@@ -454,6 +550,22 @@ and underscores, or its value
 
 The other tokens still render, so one bad value cannot end the token block early, swallow the next token or
 make visitors load a URL.
+
+## Request limits
+
+**Site Settings → Request Limits** (`/admin/core/request-limits/`; every Admin) shows and
+edits every request-limit scope: its priority tier, the Smart limit switch, the manual limit and, under *Advanced*,
+the period, Smart floor, fixed and enabled switches and the ceilings. Every save is an admin log entry.
+
+- **Users get `429`**: find the card with recent 429s. *By the view's own limits* is a finer limit (code cooldown,
+  sign-in lockout) and usually intended. *By this limiter* with a Smart factor below ×1.00 and an *overload* reason:
+  the site is overloaded and Smart restores the tier on its own once it is healthy. At ×1.00 and still refused, turn
+  Smart limit off on that card and raise the manual limit (applies within 10 seconds), then turn Smart back on later.
+- **A flood**: lower the manual limit or the aggregate cap, or move the scope to P3.
+- **Switch one scope off**: clear *Enabled* under *Advanced*. **Everything**: set `REQUEST_RATE_LIMITS_ENABLED=false`
+  in the backend environment and redeploy.
+
+Full runbook: [Request limits](../integrations/limits/request-limits.md#runbook).
 
 ## Monitoring
 

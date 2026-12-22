@@ -1,0 +1,74 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+{% if method_links %}
+    <nav class="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label="Send through">
+        <span class="font-medium">Send through:</span>
+        {% for link in method_links %}
+            <a href="{{ link.url }}" class="rounded-md border px-3 py-1.5 text-xs font-medium {% if link.selected %}border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300{% else %}border-base-300 hover:bg-base-50 dark:border-base-600{% endif %}"{% if link.selected %} aria-current="page"{% endif %}>
+                {{ link.label }}{% if link.in_use %} (in use){% endif %}{% if not link.ready %} · not ready{% endif %}
+            </a>
+        {% endfor %}
+    </nav>
+{% endif %}
+{% if send_problem %}
+    <div class="mb-6 max-w-2xl rounded-default bg-orange-50 px-3 py-2.5 text-sm text-orange-700 dark:bg-orange-500/20 dark:text-orange-400" data-send-problem>
+        This method cannot send yet: {{ send_problem }}
+    </div>
+{% endif %}
+<form method="post">
+    {% csrf_token %}
+    <div style="max-width:480px">
+        <div class="mb-6">
+            <label for="id_recipient" class="block text-sm font-medium mb-1">{{ input_label }}</label>
+            {% if input_type == "tel" %}
+            <div class="flex gap-2">
+                <select name="country_code" class="border border-base-300 rounded-md px-3 py-2 text-sm" style="width:140px">
+                    <option value="+1" selected>+1 US</option>
+                    <option value="+44">+44 UK</option>
+                    <option value="+86">+86 CN</option>
+                    <option value="+91">+91 IN</option>
+                    <option value="+81">+81 JP</option>
+                    <option value="+82">+82 KR</option>
+                    <option value="+61">+61 AU</option>
+                    <option value="+49">+49 DE</option>
+                    <option value="+33">+33 FR</option>
+                    <option value="+52">+52 MX</option>
+                    <option value="+55">+55 BR</option>
+                </select>
+                <input
+                    type="tel"
+                    name="recipient"
+                    id="id_recipient"
+                    placeholder="{{ input_placeholder }}"
+                    required
+                    class="flex-1 border border-base-300 rounded-md px-3 py-2 text-sm"
+                >
+            </div>
+            {% else %}
+            <input
+                type="{{ input_type }}"
+                name="recipient"
+                id="id_recipient"
+                placeholder="{{ input_placeholder }}"
+                required
+                class="w-full border border-base-300 rounded-md px-3 py-2 text-sm"
+            >
+            {% endif %}
+            {% if input_help %}<p class="text-xs text-base-400 mt-1">{{ input_help }}</p>{% endif %}
+        </div>
+        <div class="flex gap-3">
+            <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-700{% if send_problem %} cursor-not-allowed opacity-50{% endif %}"{% if send_problem %} disabled{% endif %}>
+                {{ submit_label }}
+            </button>
+            <a href="{{ cancel_url }}" class="border border-base-300 px-4 py-2 rounded-md text-sm font-medium hover:bg-base-50">
+                Cancel
+            </a>
+        </div>
+    </div>
+</form>
+{% endblock %}

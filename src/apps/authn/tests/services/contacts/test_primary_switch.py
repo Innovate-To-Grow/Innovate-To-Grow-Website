@@ -1,0 +1,177 @@
+"""``switch_primary_email``: the existing swap service, plus clear refusals, a stale check and what changed."""
+
+import datetime
+from unittest.mock import patch
+
+from django.contrib.admin.models import LogEntry
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.db import DatabaseError
+from django.test import TestCase
+from django.utils import timezone
+
+from apps.authn.models import ContactEmail
+from apps.authn.services.contacts import primary_switch as service
+from apps.authn.services.contacts.primary_switch import (
+    NOT_FOUND,
+    NOT_VERIFIED,
+    STALE,
+    StaleSwitch,
+    SwitchRefused,
+    describe,
+    fingerprint,
+    member_emails,
+    switch_primary_email,
+)
+
+Member = get_user_model()
+
+
+def add_email(member, address, email_type, *, verified=True, subscribe=True, days_ago=0):
+    row = ContactEmail.objects.create(
+        member=member, email_address=address, email_type=email_type, verified=verified, subscribe=subscribe
+    )
+    # Distinct, explicit creation times: the service demotes the newest secondary.
+    ContactEmail.objects.filter(pk=row.pk).update(created_at=timezone.now() - datetime.timedelta(days=days_ago))
+    row.refresh_from_db()
+    return row
+
+
+def types(member) -> dict:
+    return dict(ContactEmail.objects.filter(member=member).values_list("email_address", "email_type"))
+
+
+class SwitchPrimaryEmailTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.admin = Member.objects.create_superuser(password="x", first_name="Ada", last_name="Admin")
+        self.jane = Member.objects.create_user(first_name="Jane", last_name="Doe", is_active=True)
+        self.primary = add_email(self.jane, "jane@example.com", "primary", days_ago=30)
+        self.secondary = add_email(self.jane, "jane.work@example.com", "secondary", days_ago=20)
+        self.other = add_email(self.jane, "jane.old@example.com", "other", days_ago=10)
+
+    def test_a_verified_secondary_swaps_with_the_primary(self):
+        result = switch_primary_email(member=self.jane, contact_email_id=self.secondary.pk)
+
+        self.assertEqual(
+            types(self.jane),
+            {"jane@example.com": "secondary", "jane.work@example.com": "primary", "jane.old@example.com": "other"},
+        )
+        self.assertEqual(result.primary.pk, self.secondary.pk)
+        self.assertEqual(result.previous.pk, self.primary.pk)
+        self.assertTrue(result.changed)
+        self.assertEqual(
+            {(change.contact.email_address, change.before, change.after) for change in result.changes},
+            {("jane@example.com", "primary", "secondary"), ("jane.work@example.com", "secondary", "primary")},
+        )
+
+    def test_an_other_address_moves_the_secondary_aside(self):
+        result = switch_primary_email(member=self.jane, contact_email_id=str(self.other.pk))
+
+        self.assertEqual(
+            types(self.jane),
+            {"jane@example.com": "secondary", "jane.work@example.com": "other", "jane.old@example.com": "primary"},
+        )
+        self.assertEqual(len(result.changes), 3)
+
+    def test_subscriptions_and_verification_never_change(self):
+        ContactEmail.objects.filter(pk=self.secondary.pk).update(subscribe=False)
+        before = list(ContactEmail.objects.filter(member=self.jane).values_list("pk", "verified", "subscribe"))
+
+        switch_primary_email(member=self.jane, contact_email_id=self.secondary.pk)
+
+        after = list(ContactEmail.objects.filter(member=self.jane).values_list("pk", "verified", "subscribe"))
+        self.assertCountEqual(before, after)
+
+    def test_the_current_primary_is_a_no_op(self):
+        result = switch_primary_email(member=self.jane, contact_email_id=self.primary.pk)
+
+        self.assertFalse(result.changed)
+        self.assertEqual(types(self.jane)["jane@example.com"], "primary")
+
+    def test_an_unverified_address_is_refused_with_what_to_do(self):
+        ContactEmail.objects.filter(pk=self.secondary.pk).update(verified=False)
+
+        with self.assertRaisesMessage(SwitchRefused, NOT_VERIFIED.format(address="jane.work@example.com")):
+            switch_primary_email(member=self.jane, contact_email_id=self.secondary.pk)
+        self.assertEqual(types(self.jane)["jane@example.com"], "primary")
+        self.assertIn("account page", NOT_VERIFIED)
+
+    def test_another_members_address_is_refused(self):
+        john = Member.objects.create_user(first_name="John", last_name="Roe")
+        johns = add_email(john, "john@example.com", "secondary")
+
+        for target in (johns.pk, "not-a-uuid", ""):
+            with self.subTest(target=target), self.assertRaisesMessage(SwitchRefused, NOT_FOUND):
+                switch_primary_email(member=self.jane, contact_email_id=target)
+        self.assertEqual(types(john), {"john@example.com": "secondary"})
+
+    def test_a_stale_page_changes_nothing(self):
+        seen = fingerprint(self.jane, member_emails(self.jane))
+        ContactEmail.objects.filter(pk=self.other.pk).update(subscribe=False)
+
+        with self.assertRaisesMessage(StaleSwitch, STALE):
+            switch_primary_email(member=self.jane, contact_email_id=self.secondary.pk, seen=seen)
+        self.assertEqual(types(self.jane)["jane@example.com"], "primary")
+
+    def test_the_page_seen_is_accepted(self):
+        seen = fingerprint(self.jane, member_emails(self.jane))
+
+        result = switch_primary_email(member=self.jane, contact_email_id=self.secondary.pk, seen=seen)
+
+        self.assertEqual(result.primary.email_type, "primary")
+
+    def test_the_fingerprint_covers_the_account_and_every_address_flag(self):
+        seen = fingerprint(self.jane, member_emails(self.jane))
+        variants = [
+            {"is_staff": True},
+            {"is_active": False},
+        ]
+        for change in variants:
+            with self.subTest(change=change):
+                member = Member.objects.get(pk=self.jane.pk)
+                for name, value in change.items():
+                    setattr(member, name, value)
+                self.assertNotEqual(fingerprint(member, member_emails(member)), seen)
+        for field, value in (("verified", False), ("subscribe", False), ("email_type", "secondary")):
+            with self.subTest(field=field):
+                emails = member_emails(self.jane)
+                setattr(emails[-1], field, value)
+                self.assertNotEqual(fingerprint(self.jane, emails), seen)
+        add_email(self.jane, "jane.new@example.com", "other")
+        self.assertNotEqual(fingerprint(self.jane, member_emails(self.jane)), seen)
+
+    def test_with_an_actor_the_history_commits_or_rolls_back_with_the_switch(self):
+        result = switch_primary_email(
+            member=self.jane, contact_email_id=self.secondary.pk, actor=self.admin, via="test"
+        )
+
+        self.assertEqual(LogEntry.objects.filter(user=self.admin).count(), 1 + len(result.changes))
+        with patch.object(LogEntry.objects, "log_actions", side_effect=DatabaseError("history unavailable")):
+            with self.assertRaises(DatabaseError):
+                switch_primary_email(member=self.jane, contact_email_id=self.primary.pk, actor=self.admin, via="test")
+        self.assertEqual(types(self.jane)["jane.work@example.com"], "primary")
+
+    def test_an_address_unverified_meanwhile_by_a_bulk_action_is_refused(self):
+        # "Mark selected emails as unverified" updates rows without the member lock, so the target can lose Verified
+        # after it was read; the existing service's own check under its row lock refuses it, and nothing changes.
+        real = service.make_contact_email_primary
+
+        def unverified_meanwhile(*, member, contact_email_id):
+            ContactEmail.objects.filter(pk=contact_email_id).update(verified=False)
+            return real(member=member, contact_email_id=contact_email_id)
+
+        with patch.object(service, "make_contact_email_primary", side_effect=unverified_meanwhile):
+            with self.assertRaisesMessage(SwitchRefused, "Verify this email before setting it as primary."):
+                switch_primary_email(member=self.jane, contact_email_id=self.secondary.pk)
+        self.assertEqual(types(self.jane)["jane@example.com"], "primary")
+
+    def test_a_member_with_no_primary_gets_one(self):
+        ContactEmail.objects.filter(pk=self.primary.pk).delete()
+
+        result = switch_primary_email(member=self.jane, contact_email_id=self.other.pk)
+
+        self.assertIsNone(result.previous)
+        # With no old primary, the service moves no secondary aside.
+        self.assertEqual(types(self.jane), {"jane.work@example.com": "secondary", "jane.old@example.com": "primary"})
+        self.assertEqual(describe(result), "Primary email set to jane.old@example.com (the member had none).")

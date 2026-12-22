@@ -1,22 +1,16 @@
-import {VerificationFlowError} from './errors';
-
-import axios, {AxiosError, type AxiosResponse} from 'axios';
-
-import {getStoredSession} from '../api/storage';
-import {createSendChallenge, fetchSendRequestStatus} from './api';
+import {getStoredSession} from '../api/session/storage';
+import {createSendChallenge} from './api';
 import {newRequestId, solveAltchaChallenge} from './solve';
 import {setVerifiedSendStatus} from './status';
 import type {DestinationKind, SendVerificationFields, SendVerificationOperation} from './types';
+import {contextKey, mayHaveSent, readPending, reconcile, savePending} from './pendingSend';
 
 const inFlight = new Map<string, Promise<unknown>>();
-const pendingRequests = new Map<string, string>();
-const storagePrefix = 'i2g_verified_send:';
-const unresolvedMessage = 'The previous send request is still unresolved. Please wait, then check your messages before requesting another code.';
 
 /**
  * Whether the server binds an operation's challenge to the signed-in member.
  * This mirrors `AUTHENTICATED_OPERATIONS` in
- * `apps/authn/services/send_verification/constants.py`. Every other operation
+ * `apps/authn/services/send_verification/rules/constants.py`. Every other operation
  * is bound to the browser's Django session cookie and never looks at the JWT
  * session. Typed as a complete record so a new operation cannot be added
  * without deciding which kind it is.
@@ -35,6 +29,10 @@ const MEMBER_BOUND: Record<SendVerificationOperation, boolean> = {
   'contact_phone.request_verification': true,
   'event.send_phone_code': true,
   'event.send_secondary_email_code': true,
+  // Form-scoped codes are bound to the browser session (guests may verify), the account step-up to the member.
+  'dynamic_form.send_email_code': false,
+  'dynamic_form.send_phone_code': false,
+  'account_update.request_code': true,
   'admin.login.request_code': false,
   'admin.login.remembered_code': false,
   'admin.login.resend': false,
@@ -51,60 +49,6 @@ const MEMBER_BOUND: Record<SendVerificationOperation, boolean> = {
 function identity(operation: SendVerificationOperation): string {
   if (!MEMBER_BOUND[operation]) return 'anonymous';
   return getStoredSession()?.generation ?? 'anonymous';
-}
-
-async function contextKey(value: unknown): Promise<string> {
-  if (typeof crypto === 'undefined' || !crypto.subtle) {
-    throw new VerificationFlowError('Secure verification is unavailable in this browser.');
-  }
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
-  return storagePrefix + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function readPending(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key) ?? pendingRequests.get(key) ?? null;
-  } catch {
-    return pendingRequests.get(key) ?? null;
-  }
-}
-
-function savePending(key: string, requestId: string | null): void {
-  if (requestId) pendingRequests.set(key, requestId);
-  else pendingRequests.delete(key);
-  try {
-    if (requestId) sessionStorage.setItem(key, requestId);
-    else sessionStorage.removeItem(key);
-  } catch {
-    // Keep the in-memory reservation when browser storage is unavailable.
-  }
-}
-
-function mayHaveSent(error: unknown): boolean {
-  if (!axios.isAxiosError(error)) return true;
-  return !error.response || error.response.data?.code === 'send_unknown' || error.response.status >= 500;
-}
-
-async function reconcile<T>(key: string, requestId: string): Promise<T> {
-  let recorded;
-  try {
-    recorded = await fetchSendRequestStatus(requestId);
-  } catch (error) {
-    throw new VerificationFlowError(unresolvedMessage, {cause: error});
-  }
-  if (recorded.status === 'provider_accepted' || recorded.status === 'submitted') {
-    savePending(key, null);
-    return recorded.result as T;
-  }
-  if (recorded.status === 'definitely_failed') {
-    savePending(key, null);
-    throw new AxiosError(
-      typeof recorded.result.detail === 'string' ? recorded.result.detail : 'The code could not be sent. Please try again.',
-      undefined, undefined, undefined,
-      {data: recorded.result, status: recorded.http_status} as AxiosResponse,
-    );
-  }
-  throw new VerificationFlowError(unresolvedMessage);
 }
 
 interface VerifiedSendOptions<T> {

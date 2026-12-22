@@ -2,6 +2,9 @@
 
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.views import defaults
+
+from apps.core.middleware.admin_errors import is_admin_viewer, render_admin_error
 
 # The site's pages are rendered in the browser from this API, so a search engine renders them only if robots.txt
 # lets it fetch the public reads they make. Google and Bing apply the longest matching rule (RFC 9309); the
@@ -42,10 +45,16 @@ def robots_txt(request):
     return HttpResponse("\n".join(lines), content_type="text/plain")
 
 
+robots_txt.rate_limit_exempt = "A static text file crawlers fetch; refusing it would only make them guess."
+
+
 def root_index(request):
     """Static landing page"""
 
-    return render(request, "index.html", status=200)
+    return render(request, "core/index.html", status=200)
+
+
+root_index.rate_limit_scope = "public-read"
 
 
 # Paths whose 404 is a page a person reads in the browser; every other path is an API client's.
@@ -56,5 +65,32 @@ _HTML_404_PREFIXES = ("/admin/", "/legacy-view/")
 def custom_404(request, exception):
     """404 for unknown paths: the admin-themed page inside the admin, JSON like DRF's everywhere else."""
     if request.path.startswith(_HTML_404_PREFIXES):
-        return render(request, "404.html", status=404)
+        return render(request, "core/404.html", status=404)
     return JsonResponse({"detail": "Not found."}, status=404)
+
+
+def custom_400(request, exception):
+    """400: inside the admin layout, with the exception's type and message, for an active staff member on an admin
+    path (no traceback: Django logs these as warnings, apps/core/middleware/admin_errors.py); Django's page otherwise."""
+    if is_admin_viewer(request):
+        response = render_admin_error(
+            request, status=400, heading="Bad request", message="The request could not be handled.", exc=exception
+        )
+        if response is not None:
+            return response
+    return defaults.bad_request(request, exception)
+
+
+def custom_403(request, exception):
+    """403: inside the admin layout for an active staff member on an admin path; Django's page otherwise."""
+    if is_admin_viewer(request):
+        response = render_admin_error(
+            request,
+            status=403,
+            heading="Permission denied",
+            message="Your account does not have permission to do this.",
+            exc=exception,
+        )
+        if response is not None:
+            return response
+    return defaults.permission_denied(request, exception)
