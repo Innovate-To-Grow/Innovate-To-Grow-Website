@@ -37,8 +37,6 @@ INSTALLED_APPS = [
     "apps.mail.apps.MailConfig",
     "apps.helpdesk.apps.HelpdeskConfig",
     "apps.dynamic_forms.apps.DynamicFormsConfig",
-    # Migration-only: carries cli_admin.0002 (retires the i2g-admin CLI). Remove once every deployed DB has applied it.
-    "apps.cli_admin.apps.CliAdminConfig",
     "apps.mcp_server.apps.McpServerConfig",
     # Third-party
     "corsheaders",

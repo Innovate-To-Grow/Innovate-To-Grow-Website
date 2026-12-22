@@ -42,8 +42,6 @@ helpdesk = ["core", "authn", "event", "mail"]
 # Dynamic forms sit above cms: cms never imports them, it calls the block extension they register from ready().
 dynamic_forms = ["core", "authn", "cms"]
 system_intelligence = ["core", "authn", "cms", "event", "projects"]
-# cli_admin is the migration-only compatibility package of the retired i2g-admin CLI: Django only.
-cli_admin = []
 # The MCP server drives every app's registered admin (its generic tools reach models through admin.site, not imports),
 # so it imports only the apps whose models and services its tools and wiring name directly.
 mcp_server = ["core", "authn", "cms", "event", "projects", "mail"]

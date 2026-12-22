@@ -109,13 +109,6 @@ class CheckCoverageTests(unittest.TestCase):
         self.assertIn("no executable lines", failures[0])
         self.assertIn("zero branches", failures[1])
 
-    def test_a_null_branch_floor_accepts_only_a_branchless_app(self):
-        self.assertEqual(parse_floors({"apps": {"core": {"line": 90, "branch": None}}}), {"core": (90.0, None)})
-        self.assertEqual(check_coverage(report(lines=(10, 10), branches=(0, 0)), {"projects": (99, None)}), [])
-        failures = check_coverage(report(lines=(10, 10)), {"projects": (99, None)})
-        self.assertEqual(len(failures), 1)
-        self.assertIn("4 branches measured but the branch floor is null", failures[0])
-
     def test_rejects_report_without_branch_collection(self):
         for meta in ({}, {"branch_coverage": False}, None):
             with self.subTest(meta=meta):

@@ -245,4 +245,10 @@ reason = "Django admin loads admin/base_site.html, admin/index.html, admin/login
 
 [migrations]
 protected = ["**/migrations/**"]
-allowed_changes = []
+allowed_changes = [
+    { paths = [
+        "src/apps/cli_admin/migrations/__init__.py",
+        "src/apps/cli_admin/migrations/0001_initial.py",
+        "src/apps/cli_admin/migrations/0002_retire_cli_admin.py",
+    ], reason = "The owners removed CLI Admin entirely, with no compatibility package: the retired app is deleted whole, its migrations with it, and authn.0030_drop_cli_admin removes what it left in a database. No other app's migration depends on it. The entry only matters for the change that deletes these files." },
+]

@@ -59,7 +59,17 @@ class LoadConfigTests(unittest.TestCase):
         self.assertEqual(config.limits.directory_files, 8)
         self.assertEqual(config.limits.directory_subdirs, 8)
         self.assertIn("**/migrations/**", config.protected_migrations)
-        self.assertEqual(config.allowed_migration_changes, ())
+        # The one approved exception: the retired CLI Admin app's migrations were deleted together with the app.
+        self.assertEqual(
+            [entry.patterns for entry in config.allowed_migration_changes],
+            [
+                (
+                    "src/apps/cli_admin/migrations/__init__.py",
+                    "src/apps/cli_admin/migrations/0001_initial.py",
+                    "src/apps/cli_admin/migrations/0002_retire_cli_admin.py",
+                )
+            ],
+        )
         for entry in (*config.unmeasured, *config.exceptions):
             with self.subTest(entry=entry.label):
                 self.assertTrue(entry.reason)
