@@ -29,7 +29,8 @@ def uses_image_math(src: Path) -> bool:
     return False
 
 
-def check_report(report: dict, returncode: int, today: date) -> int:
+def validated_findings(report: dict, returncode: int) -> list[tuple[str, str, str, list[str]]]:
+    """Require a complete pip-audit report consistent with the scanner exit code."""
     dependencies = report["dependencies"]
     if not isinstance(dependencies, list) or not dependencies:
         raise ValueError("empty or invalid dependency list")
@@ -48,6 +49,11 @@ def check_report(report: dict, returncode: int, today: date) -> int:
 
     if returncode != int(bool(findings)):
         raise ValueError(f"pip-audit exited {returncode} with {len(findings)} finding(s)")
+    return findings
+
+
+def check_report(report: dict, returncode: int, today: date) -> int:
+    findings = validated_findings(report, returncode)
     if not findings:
         print("No known Python vulnerabilities found.")
         return 0

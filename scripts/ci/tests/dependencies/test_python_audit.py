@@ -68,6 +68,19 @@ class PythonAuditTests(unittest.TestCase):
                 self.assertEqual(audit_python.check_report(report(), 1, REVIEWED), 1)
 
     @patch("scripts.ci.dependencies.audit_python.subprocess.run")
+    def test_cli_uses_the_full_requirements_and_evaluates_the_report(self, run):
+        run.return_value.returncode = 1
+        run.return_value.stdout = json.dumps(report())
+        with patch("scripts.ci.dependencies.audit_python.date") as clock:
+            clock.today.return_value = REVIEWED
+            self.assertEqual(audit_python.main(), 0)
+        args = run.call_args.args[0]
+        self.assertEqual(args[args.index("-r") + 1], "requirements.txt")
+        self.assertIn("--strict", args)
+        self.assertNotIn("--ignore-vuln", args)
+        self.assertEqual(run.call_args.kwargs["cwd"], audit_python.SRC)
+
+    @patch("scripts.ci.dependencies.audit_python.subprocess.run")
     def test_scanner_errors_skipped_packages_and_bad_reports_fail_closed(self, run):
         skipped = report()
         skipped["dependencies"].append({"name": "unavailable", "skip_reason": "unknown"})
@@ -83,6 +96,3 @@ class PythonAuditTests(unittest.TestCase):
                 run.return_value.returncode = status
                 run.return_value.stdout = output
                 self.assertEqual(audit_python.main(), 1)
-        self.assertIn("--strict", run.call_args.args[0])
-        self.assertNotIn("--ignore-vuln", run.call_args.args[0])
-        self.assertEqual(run.call_args.kwargs["cwd"], audit_python.SRC)
