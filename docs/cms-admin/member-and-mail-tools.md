@@ -592,7 +592,7 @@ What staff need to know before texting people (full detail: [AWS SMS](../integra
   signs a member in only when it is texted to that member's own verified phone, and never signs in an Admin. Turning personal sign-in links (or links in
   SMS) **off revokes every personal link already texted, for good**: turning it back on does not bring them back,
   and whoever opens one lands on the normal sign-in page. SMS Settings says how many would be revoked before you
-  save, and **SMS link revocations** records who turned them off, when, and how many links it revoked.
+  save, and the **Link Revocations** tab (Broadcast Campaigns) records who turned them off, when, and how many links it revoked.
 - **Short /register link**: SMS Settings shows the QR code for `/register` (SVG and PNG) and where it leads (by
   default the sign-in page, which takes an email address or a phone number).
 

@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.event.tests.helpers import make_member
-from config.settings.base.integrations.admin import navigation
+from config.settings.base.integrations.admin.layout import navigation
 
 from ...models import Ticket, TicketEvent
 from ...services.tickets import numbering

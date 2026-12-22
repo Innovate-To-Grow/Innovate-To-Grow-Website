@@ -51,7 +51,7 @@ with:
 The check can't catch a misspelled property: the browser ignores that declaration and nothing else.
 
 Every save that changes the custom CSS keeps a revision (the last 20, with who saved it), listed under
-**CMS → Custom CSS revisions**. To go back, select one revision there and run **Restore the selected revision
+**Content Management System → Page Content → CSS History** (the last tab of the row, after Footer). To go back, select one revision there and run **Restore the selected revision
 as the live custom CSS**; the restore is itself kept as a new revision.
 
 ## Hooks for custom CSS

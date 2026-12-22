@@ -12,7 +12,7 @@ from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
-from config.settings.base.integrations.admin import navigation
+from config.settings.base.integrations.admin.layout import navigation
 
 from ...helpers import helpdesk_staff
 from ...helpers.service import new_ticket
