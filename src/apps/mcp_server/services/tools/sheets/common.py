@@ -38,6 +38,14 @@ def check_fields(arguments: dict, fields) -> None:
         raise ToolError(f"Use exactly the fields of the tool schema ({expected}).")
 
 
+def check_optional(arguments: dict, fields) -> None:
+    """No arguments but ``fields``, each of them optional."""
+    unknown = sorted(set(arguments) - set(fields))
+    if unknown:
+        allowed = ", ".join(sorted(fields))
+        raise ToolError(f"Unknown argument(s): {', '.join(unknown)}. The tool takes only {allowed}, each optional.")
+
+
 def uuid_arg(arguments: dict, key: str) -> UUID:
     try:
         return UUID(str(arguments[key]))
