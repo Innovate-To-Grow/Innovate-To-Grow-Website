@@ -32,6 +32,7 @@ DURATIONS = {
     "30d": ("30 days", timedelta(days=30)),
 }
 DEFAULT_DURATION = "24h"
+REPLACED = "Replaced by a new connection from the same client"
 
 
 def resolve_client(params) -> tuple[OAuthClient, str]:
@@ -81,6 +82,19 @@ def default_connection_name(client_name: str) -> str:
     return f"{client_name[:100]} – {timezone.localdate():%Y-%m-%d}"
 
 
+def replaced_connections(user, authorization):
+    """The live connections ``user`` approved for this client and redirect URI, which approving ``authorization``
+    replaces (D-16): reconnecting to change the level leaves no older grant alive. Claude.ai and Claude Code have
+    different client ids, so each keeps its own connection."""
+    return McpConnection.objects.filter(
+        owner=user,
+        client_id=authorization.client_id,
+        redirect_uri=authorization.redirect_uri,
+        revoked_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    ).order_by("-created_at")
+
+
 def approve(
     authorization,
     user,
@@ -93,8 +107,10 @@ def approve(
     ip=None,
     user_agent="",
 ) -> str:
-    """Create the connection an Admin just approved, log it, and return a fresh one-time authorization code."""
+    """Create the connection an Admin just approved, revoke the ones it replaces, log it, and return a fresh one-time
+    authorization code."""
     with transaction.atomic():
+        replaced = list(replaced_connections(user, authorization).select_for_update())
         connection = McpConnection.objects.create(
             name=name,
             owner=user,
@@ -109,12 +125,13 @@ def approve(
             created_ip=ip,
             user_agent=(user_agent or "")[:300],
         )
+        for old in replaced:
+            old.revoke(by=user, reason=REPLACED)
+        message = f"Approved MCP connection for {authorization.client_name} ({DURATIONS[duration][0]})."
+        if replaced:
+            message += " Replaces: " + ", ".join(old.name for old in replaced) + "."
         LogEntry.objects.log_actions(
-            user_id=user.pk,
-            queryset=[connection],
-            action_flag=ADDITION,
-            change_message=f"Approved MCP connection for {authorization.client_name} ({DURATIONS[duration][0]}).",
-            single_object=True,
+            user_id=user.pk, queryset=[connection], action_flag=ADDITION, change_message=message, single_object=True
         )
         raw_code = generate_secret("i2gmcp_ac_")
         McpAuthorizationCode.objects.create(

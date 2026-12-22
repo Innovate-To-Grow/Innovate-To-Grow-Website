@@ -56,7 +56,7 @@ class ToolContext:
             raise ApprovalRequired(reasons, preview, guidance)
 
     def count_rows(self, rows: int) -> None:
-        """Count records a read tool returns against the connection's hourly budget (``view-mcp-rows``)."""
+        """Count records a read tool returns against the Admin's hourly budget (``view-mcp-rows``)."""
         self.rows_read += max(0, int(rows))
 
     def begin_change(self, operation: str, model_label: str, rows, *, object_pk="", object_repr="") -> PendingChange:
