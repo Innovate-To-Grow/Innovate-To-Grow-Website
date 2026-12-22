@@ -9,6 +9,11 @@
         <strong>{{ approval.tool }}</strong> · asked {{ approval.created_at }} · <span id="approval-state">{{ approval.state_label }}</span>
     </p>
     <p id="approval-reason" class="mb-4 text-sm font-semibold">{{ approval.reason }}</p>
+    {% if approver_note %}
+    <p id="approval-approver-note" class="mb-4 text-sm font-semibold text-red-600 dark:text-red-400">
+        {{ approver_note }} <span class="font-normal">(Shown only to you: the AI client is not told this.)</span>
+    </p>
+    {% endif %}
 
     <h2 class="mb-2 text-sm font-semibold">Who asks</h2>
     <p id="approval-connection" class="mb-4 text-sm">

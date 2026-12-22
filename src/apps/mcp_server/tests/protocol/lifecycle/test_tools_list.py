@@ -80,9 +80,9 @@ class ToolsListTests(TestCase):
             echo, {"type": "object", "properties": {"text": {"type": "string"}}, "additionalProperties": False}
         )
         # An approval happens in I2G Admin only: no tool takes a code or anything else that could stand for one.
-        self.assertEqual(
-            tools["destroy"]["inputSchema"], {"type": "object", "properties": {}, "additionalProperties": False}
-        )
+        destroy = tools["destroy"]["inputSchema"]
+        self.assertEqual(set(destroy["properties"]), {"name", "fail", "partial", "side_effect"})
+        self.assertIs(destroy["additionalProperties"], False)
         self.assertEqual(set(tools["destroy"]), {"name", "title", "description", "inputSchema", "annotations"})
 
     def test_every_full_access_tool_explains_its_approval(self):

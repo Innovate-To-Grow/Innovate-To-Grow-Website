@@ -20,7 +20,6 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
 from ...core import ToolError
-from .exposure import exposed_actions
 from .fields import is_name_denied
 
 # model label (lower case) → {form field name pattern: side-effect note ("" when it only edits stored data)}.
@@ -30,6 +29,15 @@ ALLOWED_FORM_ONLY = {
     # The ticket-type audience pickers and the plain/HTML switch, stored in the campaign's own columns on save.
     "mail.emailcampaign": {"ticket": "", "exclude_ticket": "", "body_format": ""},
     "mail.smscampaign": {"ticket": "", "exclude_ticket": ""},
+}
+# model label (lower case) → {refused form-only field: what does the same over MCP}, named in its refusal.
+DONE_OVER_MCP = {
+    "event.eventregistration": {
+        "send_ticket_email": (
+            "To email the ticket, save the registration without it, then use get_ticket_email_status and "
+            "send_ticket_emails (full access with ticket emails enabled)."
+        ),
+    },
 }
 
 
@@ -68,20 +76,22 @@ def is_settable(model, name: str, *, write: bool = True) -> bool:
     return not is_hidden(model, name, write=write) and not is_form_only_refused(model, name)
 
 
-def check_form_only(model, model_admin, request, name: str) -> None:
-    """ToolError for a refused form-only field, pointing at the admin actions (full access, approved) instead."""
+def check_form_only(model, name: str) -> None:
+    """ToolError for a refused form-only field. No admin action does what such a field does, so the refusal names no
+    action: it names the dedicated tool that does (``DONE_OVER_MCP``: a registration's send_ticket_email, D-3), or
+    else sends the user to the form in I2G Admin."""
     if not is_form_only_refused(model, name):
         return
-    actions = [action for action in exposed_actions(model_admin, request) if action != "delete_selected"]
-    hint = (
-        f" To do what it does, use run_admin_action with one of: {', '.join(actions)} (full access, once an Admin "
-        "approved it)."
-        if actions
-        else " Do it in I2G Admin."
-    )
-    raise ToolError(
+    refused = (
         f"'{name}' is an option of the admin form, not a stored field: saving with it can do more than change the "
-        f"record (send an email, for example), so it cannot be set over MCP.{hint}"
+        "record (send an email, for example), so it cannot be set over MCP"
+    )
+    instead = DONE_OVER_MCP.get(model._meta.label_lower, {}).get(name)
+    if instead:
+        raise ToolError(f"{refused}. {instead}")
+    raise ToolError(
+        f"{refused}, and no MCP tool does what it does. Leave it out; if its effect is needed, ask the user to save the "
+        "record with it in I2G Admin."
     )
 
 

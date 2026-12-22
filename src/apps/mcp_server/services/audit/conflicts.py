@@ -3,7 +3,9 @@
 A call's ``after`` snapshot is what it left. If a row it left is gone, or its saved values differ now (timestamps
 that every save rewrites aside), someone or something edited it later; a row the call deleted that exists again was
 recreated later. A row the call only changed by deleting another (``SET_NULL``) is judged by the values the delete
-gave it. Removing a row the call created must not take later rows with it (``cascades``). Each is a conflict: the rollback stops and shows them unless the Admin chooses to overwrite.
+gave it. Removing a row the call created must not take later rows with it (``cascades``). Each is a conflict: the
+rollback stops and shows them unless the Admin chooses to overwrite. A row the call snapshotted but left as it was
+(``unchanged_keys``) is not the call's edit: it is neither checked nor written back, so a later edit to it stays.
 Conflicts name fields, never values, so a conflict list is safe to show whatever the row holds.
 """
 
@@ -42,14 +44,34 @@ def _auto_timestamp_fields(model) -> set[str]:
     return names
 
 
-def changed_fields(record, row) -> list[str]:
-    """The fields whose stored value differs from the snapshot ``record`` (timestamps, and the security fields a
+def differing_fields(model, current: dict, saved: dict) -> list[str]:
+    """The fields whose values differ between two snapshots of a ``model`` row (timestamps, and the security fields a
     rollback never writes, ignored)."""
-    current = row_fields(row)
-    saved = record.get("fields", {})
-    ignored = _auto_timestamp_fields(type(row)) | system_fields(type(row)) | security_fields(type(row))
+    ignored = _auto_timestamp_fields(model) | system_fields(model) | security_fields(model)
     names = (set(current) | set(saved)) - ignored
     return sorted(name for name in names if comparable(current.get(name)) != comparable(saved.get(name)))
+
+
+def changed_fields(record, row) -> list[str]:
+    """The fields whose stored value differs from the snapshot ``record`` (see ``differing_fields``)."""
+    return differing_fields(type(row), row_fields(row), record.get("fields", {}))
+
+
+def unchanged_keys(change) -> set[tuple[str, str]]:
+    """The rows ``change`` snapshotted but left as they were: a block write snapshots the whole page, because an
+    insert renumbers every block, yet changes one block. Their ``before`` and ``after`` hold the same values (the
+    timestamps a re-save rewrites aside), so a rollback neither checks nor writes them: a later edit to one of them is
+    not the call's, is no conflict, and stays."""
+    after = {record_key(record): record for record in change.after}
+    same = set()
+    for record in change.before:
+        key = record_key(record)
+        left = after.get(key)
+        if left is None or SET_BY_DELETE in record:
+            continue
+        if not differing_fields(model_for(record), left.get("fields", {}), record.get("fields", {})):
+            same.add(key)
+    return same
 
 
 def conflict_entry(change, record, reason: str, fields=()) -> dict:
@@ -86,16 +108,19 @@ def after_records(change) -> list[dict]:
 
 
 def find_conflicts(changes) -> list[dict]:
-    """Conflicts across ``changes`` (newest first). A row a newer change of the same call touched is judged by that
-    newer change only: the older snapshot of it is expected to differ."""
+    """Conflicts across ``changes`` (newest first). A row a newer change of the same call changed is judged by that
+    newer change only: the older snapshot of it is expected to differ. A row a change left as it was
+    (``unchanged_keys``) is judged by the change that did change it, if any; if none did, only a removal that would
+    reach it (``cascades``) makes it a conflict."""
     from .cascades import removal_conflicts
 
     conflicts, seen = [], set()
     for change in changes:
+        unchanged = unchanged_keys(change)
         after = after_records(change)
         after_keys = {record_key(record) for record in after}
         for record in after:
-            if record_key(record) in seen:
+            if record_key(record) in seen or record_key(record) in unchanged:
                 continue
             conflict = _after_conflict(change, record)
             if conflict:
@@ -106,5 +131,5 @@ def find_conflicts(changes) -> list[dict]:
                 continue
             if current_row(record) is not None:
                 conflicts.append(conflict_entry(change, record, "recreated since the call deleted it"))
-        seen |= after_keys | {record_key(record) for record in change.before}
+        seen |= (after_keys | {record_key(record) for record in change.before}) - unchanged
     return conflicts + removal_conflicts(changes, seen)

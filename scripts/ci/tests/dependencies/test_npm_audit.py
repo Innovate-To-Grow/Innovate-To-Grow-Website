@@ -11,6 +11,7 @@ from scripts.ci.dependencies.npm_audit_core import (
     validate_audit_returncode,
 )
 from scripts.ci.dependencies.npm_audit_policy import exception_failures
+from scripts.ci.tests.workflow.ci_workflow import load_yaml, steps_of
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -153,13 +154,15 @@ class NpmAuditExceptionTests(unittest.TestCase):
 
 class NpmAuditWorkflowTests(unittest.TestCase):
     def test_ci_and_scheduled_audits_share_the_narrow_validator(self) -> None:
-        command = "run: python -m scripts.ci.dependencies.audit_npm"
+        command = "python -m scripts.ci.dependencies.audit_npm"
         for relative in (".github/workflows/ci.yml", ".github/workflows/dependency-audit.yml"):
             with self.subTest(workflow=relative):
-                workflow = (ROOT / relative).read_text(encoding="utf-8")
-                self.assertEqual(workflow.count(command), 1)
-                self.assertEqual(workflow.count("working-directory: ."), 1)
-                self.assertNotIn("run: npm audit --audit-level", workflow)
+                jobs = load_yaml(ROOT / relative)["jobs"]
+                steps = [step for job in jobs.values() for step in steps_of(job)]
+                (audit,) = [step for step in steps if step.get("run") == command]
+                self.assertEqual(audit["working-directory"], ".")
+                for step in steps:
+                    self.assertNotIn("npm audit --audit-level", step.get("run", ""))
 
 
 if __name__ == "__main__":

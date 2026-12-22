@@ -1,4 +1,5 @@
 import os
+from unittest.mock import patch
 
 from django.core.cache import cache
 from django.test import SimpleTestCase
@@ -153,10 +154,13 @@ class ReadTextTests(SimpleTestCase):
         self.assertEqual(read_text(root / "dir.css"), "")
 
     def test_unreadable_file_reads_as_empty(self):
-        if os.geteuid() == 0:
-            self.skipTest("root can read a file without read permission")
         root = make_tree(self, {"locked.css": ".a {}"})
         path = root / "locked.css"
+        if not hasattr(os, "geteuid") or os.geteuid() == 0:
+            # Windows and root can still read a file with mode 000.
+            with patch.object(type(path), "read_text", side_effect=PermissionError):
+                self.assertEqual(read_text(path), "")
+            return
         path.chmod(0)
         self.addCleanup(path.chmod, 0o644)
 

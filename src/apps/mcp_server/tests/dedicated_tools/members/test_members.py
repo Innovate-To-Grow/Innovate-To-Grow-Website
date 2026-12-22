@@ -8,7 +8,7 @@ from apps.authn.models import ContactEmail, ContactPhone, Member
 from apps.event.models import EventRegistration, Ticket
 from apps.event.tests.helpers import make_event
 
-from ..cms_tools.base import CmsToolTestCase
+from ...cms_tools.base import CmsToolTestCase
 
 SECRET_KEYS = {"password", "is_staff", "is_superuser", "user_permissions", "groups", "profile_image"}
 

@@ -1,22 +1,21 @@
-"""Per-live-token counting for the ``mcp`` route scope and per-connection buckets for tool calls."""
+"""Per-live-token counting for the ``mcp`` route scope, and per-connection tool-call limits counted from the call log
+(D-13: exact across processes, no shared cache needed)."""
 
 import hashlib
 from datetime import timedelta
-from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.core.cache import caches
-from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
 from apps.core.services.request_limits.classification.priority import registered_checks, registered_unproven_scopes
 from apps.core.services.request_limits.view_limits import ViewRate
-from apps.mcp_server.models import McpAccessToken, McpConnection
+from apps.mcp_server.models import McpAccessToken, McpCallLog, McpConnection
 from apps.mcp_server.services.limits import bearer_key, register_limits, tool_call_retry_after, tool_calls
 from apps.mcp_server.services.limits.registration import has_live_token
 from apps.mcp_server.tests.helpers import make_admin, make_connection, make_token
 
-CONNECTION = SimpleNamespace(pk="c1")
+NOW = timezone.now()
 
 
 def bearer(value: str):
@@ -79,47 +78,76 @@ class BearerKeyTests(TestCase):
         self.assertEqual(registered_unproven_scopes()["mcp"], "mcp-public")
 
 
-class ToolCallLimitTests(SimpleTestCase):
+class ToolCallLimitTests(TestCase):
+    """Each check runs after its call's own log row was written, as the runner does."""
+
     def setUp(self):
-        for cache in caches.all():
-            cache.clear()
-        clock = patch.object(tool_calls.context, "clock", return_value=1_000.0)
-        clock.start()
-        self.addCleanup(clock.stop)
+        self.owner = make_admin()
+        self.connection = make_connection(self.owner)
 
-    def calls(self, n, access="read"):
-        return [tool_call_retry_after(CONNECTION, access) for _ in range(n)]
+    def log(self, access="read", *, ago=0, status=McpCallLog.Status.SUCCESS, connection=None):
+        call = McpCallLog.objects.create(
+            connection=connection or self.connection, actor=self.owner, tool="t", access=access, status=status
+        )
+        McpCallLog.objects.filter(pk=call.pk).update(created_at=NOW - timedelta(seconds=ago))
 
-    def rate(self, requests, period=60):
-        return patch.object(tool_calls, "view_rate", return_value=ViewRate(requests, period))
+    def check(self, access="read", requests=2, period=60):
+        with patch.object(tool_calls, "view_rate", return_value=ViewRate(requests, period)):
+            return tool_call_retry_after(self.connection, access, now=NOW)
 
-    def test_no_limit_when_the_scope_is_off(self):
+    def test_no_limit_and_no_query_when_the_scope_is_off(self):
+        self.log()
+        with patch.object(tool_calls, "view_rate", return_value=None) as view_rate, self.assertNumQueries(0):
+            self.assertIsNone(tool_call_retry_after(self.connection, "read", now=NOW))
+        view_rate.assert_called_once_with("view-mcp-read")
+
+    def test_calls_up_to_the_rate_pass_with_one_query(self):
+        self.log(ago=30)
+        self.log()  # the call being checked
+        with self.assertNumQueries(1):
+            self.assertIsNone(self.check())
+
+    def test_one_call_over_waits_until_the_oldest_leaves_the_sliding_window(self):
+        self.log(ago=50)
+        self.log(ago=30)
+        self.log()
+        self.assertEqual(self.check(), 10)
+
+    def test_further_over_waits_for_as_many_calls_to_leave(self):
+        for ago in (55, 50, 30, 10, 0):
+            self.log(ago=ago)
+        self.assertEqual(self.check(), 30)  # 3 over: the third oldest (30 s ago) leaves in 30 s
+
+    def test_reads_and_writes_count_apart_and_full_counts_as_a_write(self):
+        self.log("write", ago=20)
+        self.log("full", ago=10)
+        self.log("read")
+        self.assertIsNone(self.check("read", requests=1))
+        self.assertEqual(self.check("write", requests=1), 40)
         with patch.object(tool_calls, "view_rate", return_value=None) as view_rate:
-            self.assertEqual(self.calls(3), [None, None, None])
-        view_rate.assert_called_with("view-mcp-read")
+            tool_call_retry_after(self.connection, "full", now=NOW)
+        view_rate.assert_called_once_with("view-mcp-write")
 
-    @override_settings(REQUEST_RATE_LIMITS_ENABLED=False)
-    def test_with_the_limiter_off_the_whole_rate_applies_and_reads_and_writes_count_apart(self):
-        with self.rate(2) as view_rate:
-            self.assertEqual(self.calls(3), [None, None, 20])
-            self.assertEqual(self.calls(1, "write"), [None])
-        self.assertEqual(view_rate.call_args.args, ("view-mcp-write",))
+    def test_refused_calls_old_calls_and_other_connections_do_not_count(self):
+        self.log(status=McpCallLog.Status.RATE_LIMITED, ago=5)
+        self.log(ago=61)
+        self.log(connection=make_connection(self.owner), ago=5)
+        self.log()
+        self.assertIsNone(self.check(requests=1))
 
-    @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
-    def test_without_a_shared_store_each_live_process_allows_its_share(self):
-        with self.rate(4), patch.object(tool_calls.store, "mode", return_value="local"):
-            with patch.object(tool_calls, "live_processes", return_value=2):
-                self.assertEqual(self.calls(3, "full"), [None, None, 20])
-
-    @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
-    def test_the_share_is_at_least_one_call(self):
-        with self.rate(1), patch.object(tool_calls.store, "mode", return_value="local"):
-            with patch.object(tool_calls, "live_processes", return_value=5):
-                self.assertEqual(self.calls(2), [None, 20])
+    def test_failed_and_denied_calls_count(self):
+        self.log(status=McpCallLog.Status.ERROR, ago=20)
+        self.log(status=McpCallLog.Status.DENIED, ago=10)
+        self.log()
+        self.assertEqual(self.check(), 40)
 
     @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
-    def test_a_shared_store_counts_the_whole_rate(self):
-        with self.rate(2), patch.object(tool_calls.store, "mode", return_value=tool_calls.store.SHARED):
-            with patch.object(tool_calls, "live_processes") as live:
-                self.assertEqual(self.calls(3), [None, None, 20])
-        live.assert_not_called()
+    def test_the_whole_rate_applies_with_per_process_counters_and_many_processes(self):
+        # R2-F-07: the cache-based counters allowed each process its share (ceil(30 / 4) = 8 writes a minute).
+        for ago in range(30):
+            self.log("write", ago=ago)
+        with patch("apps.core.services.request_limits.runtime.store.mode", return_value="local"):
+            with patch("apps.core.services.request_limits.enforcement.limiter.live_processes", return_value=4):
+                self.assertIsNone(self.check("write", requests=30))
+                self.log("write")
+                self.assertEqual(self.check("write", requests=30), 31)  # the oldest (29 s ago) leaves in 31 s
