@@ -29,14 +29,14 @@ def duplicate(inv):
     if bool(address) != (audience == "retry"):
         raise ToolError("Specify retry_address only for a one-address retry.")
     review = {"source": source.name, "audience": audience, "send": False}
-    token = ""
+    delivery_snapshot = ""
     if address:
         eligibility, existing, delivery = retry_review(source, address)
         if not eligibility:
             raise ToolError("This address is no longer eligible for a retry. Return to Bounced addresses.")
         if delivery["route_problem"]:
             raise ToolError(delivery["route_problem"])
-        token = delivery.pop("retry_delivery_snapshot")
+        delivery_snapshot = delivery.pop("retry_delivery_snapshot")
         review.update(delivery, retry_address=eligibility.address)
         if existing:
             require_permission(inv.ma, inv.request, "view", existing)
@@ -44,14 +44,14 @@ def duplicate(inv):
             review["existing_retry"] = str(existing.pk)
         else:
             snapshot = retry_delivery_snapshot(
-                rejected_sender_provider=eligibility.rejected_sender_provider, expected_token=token
+                rejected_sender_provider=eligibility.rejected_sender_provider, expected_token=delivery_snapshot
             )
             inv.ctx.bind_rows([snapshot.pop("retry_email_config")], snapshot=snapshot, eligibility=asdict(eligibility))
     # The framework already includes the campaign's selected and excluded members in its reviewed state.
 
     def commit():
         draft, created = copy_as_draft(
-            source, audience=audience, address=address, name=name, expected_delivery_snapshot=token
+            source, audience=audience, address=address, name=name, expected_delivery_snapshot=delivery_snapshot
         )
         if created:
             inv.ma.log_addition(inv.request, draft, "Duplicated campaign through MCP.")
