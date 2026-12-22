@@ -26,7 +26,8 @@ class ReconnectTests(TestCase):
         self.client.force_login(self.admin)
 
     def test_the_consent_page_names_the_connection_it_replaces(self):
-        expires = timezone.localtime(self.old.expires_at).strftime("%b %-d, %Y %H:%M")
+        local = timezone.localtime(self.old.expires_at)
+        expires = f"{local:%b} {local.day}, {local:%Y %H:%M}"
 
         response = self.client.get(self.url)
 
