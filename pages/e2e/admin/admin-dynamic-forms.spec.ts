@@ -20,6 +20,7 @@ import {
   formsListUrl,
   readZip,
   responsesListUrl,
+  saveAndReload,
 } from './dynamicFormsFixtures';
 
 // The live Dynamic Forms admin flow against the seeded form (manage.py seed_admin_e2e): list → builder (add, edit,
@@ -64,11 +65,21 @@ test.describe.serial('Dynamic Forms admin flow (live backend)', {tag: '@admin'},
     await expect(row.getByRole('link', {name: formPages.b.title})).toBeVisible();
   });
 
-  test('adds, edits and reorders a question in the builder, previews it and saves', async ({page}) => {
+  test('adds, edits and reorders a question in the builder, previews it and saves', async ({page}, testInfo) => {
     await openFormsList(page);
     await page.locator('tr', {hasText: formTitle}).first().getByRole('link', {name: formTitle, exact: true}).click();
     const builder = page.locator('#dynamic-form-builder');
     const cards = builder.locator('[data-df-card]');
+    // Playwright retries the whole serial group against the same database. A later failure can leave our note saved.
+    if (testInfo.retry > 0) {
+      await expect(builder.locator('[data-df-card="q_consent"]')).toBeVisible();
+      if (await cards.count() === 7) {
+        const previous = cards.nth(5);
+        await expect(previous.locator('[data-df-title-for]')).toHaveText(/^Reviewer note admin-[a-z0-9]+-[a-z0-9]+$/);
+        await previous.locator('[data-df-action="delete"]').click();
+        await previous.locator('[data-df-action="delete-confirm"]').click();
+      }
+    }
     await expect(cards).toHaveCount(6);
 
     await builder.getByRole('button', {name: 'Add Short answer'}).click();
@@ -88,11 +99,7 @@ test.describe.serial('Dynamic Forms admin flow (live backend)', {tag: '@admin'},
     await expect(preview.getByText(newLabel)).toBeVisible({timeout: 20_000});
 
     await page.locator('[data-df-tab="questions"]').click();
-    const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.status() === 302);
-    await page.locator('button[name="_continue"], input[name="_continue"]').first().click();
-    await saved;
-    await confirmTypedIfRequired(page);
-    await page.reload({waitUntil: 'domcontentloaded'});
+    await saveAndReload(page);
     await expect(cards).toHaveCount(7);
     await expect(cards.nth(5).locator('[data-df-title-for]')).toHaveText(newLabel);
   });
@@ -107,7 +114,7 @@ test.describe.serial('Dynamic Forms admin flow (live backend)', {tag: '@admin'},
     await page.locator('[data-df-confirm-button]').click();
     await confirmTypedIfRequired(page);
     await expect(page).toHaveURL(new RegExp(`/dynamicform/${formPk}/change/`));
-    await expect(page.locator('body')).toContainText(/was published \(version [2-9]\d*\)/);
+    await expect(page.locator('body')).toContainText(/was published \(version (?:[2-9]|[1-9]\d+)\)/);
   });
 
   test('the CMS page editor lists the form in the Dynamic Form block picker', async ({page}) => {
@@ -147,11 +154,7 @@ test.describe.serial('Dynamic Forms admin flow (live backend)', {tag: '@admin'},
     expect(Buffer.from(await download.body()).equals(submissions[0].answers.file.buffer)).toBe(true);
 
     await page.locator('input[name="reviewed"]').check();
-    const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.status() === 302);
-    await page.locator('button[name="_continue"], input[name="_continue"]').first().click();
-    await saved;
-    await confirmTypedIfRequired(page);
-    await page.reload({waitUntil: 'domcontentloaded'});
+    await saveAndReload(page);
     await expect(page.locator('input[name="reviewed"]')).toBeChecked();
   });
 
