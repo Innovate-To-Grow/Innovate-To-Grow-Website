@@ -127,7 +127,6 @@ from the cycle check. They still count for boundaries.
 | `dynamic_forms` | `core`, `authn`, `cms` (it sits above `cms`; `cms` reaches it only through the block extension it registers from `ready()`) |
 | `projects` | `core`, `authn`; from `system_intelligence` only `models`, `services.agents`, `services.bedrock`, `services.public_assistant`, `services.usage_log` |
 | `system_intelligence` | `core`, `authn`, `cms`, `event`, `projects` (its public assistant's site context reads the content apps) |
-| `cli_admin` | nothing (migration-only compatibility package of the retired `i2g-admin` CLI) |
 | `mcp_server` | `core`, `authn`, `cms`, `event`, `projects`, `mail` (its generic tools reach every other model through the registered ModelAdmins, not imports) |
 
 An entry can be a whole app or one public module path inside it. A module entry admits that module and
@@ -219,7 +218,8 @@ the CMS CSS contract). Each entry states its reason.
 **Migration guard (enforcing).** The same job fails when an existing file under any `migrations/` directory is
 modified, deleted, renamed or changes type between the merge base of the PR (or merge-group, or push) base
 and its head. Added files pass, so new migrations work as before. `[migrations].allowed_changes` can list a
-change the owners explicitly approved; it is empty.
+change the owners explicitly approved; it lists one, the deletion of the removed `cli_admin` app's migrations
+together with the app.
 
 ## Exceptions policy
 

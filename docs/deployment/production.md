@@ -281,28 +281,27 @@ ships the column holds stale grants nobody reads. Also tracked in
 
 ### CLI Admin retirement release
 
-This release removes the `i2g-admin` CLI and its `/admin-api/` backend. `apps/cli_admin/` stays only as a
-migration-only package (see [Repository structure](../standards/repository-structure.md)).
+This release removes the `i2g-admin` CLI and its `/admin-api/` backend, and with them the `cli_admin` app and
+everything it kept in the database.
 
 1. **Check the request-limit overrides first.** Settings validation now rejects the retired keys, so a
    `REQUEST_RATE_LIMITS_OVERRIDES` value that still names `scopes.cli`, `scopes.view-cli-read`,
    `scopes.view-cli-write`, `fallback.cli_prefix`, `fallback.cli`, or routes/exempts pointing at the `cli` scope stops
    the migrate task and the new tasks from starting (the deploy aborts before the service is replaced). Remove such
    keys from the deploy config before deploying.
-2. **Migrations.** `cli_admin.0002_retire_cli_admin` drops the CLI access-token and authorization-code tables (every
-   CLI token is revoked) and keeps `cli_admin_cliauditlog` as a read-only archive table without its foreign key to
-   members; content types are left alone. `core.0052_retire_cli_request_limits` deletes the `cli`, `view-cli-read` and
-   `view-cli-write` policy and Smart-state rows, moves any other row off the retired `cli` identity, and changes the
-   identity choices; its data step's reverse is a no-op.
+2. **Migrations.** `authn.0030_drop_cli_admin` drops the three `cli_admin_*` tables (every CLI token is revoked and
+   the CLI audit log is deleted: take a database snapshot first if that history matters), the app's rows in
+   `django_migrations`, and its content types, which removes its permissions and every group or member grant of
+   them. Admin history entries about CLI records stay, without a content type. It does nothing on a database that
+   never had the app, and reversing it restores nothing. `core.0052_retire_cli_request_limits` deletes the `cli`,
+   `view-cli-read` and `view-cli-write` policy and Smart-state rows, moves any other row off the retired `cli`
+   identity, and changes the identity choices; its data step's reverse is a no-op.
 3. **Rolling window.** Old tasks keep serving until the service has rolled. During that window, deleting a member
    through an old task fails (its cascade still reaches the dropped token table): avoid member deletions until the
    rollout finishes. An old task may also re-create the three retired request-limit rows; new code ignores them. If
    they reappear, delete them with
    `DELETE FROM core_requestratelimitstate WHERE scope IN ('cli','view-cli-read','view-cli-write')` (and the same for
    `core_requestratelimitpolicy`).
-4. **Follow-up.** Once every deployed database shows `cli_admin 0002_retire_cli_admin` applied, the compatibility
-   package can be removed from `INSTALLED_APPS` and deleted. Dropping the archive table needs an explicit
-   data-retention decision.
 
 ### GitHub feature prerequisites
 

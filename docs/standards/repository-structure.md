@@ -14,7 +14,6 @@
 │   │   ├── mail/           # Campaigns, recipient logs, login links
 │   │   ├── helpdesk/       # Tickets from the i2g@ mailbox (ServiceNow-style service desk)
 │   │   ├── system_intelligence/  # Admin AI assistant (agents, actions, exports)
-│   │   ├── cli_admin/      # Migration-only compatibility package of the retired i2g-admin CLI (see below)
 │   │   └── mcp_server/     # Remote MCP server: AI clients (Claude, ChatGPT) operate I2G Admin over OAuth 2.1
 │   ├── config/             # Django settings (base/, production/ overrides, environments/ entrypoints), routing/, deploy/ (ASGI/WSGI)
 │   ├── assets/             # Pinned third-party static libs (vendor/), app-agnostic
@@ -79,14 +78,6 @@ stay as plain `.py` files (for example `apps/core/renderers.py`, `apps/cms/signa
 `apps/mail/redirects.py`). The exceptions are the packages Django
 or the migration history require: `management/commands/` is always a package, and
 `apps/core/models/base/system_intelligence/` is a migration-compatibility shim that must stay byte-stable.
-
-`apps/cli_admin/` is what remains of the retired `i2g-admin` CLI: a migration-only compatibility package with no
-views, URLs, admin or services. It keeps `apps.py`, `migrations/` (`0001_initial` byte-identical) and a `models/`
-package holding only the expiry helpers `0001` imports, plus tests of its retired state and its retirement migration. It stays in
-`INSTALLED_APPS` until every deployed database has applied `cli_admin.0002_retire_cli_admin`, which drops the
-access-token and authorization-code tables and keeps `cli_admin_cliauditlog` as a read-only archive table (no FK
-constraint, no model); content types are left alone. The `i2g-admin-*` CSS classes and admin-theme names are
-unrelated to it.
 
 ### A note on `apps/core`
 
