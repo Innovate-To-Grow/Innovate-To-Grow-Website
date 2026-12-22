@@ -4,12 +4,12 @@ Everything is read through the admin's ``get_*`` hooks with the owner's request,
 as the owner would see them. Names safe_orm hides never appear, not even as a filter or search field.
 """
 
-from django.contrib import admin
 from django.contrib.admin.utils import model_format_dict
 from django.core.exceptions import FieldDoesNotExist
 
 from ..bridge.exposure import is_exposed, is_exposed_target, split_actions
 from ..bridge.fields import is_name_denied
+from ..inlines.describe import READ_ONLY, inline_note
 from ..records.search_fields import safe_search_fields
 
 MAX_FILTER_CHOICES = 50
@@ -61,19 +61,18 @@ def inlines(model_admin, request) -> list[dict]:
         if not is_exposed_target(child):
             continue
         fields = [name for name in _inline_fields(inline, request) if not is_name_denied(child, name)]
-        editable = child in admin.site._registry and is_exposed(child, write=True)
-        described.append(
-            {
-                "model": child._meta.label,
-                "fields": fields,
-                "note": (
-                    f"Inline rows are read-only here; edit them with create_record/update_record on {child._meta.label}."
-                    if editable
-                    else "Inline rows are read-only over MCP; edit them in I2G Admin."
-                ),
-            }
-        )
+        described.append({"model": child._meta.label, "fields": fields, "note": _inline_note(inline, request)})
     return described
+
+
+def _inline_note(inline, request) -> str:
+    """``inline_note``, plus the child's own admin form when the generic tools write the child on its own too."""
+    note, label = inline_note(inline, request), inline.model._meta.label
+    if not is_exposed(inline.model, write=True):
+        return note
+    if note == READ_ONLY:
+        return f"Inline rows are read-only here; edit them with create_record/update_record on {label}."
+    return f"{note} Each row is also a {label} record: create_record/update_record on {label} use its own form."
 
 
 def _inline_fields(inline, request) -> list[str]:
