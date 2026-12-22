@@ -3,7 +3,8 @@
 A member's preview names each account by name and email: an account with neither would show only its UUID, and the
 approving Admin could not tell whose it is. When the call deactivates an Admin, the preview also carries a note under
 ``APPROVER_NOTE``: the AI client is never told which members are Admins (no MCP tool reads ``is_staff``), but the
-Admin deciding in I2G Admin must know what approving costs.
+Admin deciding in I2G Admin must know what approving costs. D-15 (``members.admin_accounts``) refuses those calls
+before any preview, so the note is a second line of defence.
 """
 
 from django.conf import settings
