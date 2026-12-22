@@ -92,7 +92,7 @@ class DuplicateTests(WorkflowTests):
 
     def test_refused_sender_route(self):
         with patch(
-            "apps.mail.services.campaign.content.copy_review._retry_sending_context",
+            "apps.mail.services.campaign.content.duplicate._retry_sending_context",
             return_value={"route_problem": "Rejected provider"},
         ):
             self.assertIn("Rejected provider", self.refused(DUP, **self.retry))
@@ -105,14 +105,14 @@ class DuplicateTests(WorkflowTests):
         self.assertNotIn(private, str(refusal))
         # Even if an exception later carries diagnostics, only its public reason may be shown.
         refusal.args = (private,)
-        with patch("apps.mail.services.campaign.content.copy_review.assert_alternate_retry_route", side_effect=refusal):
+        with patch("apps.mail.services.campaign.content.duplicate.assert_alternate_retry_route", side_effect=refusal):
             page = self.client.get(url, {"retry_address": self.retry["retry_address"]})
             self.assertContains(page, RetryReason.UNAVAILABLE.value)
             self.assertNotContains(page, private)
             error = self.refused(DUP, **self.retry)
             self.assertIn(RetryReason.UNAVAILABLE.value, error)
             self.assertNotIn(private, error)
-        with patch("apps.mail.services.campaign.content.copy_review.create_retry_campaign", side_effect=refusal):
+        with patch("apps.mail.services.campaign.content.duplicate.create_retry_campaign", side_effect=refusal):
             response = self.client.post(url, {"audience": "retry", "retry_address": self.retry["retry_address"]})
             self.assertEqual(response.status_code, 400)
             self.assertEqual(response.content.decode(), RetryReason.UNAVAILABLE.value)

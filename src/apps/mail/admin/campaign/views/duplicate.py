@@ -10,8 +10,13 @@ from unfold.decorators import action
 
 from apps.mail.models import EmailCampaign
 from apps.mail.services.audience.suppression import normalize_address
-from apps.mail.services.campaign.content.copy_review import copy_as_draft, retry_review
-from apps.mail.services.campaign.content.duplicate import NAME_MAX_LENGTH, copy_name, duplicate_campaign
+from apps.mail.services.campaign.content.duplicate import (
+    NAME_MAX_LENGTH,
+    copy_as_draft,
+    copy_name,
+    duplicate_campaign,
+    retry_review,
+)
 from apps.mail.services.campaign.content.retry import RetryRefused
 
 # Detail actions that only make sense while a campaign is still a draft; a locked campaign does not show them.

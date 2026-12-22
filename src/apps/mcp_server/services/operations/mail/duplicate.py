@@ -2,7 +2,7 @@
 
 from dataclasses import asdict
 
-from apps.mail.services.campaign.content.copy_review import AUDIENCE_CHOICES, copy_as_draft, retry_review
+from apps.mail.services.campaign.content.duplicate import AUDIENCE_CHOICES, copy_as_draft, retry_review
 from apps.mail.services.campaign.content.retry_delivery import retry_delivery_snapshot
 
 from ...tools.core import ToolError
