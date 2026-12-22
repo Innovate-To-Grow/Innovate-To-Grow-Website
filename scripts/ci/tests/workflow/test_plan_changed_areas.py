@@ -138,23 +138,24 @@ class PlanChangedAreasTests(unittest.TestCase):
     def test_cli_reads_40000_paths_without_pipe_or_argument_limits(self) -> None:
         paths = [f"docs/generated/{index}.md" for index in range(39_998)]
         paths.extend(["src/apps/authn/models.py", "pages/src/App.tsx", "archive/page/app.py"])
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as changed_files:
+        # Windows cannot reopen a delete-on-close file in the child process.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False) as changed_files:
+            self.addCleanup(Path(changed_files.name).unlink)
             changed_files.write("\n".join(paths))
-            changed_files.flush()
 
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    str(PLANNER),
-                    "--event-name",
-                    "pull_request",
-                    "--changed-files",
-                    changed_files.name,
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(PLANNER),
+                "--event-name",
+                "pull_request",
+                "--changed-files",
+                changed_files.name,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
 
         self.assertEqual(
             result.stdout.strip(),

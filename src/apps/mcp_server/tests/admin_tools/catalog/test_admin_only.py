@@ -38,6 +38,9 @@ KNOWN = {
         *("preview_recipients", "preview_recipients_action", "preview_sms_action"),
         *("send_preview", "send_confirm", "send_status", "send_status_json", "send_sms_campaign_action"),
     },
+    # Readable since D-6 (bridge.exposure.READ_ONLY_CONFIG_LABELS).
+    "mail.smsconfig": {"register_qr"},
+    "projects.pastprojectssheetconfig": {"pull", "save_sync_settings"},
     "projects.semester": {"projects_publish_all", "projects_import_csv"},
 }
 # Endpoints the admin's own pages call (JSON for a form widget, an image): no button or page of their own.
