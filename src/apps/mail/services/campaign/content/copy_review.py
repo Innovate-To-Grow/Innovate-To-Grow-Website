@@ -54,7 +54,7 @@ def _retry_sending_context(eligibility, existing_retry) -> dict:
         try:
             assert_alternate_retry_route(eligibility.rejected_sender_provider, provider)
         except RetryRefused as exc:
-            route_problem = str(exc)
+            route_problem = exc.reason.value
     return {
         "route_problem": route_problem,
         "sender_rejection": eligibility and eligibility.rejected_sender_provider is not None,

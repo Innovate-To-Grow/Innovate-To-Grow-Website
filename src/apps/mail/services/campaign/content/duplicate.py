@@ -6,8 +6,9 @@ from django.db import transaction
 
 from apps.mail.models import EmailCampaign
 
-from .retry import RetryRefused, assert_retry_campaign_eligible, retry_eligibility_for
+from .retry import assert_retry_campaign_eligible, retry_eligibility_for
 from .retry_delivery import retry_delivery_snapshot
+from .retry_reasons import RetryReason, RetryRefused
 
 # What a copy keeps. Status, the counters, sent_at, sent_by and error_message start over; recipient logs and
 # login links belong to the send that created them and are never copied.
@@ -78,7 +79,7 @@ def duplicate_campaign(campaign, *, name: str = "", new_manual_audience: bool = 
     the way to send the same email to more people, since a campaign that has been sent is locked.
     """
     if campaign.retry_source_campaign_id:
-        raise RetryRefused("A one-address retry draft cannot be duplicated into an ordinary campaign.")
+        raise RetryRefused(RetryReason.RETRY_COPY)
     values = {field: getattr(campaign, field) for field in COPIED_FIELDS}
     if new_manual_audience:
         values.update(NEW_MANUAL_AUDIENCE)
@@ -102,7 +103,7 @@ def create_retry_campaign(
         source = EmailCampaign.objects.select_for_update().get(pk=campaign.pk)
         eligibility = retry_eligibility_for(source, raw_address, lock=True)
         if eligibility is None:
-            raise RetryRefused("That address is not eligible for a retry draft.")
+            raise RetryRefused(RetryReason.INELIGIBLE_ADDRESS)
         existing = EmailCampaign.objects.filter(retry_source_campaign=source, retry_address=eligibility.address).first()
         if existing is not None:
             # Idempotent resubmission opens the original snapshot even if the site's global method has since moved.

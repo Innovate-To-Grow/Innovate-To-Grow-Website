@@ -78,7 +78,7 @@ class CampaignDuplicateMixin:
                     expected_delivery_snapshot=request.POST.get("retry_delivery_snapshot", ""),
                 )
             except RetryRefused as exc:
-                return HttpResponseBadRequest(str(exc))
+                return HttpResponseBadRequest(exc.reason.value, content_type="text/plain; charset=utf-8")
             retry_address = copy.retry_address if audience == "retry" else ""
             what = (
                 f"only {retry_address} as its Manual Emails audience"

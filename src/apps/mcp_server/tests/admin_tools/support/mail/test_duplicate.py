@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from apps.core.models import EmailServiceConfig
 from apps.mail.models import EmailCampaign
+from apps.mail.services.campaign.content.retry_reasons import RetryReason, RetryRefused
 from apps.mail.tests.admin.campaign.views import retry_duplicate_helpers as fixtures
 from apps.mcp_server.tests.helpers import decide
 
@@ -95,3 +96,27 @@ class DuplicateTests(WorkflowTests):
             return_value={"route_problem": "Rejected provider"},
         ):
             self.assertIn("Rejected provider", self.refused(DUP, **self.retry))
+
+    def test_admin_and_mcp_never_return_unrecognized_retry_diagnostics(self):
+        self.client.force_login(self.admin)
+        url = reverse("admin:mail_emailcampaign_duplicate_campaign_action", args=[self.pk])
+        private = "private transport diagnostics"
+        refusal = RetryRefused(private)
+        self.assertNotIn(private, str(refusal))
+        # Even if an exception later carries diagnostics, only its public reason may be shown.
+        refusal.args = (private,)
+        with patch("apps.mail.services.campaign.content.copy_review.assert_alternate_retry_route", side_effect=refusal):
+            page = self.client.get(url, {"retry_address": self.retry["retry_address"]})
+            self.assertContains(page, RetryReason.UNAVAILABLE.value)
+            self.assertNotContains(page, private)
+            error = self.refused(DUP, **self.retry)
+            self.assertIn(RetryReason.UNAVAILABLE.value, error)
+            self.assertNotIn(private, error)
+        with patch("apps.mail.services.campaign.content.copy_review.create_retry_campaign", side_effect=refusal):
+            response = self.client.post(url, {"audience": "retry", "retry_address": self.retry["retry_address"]})
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.content.decode(), RetryReason.UNAVAILABLE.value)
+            error = self.approved_fails(EXECUTE, args(DUP, **self.retry))
+            self.assertIn(RetryReason.UNAVAILABLE.value, error)
+            self.assertNotIn(private, error)
+        self.assertFalse(EmailCampaign.objects.filter(retry_source_campaign=self.campaign).exists())

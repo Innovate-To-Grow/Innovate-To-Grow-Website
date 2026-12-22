@@ -4,7 +4,7 @@ from django.core import signing
 
 from apps.core.models import EmailServiceConfig
 
-from .retry import RetryRefused
+from .retry_reasons import RetryReason, RetryRefused
 from .retry_route import assert_alternate_retry_route
 
 RETRY_SNAPSHOT_SALT = "mail.email-retry-delivery-snapshot.v1"
@@ -38,16 +38,16 @@ def retry_delivery_snapshot(
     configs = EmailServiceConfig.objects.filter(is_active=True)
     config = configs.select_for_update().first() if lock else configs.first()
     if config is None or not config.provider or not config.from_email:
-        raise RetryRefused("Email delivery must have an active sending method before a retry draft is created.")
+        raise RetryRefused(RetryReason.NO_ACTIVE_SENDER)
     if not expected_token:
-        raise RetryRefused("Reload the retry page to review its sending method before creating the draft.")
+        raise RetryRefused(RetryReason.REVIEW_REQUIRED)
     try:
         expected = signing.loads(expected_token, salt=RETRY_SNAPSHOT_SALT)
     except signing.BadSignature as exc:
-        raise RetryRefused("The reviewed sending-method snapshot is invalid; reload the retry page.") from exc
+        raise RetryRefused(RetryReason.INVALID_SNAPSHOT) from exc
     current = _delivery_snapshot_payload(config)
     if expected != current:
-        raise RetryRefused("The email sending method changed; reload the retry page and review it again.")
+        raise RetryRefused(RetryReason.CHANGED_SENDER)
     assert_alternate_retry_route(rejected_sender_provider, config.provider)
     return {
         "retry_email_config": config,
@@ -63,7 +63,7 @@ def delivery_config_for_campaign(campaign) -> EmailServiceConfig:
     if not campaign.retry_source_campaign_id:
         return EmailServiceConfig.load()
     if not campaign.retry_email_config_id:
-        raise RetryRefused("The retry has no sending-method snapshot.")
+        raise RetryRefused(RetryReason.MISSING_SNAPSHOT)
     return EmailServiceConfig(
         pk=campaign.retry_email_config_id,
         name="Retry sending-method snapshot",

@@ -77,6 +77,14 @@ class RetryDuplicateViewTests(RetryDuplicateViewTestCase):
         self.assertContains(response, "sending method changed", status_code=400)
         self.assertFalse(EmailCampaign.objects.filter(retry_source_campaign=campaign).exists())
 
+    def test_invalid_review_returns_only_the_public_reason(self):
+        campaign, _member, _contact = self.evidence()
+        response = self.post_retry(campaign, token="invalid-review")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response["Content-Type"], "text/plain; charset=utf-8")
+        self.assertEqual(response.content, b"The reviewed sending-method snapshot is invalid; reload the retry page.")
+        self.assertFalse(EmailCampaign.objects.filter(retry_source_campaign=campaign).exists())
+
     def test_retry_shape_and_member_relations_cannot_be_edited_into_bulk(self):
         campaign, member, _contact = self.evidence()
         self.post_retry(campaign)

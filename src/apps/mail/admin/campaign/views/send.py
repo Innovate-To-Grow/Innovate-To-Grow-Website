@@ -52,7 +52,7 @@ class CampaignSendMixin:
                 retry_recipients = campaign_api.get_recipients(obj)
                 assert_retry_recipients(obj, retry_recipients, eligibility=eligibility)
             except RetryRefused as exc:
-                messages.error(request, f"Retry cannot be sent: {exc}")
+                messages.error(request, f"Retry cannot be sent: {exc.reason.value}")
                 return HttpResponseRedirect(change_url)
 
         if request.method == "POST":
@@ -67,7 +67,7 @@ class CampaignSendMixin:
             try:
                 self._background_send(obj.pk, request.user.pk)
             except RetryRefused as exc:
-                messages.error(request, f"Retry was not sent: {exc}")
+                messages.error(request, f"Retry was not sent: {exc.reason.value}")
                 return HttpResponseRedirect(change_url)
             except ValueError:
                 messages.warning(request, "This campaign has already been sent.")
