@@ -65,6 +65,21 @@ class SearchRecordsTests(AdminToolTestCase):
         self.assertEqual(data["next_offset"], 2)
         self.assertEqual(len(self.search(ordering=["-pk"], offset=2)["results"]), 1)
 
+    def test_no_next_offset_past_the_paging_cap(self):
+        """F-22: a next_offset the offset argument would refuse is never offered; a note says to narrow instead."""
+        with mock.patch("apps.mcp_server.services.tools.admin.records.search.MAX_OFFSET", 1):
+            self.assertEqual(self.search(limit=1)["next_offset"], 1)  # the cap itself is still a valid offset
+            last = self.search(limit=1, offset=1)
+            refused = self.fails("search_records", {"model": "projects.Semester", "offset": 2})
+        self.assertIsNone(last["next_offset"])
+        self.assertEqual(
+            last["note"],
+            "Paging stops at offset 1: 1 more records match. Narrow the search with filters, query or ordering to "
+            "reach them.",
+        )
+        self.assertIn("from 0 to 1", refused)
+        self.assertNotIn("note", self.search(limit=1, offset=2))
+
     def test_bad_filters_are_refused(self):
         cases = {
             "secret": ({"password": "x"}, "not allowed"),

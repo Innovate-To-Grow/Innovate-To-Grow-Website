@@ -6,7 +6,7 @@ from ...core import Tool, register
 from ...core.admin_request import require_permission
 from ..bridge.guard import guarded
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
-from ..bridge.serialize import admin_url, inline_data, m2m_data, record_data
+from ..bridge.serialize import admin_url, computed_data, inline_data, m2m_data, record_data
 
 
 @guarded
@@ -24,7 +24,7 @@ def get_record(ctx, arguments: dict) -> dict:
         "model": model._meta.label,
         "pk": str(obj.pk),
         "repr": record_repr(obj),
-        "record": record_data(obj),
+        "record": {**record_data(obj), **computed_data(obj, size=True)},
         "many_to_many": m2m_data(obj),
         "inlines": inlines,
         "admin_url": admin_url(obj),

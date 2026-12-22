@@ -6,8 +6,11 @@ from ..bridge.fields import is_name_denied, output_names
 from ..bridge.form_only import is_settable
 from ..bridge.guard import guarded
 from ..bridge.lookup import MODEL_PARAM, open_admin
+from ..bridge.serialize import computed_fields
 from . import admin_parts
+from .admin_only import admin_only_features
 from .form_fields import describe_form_field
+from .notes import model_notes
 from .permissions import admin_permissions
 
 
@@ -22,7 +25,8 @@ def describe_model(ctx, arguments: dict) -> dict:
         for name in model_admin.get_readonly_fields(request, None)
         if isinstance(name, str) and not is_name_denied(model, name)
     ]
-    return {
+    actions, unavailable_actions = admin_parts.actions(model_admin, request)
+    described = {
         "model": opts.label,
         "verbose_name": str(opts.verbose_name),
         "verbose_name_plural": str(opts.verbose_name_plural),
@@ -40,8 +44,19 @@ def describe_model(ctx, arguments: dict) -> dict:
         "ordering": [str(item) for item in (model_admin.get_ordering(request) or opts.ordering or [])],
         "date_hierarchy": model_admin.date_hierarchy,
         "inlines": admin_parts.inlines(model_admin, request),
-        "actions": admin_parts.actions(model_admin, request),
+        "actions": actions,
+        "unavailable_actions": unavailable_actions,
     }
+    computed = computed_fields(model)
+    if computed:
+        described["computed_record_fields"] = computed
+    admin_only = admin_only_features(model)
+    if admin_only:
+        described["admin_only"] = admin_only
+    notes = model_notes(model)
+    if notes:
+        described["notes"] = notes
+    return described
 
 
 DESCRIBE_MODEL = Tool(
@@ -49,8 +64,9 @@ DESCRIBE_MODEL = Tool(
     title="Describe an admin model",
     description=(
         "Describe one I2G Admin model: the fields of its admin form (type, value format, required, choices, help), "
-        "read-only fields, the fields records show, search fields, filters, ordering, inlines, admin actions and "
-        "your permissions. Read it before search_records, create_record, update_record or run_admin_action."
+        "read-only fields, the fields records show, search fields, filters, ordering, inlines, admin actions (and "
+        "why any are unavailable to you), buttons and pages that only I2G Admin has, notes, and your permissions. "
+        "Read it before search_records, create_record, update_record or run_admin_action."
     ),
     handler=describe_model,
     input_schema={"properties": {"model": MODEL_PARAM}, "required": ["model"]},

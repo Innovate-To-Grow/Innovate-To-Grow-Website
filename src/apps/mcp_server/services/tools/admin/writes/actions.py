@@ -14,12 +14,13 @@ from apps.core.services.db_tools.safe_orm import record_repr
 from ...core import WRITE, Tool, ToolError, register
 from ...core.admin_request import build_admin_request, collected_messages, require_permission
 from ...members import admin_accounts
-from ..bridge.exposure import exposed_actions
+from ..bridge.exposure import split_actions
 from ..bridge.guard import guarded, list_arg, text_arg
 from ..bridge.lookup import MODEL_PARAM, open_admin
+from ..bridge.members import action_review, record_details
 from ..catalog.admin_parts import action_description
 from . import snapshot
-from .action_response import interpret
+from .action_response import created_rows, created_summary, interpret
 
 MAX_PKS = 100
 SIDE_EFFECT_NOTE = (
@@ -45,7 +46,10 @@ def _prepare(ctx, arguments: dict):
     name = text_arg(arguments, "action")
     if name == "delete_selected":
         raise ToolError("Use delete_record to delete records (it previews everything that goes).")
-    available = exposed_actions(model_admin, request)
+    available, withheld = split_actions(model_admin, request)
+    if name in withheld:
+        # Refused here, before an approval is requested: the reason says what to use or where to go instead.
+        raise ToolError(f"No admin action '{name}' on {model._meta.label} for you: {withheld[name][1]}")
     if name not in available:
         names = ", ".join(sorted(key for key in available if key != "delete_selected")) or "none"
         raise ToolError(f"No admin action '{name}' on {model._meta.label} for you. Available: {names}.")
@@ -69,12 +73,14 @@ def _pks(model, values) -> list[str]:
 @guarded
 def preview_action(ctx, arguments: dict) -> dict:
     model, _admin, (_func, name, description), pks, queryset = _prepare(ctx, arguments)
+    selected = list(queryset)
     return {
         "action": name,
         "description": action_description(model, description),
         "model": model._meta.label,
-        "records": [{"pk": str(obj.pk), "repr": record_repr(obj)} for obj in queryset],
+        "records": [{"pk": str(obj.pk), "repr": record_repr(obj), **record_details(model, obj)} for obj in selected],
         "note": SIDE_EFFECT_NOTE,
+        **action_review(model, name, selected),
     }
 
 
@@ -88,11 +94,18 @@ def run_admin_action(ctx, arguments: dict) -> dict:
     request = build_admin_request(ctx, data=data)
     children = snapshot.inline_models(model_admin, request)
     pending = snapshot.begin(ctx, "action", model, snapshot.with_children(selected, children), object_repr=name)
-    note = interpret(func(model_admin, request, model_admin.get_queryset(request).filter(pk__in=pks)))
+    with created_rows() as rows:
+        note = interpret(func(model_admin, request, model_admin.get_queryset(request).filter(pk__in=pks)))
     snapshot.finish(ctx, pending, snapshot.fresh_rows(selected, children))
     ctx.mark_partial()
     ctx.note_side_effect(SIDE_EFFECT_NOTE)
     result = {"action": name, "affected": len(selected), "messages": collected_messages(request)}
+    created, total = created_summary(model, rows)
+    if created:
+        # The ids of what the action made (a copied campaign), so the AI can read or change it next.
+        result["created"] = created
+        if total > len(created):
+            result["created_total"] = total
     if note:
         result["note"] = note
     return result
@@ -103,8 +116,9 @@ RUN_ADMIN_ACTION = Tool(
     title="Run an admin action",
     description=(
         "Run one of a model's I2G Admin actions (describe_model lists them) on selected records, as the changelist "
-        "does. Actions that need their own page must be run in I2G Admin. Two actions run at 'Read and edit' "
-        "without an approval: duplicate_campaigns_action on mail.EmailCampaign and publish_selected on "
+        "does; the result lists the rows the action created (created). Actions that need their own page or only "
+        "download a file are not offered: describe_model's unavailable_actions says why. Two actions run at 'Read "
+        "and edit' without an approval: duplicate_campaigns_action on mail.EmailCampaign and publish_selected on "
         "projects.Semester. Every other action needs full access, and its first call changes nothing: it returns "
         "status 'approval_required' with a preview and an approval_url; once an Admin has approved it in I2G Admin, "
         "call again with exactly the same arguments."

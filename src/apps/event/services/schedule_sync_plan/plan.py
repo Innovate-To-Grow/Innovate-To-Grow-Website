@@ -47,6 +47,8 @@ class ScheduleSyncPlan:
     projects_created: list[dict[str, Any]] = field(default_factory=list)
     # (project as stored, names of the fields the sheet changes)
     projects_updated: list[tuple[CurrentProject, list[str]]] = field(default_factory=list)
+    # The title the sheet gives each updated project, by pk (the stored one is what the sync overwrites).
+    incoming_titles: dict[Any, str] = field(default_factory=dict)
     projects_deleted: list[CurrentProject] = field(default_factory=list)
     projects_unchanged: int = 0
     sections_added: list[str] = field(default_factory=list)
@@ -99,6 +101,7 @@ def _plan_projects(plan: ScheduleSyncPlan, config, parsed_slots) -> None:
         changed = [name for name, value in fields.items() if getattr(project, name) != value]
         if changed:
             plan.projects_updated.append((project, changed))
+            plan.incoming_titles[project.pk] = fields.get("project_title", project.project_title)
         else:
             plan.projects_unchanged += 1
     stored = CurrentProject.objects.filter(schedule=config).order_by("class_code", "team_number", "pk")

@@ -1,19 +1,26 @@
-"""Tool results: JSON text plus ``structuredContent`` for objects, and a hint when the text is cut."""
+"""Tool results: JSON text plus ``structuredContent`` for objects; a cut result stays valid JSON and says what was
+cut (R2-F-05)."""
+
+import json
 
 from django.test import SimpleTestCase
 
 from apps.mcp_server.services.tools.core import results
 
 from .base import RunnerTestCase
+from .tools import BIG
 
 
 class LargeResultTests(RunnerTestCase):
-    def test_an_oversized_result_is_truncated_with_a_hint_and_no_structured_content(self):
+    def test_an_oversized_result_stays_json_and_names_the_cut_value(self):
         result = self.mcp.call("big", {"size": results.MAX_RESULT_CHARS + 1})
 
         text = result["content"][0]["text"]
-        self.assertTrue(text.endswith("narrow the request, e.g. with fields, filters or a limit)"))
-        self.assertLess(len(text), results.MAX_RESULT_CHARS + 100)
+        data = json.loads(text)  # still valid JSON: no longer cut in the middle of a value
+        self.assertEqual(data["truncated_fields"], ["blob"])
+        self.assertEqual(len(data["blob"].split(results.CUT_MARK)[0]), results.TEXT_STEPS[0] + 2)
+        self.assertEqual(data["truncation_hint"], results.cut_hint(BIG))
+        self.assertLessEqual(len(text), results.MAX_RESULT_CHARS)
         self.assertNotIn("structuredContent", result)
         self.assertFalse(result["isError"])
 
@@ -24,7 +31,7 @@ class ToolResultTests(SimpleTestCase):
 
         self.assertEqual(results.MAX_RESULT_CHARS, 60_000)
         self.assertLessEqual(len(text), 25_000 * 2.5)
-        self.assertIn("(truncated:", text)
+        self.assertTrue(text.endswith(f" …{results.CUT_MARK}: {results.MAX_RESULT_CHARS} more characters]"))
 
     def test_objects_get_structured_content_with_json_safe_values(self):
         from datetime import date

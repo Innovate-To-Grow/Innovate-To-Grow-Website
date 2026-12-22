@@ -17,6 +17,15 @@ class ValidateBlockDataTests(TestCase):
             validate_block_data("nonexistent", {})
         self.assertIn("Unknown block type", str(ctx.exception))
 
+    def test_data_must_be_an_object(self):
+        """Text that spells the object passed before: a required-key check on text tests for a substring."""
+        cases = (('{"body_html": "<p>x</p>"}', "text"), (["body_html"], "a list"), (None, "null"), (3, "a number"))
+        for data, kind in (*cases, (True, "true or false")):
+            with self.subTest(kind=kind):
+                with self.assertRaises(ValidationError) as raised:
+                    validate_block_data("rich_text", data)
+                self.assertIn(f"Block type 'rich_text': data must be a JSON object, not {kind}.", str(raised.exception))
+
     def test_hero_valid_empty_data(self):
         """Hero has no required fields."""
         validate_block_data("hero", {})
@@ -177,3 +186,5 @@ class SponsorCustomWallNormalizationTests(SimpleTestCase):
     def test_malformed_data_is_left_as_it_is(self):
         data = {"years": [[2025]], "sponsor_ids": ["not-an-id", {"x": 1}]}
         self.assertEqual(normalize_block_data_for_storage("sponsor_custom_wall", data), data)
+        # The assistant's page preview normalizes data before validation refuses anything but an object.
+        self.assertEqual(normalize_block_data_for_storage("sponsor_custom_wall", '{"years": []}'), '{"years": []}')

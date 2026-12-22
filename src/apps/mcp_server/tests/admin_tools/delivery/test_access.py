@@ -36,7 +36,13 @@ class AccessTests(DeliveryCase):
             self.assertIn("get_registration_sheet_status", names)
             for write in WRITES:
                 self.assertNotIn(write, names)
-                self.assertTrue(client.call(write)["isError"])
+                refusal, is_error = client.call_json(write)
+                self.assertTrue(is_error)
+                # It says where the opt-in is (F-23), by the name the consent page gives it (D-3, D-9).
+                self.assertIn(
+                    "campaign sends, ticket and test emails, and registration sheet sync on the I2G Admin consent page",
+                    refusal,
+                )
                 self.assertEqual(McpCallLog.objects.latest("created_at").status, McpCallLog.Status.DENIED)
 
     def test_writes_wait_for_an_admin_and_advertise_destructive_open_world(self):
@@ -65,9 +71,12 @@ class AccessTests(DeliveryCase):
     def test_cross_connection_revision_and_invalid_target(self):
         args = self.ok("get_campaign_status", self.target)["send_arguments"]
         other = self.client_for(allow_delivery=True)
-        self.assertTrue(other.call("send_email_campaign", args)["isError"])
+        refusal, is_error = other.call_json("send_email_campaign", args)
+        # Nothing changed: the revision is bound to the connection that read it, and the answer says so (R2-F-13).
+        self.assertTrue(is_error)
+        self.assertIn("or this revision came from another connection. Run get_campaign_status on this", refusal)
         self.assertIn("changed", self.fails("send_email_campaign", {**args, "revision": []}))
-        self.assertIn("schema", self.fails("send_email_campaign", {**args, "override": True}))
+        self.assertIn("Unknown argument 'override'", self.fails("send_email_campaign", {**args, "override": True}))
         self.assertIn("UUID", self.fails("send_email_campaign", {**args, "campaign_id": False}))
         self.assertIn("unavailable", self.fails("send_email_campaign", {**args, "campaign_id": str(uuid4())}))
         self.assertFalse(BackgroundJob.objects.exists())

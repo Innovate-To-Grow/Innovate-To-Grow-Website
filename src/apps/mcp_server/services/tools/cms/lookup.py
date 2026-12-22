@@ -45,7 +45,10 @@ def find_page(arguments: dict, *, lock: bool = False) -> CMSPage:
             raise ToolError(f"'{arguments['page_id']}' is not a page id (a UUID).")
         page = queryset.filter(pk=page_id).first()
     elif arguments.get("slug"):
-        page = queryset.filter(slug=str(arguments["slug"]).strip()).first()
+        slug = str(arguments["slug"]).strip()
+        page = queryset.filter(slug=slug).first()
+        if page is None and "/" in slug:  # a slug never holds "/": this is a path
+            raise ToolError(f"No CMS page has the slug '{slug}'. A path such as /about goes in route, not slug.")
     elif arguments.get("route"):
         page = queryset.filter(route=normalize_cms_route(str(arguments["route"]))).first()
     else:
@@ -96,10 +99,18 @@ def block_entries(page: CMSPage) -> list[dict]:
     return [serialize_block(block) for block in page.blocks.order_by("sort_order", "created_at")]
 
 
+def canonical_block_id(value) -> str:
+    """A block id as ``block_entries`` gives it (lower-case UUID text), in whatever case the AI sent it, like the
+    page save matches ids; text that is no UUID stays as given, so an error can quote it."""
+    parsed = as_uuid(value)
+    return str(parsed) if parsed is not None else str(value)
+
+
 def block_index(entries: list[dict], block_id) -> int:
-    """Where the block ``block_id`` sits in ``entries``; ToolError when the page has no such block."""
+    """Where the block ``block_id`` (any case) sits in ``entries``; ToolError when the page has no such block."""
+    wanted = canonical_block_id(block_id)
     for index, entry in enumerate(entries):
-        if entry["id"] == str(block_id):
+        if entry["id"] == wanted:
             return index
     raise ToolError(f"The page has no block with id '{block_id}'. Read the page with cms_get_page.")
 

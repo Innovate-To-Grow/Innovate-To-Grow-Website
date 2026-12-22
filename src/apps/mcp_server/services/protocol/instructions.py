@@ -2,7 +2,7 @@
 
 SERVER_NAME = "i2g-admin"
 SERVER_TITLE = "I2G Admin"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
 
 INSTRUCTIONS = """\
 This server operates I2G Admin (the Innovate to Grow site's Django admin) as the Admin who approved this \
@@ -12,7 +12,10 @@ Some actions have effects that cannot be undone.
 
 How to work:
 1. Discover: list_models shows what you can reach; describe_model shows a model's fields, choices, search fields, \
-filters and admin actions. CMS pages and blocks have their own cms_* tools; member lookups have find_members.
+filters and admin actions. CMS pages and blocks have their own cms_* tools; member lookups have find_members. \
+No tool reaches I2G Admin's custom pages (imports, sends, previews, scanners, dashboards). describe_model lists a \
+model's buttons and pages that only I2G Admin has (admin_only) and the actions you cannot run, with the reason \
+(unavailable_actions): send the user to I2G Admin for those rather than guessing.
 2. Find: search_records (the admin's own search and filters) or get_record before changing anything. Prefer ids \
 from a search over guessing.
 3. Act: create_record / update_record change only the fields you pass; their inlines argument adds, changes or \

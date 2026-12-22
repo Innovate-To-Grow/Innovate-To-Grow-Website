@@ -12,8 +12,9 @@ from django.test import RequestFactory, override_settings
 from django.utils import timezone
 
 from apps.authn.models import Member
-from apps.mcp_server.admin.approval_view import TOO_LATE, decision_page
+from apps.mcp_server.admin.approval_view import TOO_LATE, TYPE_TO_APPROVE, decision_page
 from apps.mcp_server.models import McpApproval
+from apps.mcp_server.services.tools.core.approvals import APPROVER_NOTE
 
 from .approvals_base import REASON, ApprovalAdminTestCase, change_url, decide_url
 
@@ -40,12 +41,26 @@ class DecisionPageTests(ApprovalAdminTestCase):
         for text in (REASON, "Semester: 2025-2 Fall", "Test connection", "projects.Semester", 'value="approve"'):
             self.assertContains(response, text)
         self.assertContains(response, 'name="confirmation_word"')
+        self.assertNotContains(response, 'id="approval-approver-note"')
+
+    def test_a_note_for_the_approver_shows_above_the_preview_and_only_here(self):
+        note = "This account is an Admin: deactivating it also removes its Admin access."
+        McpApproval.objects.filter(pk=self.approval.pk).update(preview={"would_delete": ["x"], APPROVER_NOTE: note})
+
+        response = self.client.get(decide_url(self.approval))
+
+        self.assertContains(response, 'id="approval-approver-note"')
+        self.assertContains(response, note, count=1)  # not repeated in the preview's JSON
+        self.assertContains(response, "the AI client is not told this")
+        self.assertNotContains(response, APPROVER_NOTE)
 
     def test_approving_needs_the_typed_word(self):
         response = self.post(decision="approve", confirmation_word="yes")
 
         self.assertRedirects(response, decide_url(self.approval), fetch_redirect_response=False)
-        self.assertIn('Type "approve" exactly to approve.', self.messages(response))
+        # The word is checked in any letter case, so the message does not say "exactly" (R2-F-15b).
+        self.assertIn(TYPE_TO_APPROVE, self.messages(response))
+        self.assertNotIn("exactly", TYPE_TO_APPROVE)
         self.assert_status(Status.PENDING)
 
         response = self.post(decision="approve", confirmation_word=" Approve ")

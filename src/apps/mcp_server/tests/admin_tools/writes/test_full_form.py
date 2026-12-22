@@ -6,7 +6,6 @@ from django import forms
 from django.utils import timezone
 
 from apps.cms.models import NewsArticle, SiteSettings
-from apps.event.admin.registration.admin import EventRegistrationAdmin
 from apps.mcp_server.models import McpCallLog
 from apps.mcp_server.services.tools.admin.bridge import form_only
 from apps.projects.admin.semester import SemesterAdmin
@@ -98,16 +97,20 @@ class FullFormTests(AdminToolTestCase):
             "create_record", {"model": "event.EventRegistration", "values": {"send_ticket_email": True}}
         )
         self.assertIn("not a stored field", message)
-        self.assertIn("run_admin_action", message)
-        self.assertIn("revoke_login_links_action", message)
-        self.assertNotIn("resend_ticket_email", message)
-        with mock.patch.object(EventRegistrationAdmin, "get_actions", return_value={}):
-            message = self.fails(
-                "create_record", {"model": "event.EventRegistration", "values": {"send_ticket_email": True}}
-            )
-        self.assertIn("Do it in I2G Admin", message)
+        # The tool that sends the ticket is named (D-3), and no unrelated action is offered (F-04).
+        self.assertIn("then use get_ticket_email_status and send_ticket_emails", message)
+        self.assertNotIn("run_admin_action", message)
+        self.assertNotIn("revoke_login_links_action", message)
         fields = {field["name"] for field in self.ok("describe_model", {"model": "event.EventRegistration"})["fields"]}
         self.assertNotIn("send_ticket_email", fields)
         self.assertIn("ticket", fields)
         message = self.fails("create_record", {"model": "event.EventRegistration", "values": {"nope": 1}})
         self.assertNotIn("send_ticket_email", message.split("Fields you can set:")[1])
+
+    def test_a_form_only_field_no_tool_replaces_is_left_to_i2g_admin(self):
+        semester = make_semester(2025, 1)
+        with mock.patch.object(SemesterAdmin, "form", NoteForm):
+            arguments = {"model": "projects.Semester", "pk": str(semester.pk), "values": {"note": "changed"}}
+            message = self.fails("update_record", arguments)
+        self.assertIn("no MCP tool does what it does", message)
+        self.assertIn("save the record with it in I2G Admin", message)

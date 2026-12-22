@@ -40,11 +40,16 @@ class ScheduleSyncTests(SheetCase):
 
     def test_preview_reports_the_changes_and_writes_nothing(self):
         before = self.state()
+        stored_title = CurrentProject.objects.get(team_number="101").project_title
         preview = self.preview()
         self.assertEqual(self.state(), before)
         self.assertEqual(preview["changes"]["projects"], {"created": 1, "updated": 1, "deleted": 1, "unchanged": 1})
         self.assertEqual(preview["affected"]["projects_deleted"]["listed"][0]["title"], "Old Drone")
-        self.assertEqual(preview["affected"]["projects_updated"]["listed"][0]["fields"], ["project_title"])
+        updated = preview["affected"]["projects_updated"]["listed"][0]
+        self.assertEqual(updated["fields"], ["project_title"])
+        # The title the sync overwrites and the one the sheet gives (R2-F-15c).
+        self.assertEqual((updated["current_title"], updated["new_title"]), (stored_title, "Solar Kiln v2"))
+        self.assertNotIn("title", updated)
         self.assertEqual(preview["changes"]["slots"], {"before": 3, "after": 3, "replaced": True})
         self.assertEqual(preview["schedule"]["sheet"], "…heet")
         self.assert_no_secret(preview, self.last_call("preview_schedule_sync").result_summary)
@@ -123,8 +128,12 @@ class ScheduleSyncTests(SheetCase):
 
     def test_only_the_active_schedule_and_exact_fields(self):
         arguments = self.preview()["sync_arguments"]
-        self.assertIn("exactly", self.fails("sync_project_schedule", {**arguments, "sheet_id": "x"}))
-        self.assertIn("exactly", self.fails("preview_schedule_sync", {"schedule_id": arguments["schedule_id"]}))
+        self.assertIn(
+            "Unknown argument 'sheet_id'", self.fails("sync_project_schedule", {**arguments, "sheet_id": "x"})
+        )
+        self.assertIn(
+            "takes no arguments", self.fails("preview_schedule_sync", {"schedule_id": arguments["schedule_id"]})
+        )
         self.assertIn("UUID", self.fails("sync_project_schedule", {**arguments, "schedule_id": "nope"}))
         CurrentProjectSchedule.objects.filter(pk=self.schedule.pk).update(is_active=False)
         self.assertIn("not the active schedule", self.fails("sync_project_schedule", arguments))

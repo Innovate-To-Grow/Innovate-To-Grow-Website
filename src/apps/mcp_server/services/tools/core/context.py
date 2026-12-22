@@ -48,11 +48,12 @@ class ToolContext:
     def client_ip(self) -> str | None:
         return getattr(self.call, "request_ip", None)
 
-    def require_approval(self, reasons, preview) -> None:
+    def require_approval(self, reasons, preview, *, guidance: str = "") -> None:
         """Stop a destructive write here, before it changes anything, unless an Admin approved exactly this call:
-        the runner turns it into an approval request (and refuses it below full access)."""
+        the runner turns it into an approval request (and refuses it below full access, adding ``guidance``: what
+        the AI can do at that level instead)."""
         if reasons and not self.approved:
-            raise ApprovalRequired(reasons, preview)
+            raise ApprovalRequired(reasons, preview, guidance)
 
     def count_rows(self, rows: int) -> None:
         """Count records a read tool returns against the Admin's hourly budget (``view-mcp-rows``)."""

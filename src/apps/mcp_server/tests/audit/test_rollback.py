@@ -1,11 +1,17 @@
-from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
+from datetime import timedelta
 
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
+from django.utils import timezone
+
+from apps.authn.models import AccountStepUpGrant
 from apps.mail.models import EmailCampaign
+from apps.mcp_server.models import McpChange
 from apps.mcp_server.services.audit.rollback import rollback_call
 from apps.mcp_server.tests.helpers import make_admin
 from apps.projects.models import Project, Semester
 
 from .base import RollbackCase
+from .test_rollback_security import older_record
 
 
 def _set_year(year):
@@ -117,3 +123,40 @@ class RollbackRestoresRowsTest(RollbackCase):
         self.assertTrue(result["rolled_back"])
         self.assertEqual(len(result["restored"]), 1)
         self.assertEqual([c["reason"] for c in result["conflicts"]], ["deleted since the call"])
+
+    def test_a_row_the_call_left_as_it_was_is_neither_checked_nor_written(self):
+        """R2-F-04: a row snapshotted next to the edited one (a page's other blocks) is not the call's edit."""
+        semester, alongside = self.semester(), self.semester(2025)
+        self.record_update(semester, _set_year(2030), extra_rows=[alongside])
+        Semester.objects.filter(pk=alongside.pk).update(year=2026)  # a later edit by someone else
+
+        result = rollback_call(self.call, actor=self.admin)
+
+        self.assertTrue(result["rolled_back"], result)
+        self.assertEqual([step["pk"] for step in result["restored"]], [str(semester.pk)])
+        self.assertEqual(Semester.objects.get(pk=semester.pk).year, 2024)
+        self.assertEqual(Semester.objects.get(pk=alongside.pk).year, 2026)
+
+    def test_a_protected_row_an_older_snapshot_holds_as_it_still_is_needs_no_write(self):
+        """The other side of ``test_an_older_snapshot_of_a_protected_row_is_refused``: the row is back as it was."""
+        member = make_admin("granted@example.com")
+        expires = timezone.now() + timedelta(minutes=5)
+        grant = AccountStepUpGrant.objects.create(
+            member=member, secret_hash="0" * 64, channel=AccountStepUpGrant.Channel.EMAIL, expires_at=expires
+        )
+        label = "authn.accountstepupgrant"
+        McpChange.objects.create(
+            call=self.call, operation="delete", model_label=label, before=[older_record(grant)], after=[]
+        )
+
+        result = rollback_call(self.call, actor=self.admin, force=True)  # it exists again: a conflict, overridden
+
+        self.assertEqual((result["rolled_back"], result["restored"]), (True, []))
+
+    def test_a_main_object_whose_key_no_longer_fits_is_not_touched(self):
+        semester = self.semester()
+        change = self.record_update(semester, _set_year(2030))
+        McpChange.objects.filter(pk=change.pk).update(object_pk="not-a-key")
+
+        self.assertTrue(rollback_call(self.call, actor=self.admin)["rolled_back"])
+        self.assertEqual(Semester.objects.get(pk=semester.pk).year, 2024)

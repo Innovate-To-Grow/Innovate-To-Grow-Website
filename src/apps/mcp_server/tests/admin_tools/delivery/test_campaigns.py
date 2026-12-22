@@ -142,7 +142,10 @@ class SmsTests(DeliveryCase):
         decide(self.ok("send_sms_campaign", args), self.admin)
         SmsConfig.objects.create(links_enabled=False)
         SmsCampaign.objects.filter(pk=self.draft.pk).update(message="Click {{login_link}}")
-        self.assertIn("blocked", self.ok("get_campaign_status", self.target))
+        blocked = self.ok("get_campaign_status", self.target)["blocked"]
+        # The SMS policy's own reason, not a guess between retry and link settings (F-23).
+        self.assertIn("This SMS campaign cannot be sent: Links in SMS are turned off", blocked)
+        self.assertNotIn("retry", blocked)
         message = self.fails("send_sms_campaign", args)
         self.assertIn("cannot be queued", message)
         self.assertNotIn("+1202", message)

@@ -55,7 +55,7 @@ def check_values(model, model_admin, request, obj, values: dict, *, inlines=None
             raise ToolError(f"'{name}' is read-only in I2G Admin.")
         if name not in form_fields:
             raise ToolError(f"'{name}' is not on the admin form. Fields you can set: {', '.join(allowed)}.")
-        check_form_only(model, model_admin, request, name)
+        check_form_only(model, name)
         renamed[name] = value
     return renamed, form
 

@@ -42,12 +42,18 @@ def search_records(ctx, arguments: dict) -> dict:
     count = queryset.count()
     results = [record_row(obj, fields) for obj in queryset[offset : offset + limit]]
     ctx.count_rows(len(results))
-    return {
-        "model": model._meta.label,
-        "count": count,
-        "results": results,
-        "next_offset": offset + limit if offset + limit < count else None,
-    }
+    end = offset + limit
+    found = {"model": model._meta.label, "count": count, "results": results}
+    if end >= count:
+        return {**found, "next_offset": None}
+    if end > MAX_OFFSET:
+        # The next page would start past the cap, which the offset argument refuses: offer no next_offset.
+        note = (
+            f"Paging stops at offset {MAX_OFFSET}: {count - end} more records match. Narrow the search with filters, "
+            "query or ordering to reach them."
+        )
+        return {**found, "next_offset": None, "note": note}
+    return {**found, "next_offset": end}
 
 
 SEARCH_RECORDS = Tool(

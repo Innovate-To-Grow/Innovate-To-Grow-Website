@@ -8,7 +8,9 @@ from ..bridge.fields import field_value, safe_field_map
 from ..bridge.guard import dict_arg, guarded
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
 from ..bridge.serialize import admin_url, record_data
+from ..catalog.notes import write_note
 from . import snapshot
+from .feed_note import with_feed_note
 from .save import check_values, missing_required, save_through_admin
 
 VALUES_PARAM = {
@@ -60,7 +62,7 @@ def create_record(ctx, arguments: dict) -> dict:
     snapshot.finish(
         ctx, pending, snapshot.fresh_rows([obj], children), object_pk=str(obj.pk), object_repr=record_repr(obj)
     )
-    return _result(obj, request)
+    return _result(obj, request, created=True)
 
 
 @guarded
@@ -78,7 +80,7 @@ def update_record(ctx, arguments: dict) -> dict:
     )
     obj, request = save_through_admin(ctx, model_admin, obj, values, form, inlines)
     snapshot.finish(ctx, pending, snapshot.fresh_rows([obj], children), object_repr=record_repr(obj))
-    return _result(obj, request)
+    return _result(obj, request, created=False)
 
 
 def _check_expected(obj, expected: dict) -> None:
@@ -96,14 +98,18 @@ def _check_expected(obj, expected: dict) -> None:
             )
 
 
-def _result(obj, request) -> dict:
-    return {
+def _result(obj, request, *, created: bool) -> dict:
+    result = {
         "pk": str(obj.pk),
         "repr": record_repr(obj),
         "record": record_data(obj),
         "admin_url": admin_url(obj),
         "messages": collected_messages(request),
     }
+    note = write_note(obj, created=created)
+    if note:
+        result["note"] = note
+    return result
 
 
 CREATE_RECORD = Tool(
@@ -134,7 +140,7 @@ UPDATE_RECORD = Tool(
         "deleting a row needs full access and an Admin's approval. Pass expected (field → value you read) to refuse "
         "the update when someone changed those fields meanwhile."
     ),
-    handler=update_record,
+    handler=with_feed_note(update_record),
     input_schema={
         "properties": {
             "model": MODEL_PARAM,
