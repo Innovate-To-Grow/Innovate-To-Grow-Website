@@ -64,7 +64,7 @@ class DeliveryActionTests(DeliveryCase):
 class InlineSenderActionTests(DeliveryCase):
     def test_inline_senders_sheet_rewrites_and_edge_pushes_are_never_offered_even_with_the_opt_in(self):
         for label, action, reason in (
-            ("event.EventRegistration", "resend_ticket_email", "sends ticket emails inside the request"),
+            ("event.EventRegistration", "resend_ticket_email", "inside the request; use get_ticket_email_status, then"),
             ("authn.Member", "sync_all_members_to_sheet", "use sync_member_sheet"),
             ("cms.RouteRedirect", "retry_edge_sync", "pushes the redirects to the hosting provider"),
         ):

@@ -18,7 +18,13 @@ from apps.core.utils.access import user_is_admin
 from apps.core.utils.client_ip import client_ip
 
 from ..models import McpAuthorizationRequest, McpConnection
-from ..services.oauth.grants import DEFAULT_DURATION, DURATIONS, approve, default_connection_name
+from ..services.oauth.grants import (
+    DEFAULT_DURATION,
+    DURATIONS,
+    approve,
+    default_connection_name,
+    replaced_connections,
+)
 from ..services.oauth.redirects import callback_url
 from ..services.tools import all_tools
 from .authorize import error_page
@@ -36,7 +42,8 @@ class ConsentForm(forms.Form):
     )
     allow_delivery = forms.BooleanField(
         required=False,
-        label="Allow email and SMS campaign sends and registration sheet sync (requires full access).",
+        label="Allow email and SMS campaign sends, ticket and test emails, and registration sheet sync (requires full "
+        "access).",
     )
     allow_sheet_sync = forms.BooleanField(
         required=False,
@@ -107,6 +114,7 @@ class ConsentView(View):
             "client_host": client_host,
             "redirect_host": redirect_host,
             "admin_account": request.user.get_primary_email() or request.user.get_full_name(),
+            "replaces": list(replaced_connections(request.user, authorization)),
             "tools": all_tools(),
         }
         return render(request, CONSENT_TEMPLATE, context, status=status)

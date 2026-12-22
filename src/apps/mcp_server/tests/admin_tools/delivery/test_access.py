@@ -38,8 +38,11 @@ class AccessTests(DeliveryCase):
                 self.assertNotIn(write, names)
                 refusal, is_error = client.call_json(write)
                 self.assertTrue(is_error)
-                # It says where the opt-in is (F-23).
-                self.assertIn("campaign sends and registration sheet sync on the I2G Admin consent page", refusal)
+                # It says where the opt-in is (F-23), by the name the consent page gives it (D-3, D-9).
+                self.assertIn(
+                    "campaign sends, ticket and test emails, and registration sheet sync on the I2G Admin consent page",
+                    refusal,
+                )
                 self.assertEqual(McpCallLog.objects.latest("created_at").status, McpCallLog.Status.DENIED)
 
     def test_writes_wait_for_an_admin_and_advertise_destructive_open_world(self):

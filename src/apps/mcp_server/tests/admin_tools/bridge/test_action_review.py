@@ -74,4 +74,4 @@ class ActionReviewTests(TestCase):
         for name, reason in {**NEVER_EXPOSED_ACTIONS, **ADMIN_PAGE_ACTIONS}.items():
             with self.subTest(action=name):
                 self.assertTrue(reason.endswith("."), reason)
-                self.assertRegex(reason, r"I2G Admin|search_records|cms_get_page|sync_")
+                self.assertRegex(reason, r"I2G Admin|search_records|cms_get_page|sync_|send_ticket_emails")
