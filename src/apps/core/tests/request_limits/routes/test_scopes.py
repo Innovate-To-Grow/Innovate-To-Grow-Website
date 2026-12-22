@@ -90,6 +90,18 @@ class ClassifyTests(SimpleTestCase):
         self.assertEqual(scopes.registered(), ({"a": "t-p1"}, {"b": "why"}))
         self.assertEqual(exempt, {"b": "why"})
 
+    def test_isolation_restores_app_registrations_for_later_tests(self):
+        register_scope("admin:export", "staff-bulk")
+        register_exemption("admin:health", "Health check")
+        nested = SimpleTestCase()
+        try:
+            isolate(nested)
+            self.assertEqual(scopes.registered(), ({}, {}))
+            register_scope("test-view", "t-p1")
+        finally:
+            nested.doCleanups()
+        self.assertEqual(scopes.registered(), ({"admin:export": "staff-bulk"}, {"admin:health": "Health check"}))
+
     def test_fallback_by_method_and_sign_in(self):
         self.assertEqual(self.classify("GET", "/unscoped/"), scopes.Classification("public-read", None, "fallback"))
         self.assertEqual(self.classify("HEAD", "/unscoped/").scope, "public-read")

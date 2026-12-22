@@ -25,8 +25,8 @@ register(
         name="get_background_job_status",
         title="Check a Google Sheet sync job",
         description="Get the state, timing, attempts and failure reason of a member or registration sheet sync job "
-        "(the job_id comes from sync_member_sheet, get_member_sheet_status or an Admin), and whether it can be safely "
-        "retried. Other kinds of jobs are not available. Changes nothing.",
+        "(the job_id comes from sync_member_sheet, sync_registration_sheet, their status tools or an Admin), and "
+        "whether it can be safely retried. Other kinds of jobs are not available. Changes nothing.",
         handler=job_status,
         input_schema=inputs(job_id=IDENTIFIER),
     ),

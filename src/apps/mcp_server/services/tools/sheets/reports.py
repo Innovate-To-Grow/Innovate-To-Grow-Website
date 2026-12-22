@@ -1,5 +1,6 @@
 """Sync plans as the previews show them: counts first, then a capped list of the existing records a sync changes or
-deletes (ids and titles only), and the warnings a person should read before approving."""
+deletes (ids and titles only; a schedule project the sync rewrites shows its current and its new title), and the
+warnings a person should read before approving."""
 
 LISTED = 20
 LARGE_DELETE_SHARE = 0.25
@@ -10,6 +11,18 @@ def _project(project, changed=None) -> dict:
     if changed is not None:
         entry["fields"] = changed
     return entry
+
+
+def _rewritten(plan, project, changed) -> dict:
+    """A scheduled project the sync rewrites: the stored title it overwrites beside the sheet's."""
+    new_title = str(plan.incoming_titles.get(project.pk, project.project_title) or "")
+    return {
+        "id": str(project.pk),
+        "team": project.team_number,
+        "current_title": project.project_title[:120],
+        "new_title": new_title[:120],
+        "fields": changed,
+    }
 
 
 def _capped(items) -> dict:
@@ -47,7 +60,9 @@ def describe_schedule_plan(plan) -> dict:
         "issues": plan.issues,
         "affected": {
             "projects_deleted": _capped([_project(project) for project in plan.projects_deleted]),
-            "projects_updated": _capped([_project(project, changed) for project, changed in plan.projects_updated]),
+            "projects_updated": _capped(
+                [_rewritten(plan, project, changed) for project, changed in plan.projects_updated]
+            ),
         },
         "warnings": warnings,
     }

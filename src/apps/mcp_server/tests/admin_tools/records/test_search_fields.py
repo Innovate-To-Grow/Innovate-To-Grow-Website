@@ -9,6 +9,7 @@ from apps.cms.models import CMSEmbedWidget, PageView
 from apps.mcp_server.services.tools.admin.records.search_fields import safe_search_admin, safe_search_fields
 from apps.projects.admin.semester import SemesterAdmin
 from apps.projects.models import Project, Semester
+from apps.system_intelligence.models import AssistantConversationLog
 
 from ..support import AdminToolTestCase, make_project, make_semester
 
@@ -24,10 +25,6 @@ class SearchHiddenFieldsTests(AdminToolTestCase):
         described = self.ok("describe_model", {"model": "cms.PageView"})["search_fields"]
         self.assertNotIn("session_key", described)
         self.assertIn("path", described)
-
-    def test_assistant_log_hides_session_and_ip_hash(self):
-        described = self.ok("describe_model", {"model": "system_intelligence.AssistantConversationLog"})
-        self.assertFalse({"session_id", "ip_hash"} & set(described["search_fields"]))
 
     def test_only_hidden_search_fields_refuse_the_query(self):
         with mock.patch.object(SemesterAdmin, "get_search_fields", return_value=("password",)):
@@ -78,6 +75,11 @@ class SafeSearchFieldsUnitTests(SimpleTestCase):
             self.assertEqual(self.fields(Project, ["thing__name"]), [])
         self.assertEqual(self.fields(PageView, ["session_key"]), [])
         self.assertEqual(self.fields(CMSEmbedWidget, ["page__route", "slug"]), ["slug"])  # CMSPage is hidden
+
+    def test_assistant_log_hides_session_ip_hash_and_messages(self):
+        # D-7 keeps the logs from MCP as a whole; the narrowing would still drop the hidden values and the chats.
+        entries = ["session_id", "ip_hash", "messages__prompt", "user__first_name", "source"]
+        self.assertEqual(self.fields(AssistantConversationLog, entries), ["user__first_name", "source"])
 
     def test_the_copy_searches_only_the_safe_fields(self):
         original = admin.site._registry[Project]

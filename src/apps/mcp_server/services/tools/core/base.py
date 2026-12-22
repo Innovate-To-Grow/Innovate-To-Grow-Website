@@ -23,12 +23,14 @@ class PermissionDeniedError(ToolError):
 class ApprovalRequired(Exception):
     """Raised by a write tool, before it changes anything, when this call needs an Admin's approval in I2G Admin
     (``ToolContext.require_approval``). The runner rolls the call back and answers with an approval request. It is a
-    signal to the runner, not a ``ToolError`` (``guarded`` lets it through)."""
+    signal to the runner, not a ``ToolError`` (``guarded`` lets it through). ``guidance`` is what a connection below
+    full access can do instead; the runner adds it to that connection's refusal."""
 
-    def __init__(self, reasons, preview):
+    def __init__(self, reasons, preview, guidance=""):
         super().__init__("; ".join(reasons))
         self.reasons = list(reasons)
         self.preview = preview
+        self.guidance = guidance
 
 
 @dataclass(frozen=True)
@@ -45,7 +47,8 @@ class Tool:
     overwrites); any other writing tool is advertised as destructive, as the MCP spec reads ``destructiveHint``.
     ``requires_delivery`` / ``requires_sheet_sync`` name the connection opt-in (full access only) a tool also needs.
     ``open_world`` and ``idempotent`` override the hints derived from ``side_effects`` and ``access`` (a read that
-    contacts Google is open-world; no write is idempotent unless it says so).
+    contacts Google is open-world; no write is idempotent unless it says so). ``single_record`` marks a read of one
+    record: it still runs once the Admin's hourly records budget is spent, so a task can finish.
     """
 
     name: str
@@ -62,6 +65,7 @@ class Tool:
     requires_sheet_sync: bool = False
     open_world: bool | None = None
     idempotent: bool | None = None
+    single_record: bool = False
 
     def available_to(self, connection) -> bool:
         if self.requires_delivery and not (connection.allow_delivery and connection.allows(FULL)):

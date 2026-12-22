@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.contrib.admin.models import ADDITION
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
-from apps.cms.models import CMSPage
+from apps.cms.models import CMSPage, Sponsor
 
 from .base import CmsToolTestCase, rich_text
 
@@ -43,6 +43,18 @@ class CreatePageTests(CmsToolTestCase):
 
         self.assertIn("Block #2 (nope)", message)
         self.assertFalse(CMSPage.objects.filter(slug="bad").exists())
+
+    def test_a_new_page_warns_about_sponsors_its_wall_will_not_show(self):
+        sponsor = Sponsor.objects.create(name="Yearless Co")
+        wall = {"block_type": "sponsor_custom_wall", "data": {"heading": "Thanks", "sponsor_ids": [str(sponsor.pk)]}}
+
+        data = self.call(
+            "cms_create_page", slug="thanks", route="/thanks", title="Thanks", blocks=[rich_text("Hi"), wall]
+        )
+
+        self.assertEqual(len(data["warnings"]), 1, data["warnings"])
+        expected = f"Block #2 (sponsor_custom_wall) will not show sponsor {sponsor.pk}: 'Yearless Co' has no visible"
+        self.assertIn(expected, data["warnings"][0])
 
     def test_form_errors_refuse_the_page(self):
         message = self.call_error("cms_create_page", slug="has space", route="/x", title="X")

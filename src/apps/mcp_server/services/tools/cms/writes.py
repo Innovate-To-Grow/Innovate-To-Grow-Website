@@ -9,8 +9,9 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage, RouteRedirect
+from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage, RouteRedirect, Sponsor
 from apps.cms.services.pages.blocks import replace_page_blocks
+from apps.cms.services.pages.sponsors.wall import build_sponsor_wall
 
 from ..core import ToolError
 from .lookup import block_entries, check_expected_updated_at, find_page, page_admin_request, serialize_page
@@ -41,11 +42,46 @@ def form_error_text(form) -> str:
 
 
 def store_blocks(page, entries) -> list[str]:
-    """``replace_page_blocks`` with its validation errors turned into a ToolError the AI can fix."""
+    """``replace_page_blocks`` with its validation errors turned into a ToolError the AI can fix, and its warnings
+    plus the sponsors a sponsor_custom_wall block picks but will not show."""
     try:
-        return replace_page_blocks(page, entries)
+        warnings = replace_page_blocks(page, entries)
     except ValidationError as exc:
         raise ToolError("The blocks were not saved (nothing changed):\n" + "\n".join(exc.messages)) from exc
+    return [*warnings, *sponsor_wall_warnings(page)]
+
+
+def sponsor_wall_warnings(page) -> list[str]:
+    """A sponsor_custom_wall block shows a picked sponsor only through the public sponsor wall: under a visible
+    sponsor year of a sponsor that is not hidden. Name each picked sponsor the stored blocks will not show, and why."""
+    picked = []
+    blocks = page.blocks.filter(block_type="sponsor_custom_wall").order_by("sort_order", "created_at")
+    for block in blocks:
+        # The save stores sort_order as the 0-based position and sponsor_ids as lower-case UUID text.
+        ids = block.data.get("sponsor_ids") if isinstance(block.data, dict) else None
+        picked += [(block.sort_order + 1, sponsor_id) for sponsor_id in ids or []]
+    if not picked:
+        return []
+    shown = {sponsor["id"] for year in build_sponsor_wall()["years"] for sponsor in year["sponsors"]}
+    missing = {sponsor_id for _position, sponsor_id in picked if sponsor_id not in shown}
+    sponsors = {str(sponsor.pk): sponsor for sponsor in Sponsor.objects.filter(pk__in=missing)}
+    warnings = []
+    for position, sponsor_id in picked:
+        if sponsor_id in missing:
+            reason = _not_shown(sponsors.get(sponsor_id))
+            warnings.append(f"Block #{position} (sponsor_custom_wall) will not show sponsor {sponsor_id}: {reason}")
+    return warnings
+
+
+def _not_shown(sponsor) -> str:
+    if sponsor is None:
+        return "no sponsor has this id (find one with search_records on cms.Sponsor)."
+    if sponsor.is_hidden:
+        return f"'{sponsor.name}' is hidden. Unhide it with update_record on cms.Sponsor, or in I2G Admin."
+    return (
+        f"'{sponsor.name}' has no visible sponsor year. Add one (or unhide one) under Sponsor years on the sponsor's "
+        "page in I2G Admin: sponsor years are read-only over MCP."
+    )
 
 
 def edit_blocks(ctx, arguments: dict, edit) -> dict:

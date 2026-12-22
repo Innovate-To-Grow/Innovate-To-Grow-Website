@@ -66,6 +66,22 @@ class RemovalReachesLaterRowsTest(RollbackCase):
             ],
         )
 
+    def test_a_row_the_call_left_as_it_was_and_linked_since_is_a_conflict(self):
+        """R2-F-04 skips rows a call left as they were, but not when removing a row it created would take one along."""
+        old, new = self.semester(2023), self.semester(2025)
+        kept = self.project(old, "Kept")
+        self.record_create(new)
+
+        def publish(obj):
+            obj.is_published = True
+            obj.save()
+
+        self.record_update(old, publish, extra_rows=[kept])  # snapshots the project, leaves it as it was
+        Project.objects.filter(pk=kept.pk).update(semester=new)  # linked to the created semester since
+
+        self.assertEqual(self.conflicts(), [("projects.project", DELETED_WITH, [])])
+        self.assertTrue(Project.objects.filter(pk=kept.pk, semester=new).exists())
+
     def test_rows_the_call_recorded_are_no_conflict(self):
         semester = self.semester()
         project = self.project(semester)

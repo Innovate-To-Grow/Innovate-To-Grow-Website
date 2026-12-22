@@ -38,6 +38,30 @@ class DependabotCoverageTests(unittest.TestCase):
                 )
 
 
+class AuditAndReportTests(unittest.TestCase):
+    def test_both_python_audits_apply_the_same_policy_and_propagate_failure(self):
+        scheduled = load_yaml(WORKFLOW_DIRECTORY / "dependency-audit.yml")
+        for job in (load_ci()["jobs"]["python-dependency-audit"], scheduled["jobs"]["backend-audit"]):
+            with self.subTest(job=job["name"]):
+                (audit,) = [step for step in steps_of(job) if step.get("name") == "Audit Python dependencies"]
+                self.assertEqual(audit["working-directory"], ".")
+                self.assertIn("set -o pipefail", audit["run"])
+                self.assertIn("python -m scripts.ci.dependencies.audit_python | tee", audit["run"])
+                self.assertFalse(audit.get("continue-on-error"))
+
+    def test_only_e2e_diagnostic_uploads_are_optional(self):
+        jobs = load_ci()["jobs"]
+        e2e = jobs["e2e"]
+        self.assertFalse(e2e.get("continue-on-error"))
+        self.assertIn("e2e", jobs["e2e-required-result"]["needs"])
+        optional = [step for step in steps_of(e2e) if step.get("continue-on-error")]
+        self.assertEqual({step["id"] for step in optional}, {"upload-blob", "upload-logs"})
+        for step in optional:
+            self.assertTrue(step["uses"].startswith("actions/upload-artifact@"))
+            self.assertIn("always()", step["if"])
+        self.assertTrue(any("playwright test" in step.get("run", "") for step in steps_of(e2e)))
+
+
 class RunnerTests(unittest.TestCase):
     """Every workflow job runs on a GitHub-hosted runner.
 

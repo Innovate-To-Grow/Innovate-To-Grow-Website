@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
-import {dirname, join, relative, resolve} from 'node:path';
+import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {describe, expect, it} from 'vitest';
@@ -25,7 +25,7 @@ const CSS_FILES = SOURCE_FILES.filter((file) => file.endsWith('.css')).sort();
 // A stylesheet only a test imports is not used by the app, so test modules never count as importers.
 const APP_MODULES = SOURCE_FILES.filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
 
-const fromPages = (file: string) => relative(PAGES_DIR, file);
+const fromPages = (file: string) => relative(PAGES_DIR, file).split(sep).join('/');
 
 // `import './x.css'`, `import styles from './x.module.css'` (line-anchored, so commented-out imports
 // do not count) and `import('./x.css')`. A `?inline` / `?url` query is part of the specifier, not the path.

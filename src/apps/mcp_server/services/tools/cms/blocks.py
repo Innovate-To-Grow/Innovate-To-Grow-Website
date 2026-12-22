@@ -3,20 +3,24 @@
 Each one edits the page's current block list in memory, ids included, and stores the whole list through
 ``replace_page_blocks``, exactly as the page editor does. Kept ids keep embed widgets that show a block pointing at
 it; a widget that loses a block is reported in ``warnings``. Removing blocks needs an Admin's approval (``gates``):
-``cms_delete_block`` is a full-access tool, and a replacement that drops blocks asks for one.
+``cms_delete_block`` is a full-access tool, and a replacement that removes blocks (``removal``) asks for one.
 """
 
 from apps.cms.models import BLOCK_TYPE_CHOICES
 
 from ..core import APPROVAL_NOTE, FULL, WRITE, Tool, ToolError, register
 from . import gates
-from .lookup import EXPECTED_UPDATED_AT, block_index, page_schema
+from .lookup import EXPECTED_UPDATED_AT, block_index, canonical_block_id, page_schema
 from .writes import edit_blocks
 
 BLOCK_ENTRY = {
     "type": "object",
     "properties": {
-        "id": {"type": "string", "description": "An existing block's id, to keep it (and widgets showing it)."},
+        "id": {
+            "type": "string",
+            "description": "An existing block's id (from cms_get_page). Send it with every block you keep or edit, so "
+            "the block keeps its id and embed widgets showing it keep showing it.",
+        },
         "block_type": {"type": "string", "enum": [key for key, _label in BLOCK_TYPE_CHOICES]},
         "data": {"type": "object", "description": "The block's content; see cms_block_types for its keys."},
         "admin_label": {"type": "string"},
@@ -31,6 +35,10 @@ def replace_blocks(ctx, arguments):
     blocks = arguments.get("blocks")
     if not isinstance(blocks, list):
         raise ToolError("blocks must be a list of blocks (see cms_block_types); [] removes them all.")
+    if not arguments.get("expected_updated_at"):
+        # A whole list cannot tell "keep this old text" from "I never saw the new text": without the version it was
+        # built from, it would silently undo every edit made since.
+        raise ToolError(REPLACE_NEEDS_VERSION)
 
     def edit(current):
         gates.block_removal(ctx, arguments, current, blocks)
@@ -79,7 +87,7 @@ def insert_block(ctx, arguments):
 
 
 def move_blocks(ctx, arguments):
-    order = [str(block_id) for block_id in arguments.get("order") or []]
+    order = [canonical_block_id(block_id) for block_id in arguments.get("order") or []]
 
     def edit(entries):
         by_id = {entry["id"]: entry for entry in entries}
@@ -100,6 +108,19 @@ def delete_block(ctx, arguments):
 
 
 _CONCURRENCY = {"expected_updated_at": EXPECTED_UPDATED_AT}
+REPLACE_NEEDS_VERSION = (
+    "Nothing was changed. Pass expected_updated_at (the page's updated_at from cms_get_page, or from your last CMS "
+    "write's result): replacing the whole list must know which version of the page you edited, so that an edit made "
+    "since is never reverted."
+)
+_REPLACE_CONCURRENCY = {
+    "expected_updated_at": {
+        "type": "string",
+        "description": "Required: the page's updated_at from the cms_get_page read (or the last CMS write's result) "
+        "the list is based on. The call is refused if the page changed since, so another person's edit is never "
+        "reverted.",
+    }
+}
 _STORED_LIKE_THE_EDITOR = (
     " The whole block list is validated and stored like the page editor saves it; one invalid block refuses the "
     "change. Embed widgets that lose a block are reported in warnings."
@@ -109,14 +130,17 @@ register(
     Tool(
         name="cms_replace_blocks",
         title="Replace a CMS page's blocks",
-        description="Replace all blocks of a CMS page with the given list, in order. Include each kept block's id "
-        "(from cms_get_page) so embed widgets showing it keep working. A list that drops existing blocks removes "
-        "them, which needs full access and an Admin's approval: that call first returns a preview and an "
-        "approval_url, and runs when called again with the same arguments after the approval."
+        description="Replace all blocks of a CMS page with the given list, in order. Send the id (from "
+        "cms_get_page) of every block you keep or edit, so embed widgets showing it keep working; in a list without "
+        "any ids, a block whose type and data are unchanged keeps its id. Removing blocks (a list with fewer blocks "
+        "than the page has, or one that stores a block an embed widget shows under a new id) needs full access and "
+        "an Admin's approval, except on a draft page that was never published: that call first returns a preview and "
+        "an approval_url, and runs when called again with the same arguments after the approval."
         + _STORED_LIKE_THE_EDITOR,
         handler=replace_blocks,
         input_schema=page_schema(
-            {"blocks": {"type": "array", "items": BLOCK_ENTRY}, **_CONCURRENCY}, required=["blocks"]
+            {"blocks": {"type": "array", "items": BLOCK_ENTRY}, **_REPLACE_CONCURRENCY},
+            required=["blocks", "expected_updated_at"],
         ),
         access=WRITE,
     ),

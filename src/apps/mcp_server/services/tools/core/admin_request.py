@@ -48,6 +48,8 @@ def build_admin_request(ctx, *, method: str = "POST", data: dict | QueryDict | N
     request.path = request.path_info = path
     host = urlsplit(issuer())
     request.META = {
+        # AdminSite.each_context() reads it: an action that renders its own page must fail cleanly, not with KeyError.
+        "SCRIPT_NAME": "",
         "REMOTE_ADDR": ctx.client_ip or "127.0.0.1",
         "HTTP_HOST": host.netloc,
         "SERVER_NAME": host.hostname or "localhost",

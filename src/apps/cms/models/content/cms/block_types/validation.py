@@ -15,6 +15,7 @@ def validate_block_data(block_type, data):
     """Validate block data against its type schema."""
     if block_type not in BLOCK_SCHEMAS:
         raise ValidationError(f"Unknown block type: {block_type}")
+    _require_object(block_type, data)
 
     schema = BLOCK_SCHEMAS[block_type]
     for field in schema["required"]:
@@ -39,6 +40,23 @@ def validate_block_data(block_type, data):
         validate_embed_widget_block(data)
     if block_type == "dynamic_form":
         validate_dynamic_form_block(data)
+
+
+def _require_object(block_type, data):
+    """Block data is a JSON object. Text that spells one (a JSON string) would otherwise pass: ``field in data`` is a
+    substring test on text, and the page would serve a block the site cannot render."""
+    if not isinstance(data, dict):
+        raise ValidationError(f"Block type '{block_type}': data must be a JSON object, not {_json_kind(data)}.")
+
+
+def _json_kind(value) -> str:
+    if isinstance(value, str):
+        return "text"
+    if isinstance(value, list | tuple):
+        return "a list"
+    if value is None:
+        return "null"
+    return "true or false" if isinstance(value, bool) else "a number"
 
 
 def normalize_block_data_for_storage(block_type, data):

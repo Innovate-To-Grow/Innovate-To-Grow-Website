@@ -6,10 +6,30 @@ from django.core.serializers.json import DjangoJSONEncoder
 
 from apps.core.services.db_tools.safe_orm import SENSITIVE_FIELD_RE
 
+from .base import READ
+
 # Claude Code drops an MCP result over 25,000 tokens (and Claude.ai over about 150,000 characters). Dense JSON can
-# run near 2.5 characters a token, so 60,000 characters plus the hint below stays under both, and a cut result still
-# reaches the model with its "truncated" hint instead of being replaced by the client's own error.
+# run near 2.5 characters a token, so a result of at most 60,000 characters stays under both, and a cut result still
+# reaches the model, with its note, instead of being replaced by the client's own error.
 MAX_RESULT_CHARS = 60_000
+# A longer object result stays valid JSON (``fit``): its long texts are cut to the first of these lengths that makes
+# it fit, then its long lists to the first of ``LIST_STEPS`` items. ``truncated_fields`` names each cut value.
+TEXT_STEPS = (20_000, 5_000, 1_000, 200)
+LIST_STEPS = (50, 20, 5)
+MAX_LISTED_CUTS = 50
+# Ends every cut text. A write whose arguments hold it is refused (``arguments.check_arguments``).
+CUT_MARK = "[cut by MCP"
+# What the AI can do about a cut answer of these tools (``cut_hint`` adds what holds for every tool).
+CUT_HINTS = {
+    "search_records": "Ask for fewer fields, a smaller limit or narrower filters, or read one record with get_record.",
+    "find_members": "Narrow the query or lower the limit.",
+    "cms_list_pages": "Narrow the query or lower the limit.",
+    "get_record": "Read the whole value on the record's page in I2G Admin.",
+    "cms_get_page": "Read the whole value in the page editor in I2G Admin. cms_update_block with data_patch changes "
+    "a block's other keys and keeps a cut one as it is stored.",
+    "preview_schedule_sync": "The sync itself uses every row of the sheet; check the sheet for the rest.",
+    "preview_past_projects_sync": "The sync itself uses every row of the sheet; check the sheet for the rest.",
+}
 MAX_LOGGED_ARGUMENT_CHARS = 20_000
 MAX_SUMMARY_CHARS = 2_000
 # The only text a read's log summary keeps: identifiers and labels, never names, addresses or content.
@@ -21,14 +41,71 @@ def to_json(value) -> str:
     return json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False, default=str)
 
 
-def tool_result(data, *, is_error: bool = False) -> dict:
+def tool_result(data, *, is_error: bool = False, hint: str = "") -> dict:
+    """The ``CallToolResult`` of ``data``. An object or list over ``MAX_RESULT_CHARS`` is cut inside (``fit``), with
+    ``hint`` (what to do about it, per tool) as its ``truncation_hint``; a long plain text is cut at the end."""
     text = data if isinstance(data, str) else to_json(data)
     if len(text) > MAX_RESULT_CHARS:
-        text = text[:MAX_RESULT_CHARS] + "\n… (truncated: narrow the request, e.g. with fields, filters or a limit)"
-    result = {"content": [{"type": "text", "text": text}], "isError": is_error}
-    if isinstance(data, dict) and not is_error and len(text) <= MAX_RESULT_CHARS:
-        result["structuredContent"] = json.loads(to_json(data))
+        if isinstance(data, str):
+            return _text_result(_cut_text(text, MAX_RESULT_CHARS), is_error)
+        return _text_result(to_json(fit(json.loads(text), hint)), is_error)
+    result = _text_result(text, is_error)
+    if isinstance(data, dict) and not is_error:
+        result["structuredContent"] = json.loads(text)
     return result
+
+
+def cut_hint(tool) -> str:
+    """The ``truncation_hint`` of ``tool``'s cut answers: what was cut, what to do instead, never to write it back."""
+    if tool.access == READ:
+        lead = "The answer was too long, so the values listed in truncated_fields are cut."
+    else:
+        lead = "The call ran; only its answer was too long, so the values listed in truncated_fields are cut."
+    never = "Never send a cut value back in a write: it is refused."
+    return " ".join(part for part in (lead, CUT_HINTS.get(tool.name), never) if part)
+
+
+def _text_result(text: str, is_error: bool) -> dict:
+    return {"content": [{"type": "text", "text": text}], "isError": is_error}
+
+
+def _cut_text(text: str, keep: int) -> str:
+    return f"{text[:keep]} …{CUT_MARK}: {len(text) - keep} more characters]"
+
+
+def fit(value, hint: str = "") -> dict:
+    """``value`` (JSON data) as an object that fits ``MAX_RESULT_CHARS``: long texts cut (then long lists), each cut
+    value named in ``truncated_fields``. Never cut mid-JSON, so the AI still reads every key and id."""
+    steps = [(text, None) for text in TEXT_STEPS] + [(TEXT_STEPS[-1], items) for items in LIST_STEPS]
+    for text_cap, item_cap in steps:
+        cuts: list[str] = []
+        shrunk = _shrink(value, "", cuts, text_cap, item_cap)
+        if len(cuts) > MAX_LISTED_CUTS:
+            cuts = [*cuts[:MAX_LISTED_CUTS], f"… and {len(cuts) - MAX_LISTED_CUTS} more"]
+        result = {**shrunk} if isinstance(shrunk, dict) else {"result": shrunk}
+        result.update(truncated_fields=cuts, truncation_hint=hint)
+        if len(to_json(result)) <= MAX_RESULT_CHARS:
+            return result
+    return {"truncated_fields": ["(the whole result)"], "truncation_hint": f"The result is too large to show. {hint}"}
+
+
+def _shrink(value, path: str, cuts: list, text_cap: int, item_cap: int | None):
+    if isinstance(value, str):
+        if len(value) <= text_cap:
+            return value
+        cuts.append(path or "(text)")
+        return _cut_text(value, text_cap)
+    if isinstance(value, dict):
+        return {
+            key: _shrink(item, f"{path}.{key}" if path else str(key), cuts, text_cap, item_cap)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        kept = value if item_cap is None else value[:item_cap]
+        if len(kept) < len(value):
+            cuts.append(f"{path or '(list)'} (the first {len(kept)} of {len(value)} items)")
+        return [_shrink(item, f"{path}[{index}]", cuts, text_cap, item_cap) for index, item in enumerate(kept)]
+    return value
 
 
 def summarize(data) -> str:

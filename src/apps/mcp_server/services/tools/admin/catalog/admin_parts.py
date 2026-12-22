@@ -4,15 +4,16 @@ Everything is read through the admin's ``get_*`` hooks with the owner's request,
 as the owner would see them. Names safe_orm hides never appear, not even as a filter or search field.
 """
 
-from django.contrib import admin
 from django.contrib.admin.utils import model_format_dict
 from django.core.exceptions import FieldDoesNotExist
 
-from ..bridge.exposure import exposed_actions, is_exposed, is_exposed_target
+from ..bridge.exposure import is_exposed, is_exposed_target, split_actions
 from ..bridge.fields import is_name_denied
+from ..inlines.describe import READ_ONLY, inline_note
 from ..records.search_fields import safe_search_fields
 
 MAX_FILTER_CHOICES = 50
+READ_ONLY_ACTION = "This model is read-only over MCP; run its actions in I2G Admin."
 
 
 def list_display(model, model_admin, request) -> list[str]:
@@ -60,33 +61,44 @@ def inlines(model_admin, request) -> list[dict]:
         if not is_exposed_target(child):
             continue
         fields = [name for name in _inline_fields(inline, request) if not is_name_denied(child, name)]
-        editable = child in admin.site._registry and is_exposed(child, write=True)
-        described.append(
-            {
-                "model": child._meta.label,
-                "fields": fields,
-                "note": (
-                    f"Inline rows are read-only here; edit them with create_record/update_record on {child._meta.label}."
-                    if editable
-                    else "Inline rows are read-only over MCP; edit them in I2G Admin."
-                ),
-            }
-        )
+        described.append({"model": child._meta.label, "fields": fields, "note": _inline_note(inline, request)})
     return described
+
+
+def _inline_note(inline, request) -> str:
+    """``inline_note``, plus the child's own admin form when the generic tools write the child on its own too."""
+    note, label = inline_note(inline, request), inline.model._meta.label
+    if not is_exposed(inline.model, write=True):
+        return note
+    if note == READ_ONLY:
+        return f"Inline rows are read-only here; edit them with create_record/update_record on {label}."
+    return f"{note} Each row is also a {label} record: create_record/update_record on {label} use its own form."
 
 
 def _inline_fields(inline, request) -> list[str]:
     return [name for name in inline.get_fields(request) if isinstance(name, str)]
 
 
-def actions(model_admin, request) -> list[dict]:
-    """Admin actions (``run_admin_action``); ``delete_selected`` is left to ``delete_record``."""
+def actions(model_admin, request) -> tuple[list[dict], list[dict]]:
+    """The admin actions ``run_admin_action`` runs for this connection, and the others with the reason they are not
+    offered. ``delete_selected`` is in neither: ``delete_record`` replaces it."""
     model = model_admin.model
-    return [
+    offered, withheld = split_actions(model_admin, request)
+    offered.pop("delete_selected", None)
+    withheld.pop("delete_selected", None)
+    if offered and not is_exposed(model, write=True):
+        # run_admin_action opens the model for writing, so it refuses every action of a model it may only read.
+        withheld = {name: (action, READ_ONLY_ACTION) for name, action in offered.items()} | withheld
+        offered = {}
+    usable = [
         {"name": name, "description": action_description(model, description)}
-        for name, (_func, _name, description) in exposed_actions(model_admin, request).items()
-        if name != "delete_selected"
+        for name, (_func, _name, description) in offered.items()
     ]
+    unavailable = [
+        {"name": name, "description": action_description(model, description), "reason": reason}
+        for name, ((_func, _name, description), reason) in withheld.items()
+    ]
+    return usable, unavailable
 
 
 def action_description(model, description) -> str:

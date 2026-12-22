@@ -4,7 +4,7 @@
 both the audit row and whether the transaction rolled back. Its arguments steer it: ``fail`` raises a ``ToolError``
 (``"tool"``), a ``PermissionDeniedError`` (``"denied"``) or a crash (``"crash"``) after the write; ``partial`` and
 ``side_effect`` mark the call as only partly reversible. ``destroy`` (full access) and ``guarded_rename`` (a write
-that asks for an approval when the new name is Eve) do the same once an Admin approved the call.
+that asks for an approval when the new name is Eve or Mallory) do the same once an Admin approved the call.
 """
 
 from contextlib import contextmanager
@@ -58,19 +58,38 @@ def _preview_delete(ctx, arguments):
 
 
 def _guarded_rename(ctx, arguments):
-    """A write whose call needs an approval only when it renames the owner to Eve."""
-    if arguments.get("name") == "Eve":
-        ctx.require_approval(["Renames the owner to Eve."], {"would_rename": "Eve"})
+    """A write whose call needs an approval only when it renames the owner to Eve or Mallory (Mallory's request also
+    says what works without one)."""
+    name = arguments.get("name")
+    if name in ("Eve", "Mallory"):
+        guidance = "Rename the owner to someone else instead." if name == "Mallory" else ""
+        ctx.require_approval([f"Renames the owner to {name}."], {"would_rename": name}, guidance=guidance)
     return _rename(ctx, arguments)
 
 
+# The runner refuses an argument a tool's schema does not declare, so each dummy declares the ones it reads.
+RENAME_ARGS = {
+    "properties": {
+        "name": {"type": "string"},
+        "fail": {"type": "string", "enum": ["tool", "denied", "crash"]},
+        "partial": {"type": "boolean"},
+        "side_effect": {"type": "boolean"},
+    }
+}
 ECHO = Tool("echo", "Echo", "Returns its arguments.", _echo, {"properties": {"text": {"type": "string"}}})
-RENAME = Tool("rename_me", "Rename me", "Renames the owner.", _rename, access=WRITE)
-GUARDED = Tool("guarded_rename", "Guarded rename", "Renames; Eve needs an approval.", _guarded_rename, access=WRITE)
+RENAME = Tool("rename_me", "Rename me", "Renames the owner.", _rename, RENAME_ARGS, access=WRITE)
+GUARDED = Tool(
+    "guarded_rename", "Guarded rename", "Renames; Eve needs an approval.", _guarded_rename, RENAME_ARGS, access=WRITE
+)
 NOTIFY = Tool("notify", "Notify", "Sends an SMS.", _notify, access=WRITE, side_effects="SMS")
-BIG = Tool("big", "Big", "Returns a lot of text.", _big)
-RECORDS = Tool("records", "Records", "Returns records (counted against the hourly records budget).", _records)
-DESTROY = Tool("destroy", "Destroy", "Renames after an approval.", _rename, access=FULL, preview=_preview_delete)
+BIG = Tool("big", "Big", "Returns a lot of text.", _big, {"properties": {"size": {"type": "integer"}}})
+RECORDS_ARGS = {"properties": {"rows": {"type": "integer"}}}
+RECORDS = Tool(
+    "records", "Records", "Returns records (counted against the hourly records budget).", _records, RECORDS_ARGS
+)
+DESTROY = Tool(
+    "destroy", "Destroy", "Renames after an approval.", _rename, RENAME_ARGS, access=FULL, preview=_preview_delete
+)
 ALL = (ECHO, RENAME, GUARDED, NOTIFY, BIG, RECORDS, DESTROY)
 
 

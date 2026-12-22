@@ -9,7 +9,7 @@ import json
 
 from apps.core.services.db_tools.safe_orm.constants import DENIED_FIELD_NAMES, SENSITIVE_FIELD_RE
 
-from .conflicts import after_records, record_key
+from .conflicts import after_records, record_key, unchanged_keys
 from .policies import DEACTIVATE_ON_REMOVE
 
 HIDDEN = "(hidden)"
@@ -74,10 +74,14 @@ def describe_change(change) -> list[dict]:
 
 
 def rollback_plan(changes) -> list[dict]:
-    """What a rollback of ``changes`` (newest first) would do to each row, without field values."""
+    """What a rollback of ``changes`` (newest first) would do to each row, without field values. Rows a change left as
+    they were are not listed: the rollback does not write them (``unchanged_keys``)."""
     plan = []
     for change in changes:
+        unchanged = unchanged_keys(change)
         for row in describe_change(change):
+            if (row["model"], row["pk"]) in unchanged:
+                continue
             undo = {"created": "remove", "deleted": "recreate", "updated": "restore"}[row["action"]]
             if undo == "remove" and row["model"] in DEACTIVATE_ON_REMOVE:
                 undo = "deactivate"
