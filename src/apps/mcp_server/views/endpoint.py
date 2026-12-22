@@ -15,6 +15,7 @@ from ..services.oauth.bearer import authenticate, challenge
 from ..services.oauth.origins import origin_allowed
 from ..services.protocol import RpcError, handle, jsonrpc
 from ..services.protocol.versions import SUPPORTED
+from ..services.tools.content.assets import UPLOAD_TOOL, max_upload_body_bytes
 
 MAX_BODY_BYTES = 1_000_000
 
@@ -42,13 +43,42 @@ class McpEndpointView(View):
             return response
         connection, user = auth
         connection.touch()
-        if len(request.body) > MAX_BODY_BYTES:
-            return JsonResponse(jsonrpc.error(None, jsonrpc.INVALID_REQUEST, "Request too large."), status=413)
+        body = _read_body(request)
+        if body is None:
+            return _too_large()
         try:
-            message = json.loads(request.body or b"null")
+            message = json.loads(body or b"null")
         except (ValueError, UnicodeDecodeError):
             return JsonResponse(jsonrpc.error(None, jsonrpc.PARSE_ERROR, "Invalid JSON."), status=400)
+        if len(body) > MAX_BODY_BYTES and not _is_upload(message):
+            return _too_large()
         return _answer(request, connection, user, message)
+
+
+def _read_body(request) -> bytes | None:
+    """The body, or None when it is larger than any call may send: ``MAX_BODY_BYTES``, or for a ``cms_upload_asset``
+    call (D-4, checked once the body is parsed) its file as base64. Read from the stream, never more than one byte
+    past that limit, because ``request.body`` refuses anything over ``DATA_UPLOAD_MAX_MEMORY_SIZE`` (2.5 MB)."""
+    limit = max(MAX_BODY_BYTES, max_upload_body_bytes())
+    try:
+        declared = int(request.META.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        declared = 0
+    if declared > limit:
+        return None
+    body = request.read(limit + 1)
+    return None if len(body) > limit else body
+
+
+def _is_upload(message) -> bool:
+    if not isinstance(message, dict) or message.get("method") != "tools/call":
+        return False
+    params = message.get("params")
+    return isinstance(params, dict) and params.get("name") == UPLOAD_TOOL
+
+
+def _too_large():
+    return JsonResponse(jsonrpc.error(None, jsonrpc.INVALID_REQUEST, "Request too large."), status=413)
 
 
 def _answer(request, connection, user, message):

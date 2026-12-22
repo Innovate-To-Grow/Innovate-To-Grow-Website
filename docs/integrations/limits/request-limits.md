@@ -64,13 +64,15 @@ a minute per IP, 1,200 in all. Anonymous traffic therefore can never use up the 
 and a made-up token never gets a bucket of its own. `mcp` has no per-IP flood ceiling (connector clients share
 egress addresses).
 One POST can carry any tool, so the route scope cannot tell reads from writes: before each `tools/call` the runner
-also counts the connection in `view-mcp-read` (read tools, 120 a minute) or `view-mcp-write` (write and destructive
-tools, 30 a minute), both under the `mcp` parent. `view-mcp-rows` (1,000 an hour, also under `mcp`) caps how many
-records the read tools hand one connection: a read that returns records is refused once the hour's records are used
-up (the read that crosses the cap still returns), so a grant cannot page the member directory out. A refused tool
-call is a tool result the AI reads ("try again in N seconds") and an `McpCallLog` row with status *Rate limited*, not
-an HTTP 429. Without a shared counter store each live process allows its share of these three, as the DRF per-view
-throttles do. See [MCP server](../../operations/mcp-server.md).
+also checks the connection against `view-mcp-read` (read tools, 120 a minute) or `view-mcp-write` (write and
+destructive tools, 30 a minute), both under the `mcp` parent. `view-mcp-rows` (1,050 an hour, also under `mcp`) caps
+how many records the read tools hand one Admin over all of their connections: a read that returns records is refused
+once the last hour's records are used up (the read that crosses the cap still returns, and `get_record` /
+`get_member`, one record each, still run), so a grant cannot page the member directory out. A refused tool call is a
+tool result the AI reads ("try again in N seconds") and an `McpCallLog` row with status *Rate limited*, not an HTTP
+429. Unlike the other view scopes, these three are not cache counters: they are counted from the `McpCallLog` rows
+(sliding windows, exact across every process and server, no per-process share). See
+[MCP server](../../operations/mcp-server.md).
 
 ## Who a request counts against
 

@@ -1,9 +1,9 @@
 """Which registered ModelAdmins the generic tools reach, and turning a ``"app_label.ModelName"`` into one.
 
 A model is reachable only when I2G Admin registers it (the tools drive its ModelAdmin), the shared safe_orm
-denylist allows reading it (the same list the assistant obeys), and it is not on the MCP-only list below.
-Writing additionally needs the safe_orm write rules. Permissions are never decided here: every tool still asks the
-ModelAdmin's own ``has_*_permission`` through ``require_permission``.
+denylist allows reading it (the same list the assistant obeys) or it is one of the read-only settings below, and it is
+not on the MCP-only list below. Writing additionally needs the safe_orm write rules. Permissions are never decided
+here: every tool still asks the ModelAdmin's own ``has_*_permission`` through ``require_permission``.
 """
 
 from django.contrib import admin
@@ -16,8 +16,29 @@ from ...core import FULL, ToolError
 # Whole apps an AI client never reaches through the generic tools: the MCP server's own grants and audit trail,
 # Django's admin log, groups/permissions, content types, sessions and JWT blacklists.
 MCP_DENIED_APP_LABELS = frozenset({"mcp_server", "admin", "auth", "contenttypes", "sessions", "token_blacklist"})
-# Single models that are sign-in credentials in all but name (an impersonation or login link signs in as a member).
-MCP_DENIED_MODEL_LABELS = frozenset({"authn.impersonationtoken", "mail.loginlinktoken"})
+# Single models that are sign-in credentials in all but name (an impersonation or login link signs in as a member),
+# and the AI assistant's conversation logs (D-7): visitors' and staff's own chats with the site assistant, read only by
+# Admins in I2G Admin -> AI usage, never handed to another AI client.
+MCP_DENIED_MODEL_LABELS = frozenset(
+    {
+        "authn.impersonationtoken",
+        "mail.loginlinktoken",
+        "system_intelligence.assistantconversationlog",
+        "system_intelligence.assistantmessagelog",
+    }
+)
+# Settings safe_orm denies by the "config" name rule although they hold no secret (D-6). The generic tools may read
+# them, so an Agent can check SMS quiet hours and link rules, the sheet syncs' auto-sync, or the verification limits
+# before it acts, but never change them: they choose where outbound syncs write and how sign-in codes are sent.
+# Secret-looking fields (the verification HMAC keys) stay hidden like everywhere else.
+READ_ONLY_CONFIG_LABELS = frozenset(
+    {
+        "authn.membersheetsyncconfig",
+        "core.sendverificationconfig",
+        "mail.smsconfig",
+        "projects.pastprojectssheetconfig",
+    }
+)
 # Models the generic tools leave out because hand-written tools own them (and keep their invariants).
 DEDICATED_TOOLS = {
     "cms.cmspage": "the cms_* tools",
@@ -38,7 +59,16 @@ def is_exposed_target(model) -> bool:
     opts = model._meta
     if opts.app_label in MCP_DENIED_APP_LABELS or opts.label_lower in MCP_DENIED_MODEL_LABELS:
         return False
-    return not is_model_denied(model, write=False)
+    return opts.label_lower in READ_ONLY_CONFIG_LABELS or not is_model_denied(model, write=False)
+
+
+def is_writable_target(model) -> bool:
+    """Whether rows of ``model`` may be written at all, registered or not: as records of its own admin, or as inline
+    rows of a parent's change page (D-1). Sign-in contacts, credentials, logs and the read-only settings stay out."""
+    label = model._meta.label_lower
+    if not is_exposed_target(model) or label in DEDICATED_TOOLS or label in READ_ONLY_CONFIG_LABELS:
+        return False
+    return not is_model_denied(model, write=True)
 
 
 def is_exposed(model, *, write: bool = False) -> bool:
@@ -47,7 +77,7 @@ def is_exposed(model, *, write: bool = False) -> bool:
         return False
     if model._meta.label_lower in DEDICATED_TOOLS:
         return False
-    return not (write and is_model_denied(model, write=True))
+    return not write or is_writable_target(model)
 
 
 # Admin actions that deliver email or SMS to real recipients. They stay out of the generic action path unless the
@@ -62,12 +92,14 @@ DELIVERY_ACTIONS = frozenset(
         ("mail.smscampaign", "resume_paused_recipients_action"),
     }
 )
-# Never offered, with the reason describe_model shows and run_admin_action refuses with: the two sheet rewrites run
-# inside the request instead of queueing (a dedicated tool queues them), the ticket resend sends mail inside the
-# request, and the redirects' edge-sync retry pushes to the hosting provider.
+# Never offered, with the reason describe_model shows and run_admin_action refuses with: the two sheet rewrites and the
+# ticket resend run inside the request instead of queueing (a dedicated tool queues each, D-3 for the tickets), and the
+# redirects' edge-sync retry pushes to the hosting provider.
 NEVER_EXPOSED_ACTIONS = {
     "sync_registrations_to_sheet": "It rewrites the registration sheet in the request; use sync_registration_sheet.",
-    "resend_ticket_email": "It sends ticket emails inside the request; resend tickets in I2G Admin.",
+    "resend_ticket_email": (
+        "It sends ticket emails inside the request; use get_ticket_email_status, then send_ticket_emails."
+    ),
     "sync_all_members_to_sheet": "It rewrites the member sheet inside the request; use sync_member_sheet.",
     "retry_edge_sync": "It pushes the redirects to the hosting provider; retry it in I2G Admin.",
 }

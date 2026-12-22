@@ -1,6 +1,7 @@
 """The runner holds a call to its tool's published input schema (R2-F-01): an argument the tool does not declare is
-refused before anything runs or counts, never ignored. A write whose arguments hold text an MCP answer cut is refused
-too (R2-F-05 c): storing it would replace the whole value with the cut copy."""
+refused before anything runs, never ignored (the refused call still counts toward the call rate, as every call does:
+D-13). A write whose arguments hold text an MCP answer cut is refused too (R2-F-05 c): storing it would replace the
+whole value with the cut copy."""
 
 from unittest.mock import patch
 
@@ -58,7 +59,8 @@ class UnknownArgumentTests(RunnerTestCase):
         self.assertFalse(McpApproval.objects.exists())
         self.assertEqual(self.first_name(), "Ada")
 
-    def test_a_refused_call_spends_none_of_the_call_budget(self):
+    def test_arguments_are_checked_before_the_call_rate(self):
+        """A misspelling is named even once the rate is spent: the rate is not even asked."""
         with patch(BUDGET, return_value=None) as budget:
             self.error("echo", {"txt": "hi"})
             budget.assert_not_called()

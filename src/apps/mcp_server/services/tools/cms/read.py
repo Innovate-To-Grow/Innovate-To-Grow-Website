@@ -4,8 +4,10 @@ from apps.cms.models import BLOCK_SCHEMAS, BLOCK_TYPE_CHOICES
 from apps.cms.services.embed.block_refs import as_uuid
 from apps.cms.services.routing.route_redirects import page_route_conflicts
 
-from ..core import Tool, register
-from .lookup import find_page, page_admin_request, page_schema, serialize_page
+from ..admin.records.chunks import OFFSET_PARAM, chunk, offset_arg
+from ..core import Tool, ToolError, register
+from ..core.results import to_json
+from .lookup import block_entries, block_index, find_page, page_admin_request, page_schema, serialize_page
 
 MAX_LIMIT = 100
 
@@ -46,7 +48,20 @@ def list_pages(ctx, arguments):
 def get_page(ctx, arguments):
     page = find_page(arguments)
     page_admin_request(ctx, "view", page)
+    if "block_id" in arguments or "offset" in arguments:
+        return _block_chunk(ctx, page, arguments)
     return serialize_page(page)
+
+
+def _block_chunk(ctx, page, arguments) -> dict:
+    """D-17: one block's data as JSON text, one chunk from ``offset`` (``admin.records.chunks``)."""
+    if not arguments.get("block_id"):
+        raise ToolError("Give 'block_id' (a block id from cms_get_page) to read its data in chunks with 'offset'.")
+    entries = block_entries(page)
+    entry = entries[block_index(entries, arguments["block_id"])]
+    ctx.count_rows(1)
+    head = {"page_id": str(page.pk), "block_id": entry["id"], "block_type": entry["block_type"], "format": "json"}
+    return {**head, **chunk(to_json(entry["data"]), offset_arg(arguments))}
 
 
 def block_types(ctx, arguments):
@@ -96,10 +111,18 @@ register(
         description=(
             "Read a CMS page with all its blocks (id, block_type, sort_order, admin_label, data), its public URL and "
             "its I2G Admin URL. Pass updated_at back as expected_updated_at on a write to refuse it if the page "
-            "changed meanwhile."
+            "changed meanwhile. When a page is cut for length, read one block's data whole with 'block_id' and "
+            "'offset': its JSON text comes in chunks of up to 50,000 characters, each naming the next_offset to ask "
+            "for (null after the last)."
         ),
         handler=get_page,
-        input_schema=page_schema(),
+        input_schema=page_schema(
+            {
+                "block_id": {"type": "string", "description": "One block of the page, its data read alone in chunks."},
+                "offset": OFFSET_PARAM,
+            }
+        ),
+        single_record=True,  # a block chunk counts as one record, and still runs once the hourly budget is spent
     ),
     Tool(
         name="cms_block_types",

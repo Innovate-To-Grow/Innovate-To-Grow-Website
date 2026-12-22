@@ -10,6 +10,7 @@ import json
 from datetime import datetime, time
 
 from django import forms
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.utils.dateparse import parse_date, parse_datetime
 
 from ...core import ToolError
@@ -25,19 +26,42 @@ def to_form_data(form_fields: dict, values: dict) -> dict:
     return data
 
 
+def shown_value(form, name: str):
+    """The value the unbound ``form`` shows for ``name`` (the record's, or an initial the form sets in
+    ``__init__``), as a person submitting the page untouched sends it back."""
+    field = form.fields[name]
+    value = form[name].value()
+    return field.to_python(value) if isinstance(field, forms.BooleanField) else value
+
+
 def current_data(form, skip) -> dict:
     """POST data that sends every field of the unbound ``form`` not in ``skip`` back with the value the page would
-    show (the record's, or an initial the form sets in ``__init__``), so a partial write leaves them as they are and
-    the form's ``clean`` sees them. A file input sent empty keeps the stored file, so files are left out."""
+    show (``shown_value``), so a partial write leaves them as they are and the form's ``clean`` sees them. A file
+    input sent empty keeps the stored file, so files are left out."""
     data = {}
     for name, field in form.fields.items():
         if name in skip or isinstance(field, forms.FileField):
             continue
-        value = form[name].value()
-        if isinstance(field, forms.BooleanField):
-            value = field.to_python(value)
-        data.update(field_data(name, field, value))
+        data.update(field_data(name, field, shown_value(form, name)))
     return data
+
+
+def form_name(model, form_fields, name: str) -> str:
+    """``semester_id`` → ``semester``: records show foreign keys by attname, forms by field name."""
+    if name in form_fields:
+        return name
+    for field in model._meta.fields:
+        if getattr(field, "attname", None) == name and field.name in form_fields:
+            return field.name
+    return name
+
+
+def form_errors(form) -> dict:
+    """Form errors as ``{field: [messages]}`` with ``non_field_errors`` for whole-form ones."""
+    errors = {}
+    for name, messages in form.errors.items():
+        errors["non_field_errors" if name == NON_FIELD_ERRORS else name] = [str(m) for m in messages]
+    return errors
 
 
 def field_data(name: str, field: forms.Field, value) -> dict:
