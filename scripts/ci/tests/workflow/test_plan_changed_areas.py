@@ -139,23 +139,23 @@ class PlanChangedAreasTests(unittest.TestCase):
         paths = [f"docs/generated/{index}.md" for index in range(39_998)]
         paths.extend(["src/apps/authn/models.py", "pages/src/App.tsx", "archive/page/app.py"])
         # Windows cannot reopen a delete-on-close file in the child process.
-        with tempfile.TemporaryDirectory() as directory:
-            changed_files = Path(directory) / "changed-files.txt"
-            changed_files.write_text("\n".join(paths), encoding="utf-8")
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False) as changed_files:
+            self.addCleanup(Path(changed_files.name).unlink)
+            changed_files.write("\n".join(paths))
 
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    str(PLANNER),
-                    "--event-name",
-                    "pull_request",
-                    "--changed-files",
-                    str(changed_files),
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(PLANNER),
+                "--event-name",
+                "pull_request",
+                "--changed-files",
+                changed_files.name,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
 
         self.assertEqual(
             result.stdout.strip(),
