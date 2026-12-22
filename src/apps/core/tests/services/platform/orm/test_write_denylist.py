@@ -31,8 +31,8 @@ from apps.event.tests.helpers import make_admin, make_member
 from apps.mail.models import EmailCampaign
 from apps.projects.models import Semester
 
-# Every model the shared denylist refused, read and write, when the CLI admin API and the admin chat were retired
-# (their own tables went with them). Removing a label from DENIED_MODEL_LABELS must be a deliberate change to this list as well.
+# Every model the shared denylist refused, read and write, when the admin chat was retired (its own tables went with
+# it). Removing a label from DENIED_MODEL_LABELS must be a deliberate change to this list as well.
 PINNED_DENIED_MODEL_LABELS = """
 auth.group auth.permission authn.memberimportbatch authn.memberimportrow cms.cmsblock cms.cmspage
 core.awscredentialconfig core.deliveryratelimit core.deliveryratepolicy core.deliveryratestate
@@ -60,10 +60,6 @@ class PinnedDenylistTests(TestCase):
                 with self.subTest(model=label, write=write), self.assertRaises(ActionRequestError) as error:
                     resolve_model(model._meta.app_label, model.__name__, write=write)
                 self.assertEqual(str(error.exception), f"{access} access is not allowed for {model._meta.label}.")
-
-    def test_no_retired_cli_label_is_left(self):
-        labels = DENIED_MODEL_LABELS | DENIED_WRITE_MODEL_LABELS
-        self.assertEqual({label for label in labels if label.startswith("cli_admin.")}, set())
 
 
 @tag("safe_orm")

@@ -68,7 +68,6 @@ class RouteCoverageTests(SimpleTestCase):
     def test_the_walk_sees_the_whole_site(self):
         self.assertGreater(len(self.routes), 600)
         self.assertTrue(any(route.startswith("admin/") for route, _name, _view in self.routes))
-        self.assertFalse(any(route.startswith("admin-api/") for route, _name, _view in self.routes))
         self.assertIn("mcp", {route for route, _name, _view in self.routes})
 
     def test_live_mcp_tokens_never_share_a_campus_ip_bucket_or_an_anonymous_cap(self):
@@ -142,7 +141,7 @@ class RouteCoverageTests(SimpleTestCase):
     def test_the_fallback_scopes_exist_for_reads_and_writes(self):
         for signed_in in (False, True):
             for method in ("GET", "POST"):
-                for path in ("/news/", "/admin/x/", "/admin-api/x/"):
+                for path in ("/news/", "/admin/x/"):
                     self.assertIn(fallback(path, method, signed_in), self.known)
 
     def test_every_table_entry_matches_a_route(self):

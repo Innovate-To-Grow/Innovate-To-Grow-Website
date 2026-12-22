@@ -46,13 +46,7 @@ class PlanChangedAreasTests(unittest.TestCase):
         # Merging such a diff starts no push run, so the PR has nothing to match;
         # ci-result still reports the required `CI Result` check, green.
         for event_name in ("pull_request", "merge_group"):
-            for changed_file in (
-                "docs/architecture.md",
-                "README.md",
-                "CONTRIBUTING.md",
-                "uv.lock",
-                "cli/pyproject.toml",
-            ):
+            for changed_file in ("docs/architecture.md", "README.md", "CONTRIBUTING.md", "uv.lock"):
                 with self.subTest(event_name=event_name, changed_file=changed_file):
                     self.assertEqual(plan_changed_areas(event_name, [changed_file]), NO_SUITE)
 

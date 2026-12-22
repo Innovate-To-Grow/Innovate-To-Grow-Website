@@ -1,7 +1,6 @@
 """Who a request counts against: members verified offline from their JWT (never from unverified claims), the admin
 session user, the client IP, and app-registered destinations."""
 
-import dataclasses
 from datetime import timedelta
 
 import jwt
@@ -81,14 +80,10 @@ class IdentityTests(TestCase):
         bare.COOKIES[settings.SESSION_COOKIE_NAME] = "session"
         self.assertIsNone(identity.resolve(bare).user)
 
-    def test_an_unverifiable_bearer_never_buys_an_identity_on_any_path(self):
-        # The retired /admin-api/ prefix is no longer special: a non-JWT bearer there is just an anonymous source.
-        for path in ("/admin-api/whoami/", "/news/"):
-            with self.subTest(path=path):
-                found = identity.resolve(self.factory.get(path, REMOTE_ADDR="10.0.0.9", **_bearer("opaque-token")))
-                self.assertEqual(found, identity.Identity(ip="10.0.0.9"))
-                self.assertEqual(found.source, "ip:10.0.0.9")
-        self.assertNotIn("cli", {field.name for field in dataclasses.fields(identity.Identity)})
+    def test_an_unverifiable_bearer_never_buys_an_identity(self):
+        found = identity.resolve(self.factory.get("/news/", REMOTE_ADDR="10.0.0.9", **_bearer("opaque-token")))
+        self.assertEqual(found, identity.Identity(ip="10.0.0.9"))
+        self.assertEqual(found.source, "ip:10.0.0.9")
 
     @override_settings(NUM_PROXIES=1)
     def test_the_client_ip_honours_the_trusted_proxies(self):
@@ -114,8 +109,6 @@ class KeyTests(TestCase):
             "ip": ("u:m", "u:s", "ip:1.1.1.1", None),
             "destination": ("u:m", "u:s", None, None),
             "global": (None, None, None, None),
-            # The retired "cli" kind (and any unknown kind) keys nothing: only the aggregate cap would apply.
-            "cli": (None, None, None, None),
         }
         for kind, expected in table.items():
             with self.subTest(kind=kind):

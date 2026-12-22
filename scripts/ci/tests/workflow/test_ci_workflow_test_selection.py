@@ -1,10 +1,9 @@
 """Workflows select tests by app, tag or discovery, never by a test module's path.
 
 A refactor that moves or splits a test module must not be able to break CI silently: a hardcoded
-`apps.core.tests.services.test_safe_orm` label once failed the (since retired) cli_admin gate with
-ModuleNotFoundError on every PR built on the move. The safe_orm gate (now on the core matrix entry) runs
-the classes tagged "safe_orm", and the required
-smoke run selects the spec by its @required-smoke tag.
+`apps.core.tests.services.test_safe_orm` label once failed the safe_orm coverage gate with
+ModuleNotFoundError on every PR built on the move. The safe_orm gate (on the core matrix entry) runs the
+classes tagged "safe_orm", and the required smoke run selects the spec by its @required-smoke tag.
 
 Every TypeScript project under pages/ is also type-checked by a CI step, the Playwright specs included.
 """

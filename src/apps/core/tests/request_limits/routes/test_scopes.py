@@ -114,10 +114,6 @@ class ClassifyTests(SimpleTestCase):
         self.assertEqual(scopes.classify(request, view).scope, "member-write")
 
     def test_fallback_by_path(self):
-        # The retired CLI prefix is no longer special: it falls back by method and sign-in like any other path.
-        self.assertEqual(scopes.fallback("/admin-api/records/", "GET", True), "member-read")
-        self.assertEqual(scopes.fallback("/admin-api/x/", "GET", False), "public-read")
-        self.assertEqual(scopes.fallback("/admin-api/x/", "POST", False), "public-write")
         self.assertEqual(scopes.fallback("/admin/core/", "POST", True), "staff-admin")
         self.assertEqual(scopes.fallback("/administrator/", "POST", False), "public-write")
 

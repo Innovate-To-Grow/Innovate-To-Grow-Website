@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.test import RequestFactory, SimpleTestCase
+from django.urls import NoReverseMatch, reverse
 
 # Every page of the Delivery Operations tabs: Email Monitoring (each of its tabs and drill-downs), Notification
 # Delivery and Delivery Rates. Email Monitoring → Amazon SES is the former Delivery Dashboard.
@@ -23,6 +24,19 @@ DELIVERY_OPERATIONS_PATHS = (
 
 
 class AdminSidebarNavigationTest(SimpleTestCase):
+    def test_mail_settings_route_is_registered_under_mail_app(self):
+        self.assertEqual(reverse("admin:mail_email_monitoring_ses"), "/admin/mail/email-monitoring/ses/")
+        self.assertEqual(reverse("admin:mail_email_monitoring_ses_data"), "/admin/mail/email-monitoring/ses/data/")
+        # The Delivery Dashboard's names still reverse (the page redirects, the JSON still answers).
+        self.assertEqual(reverse("admin:mail_delivery_dashboard"), "/admin/mail/delivery-dashboard/")
+        self.assertEqual(reverse("admin:mail_delivery_dashboard_data"), "/admin/mail/delivery-dashboard/data/")
+        self.assertEqual(reverse("admin:mail_settings"), "/admin/mail/settings/")
+        self.assertEqual(reverse("admin:mail_smscampaign_changelist"), "/admin/mail/smscampaign/")
+        with self.assertRaises(NoReverseMatch):
+            reverse("admin:core_emailserviceconfig_changelist")
+        with self.assertRaises(NoReverseMatch):
+            reverse("admin:mail_scamdetectorconfig_changelist")
+
     def test_sidebar_navigation_starts_with_priority_groups(self):
         navigation = settings.UNFOLD["SIDEBAR"]["navigation"]
         group_titles = [section["title"] for section in navigation]

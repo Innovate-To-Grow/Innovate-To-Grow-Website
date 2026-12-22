@@ -140,6 +140,7 @@ INVALID = {
         "store.refusal_history_minutes must be a whole number between 1 and 120",
     ),
     "prefix": (lambda c: c["fallback"].update(admin_prefix="admin"), "fallback.admin_prefix must be a path"),
+    "fallback keys": (lambda c: c["fallback"].update(bogus="member-read"), "fallback must have exactly"),
     "fallback scope": (lambda c: c["fallback"].update(admin="nope"), "fallback.admin must name a route scope"),
     "fallback view scope": (
         lambda c: c["fallback"].update(unproven="view-code-verify"),
