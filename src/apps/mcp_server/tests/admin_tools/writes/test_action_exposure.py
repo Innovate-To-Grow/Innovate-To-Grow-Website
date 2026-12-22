@@ -60,11 +60,11 @@ class WithheldActionTests(AdminToolTestCase):
 
 
 class CreatedRowsTests(AdminToolTestCase):
+    """Both actions here run at once, without an approval: they are the two write-level actions (D-5)."""
+
     def test_a_copied_campaign_comes_back_with_its_id(self):
         campaign = EmailCampaign.objects.create(name="Spring update", subject="I2G", body="Hi", audience_type="manual")
-        _preview, result = self.approved(
-            "run_admin_action", arguments("mail.EmailCampaign", "duplicate_campaigns_action", [campaign])
-        )
+        result = self.ok("run_admin_action", arguments("mail.EmailCampaign", "duplicate_campaigns_action", [campaign]))
         copy = EmailCampaign.objects.exclude(pk=campaign.pk).get()
         self.assertEqual(result["created"], [{"model": "mail.EmailCampaign", "pk": str(copy.pk), "repr": str(copy)}])
         self.assertNotIn("created_total", result)
@@ -78,9 +78,7 @@ class CreatedRowsTests(AdminToolTestCase):
 
         actions = {"publish_selected": (creates_rows, "publish_selected", "Pub")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=actions):
-            _preview, result = self.approved(
-                "run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()])
-            )
+            result = self.ok("run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()]))
         semester = Semester.objects.get(year=2031)
         project = Project.objects.get(project_title="Made by the action")
         self.assertEqual(
@@ -95,16 +93,14 @@ class CreatedRowsTests(AdminToolTestCase):
             mock.patch.object(action_response, "MAX_CREATED", 1),
         ):
             semester.delete()
-            _preview, result = self.approved(
+            result = self.ok(
                 "run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester(2026)])
             )
         self.assertEqual((len(result["created"]), result["created_total"]), (1, 2))
         self.assertTrue(LogEntry.objects.filter(object_repr=str(Semester.objects.get(year=2031))).exists())
 
     def test_an_action_that_creates_nothing_reports_nothing(self):
-        _preview, result = self.approved(
-            "run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()])
-        )
+        result = self.ok("run_admin_action", arguments("projects.Semester", "publish_selected", [make_semester()]))
         self.assertNotIn("created", result)
 
         def saves_rows(modeladmin, request, queryset):
@@ -114,7 +110,7 @@ class CreatedRowsTests(AdminToolTestCase):
 
         actions = {"publish_selected": (saves_rows, "publish_selected", "Pub")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=actions):
-            _preview, result = self.approved(
+            result = self.ok(
                 "run_admin_action", arguments("projects.Semester", "publish_selected", list(Semester.objects.all()))
             )
         self.assertNotIn("created", result)

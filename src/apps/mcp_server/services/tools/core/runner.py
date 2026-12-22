@@ -13,7 +13,7 @@ from django.db import transaction
 
 from apps.mcp_server.models import McpApproval, McpCallLog
 
-from ...limits import count_read_rows, read_rows_retry_after, tool_call_retry_after
+from ...limits import read_rows_retry_after, tool_call_retry_after
 from . import approvals
 from .arguments import check_arguments
 from .base import FULL, READ, ApprovalRequired, PermissionDeniedError, ToolError
@@ -25,8 +25,9 @@ logger = logging.getLogger(__name__)
 Status = McpCallLog.Status
 Reversibility = McpCallLog.Reversibility
 ROWS_LIMITED = (
-    "This connection has read its hourly share of records. Try again in {seconds} seconds. To work with more records "
-    "than that, ask the user to use the export in I2G Admin: bulk exports do not go through MCP."
+    "This Admin's MCP connections have read their hourly share of records. Try again in {seconds} seconds; "
+    "get_record and get_member still read one record at a time meanwhile. To work with more records than that, ask "
+    "the user to use the export in I2G Admin: bulk exports do not go through MCP."
 )
 
 
@@ -79,8 +80,8 @@ def _run(tool, ctx: ToolContext, arguments: dict):
     if not tool.available_to(connection):
         if tool.requires_delivery:
             raise PermissionDeniedError(
-                "Reconnect with full access and enable campaign sends and registration sheet sync on the I2G Admin "
-                "consent page."
+                "Reconnect with full access and enable campaign sends, ticket and test emails, and registration "
+                "sheet sync on the I2G Admin consent page."
             )
         if tool.requires_sheet_sync:
             raise PermissionDeniedError(
@@ -91,7 +92,9 @@ def _run(tool, ctx: ToolContext, arguments: dict):
             f"This connection was granted '{connection.get_access_level_display()}' access, which does not cover "
             f"{tool.name}. Reconnect in the client and choose a wider access level on the I2G Admin consent page."
         )
-    check_arguments(tool, arguments)  # before the rate limit: a refused misspelling spends none of the budget
+    # Before the rate limit, so a misspelling is named even once the rate is spent. The refused call still counts
+    # toward the rate, as every call but a rate refusal does (``limits.tool_calls``, D-13).
+    check_arguments(tool, arguments)
     retry_after = tool_call_retry_after(connection, tool.access)
     if retry_after is not None:
         raise _RateLimited(f"Too many calls on this connection. Try again in {retry_after} seconds.")
@@ -101,14 +104,14 @@ def _run(tool, ctx: ToolContext, arguments: dict):
 
 
 def _run_read(tool, ctx: ToolContext, arguments: dict):
-    """A read; once the connection has read its hourly share of records, a read that returns records is refused
-    (its result is dropped), and reads of no records (CMS pages, model descriptions) still run."""
-    spent = read_rows_retry_after(ctx.connection)
+    """A read; once the Admin's connections have read their hourly share of records, a read that returns records is
+    refused (its result is dropped), except a read of one record (``Tool.single_record``). Reads of no records (CMS
+    pages, model descriptions) still run. ``_finish`` stores the records a read returned on its log row."""
+    spent = None if tool.single_record else read_rows_retry_after(ctx.connection.owner_id)
     with transaction.atomic():
         payload = tool.handler(ctx, arguments)
     if ctx.rows_read and spent is not None:
         raise _RateLimited(ROWS_LIMITED.format(seconds=spent))
-    count_read_rows(ctx.connection, ctx.rows_read)
     return Status.SUCCESS, payload
 
 
@@ -172,6 +175,7 @@ def _finish(call, started, *, status, summary="", error="", ctx: ToolContext | N
     if ctx is not None:
         call.side_effects = "\n".join(ctx.side_effects)[:2000]
         call.reversibility = _reversibility(ctx)
+        call.rows_read = ctx.rows_read if call.access == READ else 0  # the hourly records budget sums these
     call.save(
         update_fields=[
             "status",
@@ -180,6 +184,7 @@ def _finish(call, started, *, status, summary="", error="", ctx: ToolContext | N
             "duration_ms",
             "side_effects",
             "reversibility",
+            "rows_read",
             "updated_at",
         ]
     )

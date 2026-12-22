@@ -63,13 +63,15 @@ P1_VIEW_SCOPES = {
         MINUTE,
         "New. Per MCP connection (write and destructive tools).",
     ),
+    # The search paging cap (offset 1,000) plus one 50-row page, so a pager reaches the "paging stops" note.
     "view-mcp-rows": _view(
-        "MCP records read, per connection",
+        "MCP records read, per Admin",
         "p1",
         "mcp",
-        1000,
+        1050,
         HOUR,
-        "New. Per MCP connection: records the read tools return (keeps bulk exports in I2G Admin).",
+        "Per Admin, over all their MCP connections: records the read tools returned in the last hour (keeps bulk "
+        "exports in I2G Admin). One-record reads still run once it is spent.",
     ),
 }
 

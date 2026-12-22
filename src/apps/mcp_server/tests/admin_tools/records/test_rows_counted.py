@@ -1,14 +1,13 @@
-"""The read tools that hand out records count them against the connection's hourly records budget (``view-mcp-rows``),
-and search_records pages no deeper than ``MAX_OFFSET``: a grant cannot page whole tables out to an AI vendor."""
-
-from unittest.mock import patch
+"""The read tools that hand out records count them against the Admin's hourly records budget (``view-mcp-rows``, stored
+on each call's log row), and search_records pages no deeper than ``MAX_OFFSET``: a grant cannot page whole tables out
+to an AI vendor. The budget is the paging cap plus one page, so a pager reaches the last page (D-14)."""
 
 from apps.authn.models import ContactEmail, Member
-from apps.mcp_server.services.tools.admin.records.search import MAX_OFFSET
+from apps.mcp_server.models import McpCallLog
+from apps.mcp_server.services.tools.admin.records.search import MAX_LIMIT, MAX_OFFSET
+from apps.projects.models import Project
 
 from ..support import AdminToolTestCase, make_project, make_semester
-
-COUNTED = "apps.mcp_server.services.tools.core.runner.count_read_rows"
 
 
 class RowsCountedTests(AdminToolTestCase):
@@ -20,14 +19,11 @@ class RowsCountedTests(AdminToolTestCase):
         make_project(self.semester, "Smart irrigation")
         make_project(self.semester, "Solar drying")
         make_semester(2024, 1)
-        counted = patch(COUNTED)
-        self.counted = counted.start()
-        self.addCleanup(counted.stop)
 
     def last_count(self) -> int:
-        connection, rows = self.counted.call_args.args
-        self.assertEqual(connection, self.connection)
-        return rows
+        call = McpCallLog.objects.latest("created_at")
+        self.assertEqual((call.connection, call.actor), (self.connection, self.admin))
+        return call.rows_read
 
     def test_search_records_counts_the_rows_it_returns(self):
         self.ok("search_records", {"model": "projects.Semester"})
@@ -62,3 +58,29 @@ class RowsCountedTests(AdminToolTestCase):
         message = self.fails("search_records", {"model": "projects.Semester", "offset": MAX_OFFSET + 1})
 
         self.assertIn(f"'offset' must be a whole number from 0 to {MAX_OFFSET}.", message)
+
+
+class PagingBudgetTests(AdminToolTestCase):
+    """R2-F-11: a sequential pager used to spend the whole budget before the last page, then stall on single reads."""
+
+    access_level = "read"
+
+    def test_a_pager_reads_every_page_to_the_cap_then_only_single_records(self):
+        semester = make_semester(2025, 2)
+        Project.objects.bulk_create(
+            Project(semester=semester, project_title=f"Project {index:04d}") for index in range(MAX_OFFSET + 100)
+        )
+        page = {"model": "projects.Project", "ordering": ["project_title"], "limit": MAX_LIMIT}
+
+        for offset in range(0, MAX_OFFSET + 1, MAX_LIMIT):
+            rows = self.ok("search_records", {**page, "offset": offset})["results"]
+            self.assertEqual(len(rows), MAX_LIMIT, offset)
+
+        message = self.fails("search_records", {**page, "offset": 0})
+        self.assertIn("hourly share of records", message)
+        record = self.ok("get_record", {"model": "projects.Project", "pk": rows[0]["pk"]})
+        self.assertEqual(record["record"]["project_title"], "Project 1000")
+        self.assertEqual(
+            sum(McpCallLog.objects.filter(actor=self.admin).values_list("rows_read", flat=True)),
+            MAX_OFFSET + MAX_LIMIT + 1,
+        )
