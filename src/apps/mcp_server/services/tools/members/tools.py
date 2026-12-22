@@ -103,5 +103,6 @@ register(
         handler=get_member,
         input_schema={"type": "object", "properties": {"member_id": {"type": "string"}}, "required": ["member_id"]},
         access=READ,
+        single_record=True,
     ),
 )
