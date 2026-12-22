@@ -34,6 +34,10 @@ updates:
           - minor
           - patch
     ignore:
+      # A Ruff bump also needs lint.yml and .pre-commit-config.yaml in
+      # the same PR. Update all three by hand, as for Playwright below.
+      - dependency-name: "ruff"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
       # 0.92+ requires Python >= 3.12. The runtime image is 3.14, but the
       # pip-audit jobs (ci.yml python-dependency-audit, dependency-audit.yml)
       # still resolve src/requirements.txt on PYTHON_VERSION 3.11, and
@@ -93,6 +97,10 @@ updates:
           - minor
           - patch
     ignore:
+      # typescript-eslint 8.76 requires TypeScript <6.1. Upgrade the
+      # compiler to 7 together with a compatible parser and lint plugins.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
       # Pinned exactly: it must match the Playwright container images in
       # .github/workflows/ci.yml. Upgrade them, and the e2e venv cache label,
       # together by hand; scripts/ci/tool_versions/ fails CI if they

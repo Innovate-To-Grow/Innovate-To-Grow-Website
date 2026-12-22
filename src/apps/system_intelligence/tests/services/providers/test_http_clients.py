@@ -83,7 +83,8 @@ class NoRedirectClientTests(SimpleTestCase):
         requested = []
         handler = no_redirect_client(_custom("anthropic"), api_key=API_KEY, base_url=GATEWAY)
         self.assertTrue(handler.client.follow_redirects)
-        handler.client._transport = _redirecting_transport(requested)
+        # Proxy mounts can take precedence over the default transport. Mock every URL.
+        transport = _redirecting_transport(requested)
 
         async def post():
             try:
@@ -91,8 +92,9 @@ class NoRedirectClientTests(SimpleTestCase):
             finally:
                 await handler.client.aclose()
 
-        with self.assertRaisesMessage(RedirectRefused, REDIRECT_REFUSED):
-            asyncio.run(post())
+        with patch.object(handler.client, "_transport_for_url", return_value=transport):
+            with self.assertRaisesMessage(RedirectRefused, REDIRECT_REFUSED):
+                asyncio.run(post())
         self.assertEqual(requested, [f"{GATEWAY}/messages"])
 
 

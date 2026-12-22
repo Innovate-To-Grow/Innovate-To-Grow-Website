@@ -1,7 +1,7 @@
 /// <reference types="node" />
 
 import {readdirSync, readFileSync} from 'node:fs';
-import {dirname, join, relative, resolve} from 'node:path';
+import {dirname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import postcss, {type AtRule, type Container, type Rule} from 'postcss';
@@ -25,7 +25,7 @@ const listFiles = (dir: string, pattern: RegExp): string[] =>
   });
 
 const CSS_FILES = listFiles(SRC_DIR, /\.css$/).sort();
-const sourcePath = (file: string) => relative(SRC_DIR, file);
+const sourcePath = (file: string) => relative(SRC_DIR, file).split(sep).join('/');
 
 /** The classes the pager's buttons carry: .itg-pagination-link and every class written beside it in the markup. */
 const PAGER_BUTTON_CLASSES = (() => {

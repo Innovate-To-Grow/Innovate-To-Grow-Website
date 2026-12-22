@@ -30,7 +30,9 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(container["secrets"], original["containerDefinitions"][0]["secrets"])
 
     def test_failed_migration_and_existing_task_block_release(self):
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".json") as source:
+        # Allow migrate_ecs to reopen the flushed fixture on Windows.
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as source:
+            self.addCleanup(Path(source.name).unlink)
             json.dump(self.definition, source)
             source.flush()
             for responses in (

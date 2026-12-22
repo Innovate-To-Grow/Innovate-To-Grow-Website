@@ -70,13 +70,14 @@ class PreviewNotesTest(TestCase):
         )
 
         notes = preview_notes(schedule, winners_preview_payload(schedule))
+        local = timezone.localtime(synced)
 
         self.assertEqual(
             texts(notes, "info"),
             [
                 "CAP label: from the sheet (TriCal Engineering Award).",
                 "CSE label: typed here (Software Prize).",
-                f"Winners last synced {timezone.localtime(synced):%-d %b %Y, %H:%M}.",
+                f"Winners last synced {local.day} {local:%b %Y, %H:%M}.",
             ],
         )
         self.assertEqual(texts(notes, "warning"), [])

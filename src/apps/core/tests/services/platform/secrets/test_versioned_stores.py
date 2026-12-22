@@ -1,6 +1,7 @@
 """The memory and local-file stores follow the Secrets Manager version and label contract."""
 
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
@@ -116,7 +117,9 @@ class VersionedStoreContract:
                 self.store.put(NAME, PAYLOAD, version_token=TOKEN)
             except RuntimeError:
                 frames = ExceptionReporter(None, *sys.exc_info()).get_traceback_frames()
-        store_frames = [frame for frame in frames if "/apps/core/services/credential_store/" in frame["filename"]]
+        store_frames = [
+            frame for frame in frames if "/apps/core/services/credential_store/" in Path(frame["filename"]).as_posix()
+        ]
         self.assertTrue(store_frames)
         self.assertNotIn(MARKER, repr([frame["vars"] for frame in store_frames]))
 

@@ -27,27 +27,25 @@ class FakeClock:
 
 
 def reset_runtime():
-    """Forget every in-process request-limit state (policy view, windows, slots, heartbeat, registrations)."""
+    """Reset the policy view, windows, slots and heartbeat."""
     registry.invalidate()
     registry.REGISTRY.configs = {}
     signals.WINDOW.reset()
     signals.INFLIGHT.count = 0
     heartbeat.PROCESS.reset()
     smart.LAST.clear()
-    scope_module._REGISTERED.clear()
-    scope_module._EXEMPTIONS.clear()
-    _RESOLVERS.clear()
 
 
 def isolate(test, start=START) -> FakeClock:
     """A fresh runtime and cache and a fake clock for the rest of ``test``."""
     cache.clear()
+    # Preserve registrations made at startup for other apps in the same test process.
+    for registrations in (scope_module._REGISTERED, scope_module._EXEMPTIONS, _RESOLVERS):
+        test.enterContext(patch.dict(registrations, clear=True))
     reset_runtime()
     test.addCleanup(reset_runtime)
     clock = FakeClock(start)
-    patcher = patch("apps.core.services.request_limits.runtime.context.clock", clock)
-    patcher.start()
-    test.addCleanup(patcher.stop)
+    test.enterContext(patch("apps.core.services.request_limits.runtime.context.clock", clock))
     return clock
 
 
