@@ -3,7 +3,8 @@ from unittest import mock
 from django.http import FileResponse, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 
-from apps.mcp_server.models import McpCallLog, McpChange
+from apps.mail.models import EmailCampaign
+from apps.mcp_server.models import McpApproval, McpCallLog, McpChange
 from apps.mcp_server.services.audit.snapshots import SnapshotTooLargeError
 from apps.projects.admin.semester import SemesterAdmin
 from apps.projects.models import Semester
@@ -14,26 +15,26 @@ from ..support import AdminToolTestCase, make_project, make_semester
 class RunAdminActionTests(AdminToolTestCase):
     def setUp(self):
         super().setUp()
-        self.first, self.second = make_semester(2025, 1), make_semester(2025, 2)
+        self.first, self.second = make_semester(2025, 1, is_published=True), make_semester(2025, 2, is_published=True)
         make_project(self.first)
         self.arguments = {
             "model": "projects.Semester",
-            "action": "publish_selected",
+            "action": "unpublish_selected",
             "pks": [str(self.first.pk), str(self.second.pk)],
         }
 
     def test_preview_then_run_with_messages_and_snapshots(self):
         preview, result = self.approved("run_admin_action", self.arguments)
-        self.assertEqual(preview["description"], "Publish selected semesters")
+        self.assertEqual(preview["description"], "Unpublish selected semesters")
         self.assertEqual({row["repr"] for row in preview["records"]}, {"2025-1 Spring", "2025-2 Fall"})
         self.assertEqual(result["affected"], 2)
-        self.assertEqual(result["messages"], [{"level": "success", "message": "2 semester(s) published."}])
-        self.assertEqual(Semester.objects.filter(is_published=True).count(), 2)
+        self.assertEqual(result["messages"], [{"level": "success", "message": "2 semester(s) unpublished."}])
+        self.assertFalse(Semester.objects.filter(is_published=True).exists())
         change = McpChange.objects.get()
         self.assertEqual(change.operation, "action")
         self.assertEqual(len(change.before), 3)  # both semesters and the first one's project
-        self.assertTrue(
-            all(row["fields"]["is_published"] for row in change.after if row["model"] == "projects.semester")
+        self.assertFalse(
+            any(row["fields"]["is_published"] for row in change.after if row["model"] == "projects.semester")
         )
         call = McpCallLog.objects.filter(tool="run_admin_action").latest("created_at")
         self.assertEqual(call.reversibility, McpCallLog.Reversibility.PARTIAL)
@@ -53,18 +54,18 @@ class RunAdminActionTests(AdminToolTestCase):
 
     def test_intermediate_page_rolls_back(self):
         def renders_page(modeladmin, request, queryset):
-            queryset.update(is_published=True)
+            queryset.update(is_published=False)
             return TemplateResponse(request, "admin/base.html", {})
 
-        action = {"publish_selected": (renders_page, "publish_selected", "Pub")}
+        action = {"unpublish_selected": (renders_page, "unpublish_selected", "Unpub")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=action):
             message = self.approved_fails("run_admin_action", self.arguments)
         self.assertIn("run it there", message)
-        self.assertFalse(Semester.objects.filter(is_published=True).exists())
+        self.assertEqual(Semester.objects.filter(is_published=True).count(), 2)
         self.assertFalse(McpChange.objects.exists())
 
     def run_with_response(self, response):
-        action = {"publish_selected": (lambda modeladmin, request, queryset: response, "publish_selected", "Pub")}
+        action = {"unpublish_selected": (lambda modeladmin, request, queryset: response, "unpublish_selected", "U")}
         with mock.patch.object(SemesterAdmin, "get_actions", return_value=action):
             return self.approved("run_admin_action", self.arguments)[1]
 
@@ -82,9 +83,62 @@ class RunAdminActionTests(AdminToolTestCase):
             side_effect=SnapshotTooLargeError("big"),
         ):
             self.approved("run_admin_action", self.arguments)
-        self.assertEqual(Semester.objects.filter(is_published=True).count(), 2)
+        self.assertFalse(Semester.objects.filter(is_published=True).exists())
         self.assertFalse(McpChange.objects.exists())
 
     def test_read_only_models_refuse_actions(self):
         message = self.fails("run_admin_action", {**self.arguments, "model": "authn.ContactEmail"})
         self.assertIn("read-only over MCP", message)
+
+
+class WriteLevelActionTests(AdminToolTestCase):
+    """D-5: duplicating a campaign and publishing semesters run at 'Read and edit' without an approval; every other
+    action still needs full access and an approval."""
+
+    access_level = "write"
+
+    def setUp(self):
+        super().setUp()
+        self.semester = make_semester(2025, 1)
+        self.publish = {"model": "projects.Semester", "action": "publish_selected", "pks": [str(self.semester.pk)]}
+
+    def test_publishing_semesters_runs_at_once_and_can_be_rolled_back(self):
+        result = self.ok("run_admin_action", self.publish)
+
+        self.assertEqual(result["messages"], [{"level": "success", "message": "1 semester(s) published."}])
+        self.assertTrue(Semester.objects.get().is_published)
+        self.assertFalse(McpApproval.objects.exists())
+        call = McpCallLog.objects.get(tool="run_admin_action")
+        self.assertEqual((call.status, call.access), (McpCallLog.Status.SUCCESS, "write"))
+        self.assertEqual(McpChange.objects.get(call=call).operation, "action")
+
+    def test_duplicating_a_campaign_creates_a_draft_at_once(self):
+        sent = EmailCampaign.objects.create(name="Spring update", subject="Hello", status="sent")
+
+        result = self.ok(
+            "run_admin_action",
+            {"model": "mail.EmailCampaign", "action": "duplicate_campaigns_action", "pks": [str(sent.pk)]},
+        )
+
+        self.assertIn("Created the draft", result["messages"][0]["message"])
+        self.assertEqual(EmailCampaign.objects.exclude(pk=sent.pk).get().status, "draft")
+        self.assertFalse(McpApproval.objects.exists())
+
+    def test_every_other_action_still_needs_full_access_and_an_approval(self):
+        unpublish = {**self.publish, "action": "unpublish_selected"}
+        Semester.objects.update(is_published=True)
+
+        message = self.fails("run_admin_action", unpublish)
+        self.assertIn("Nothing was changed. This change is destructive (Runs an I2G Admin action", message)
+        self.assertIn("This connection has 'Read and edit' access", message)
+        self.assertTrue(Semester.objects.get().is_published)
+        self.grant("full")
+        self.assertEqual(self.ok("run_admin_action", unpublish)["status"], "approval_required")
+        self.assertTrue(Semester.objects.get().is_published)
+
+    def test_full_access_publishes_without_an_approval_too_and_read_access_cannot_run_actions(self):
+        self.grant("full")
+        self.ok("run_admin_action", self.publish)
+        self.assertFalse(McpApproval.objects.exists())
+        self.grant("read")
+        self.assertIn("does not cover run_admin_action", self.fails("run_admin_action", self.publish))
