@@ -39,6 +39,10 @@ class McpCallLog(ProjectControlModel):
     client_name = models.CharField(max_length=200, blank=True, default="")
     request_ip = models.GenericIPAddressField(null=True, blank=True)
     duration_ms = models.PositiveIntegerField(default=0)
+    # db_default: during a rolling deploy the previous release still inserts calls, without this column.
+    rows_read = models.PositiveIntegerField(
+        default=0, db_default=0, help_text="Records a successful read returned (the hourly records budget sums them)."
+    )
     rolled_back_at = models.DateTimeField(null=True, blank=True)
     rolled_back_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -48,6 +52,12 @@ class McpCallLog(ProjectControlModel):
         ordering = ["-created_at"]
         verbose_name = "MCP call"
         verbose_name_plural = "MCP call log"
+        # The limits count a connection's calls, and an Admin's records read, in a recent window
+        # (``services/limits/tool_calls.py``).
+        indexes = [
+            models.Index(fields=["connection", "created_at"], name="mcp_call_connection_time"),
+            models.Index(fields=["actor", "created_at"], name="mcp_call_actor_time"),
+        ]
 
     def __str__(self):
         # "Call to …" so the admin's capfirst() breadcrumb does not turn a tool name into "Cms_delete_page".

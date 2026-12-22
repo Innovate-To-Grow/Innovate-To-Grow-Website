@@ -18,7 +18,11 @@ ADMIN_ONLY = {
         ("Switch primary email", "Makes another of the member's emails the one they sign in and get mail with.", None),
     ],
     "cms.newsfeedsource": [
-        ("Sync all active feeds / Sync this feed", "Fetches the news feeds now and updates their articles.", None),
+        (
+            "Sync all active feeds / Sync this feed",
+            "Fetches the news feeds now and updates their articles.",
+            "cms_sync_news_feeds (with source_id for one feed)",
+        ),
     ],
     "cms.pageview": [
         ("IP lookup (page view dashboard)", "Looks up where a visitor's IP address is.", None),
@@ -27,7 +31,7 @@ ADMIN_ONLY = {
         (
             "Scan projects",
             "Adds sponsors and sponsor years for organizations named in current and past projects.",
-            None,
+            "cms_scan_project_sponsors",
         ),
     ],
     "event.checkin": [
@@ -35,7 +39,11 @@ ADMIN_ONLY = {
         ("Export", "Downloads the check-in's records as an Excel file.", None),
     ],
     "event.currentprojectschedule": [
-        ("Winners display", "Designs, previews and opens the winners display.", None),
+        (
+            "Winners display",
+            "Designs, previews and opens the winners display.",
+            "get_winners_display and update_winners_display (its settings and Show winners, not the preview)",
+        ),
         (
             "Sync from Google Sheets / Pull",
             "Rebuilds the schedule from its Google Sheet now.",
@@ -64,6 +72,18 @@ ADMIN_ONLY = {
     "mail.smscampaign": [
         ("Send SMS Campaign", "Previews, confirms and sends the campaign.", SEND_OVER_MCP.format(channel="sms")),
         ("Preview SMS / Preview Recipients", "Shows the rendered text and who it goes to.", None),
+    ],
+    # The settings models D-6 opens for reading (bridge.exposure.READ_ONLY_CONFIG_LABELS); their own pages stay here.
+    "mail.smsconfig": [
+        ("Short /register link and QR code", "Shows the /register QR code and downloads it as an SVG or PNG.", None),
+    ],
+    "projects.pastprojectssheetconfig": [
+        (
+            "Pull Project Resources",
+            "Syncs the past projects from the Project Resources sheet now.",
+            "preview_past_projects_sync, then sync_past_projects (full access with sheet syncs enabled)",
+        ),
+        ("Auto Sync", "Turns the past projects' automatic sync on or off and sets its interval.", None),
     ],
     "projects.semester": [
         ("Import CSV", "Imports a semester's projects from a CSV file.", None),
