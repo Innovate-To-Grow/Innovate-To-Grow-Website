@@ -39,7 +39,7 @@ The admin sidebar is organized into nine sections. Every Admin sees every sectio
 
 - **Background Jobs** is the durable job queue (notification emails and texts, sheet syncs, inbox polling, bounce scans and more): each job's kind, status, attempts and last error, with an action that explicitly retries the selected failed or uncertain jobs. The page is view-only.
 - **Encryption Keys** lists the RSA keypairs that encrypt passwords in the browser. The active key rotates to a new row after one day (checked when the browser asks for the public key), and the worker purges retired keys after 48 hours.
-- **Token Blacklist** has two tabs: **Outstanding Tokens** (every sign-in refresh token issued) and **Blacklisted Tokens** (those that can no longer be used: after a sign-out or a password change, or once a refresh has replaced them).
+- **Token Blacklist** has two tabs: **Outstanding Tokens** (every sign-in refresh token issued) and **Blacklisted Tokens** (those that can no longer be used: after a sign-out or a password change, or once a refresh has replaced them). Both pages are view-only (list, search, open a row): the sign-in, sign-out and password flows maintain these tables, and deleting a blacklisted row would make a revoked token usable again, so nobody can add, change or delete a row here, and there are no bulk actions. The pages are `src/apps/authn/admin/security/token_blacklist.py`; they replace the admin pages SimpleJWT registers for the same tables.
 
 ### Tab groups
 
