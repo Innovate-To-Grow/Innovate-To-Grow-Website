@@ -14,14 +14,6 @@ from apps.event.services import registration_sheet_sync as sync_api
 REQUIRED_FIELDS = {"registration_id", "status"}
 
 
-def column_letter(column):
-    result = ""
-    while column:
-        column, remainder = divmod(column - 1, 26)
-        result = chr(65 + remainder) + result
-    return result
-
-
 class SheetColumnField(forms.CharField):
     def clean(self, value):
         value = super().clean(value).strip().upper()
@@ -93,7 +85,7 @@ class RegistrationSheetSyncForm(forms.Form):
             column = config.column_mappings.get(key)
             self.fields[f"field_{index}_column"] = SheetColumnField(
                 required=False,
-                initial=column_letter(column) if isinstance(column, int) and column > 0 else "",
+                initial=sync_api.column_letter(column) if isinstance(column, int) and column > 0 else "",
                 label=f"{field['label']} sheet column",
                 widget=forms.TextInput(attrs={"placeholder": "Automatic", "list": "sheet-column-options"}),
             )

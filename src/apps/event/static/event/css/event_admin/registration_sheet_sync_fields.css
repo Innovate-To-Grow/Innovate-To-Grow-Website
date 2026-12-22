@@ -118,9 +118,6 @@
   .sheet-sync-savebar .sheet-sync-button {
     flex: 1;
   }
-  .sheet-sync-links {
-    gap: .8rem;
-  }
   #id_sync_mode {
     flex-direction: column;
     gap: .75rem;

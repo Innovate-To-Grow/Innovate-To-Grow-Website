@@ -68,7 +68,18 @@ class RouteCoverageTests(SimpleTestCase):
     def test_the_walk_sees_the_whole_site(self):
         self.assertGreater(len(self.routes), 600)
         self.assertTrue(any(route.startswith("admin/") for route, _name, _view in self.routes))
-        self.assertTrue(any(route.startswith("admin-api/") for route, _name, _view in self.routes))
+        self.assertFalse(any(route.startswith("admin-api/") for route, _name, _view in self.routes))
+        self.assertIn("mcp", {route for route, _name, _view in self.routes})
+
+    def test_live_mcp_tokens_never_share_a_campus_ip_bucket_or_an_anonymous_cap(self):
+        scopes = settings.REQUEST_RATE_LIMITS["scopes"]
+        self.assertEqual(scopes["mcp"]["identity"], "destination")
+        self.assertEqual(scopes["mcp-public"]["identity"], "ip")  # requests without a live MCP token (A-S3)
+        for route, name, view in self.routes:
+            if name.startswith("mcp_server:"):
+                for method in ("GET", "POST"):
+                    with self.subTest(route=route, method=method):
+                        self.assertEqual(classify_route(view, name, method).scope, "mcp")
 
     def test_every_route_has_a_scope_or_a_reasoned_exemption(self):
         problems = []
@@ -165,8 +176,12 @@ class RouteCoverageTests(SimpleTestCase):
             if spec["identity"] in ("ip", "view"):
                 continue
             with self.subTest(scope=name):
-                self.assertTrue(spec["global_cap"] or spec.get("source_cap"))
-                self.assertIsNotNone(spec.get("source_cap"))
+                if name == "mcp":
+                    # Connector clients share egress, so no per-IP cap; calls without a live token count in mcp-public.
+                    self.assertGreater(spec["global_cap"], 0)
+                    self.assertIsNone(spec["source_cap"])
+                else:
+                    self.assertIsNotNone(spec.get("source_cap"))
 
     def test_heavy_and_ai_routes_are_p3(self):
         by_name = {name: view for _route, name, view in self.routes}

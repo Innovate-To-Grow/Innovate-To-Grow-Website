@@ -31,6 +31,43 @@
     background-color: color-mix(in srgb, var(--md-sys-color-primary, #305f9d) 8%, transparent) !important;
 }
 
+/* "More tabs" (···) button Unfold shows when the tabs overflow: a round button on the tab bar's surface and
+   outline, as tall as the bar, instead of Unfold's light base-200 square (bright in dark mode). */
+#tabs-items + div > .group {
+    aspect-ratio: 1 / 1;
+    background-color: var(--md-sys-color-surface-container-lowest, #ffffff) !important;
+    border: 1px solid var(--md-sys-color-outline-variant, #c4c7ca) !important;
+    border-radius: 999px !important;
+    color: var(--md-sys-color-on-surface-variant, #5f6368);
+    height: 100% !important;
+    transition: background-color 0.15s, color 0.15s;
+    width: auto !important;
+}
+
+#tabs-items + div > .group:hover {
+    background-color: color-mix(in srgb, var(--md-sys-color-primary, #305f9d) 8%, var(--md-sys-color-surface-container-lowest, #ffffff)) !important;
+}
+
+#tabs-items + div > .group .material-symbols-outlined {
+    color: inherit;
+}
+
+#tabs-items + div > .group:hover .material-symbols-outlined {
+    color: var(--md-sys-color-primary, #305f9d);
+}
+
+#tabs-items + div > #tabs-dropdown {
+    top: calc(100% + 0.5rem) !important;
+}
+
+.dark #tabs-items + div > .group {
+    background-color: var(--md-sys-color-surface-container, #202124) !important;
+}
+
+.dark #tabs-items + div > .group:hover {
+    background-color: color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 12%, var(--md-sys-color-surface-container, #202124)) !important;
+}
+
 /* Dark mode */
 @media (prefers-color-scheme: dark) {
     #tabs-items {

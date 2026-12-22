@@ -14,6 +14,7 @@ from apps.projects.services.ai_search import (
     prepare_past_project_ai_search,
 )
 from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 from ..helpers.ai_search_helpers import create_project
 
@@ -54,9 +55,10 @@ class AISearchScopeTestCase(TestCase):
     def setUp(self):
         cache.clear()
         self.config = SystemIntelligenceConfig.objects.create(
+            provider=make_bedrock_provider(),
             name="AI",
             is_active=True,
-            default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
             public_assistant_ip_token_limit=100_000,
             public_assistant_ip_token_window_seconds=3600,
         )

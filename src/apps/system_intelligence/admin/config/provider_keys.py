@@ -18,6 +18,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from unfold.decorators import action
 
+from apps.system_intelligence.models import DailyAIUsage
 from apps.system_intelligence.services.agents.providers.keys import ProviderKeyError, install_api_key, remove_api_key
 from apps.system_intelligence.services.agents.providers.presets import suggested_models
 
@@ -30,6 +31,13 @@ PROBE_PROMPT = "Reply with exactly: OK"
 
 class ProviderKeyActionsMixin:
     actions_detail = ["install_key_action", "test_connection_action", "remove_key_action"]
+
+    def get_actions_detail(self, request, object_id=None):
+        if object_id is not None:
+            provider = self.get_object(request, unquote(str(object_id)))
+            if provider and provider.is_bedrock:
+                return []
+        return super().get_actions_detail(request, object_id)
 
     @action(description="Install API key", url_path="install-key", icon="key", permissions=["change"])
     @method_decorator(csrf_protect)
@@ -98,6 +106,7 @@ class ProviderKeyActionsMixin:
             logger.warning("AI provider test failed for %s", provider.pk, exc_info=True)
             messages.error(request, f"Test failed: {provider_error_message(exc, f'The AI provider {provider.name!r}')}")
             return
+        DailyAIUsage.record(feature=DailyAIUsage.Feature.TEST, provider=provider, model_id=model_id, usage=result.usage)
         reply = (result.text or "").strip()[:80]
         if not reply:
             messages.warning(request, f"{model_id} answered with no text; check its output token limit.")
@@ -110,7 +119,7 @@ class ProviderKeyActionsMixin:
         if request.method not in {"GET", "POST"}:
             raise Http404("Unsupported method.")
         provider = self.get_object(request, unquote(str(object_id)))
-        if provider is None:
+        if provider is None or provider.is_bedrock:
             raise Http404("AI provider not found.")
         return provider, request.method == "POST"
 

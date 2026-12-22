@@ -1,4 +1,4 @@
-"""Tests for the non-Bedrock AI provider services and the ``LLMProviderConfig`` model."""
+"""Tests for the AI provider services and the ``LLMProviderConfig`` model."""
 
 from django.utils import timezone
 
@@ -10,6 +10,10 @@ def make_provider(**overrides):
     fields = {"name": "DeepSeek", "preset": LLMProviderConfig.Preset.DEEPSEEK}
     fields.update(overrides)
     return LLMProviderConfig.objects.create(**fields)
+
+
+def make_bedrock_provider(*, enabled=True):
+    return make_provider(name="Amazon Bedrock", preset=LLMProviderConfig.Preset.BEDROCK, is_enabled=enabled)
 
 
 def make_keyed_provider(**overrides):

@@ -85,6 +85,7 @@ class ManagedRegistrationSheetTests(_ManagedRegistrationSheetCase):
     def test_empty_sheet_initializes_without_registrations(self):
         self.registration.delete()
         self.assertEqual(sync_registrations_to_sheet(self.event), 0)
+        self.assertEqual((self.column("order"), self.sheet.values[0][0]), (1, "Order"))
         self.assertEqual(self.sheet.values[0][self.column("registration_id") - 1], "Registration ID")
         self.assertIn(self.column("registration_id"), self.sheet.hidden)
         self.event.refresh_from_db()

@@ -1,7 +1,7 @@
 # Assistant and AI search limits
 
 How the public assistant (`/assistant/`) and the past-project AI search
-(`POST /projects/past-ai-search/`) are rate-limited and how their Amazon Bedrock
+(`POST /projects/past-ai-search/`) are rate-limited and how their model
 spend is bounded. Nothing here is keyed on the client IP: campus users share one
 public address, so an IP bucket would be one bucket for the whole campus.
 
@@ -19,8 +19,10 @@ in the conversation log for audit and keys no limit.
 
 ### Visitor token contract
 
-- `GET /assistant/config/` returns `visitor_token` while the assistant is enabled
-  (omitted when disabled) and is served with `Cache-Control: no-store`. The
+- `GET /assistant/config/` reports `enabled: true` and issues a `visitor_token` only when the
+  assistant is switched on and the active settings select an enabled provider with a
+  model and configured credentials. Otherwise it returns `enabled: false` and omits
+  the token. Responses use `Cache-Control: no-store`. The
   widget stores it in `localStorage` (`itg-assistant-visitor`) only when it
   holds none, so a reload keeps one identity (and one budget).
 - `POST /assistant/chat/` accepts an optional `visitor_token` in the JSON body
@@ -118,7 +120,7 @@ the other way round). When a feature's budget is spent:
 - it stays paused until its window ends or the limit is raised in admin;
 - **the other feature keeps working**, on its own counter;
 - nothing else is affected: sign-in, registration, events, the project catalog
-  and the admin assistant do not use these budgets.
+  and the inbox scam review do not use these budgets.
 
 `503` with `code: "budget_unavailable"` means the budget store could not be
 reached (both endpoints fail closed rather than spend unaccounted tokens).
@@ -161,7 +163,7 @@ the busier one.
 3. **Expected daily cost at a typical mix** =
    `tokens used x (0.85 x P_in + 0.15 x P_out) / 1,000,000`, where `P_in` and
    `P_out` are the Amazon Bedrock prices per million input and output tokens of
-   the configured model (Public Assistant Model, else the default model) from
+   the configured AI model (System Intelligence → Assistant Settings) from
    the [Bedrock price list](https://aws.amazon.com/bedrock/pricing/). Requests
    are mostly input (context and history), hence the 85/15 split. This is an
    estimate of what a day costs, not a bound.
@@ -225,9 +227,9 @@ search"` (or `for Public assistant`) for a per-feature alarm.
 The line fires only once a budget is spent. For an early warning, check
 [Usage in admin](#usage-in-admin), or alarm on the `AWS/Bedrock`
 `InputTokenCount` + `OutputTokenCount` daily sum at about 80% of the limit (that
-metric adds both features together and also includes the admin assistant, which
-these budgets do not cover). The [usage dashboard](system-intelligence-usage.md)
-charts the same metrics.
+metric adds both features together and also includes the inbox scam review,
+which these budgets do not cover). The [usage dashboard](system-intelligence-usage.md)
+shows site activity across providers, including connection tests.
 
 Expired budget rows are deleted by the background worker's hourly maintenance
 (`purge_expired_public_assistant_budgets`).

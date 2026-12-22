@@ -108,8 +108,7 @@ go-live.
 
 Known gaps that remain (not fixed by this change): a campaign the web process is already sending keeps its
 provider when the provider is switched ([Emergency revocation](#emergency-revocation)); the inbox cache keys
-do not include the mailbox; the site does not log which admin opened which message; the AI scam review's
-request carries the admin assistant's tool definitions; a bounce never suppresses an address by itself: staff
+do not include the mailbox; the site does not log which admin opened which message; a bounce never suppresses an address by itself: staff
 suppress it on [Bounced addresses](email-monitoring.md#bounced-addresses), and only campaigns skip it.
 
 ## Prerequisites
@@ -123,7 +122,7 @@ suppress it on [Bounced addresses](email-monitoring.md#bounced-addresses), and o
 The site has two kinds of account, Admin and regular member, and every Admin has every permission in the admin:
 there is no narrower role for this configuration (the per-app grants and the "I2G Master" tier were retired; see
 [account types](../../cms-admin/member-and-mail-tools.md#account-types-admin-and-regular-member)). Admin access is
-granted on the member's page in the admin or by an Admin invitation; the member import, the `i2g-admin` CLI and the
+granted on the member's page in the admin or by an Admin invitation; the member import and the
 AI assistant never grant it.
 
 The sender mailbox must be an Exchange Online mailbox, user or shared. Graph cannot send as an on-premises
@@ -425,7 +424,7 @@ approval-evidence fields.
 - Every Admin can edit the scope, like the rest of the configuration.
 - Adding a mailbox here does not grant anything at Microsoft; the Exchange restriction must also include it.
   Adding a mailbox or permission beyond the approval needs a new InfoSec review.
-- The scope model is on the safe-ORM denylist, so the `i2g-admin` CLI and the AI assistant cannot read
+- The scope model is on the safe-ORM denylist, so the AI assistant cannot read
   or change it.
 
 ## Where the private key is kept
@@ -716,7 +715,7 @@ Email** prove the credentials.
   remove its certificate and run the access check; **Mail → Notification Delivery** shows the configuration
   read-only. Changelist filters on secret-looking field names (`?private_key__regex=…`)
   are refused with `400` on every admin page. The configuration, its scope, its certificates and its access
-  checks are on the safe-ORM denylist, so the `i2g-admin` CLI and the AI assistant cannot read or change
+  checks are on the safe-ORM denylist, so the AI assistant cannot read or change
   them. Error messages and log lines carry no key, token, or response body.
 
 | Concern | Location |
@@ -805,10 +804,8 @@ that mailbox." It does not stop Graph sending: the Sender Mailbox's own mail kee
   Amazon Bedrock. It uses the model of the active AI settings (`SystemIntelligenceConfig`) and the region
   and IAM key of `AWSCredentialConfig`. The site keeps no copy of the request; whether Bedrock
   model-invocation logging is on is an AWS account setting this repository does not manage. The review runs
-  whenever AWS and the AI settings are configured; there is no separate switch. The request also carries the
-  admin assistant's query-tool definitions: the prompt tells the model not to call them, but if it does, the
-  site runs those read-only database queries and returns the results to Bedrock (a behaviour of the shared
-  Bedrock client that predates Graph; see [Open items](#open-items-before-go-live)).
+  whenever AWS and the AI settings are configured; there is no separate switch. The request is a tool-free
+  agent call: it carries no tool definitions and the model cannot query the database.
 - **No AI review of Sent mail.** Sent mail, by folder or by sender as above, keeps the rule score only and is
   never sent to Bedrock: the site wrote it, and it can hold live codes (a password-reset code scores in the
   medium band because of the word "password").

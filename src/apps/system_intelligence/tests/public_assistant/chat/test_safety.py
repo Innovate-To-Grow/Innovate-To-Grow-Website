@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
 
-from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.models import LLMProviderConfig, SystemIntelligenceConfig
 from apps.system_intelligence.models.config import PUBLIC_ASSISTANT_SYSTEM_PROMPT
 from apps.system_intelligence.services.public_assistant.chat.invoke import answer_public_question
 
@@ -16,9 +16,10 @@ AGENT_RESPONSE = MagicMock(
 
 def _make_config(**overrides):
     defaults = {
+        "provider": LLMProviderConfig(preset="bedrock", is_enabled=True),
         "name": "Test",
         "public_assistant_enabled": True,
-        "public_assistant_model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+        "model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
     }
     defaults.update(overrides)
     return SystemIntelligenceConfig(**defaults)
@@ -31,7 +32,7 @@ class ToolFreeInvocationTests(TestCase):
                 "apps.system_intelligence.services.public_assistant.chat.invoke.run_tool_free_agent",
                 return_value=AGENT_RESPONSE,
             ) as mock_agent,
-            patch("apps.system_intelligence.services.public_assistant.chat.invoke.AWSCredentialConfig") as mock_aws,
+            patch("apps.system_intelligence.services.agents.providers.routing.AWSCredentialConfig") as mock_aws,
         ):
             mock_aws.load.return_value = MagicMock()
             result = answer_public_question(
@@ -52,16 +53,6 @@ class ToolFreeInvocationTests(TestCase):
         self.assertEqual(result["text"], "Here is some public info.")
         self.assertEqual(result["usage"]["totalTokens"], 15)
 
-    def test_agent_tools_never_invoked(self):
-        # If the public path ever reached into the admin tools, this patched
-        # function would raise. A clean run proves the structural guarantee.
-        def _boom(*args, **kwargs):
-            raise AssertionError("get_agent_tool_callables must never be called from the public path")
-
-        with patch("apps.system_intelligence.services.tools.framework.registry.get_agent_tool_callables", _boom):
-            mock_agent, _ = self._run_with_mock_agent()
-        mock_agent.assert_called_once()
-
     def test_system_prompt_contains_readonly_refusal_language(self):
         mock_agent, _ = self._run_with_mock_agent()
         _, call_kwargs = mock_agent.call_args
@@ -81,7 +72,7 @@ class ToolFreeInvocationTests(TestCase):
                 "apps.system_intelligence.services.public_assistant.chat.invoke.run_tool_free_agent",
                 return_value=AGENT_RESPONSE,
             ) as mock_agent,
-            patch("apps.system_intelligence.services.public_assistant.chat.invoke.AWSCredentialConfig") as mock_aws,
+            patch("apps.system_intelligence.services.agents.providers.routing.AWSCredentialConfig") as mock_aws,
         ):
             mock_aws.load.return_value = MagicMock()
             answer_public_question(

@@ -31,15 +31,13 @@ class SystemIntelligenceConfigAdmin(BaseModelAdmin):
     list_display = (
         "name",
         "status_badge",
-        "default_model_display",
+        "model_display",
         "public_assistant_enabled",
-        "temperature",
-        "max_tokens",
         "updated_at",
     )
     list_filter = ("is_active", "public_assistant_enabled")
     search_fields = ("name",)
-    list_select_related = ("default_provider",)
+    list_select_related = ("provider",)
     ordering = ("-is_active", "-updated_at")
     actions_detail = ["activate_this_config"]
     fieldsets = CONFIG_FIELDSETS
@@ -87,31 +85,26 @@ class SystemIntelligenceConfigAdmin(BaseModelAdmin):
             note,
         )
 
-    @display(description="Default Model")
-    def default_model_display(self, obj):
-        if not obj.default_model_id:
+    @display(description="AI Model")
+    def model_display(self, obj):
+        if not obj.model_id:
             return "—"
-        if obj.default_provider_id:
-            return f"{obj.default_provider.name} · {obj.default_model_id}"
+        if not obj.provider_id:
+            return "No AI provider selected"
+        if not obj.provider.is_bedrock or not obj.provider.is_enabled:
+            return f"{obj.provider} · {obj.model_id}"
         try:
             from apps.system_intelligence.services.bedrock import get_available_models
 
             match = next(
-                (
-                    name
-                    for _group, models in get_available_models()
-                    for mid, name in models
-                    if mid == obj.default_model_id
-                ),
+                (name for _group, models in get_available_models() for mid, name in models if mid == obj.model_id),
                 None,
             )
             if match is not None:
                 return match
         except Exception:
-            logger.exception(
-                "Failed to resolve default model display name for System Intelligence config '%s'.", obj.pk
-            )
-        return obj.default_model_id
+            logger.exception("Failed to resolve the model display name for System Intelligence config '%s'.", obj.pk)
+        return obj.model_id
 
     @action(description="Activate this config", url_path="activate", icon="check_circle", permissions=["change"])
     @method_decorator(csrf_protect)

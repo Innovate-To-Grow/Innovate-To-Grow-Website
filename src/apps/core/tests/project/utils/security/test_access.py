@@ -8,7 +8,7 @@ from django.test import SimpleTestCase, TestCase
 from apps.core.utils.access import user_can_access_app, user_is_admin
 from apps.event.tests.helpers import make_admin, make_member
 
-APP_LABELS = ("cms", "event", "projects", "authn", "mail", "core", "admin", "cli_admin")
+APP_LABELS = ("cms", "event", "projects", "authn", "mail", "core", "admin", "mcp_server")
 
 
 def _user(**kwargs):

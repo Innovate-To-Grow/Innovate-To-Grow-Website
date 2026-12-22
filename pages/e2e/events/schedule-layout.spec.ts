@@ -86,7 +86,7 @@ function payload(sections: ScheduleSection[] = [CAP, CSE]) {
   return schedulePayload({
     show_winners: true,
     grand_winners: [
-      {section: 'CAP', winner: 'CAP-104: MillGuard Systems'},
+      {section: 'CAP', winner: 'CAP-104: MillGuard Systems', award: 'Lakireddy Engineering Award'},
       {section: 'CSE', winner: 'CSE-330: The Kaleidoscope'},
     ],
     sections,

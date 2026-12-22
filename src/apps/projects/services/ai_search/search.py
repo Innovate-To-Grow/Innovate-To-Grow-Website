@@ -2,12 +2,11 @@
 
 from dataclasses import dataclass
 
-from apps.core.models import AWSCredentialConfig
 from apps.projects.services.ai_search.candidates import SCOPE_PAST, find_ai_search_candidates
 from apps.projects.services.ai_search.prompt import _SYSTEM_TEXT, _build_prompt, _parse_ids
 from apps.system_intelligence.models import SystemIntelligenceConfig
 from apps.system_intelligence.services.agents import run_tool_free_agent
-from apps.system_intelligence.services.agents.providers import PUBLIC_ROLE, resolve_route
+from apps.system_intelligence.services.agents.providers import resolve_route, route_problem
 from apps.system_intelligence.services.bedrock import BedrockError
 from apps.system_intelligence.services.public_assistant import estimate_prompt_input_tokens
 
@@ -94,23 +93,21 @@ def run_past_project_ai_search(
     if prepared is None:
         return {"project_ids": [], "usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}}
 
-    route = resolve_route(config, PUBLIC_ROLE)
-    normalized_model_id = route.model_id
-    if not normalized_model_id:
-        raise BedrockError("No valid public assistant model is configured.")
+    route = resolve_route(config)
+    if problem := route_problem(route):
+        raise BedrockError(problem)
 
     limit = prepared.limit
     system_text = prepared.system_text
     prompt = prepared.prompt
-    aws_config = AWSCredentialConfig.load()
     max_tokens = prepared.max_tokens
 
     try:
         result = run_tool_free_agent(
             system_text=system_text,
             input_data=prompt,
-            aws_config=aws_config,
-            model_id=normalized_model_id,
+            aws_config=route.aws_config,
+            model_id=route.model_id,
             max_tokens=max_tokens,
             temperature=config.public_assistant_temperature,
             agent_name="past_project_ai_search",
@@ -123,8 +120,8 @@ def run_past_project_ai_search(
             result = run_tool_free_agent(
                 system_text=system_text,
                 input_data=prompt,
-                aws_config=aws_config,
-                model_id=normalized_model_id,
+                aws_config=route.aws_config,
+                model_id=route.model_id,
                 max_tokens=max_tokens,
                 temperature=config.public_assistant_temperature,
                 include_temperature=False,

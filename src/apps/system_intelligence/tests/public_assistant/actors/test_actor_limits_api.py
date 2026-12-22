@@ -21,6 +21,7 @@ from apps.system_intelligence.models import (
 )
 from apps.system_intelligence.services.public_assistant import budget, estimate_public_input_tokens
 from apps.system_intelligence.services.public_assistant.chat import actors
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 Member = get_user_model()
 
@@ -50,10 +51,11 @@ class ActorLimitsTestBase(TestCase):
         self.chat_url = reverse("system_intelligence:public-assistant-chat")
         self.config_url = reverse("system_intelligence:public-assistant-config")
         self.config = SystemIntelligenceConfig.objects.create(
+            provider=make_bedrock_provider(),
             name="Test",
             is_active=True,
             public_assistant_enabled=True,
-            public_assistant_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
             public_assistant_system_prompt="Be brief.",
             public_assistant_max_response_tokens=100,
         )

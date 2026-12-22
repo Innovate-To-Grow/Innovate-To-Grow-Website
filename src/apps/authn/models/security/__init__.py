@@ -14,8 +14,10 @@ from .send_verification import (
     SendVerificationChallenge,
     SendVerificationRequest,
 )
+from .step_up_grant import AccountStepUpGrant
 
 __all__ = [
+    "AccountStepUpGrant",
     "EmailAuthChallenge",
     "HybridKEMKeypair",
     "ImpersonationToken",

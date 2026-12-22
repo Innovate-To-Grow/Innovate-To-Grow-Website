@@ -45,8 +45,27 @@ class SheetSnapshot:
     metadata: list[dict]
     protections: list[dict]
 
+    @property
+    def has_content(self):
+        """Whether any cell holds more than whitespace. A tab of blank cells only is empty for column placement."""
+        return any(str(cell).strip() for row in self.values for cell in row)
+
     def fingerprint(self):
         return hashlib.sha256(json.dumps(self.__dict__, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _without_trailing_empty_rows(values):
+    """Drop trailing rows that hold no non-empty cell: gspread reads a tab with no values as ``[[]]``, which becomes
+    ``[]``. Whitespace cells are kept, since they still count for row positions and conflicts."""
+    end = len(values)
+    while end and not any(str(cell) for cell in values[end - 1]):
+        end -= 1
+    return values[:end]
+
+
+def next_free_row(snapshot, header_row):
+    """The row the first new registration goes to: below the header row and below every row read."""
+    return max(header_row, len(snapshot.values)) + 1
 
 
 def normalized_label(value):
@@ -118,7 +137,7 @@ def read_snapshot(worksheet):
     return SheetSnapshot(
         sheet_id=sheet_id,
         title=properties.get("title", worksheet.title),
-        values=values,
+        values=_without_trailing_empty_rows(values),
         row_count=int(grid.get("rowCount", worksheet.row_count)),
         column_count=int(grid.get("columnCount", worksheet.col_count)),
         # In id order, so the fingerprint never depends on the order Google lists a row's or column's entries in.

@@ -50,7 +50,8 @@ Switch primary email, Verify by SMS code, delete). There are no per-app grants a
 Master had. `is_superuser` is kept only as a mirror of `is_staff` (`Member.save()` sets it, so Django's stock
 permission checks agree) and is never edited in the admin; project code decides with
 `apps.core.utils.access.user_is_admin` (authenticated, active, `is_staff`). `user_can_access_app(user, app_label)`
-keeps its signature and means the same thing.
+keeps its signature and means the same thing. The one exception is **Dynamic Forms**: responses, files, exports,
+publishing and editing are granted per form ([Dynamic Forms architecture](../architecture/dynamic-forms.md#access-and-permissions)).
 
 On the member page the **Admin access** fieldset holds one switch, **Admin** ("Can sign in to the admin site and
 manage everything in it. All Admins have the same permissions."). The add form has no Admin switch.
@@ -85,7 +86,7 @@ Admin to do it.").
   impersonation link." if the member has since become an Admin or the Admin who issued it no longer is one.
 - The member import never grants or removes Admin access: its **Admin** column (**Staff** in older exports) is
   recognised and ignored. Admin access changes only on the member's own page, or through an Admin invitation.
-- The `i2g-admin` CLI and the AI assistant never write `is_staff` or `is_superuser`.
+- The AI assistant never writes `is_staff` or `is_superuser`.
 
 ### Contact information
 
@@ -99,11 +100,11 @@ Members can have multiple contact emails and phones:
 The Contact Emails admin refuses to delete a member's primary address on its own (and freezes its member, address
 and type). Deleting the whole member is allowed: `MemberAdmin.get_deleted_objects` (`admin/members/member/deletion.py`)
 asks only the model-level delete permission for the deleted members' own contact emails and phones, which cascade
-with them, and lets the member's sign-in records (login links, SMS links, ticket texts and CLI tokens/codes, whose
-admins are read-only) go with them without any further permission. So the delete page and **Delete selected members**
+with them, and lets the member's sign-in records (login links, SMS links and ticket texts, whose admins are
+read-only) go with them without any further permission. So the delete page and **Delete selected members**
 no longer report these as lacking permission. Every other cascaded row is checked as Django does, and the lockout
 rules above still apply. On purpose an Admin's audit trail still blocks the delete: an Admin with admin change history
-(Log entries) or assistant action requests cannot be deleted (the page lists "log entry" as lacking permission and
+(Log entries) cannot be deleted (the page lists "log entry" as lacking permission and
 deleting answers 403); deactivate that Admin instead.
 
 Contact verification uses the email challenge system or AWS SNS SMS.

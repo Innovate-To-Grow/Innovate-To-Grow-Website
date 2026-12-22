@@ -67,9 +67,9 @@ class AcknowledgementPageMigrationTests(TestCase):
         page = CMSPage.objects.get(route=migration.ROUTE)
         CMSBlock.objects.create(
             page=page,
-            block_type="sponsor_year",
+            block_type="sponsor_custom_wall",
             sort_order=1,
-            data={"year": "2026", "sponsors": [{"name": "Acme"}]},
+            data={"heading": "2026 Sponsors", "years": [2026]},
         )
         migration.remove_page(global_apps, None)
         self.assertTrue(CMSPage.objects.filter(route=migration.ROUTE).exists())

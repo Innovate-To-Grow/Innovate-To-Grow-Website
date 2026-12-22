@@ -1,7 +1,7 @@
 # Post-quantum migration: verification and delivery
 
 What was checked, how, and what it showed. Companion to the design and runbook in
-[Post-quantum migration](../architecture/post-quantum-migration.md).
+[Post-quantum migration](post-quantum-migration.md).
 
 | Part | Scope | Status |
 |---|---|---|
@@ -271,7 +271,7 @@ issue; optionally run `reencrypt_auth_private_keys` once.
 
 ## 8. Still needs manual work
 
-See [Post-quantum migration → Still needs manual work](../architecture/post-quantum-migration.md#still-needs-manual-work):
+See [Post-quantum migration → Still needs manual work](post-quantum-migration.md#still-needs-manual-work):
 the ALB listener policy (API and archive), the SNS topic SignatureVersion, the production checks of Redis TLS, RDS
 TLS and the archive image's OpenSSL, and the third parties (Microsoft Graph/Entra still classical for TLS key
 exchange and RSA-only for signatures; Google RS256; AWS ACM RSA certificates). No HSMs or hardware devices are

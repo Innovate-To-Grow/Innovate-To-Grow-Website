@@ -1,4 +1,4 @@
-"""An AI provider System Intelligence can call besides Amazon Bedrock: any OpenAI-compatible Chat Completions API
+"""System Intelligence supports Amazon Bedrock with the site AWS credentials, OpenAI-compatible Chat Completions
 (OpenAI, DeepSeek, Kimi / Moonshot AI, a gateway) or an Anthropic Messages API (Anthropic, or the Anthropic-format
 endpoints DeepSeek and Kimi also offer).
 
@@ -14,7 +14,6 @@ from apps.core.models import ProjectControlModel
 
 DISABLED_NEEDS_KEY = "Install an API key before enabling this provider."
 TIMEOUT_RANGE = (5, 600)
-CONTEXT_WINDOW_MAX = 10_000_000
 ENDPOINT_RESET_FIELDS = ("key_secret_ref", "key_version_id", "key_hint", "key_installed_at", "is_enabled")
 
 
@@ -24,6 +23,7 @@ class LLMProviderConfig(ProjectControlModel):
         ANTHROPIC = "anthropic", "Anthropic Messages"
 
     class Preset(models.TextChoices):
+        BEDROCK = "bedrock", "Amazon Bedrock"
         OPENAI = "openai", "OpenAI"
         DEEPSEEK = "deepseek", "DeepSeek (OpenAI format)"
         DEEPSEEK_ANTHROPIC = "deepseek_anthropic", "DeepSeek (Anthropic format)"
@@ -67,12 +67,6 @@ class LLMProviderConfig(ProjectControlModel):
         verbose_name="Request Timeout (seconds)",
         help_text="How long one model call may take before it is abandoned.",
     )
-    context_window_tokens = models.PositiveIntegerField(
-        default=0,
-        verbose_name="Context Window (tokens)",
-        help_text="Input context window of the models used through this provider. 0 looks it up in LiteLLM's model "
-        "list and otherwise assumes a conservative 64,000.",
-    )
     key_secret_ref = models.CharField(max_length=512, blank=True, default="", editable=False)
     key_version_id = models.CharField(max_length=64, blank=True, default="", editable=False)
     key_hint = models.CharField(max_length=8, blank=True, default="", editable=False, verbose_name="Key Ends With")
@@ -90,6 +84,10 @@ class LLMProviderConfig(ProjectControlModel):
     @property
     def key_configured(self) -> bool:
         return bool(self.key_secret_ref and self.key_version_id)
+
+    @property
+    def is_bedrock(self) -> bool:
+        return self.preset == self.Preset.BEDROCK
 
     @property
     def is_custom(self) -> bool:
@@ -133,7 +131,9 @@ class LLMProviderConfig(ProjectControlModel):
 
         errors = {}
         preset = PRESETS.get(self.preset)
-        if preset is not None:
+        if self.is_bedrock:
+            self.base_url = ""
+        elif preset is not None:
             self.api_format = preset.api_format
             self.base_url = ""
         else:
@@ -141,12 +141,10 @@ class LLMProviderConfig(ProjectControlModel):
                 self.base_url = validate_base_url(self.base_url)
             except EndpointError as exc:
                 errors["base_url"] = str(exc)
-        if self.is_enabled and not self.key_configured:
+        if self.is_enabled and not self.is_bedrock and not self.key_configured:
             errors["is_enabled"] = DISABLED_NEEDS_KEY
         low, high = TIMEOUT_RANGE
         if not low <= (self.request_timeout_seconds or 0) <= high:
             errors["request_timeout_seconds"] = f"Must be between {low} and {high} seconds."
-        if (self.context_window_tokens or 0) > CONTEXT_WINDOW_MAX:
-            errors["context_window_tokens"] = f"Must be at most {CONTEXT_WINDOW_MAX:,}."
         if errors:
             raise ValidationError(errors)

@@ -59,33 +59,26 @@ class CMSHomepageAPITest(TestCase):
         self.assertNotIn("ETag", response)
         self.assertNotIn("public", response.get("Cache-Control", ""))
 
-    def test_sponsor_year_block_is_returned(self):
+    def test_sponsor_custom_wall_block_is_returned(self):
         page = CMSPage.objects.create(
             slug="acknowledgement-api",
             route="/acknowledgement-api",
             title="Partners & Sponsors",
             status="published",
         )
+        sponsor_id = "7f1c3a3e-2b9b-4d8e-9a59-3f6f0c1d2e4a"
         CMSBlock.objects.create(
             page=page,
-            block_type="sponsor_year",
+            block_type="sponsor_custom_wall",
             sort_order=0,
-            data={
-                "year": "2025",
-                "sponsors": [
-                    {
-                        "name": "Acme Labs",
-                        "logo_url": "/media/cms/assets/acme.svg",
-                        "website": "https://example.com",
-                    }
-                ],
-            },
+            data={"heading": "2025 Sponsors", "show_without_logo": True, "years": [2025], "sponsor_ids": [sponsor_id]},
         )
 
         response = self.client.get("/cms/pages/acknowledgement-api/")
 
         self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertEqual(data["blocks"][0]["block_type"], "sponsor_year")
-        self.assertEqual(data["blocks"][0]["data"]["year"], "2025")
-        self.assertEqual(data["blocks"][0]["data"]["sponsors"][0]["name"], "Acme Labs")
+        data = response.data
+        self.assertEqual(data["blocks"][0]["block_type"], "sponsor_custom_wall")
+        self.assertEqual(data["blocks"][0]["data"]["heading"], "2025 Sponsors")
+        self.assertEqual(data["blocks"][0]["data"]["years"], [2025])
+        self.assertEqual(data["blocks"][0]["data"]["sponsor_ids"], [sponsor_id])

@@ -1,5 +1,7 @@
 """Unfold sidebar navigation. Its request-dependent visibility callbacks are in ``visibility``."""
 
+from .dynamic_forms import FORMS_LINK, is_dynamic_forms
+from .mcp_server import MCP_SIDEBAR_ITEM
 from .system_intelligence import SYSTEM_INTELLIGENCE_SECTION
 from .visibility import (
     _SENDING_METHOD_PATH,
@@ -26,6 +28,7 @@ SIDEBAR = {
                 },
                 {"title": "News Management", "link": "/admin/cms/newsarticle/", "permission": _is_admin},
                 {"title": "Page Analytics", "link": "/admin/cms/pageview/", "permission": _is_admin},
+                {"title": "Dynamic Forms", "link": FORMS_LINK, "permission": _is_admin, "active": is_dynamic_forms},
             ],
         },
         {
@@ -118,23 +121,13 @@ SIDEBAR = {
                     "active": _is_service_credentials,
                 },
                 {"title": "Request Limits", "link": "/admin/core/request-limits/", "permission": _is_admin},
+                MCP_SIDEBAR_ITEM,
                 {
                     "title": "Legacy Viewer",
                     "link": "/admin/legacy-view/",
                     "permission": _can_open_legacy_viewer,
                 },
                 {"title": "Admin Log", "link": "/admin/admin/logentry/", "permission": _is_admin},
-            ],
-        },
-        {
-            "title": "CLI Admin",
-            "permission": _is_admin,
-            "items": [
-                {
-                    "title": "CLI Access & Audit",
-                    "link": "/admin/cli_admin/cliaccesstoken/",
-                    "permission": _is_admin,
-                },
             ],
         },
     ],

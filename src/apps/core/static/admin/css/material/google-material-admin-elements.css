@@ -52,6 +52,20 @@ textarea {
     color: var(--md-sys-color-on-surface) !important;
 }
 
+/* Windows Chrome/Edge draw a native <select>'s open list with the options' own colours on the page's colour-scheme
+   background. Unfold gives some options a dark text colour (text-base-700 in the changelist actions bar) and none a
+   background, so in dark mode the list came out dark on dark. Give every option an explicit pair in both modes. */
+select option,
+select optgroup {
+    background-color: var(--md-sys-color-surface-container-lowest) !important;
+    color: var(--md-sys-color-on-surface) !important;
+}
+
+.dark select option,
+.dark select optgroup {
+    background-color: var(--md-sys-color-surface-container) !important;
+}
+
 input:not([type="checkbox"]):not([type="radio"]):focus,
 select:focus,
 textarea:focus {

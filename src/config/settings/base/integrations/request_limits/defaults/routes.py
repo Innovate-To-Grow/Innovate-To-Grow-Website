@@ -8,9 +8,9 @@ The site's own views name their scope themselves with a ``rate_limit_scope`` att
 ``rate_limit_exempt = "reason"``, so this table holds only what cannot carry an attribute: Django-admin routes and
 third-party views (an app can also register those from ``AppConfig.ready()`` with
 ``apps.core.services.request_limits.register_scope``). The table takes precedence over both, so a
-``REQUEST_RATE_LIMITS_OVERRIDES`` entry can move any route, the site's own views included. Everything else falls back by path, method and sign-in: ``/admin-api/`` is ``cli``,
-``/admin/`` is ``staff-admin``, a GET is ``public-read`` or ``member-read``, other methods ``public-write`` or
-``member-write``. So no route is ever unlimited by accident, and ``apps.core.tests.request_limits.routes.test_coverage``
+``REQUEST_RATE_LIMITS_OVERRIDES`` entry can move any route, the site's own views included. Everything else falls
+back by path, method and sign-in: ``/admin/`` is ``staff-admin``, a GET is ``public-read`` or ``member-read``, other
+methods ``public-write`` or ``member-write``. So no route is ever unlimited by accident, and ``apps.core.tests.request_limits.routes.test_coverage``
 fails when a key here matches no route.
 """
 
@@ -25,10 +25,11 @@ ROUTES = {
     "admin:mail_email_monitoring_ses_data": "staff-polling",
     "admin:system_intelligence_usage_data": "staff-polling",
     "admin:jsi18n": "staff-polling",
+    # A schedule's Winners display live preview: a few database reads per edit, no Google reads (unlike Manage sync).
+    "admin:event_currentprojectschedule_winners_display_preview": "staff-polling",
+    # The CMS page editor's dynamic form block preview re-reads the draft while the page is edited.
+    "admin:dynamic_forms_dynamicform_preview_definition": "staff-polling",
     # --- P3: admin heavy, bulk, AI, external calls -----------------------------------------------------------------
-    "admin:system_intelligence_send": "staff-bulk",
-    "admin:system_intelligence_command": "staff-bulk",
-    "admin:system_intelligence_export_download": "staff-bulk",
     "admin:search": "staff-bulk",
     "admin:authn_member_import_excel": "staff-bulk",
     "admin:authn_member_import_confirm": "staff-bulk",
@@ -40,6 +41,7 @@ ROUTES = {
     "admin:cms_pageview_ip_geo_lookup": "staff-bulk",
     "admin:event_checkin_export": "staff-bulk",
     "admin:event_currentprojectschedule_pull": "staff-bulk",
+    "admin:event_event_sheet_sync_preview": "staff-bulk",  # Manage sync's live preview: 4-6 Google Sheets reads each.
     "admin:event_eventregistration_send_all_ticket_emails": "staff-bulk",
     "admin:projects_pastprojectssheetconfig_pull": "staff-bulk",
     "admin:projects_import_csv": "staff-bulk",
@@ -47,6 +49,10 @@ ROUTES = {
     "admin:mail_emailcampaign_send_confirm": "staff-bulk",
     "admin:mail_smscampaign_send_confirm": "staff-bulk",
     "admin:helpdesk_ticket_attachment": "staff-bulk",
+    # Dynamic Forms: attachment downloads (file streaming) and the design file import/export.
+    "admin:dynamic_forms_dynamicformresponse_attachment": "staff-bulk",
+    "admin:dynamic_forms_dynamicform_import": "staff-bulk",
+    "admin:dynamic_forms_dynamicform_export_design": "staff-bulk",
     # Email Monitoring → Bounced addresses: the action POSTs, bulk actions, the counts rebuild and the export.
     "admin:mail_email_monitoring_address_action": "staff-bulk",
     "admin:mail_email_monitoring_addresses_bulk": "staff-bulk",

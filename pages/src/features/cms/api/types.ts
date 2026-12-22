@@ -13,7 +13,9 @@ import type {TableBlockData} from '@/features/cms/components/blocks/content/list
 import type {NavigationGridData} from '@/features/cms/components/blocks/navigation/NavigationGridBlock';
 import type {SectionGroupData} from '@/features/cms/components/blocks/navigation/SectionGroupBlock';
 import type {ProposalCardsData} from '@/features/cms/components/blocks/showcase/ProposalCardsBlock';
-import type {SponsorYearBlockData} from '@/features/cms/components/blocks/showcase/SponsorYearBlock';
+import type {SponsorWallBlockData} from '@/features/cms/components/blocks/showcase/SponsorWallBlock';
+import type {SponsorCustomWallBlockData} from '@/features/cms/components/blocks/showcase/SponsorCustomWallBlock';
+import type {DynamicFormBlockData} from '@/features/cms/components/blocks/forms/DynamicFormBlock';
 
 interface CMSBlockBase {
   block_type: string;
@@ -35,9 +37,11 @@ export type CMSKnownBlock =
   | {block_type: 'proposal_cards'; sort_order: number; data: ProposalCardsData}
   | {block_type: 'table'; sort_order: number; data: TableBlockData}
   | {block_type: 'numbered_list'; sort_order: number; data: NumberedListData}
-  | {block_type: 'sponsor_year'; sort_order: number; data: SponsorYearBlockData}
+  | {block_type: 'sponsor_wall'; sort_order: number; data: SponsorWallBlockData}
+  | {block_type: 'sponsor_custom_wall'; sort_order: number; data: SponsorCustomWallBlockData}
   | {block_type: 'embed'; sort_order: number; data: EmbedData}
-  | {block_type: 'embed_widget'; sort_order: number; data: EmbedWidgetData};
+  | {block_type: 'embed_widget'; sort_order: number; data: EmbedWidgetData}
+  | {block_type: 'dynamic_form'; sort_order: number; data: DynamicFormBlockData};
 
 export interface CMSUnknownBlock extends CMSBlockBase {
   block_type: string;
@@ -70,4 +74,18 @@ export interface CMSEmbedResponse {
   hidden_sections?: string[];
   hide_section_titles?: boolean;
   schedule_id?: string | null;
+}
+
+/** One sponsor in `GET /cms/sponsors/`; `logo_url` and `website` may be "". */
+export interface CMSSponsor {
+  /** The sponsor record's id: a `sponsor_custom_wall` block picks sponsors by it. */
+  id: string;
+  name: string;
+  logo_url: string;
+  website: string;
+}
+
+/** `GET /cms/sponsors/`: years newest first, sponsors sorted by name. */
+export interface CMSSponsorsResponse {
+  years: Array<{year: number; sponsors: CMSSponsor[]}>;
 }

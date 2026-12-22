@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from apps.core.models import AWSCredentialConfig
 from apps.event.tests.helpers import make_superuser
-from apps.system_intelligence.models import ChatConversation, SystemIntelligenceConfig
+from apps.system_intelligence.models import SystemIntelligenceConfig
 
 
 class SystemIntelligenceAdminBase(TestCase):
@@ -19,10 +19,8 @@ class SystemIntelligenceAdminBase(TestCase):
         self.chat_config = SystemIntelligenceConfig.objects.create(
             name="System Intelligence",
             is_active=True,
-            default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
-            system_prompt="Use tools.",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
         )
-        self.conversation = ChatConversation.objects.create(created_by=self.admin_user)
 
 
 def rendered_badge(method, obj):

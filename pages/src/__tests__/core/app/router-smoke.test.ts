@@ -28,6 +28,7 @@ describe('Router', () => {
         ['/all-projects', 'all-projects'],
         ['/account/past-project-curation-shared-links', 'account/past-project-curation-shared-links'],
         ['/news/article-123', 'news/:id'],
+        ['/forms/project-proposal', 'forms/:formSlug'],
         // A CMS page, copy and sponsors edited in the CMS.
         ['/acknowledgement', '*'],
         ['/an-unregistered-cms-path', '*'],
@@ -62,6 +63,7 @@ describe('Router', () => {
         'event-registration',
         'membership/events',
         'subscribe',
+        'forms/:formSlug',
         'login-link',
         'l',
         'l/:token',
@@ -110,6 +112,13 @@ describe('Router', () => {
             description: expect.stringMatching(/^Search every Innovate to Grow student project at UC Merced/),
         });
         expect(route?.handle).not.toHaveProperty('noindex');
+    });
+
+    it('keeps standalone dynamic form pages out of search indexes', async () => {
+        const {createAppRouter} = await import('@/app/router');
+        const route = findRoute(createAppRouter().routes, 'forms/:formSlug');
+
+        expect(route?.handle).toEqual({title: 'Form', noindex: true});
     });
 
     it.each(['/', '/_block-preview', '/_footer-preview', '/_embed/:embedSlug'])(

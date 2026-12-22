@@ -4,6 +4,7 @@ import {
   type CMSKnownBlock,
   type CMSPageRedirectResponse,
   type CMSPageResponse,
+  type CMSSponsorsResponse,
 } from './types';
 import {getWithOneRetry} from './retry';
 import {normalizeCMSRoute} from './routes';
@@ -113,6 +114,12 @@ export async function fetchCMSEmbed(
   return getWithOneRetry<CMSEmbedResponse>(`/cms/embed/${embedSlug}/`);
 }
 
+/** Every sponsor grouped by year, for the `sponsor_wall` and `sponsor_custom_wall` blocks. */
+export async function fetchCMSSponsors(signal?: AbortSignal): Promise<CMSSponsorsResponse> {
+  const response = await api.get<CMSSponsorsResponse>('/cms/sponsors/', {signal});
+  return response.data;
+}
+
 // Re-exported so '@/features/cms/api' keeps its public surface.
-export type {CMSBlock, CMSEmbedResponse, CMSEmbedWidgetType, CMSKnownBlock, CMSPageRedirectResponse, CMSPageResponse, CMSUnknownBlock} from './types';
+export type {CMSBlock, CMSEmbedResponse, CMSEmbedWidgetType, CMSKnownBlock, CMSPageRedirectResponse, CMSPageResponse, CMSSponsor, CMSSponsorsResponse, CMSUnknownBlock} from './types';
 export {normalizeCMSRoute} from './routes';

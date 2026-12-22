@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from ..worksheet.columns import _bind_columns
 from ..worksheet.metadata_cleanup import redundant_metadata
-from ..worksheet.snapshot import _cell, normalized_label
+from ..worksheet.snapshot import _cell, next_free_row, normalized_label
 from .schema import identity_texts
 
 
@@ -188,7 +188,7 @@ def plan_sync(snapshot, *, fields, current_values, deleted_ids, known_ids, event
             legacy.append((row, match))
     _adopt_legacy_rows(plan, legacy, id_rows, current_values)
     plan.requires_adoption = bool(plan.legacy_matches or plan.stale_rows)
-    next_row = max(config.header_row, len(snapshot.values)) + 1
+    next_row = next_free_row(snapshot, config.header_row)
     _write_current_registrations(plan, snapshot, current_values, id_rows, enabled, next_row)
     for registration_id in deleted_ids:
         if registration_id in id_rows and registration_id in known_ids:

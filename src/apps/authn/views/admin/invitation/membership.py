@@ -95,7 +95,7 @@ class InvitationMembershipMixin:
 
         if contact.member_id is not None and contact.member_id != member.pk:
             # Re-pointing a ContactEmail that another member already owns is an account-takeover
-            # primitive (it moves a sign-in address between accounts) — the same thing the CLI
+            # primitive (it moves a sign-in address between accounts) — the same thing the safe-ORM
             # denylist exists to prevent. Refuse instead.
             raise InvitationEmailConflict(
                 "That email address already belongs to another member. Ask an Admin to resolve it."

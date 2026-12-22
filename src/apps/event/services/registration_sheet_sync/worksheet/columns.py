@@ -93,11 +93,12 @@ def _check_managed_structure(plan, owned, header_row):
         )
 
 
-def _matching_columns(plan, definition, explicit, header, column_count):
-    """Columns an unbound field could adopt on first setup: its explicit mapping, else matching labels."""
+def _matching_columns(plan, definition, explicit, header):
+    """Columns an unbound field could adopt on first setup: its explicit mapping, else matching labels. A mapping past
+    the grid is allowed: the sync adds columns up to it (batch_updates._grid_growth_requests)."""
     if definition.key in explicit:
         column = explicit[definition.key]
-        if not isinstance(column, int) or isinstance(column, bool) or column < 1 or column > column_count:
+        if not isinstance(column, int) or isinstance(column, bool) or column < 1 or column > _MAX_COLUMN:
             plan.conflicts.append(f"Invalid explicit column mapping for {definition.label}.")
             return []
         return [column]
@@ -118,7 +119,7 @@ def _adopt_existing_columns(plan, snapshot, fields, header, managed, explicit):
             # Once ownership is established, a matching label may be a custom
             # organizer column. Only initial bootstrap can infer its ownership.
             continue
-        matches = _matching_columns(plan, definition, explicit, header, snapshot.column_count)
+        matches = _matching_columns(plan, definition, explicit, header)
         if len(matches) > 1:
             plan.conflicts.append(f"Multiple columns match {definition.label}. Set an explicit column mapping.")
         elif matches:
@@ -144,7 +145,7 @@ def _label_column(plan, snapshot, definition, header_row, configured_labels):
     previous_label = configured_labels.get(key, {}).get("label", "")
     configured_label = definition.label if definition.explicit_label else ""
     changed_setting = previous_label != configured_label
-    label = definition.label if changed_setting or not current_label else current_label
+    label = definition.label if changed_setting or not current_label.strip() else current_label
     if changed_setting:
         plan.label_changes.append(
             {
@@ -178,8 +179,8 @@ def _bind_columns(plan, snapshot, fields, event_id, config):
     _check_managed_structure(plan, owned, header_row)
     _adopt_existing_columns(plan, snapshot, fields, header, owned.managed, config.column_mappings or {})
 
-    # For populated sheets append beyond the existing grid, including blank custom columns.
-    next_column = max([snapshot.column_count if snapshot.values else 0, *plan.bindings.values()], default=0) + 1
+    # A sheet with content gets new columns beyond its grid, past any blank custom columns; an empty one starts at A.
+    next_column = max([snapshot.column_count if snapshot.has_content else 0, *plan.bindings.values()], default=0) + 1
     for definition in fields:
         if not definition.enabled:
             continue

@@ -159,6 +159,7 @@ class ManagedRegistrationSheetTests(_ManagedRegistrationSheetCase):
         self.sheet.values[0].append("Notes")
         self.sheet.values[1].append("Organizer notes to preserve")
         custom_column = len(self.sheet.values[0])
+        self.sheet.col_count = max(self.sheet.col_count, custom_column)  # Sheets holds every typed cell in its grid.
         question = Question.objects.create(event=self.event, text="Notes")
         self.registration.question_answers = [
             {"question_id": str(question.pk), "question_text": "Notes", "answer": "Participant answer"}

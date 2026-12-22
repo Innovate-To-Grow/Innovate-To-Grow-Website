@@ -1,0 +1,116 @@
+/* The sheet-sync table editor (js/sheet_editor/): the left-out fields, the legend, the empty state, and the dark theme. */
+
+.sheet-editor-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  margin-top: .75rem;
+  font-size: .85rem;
+}
+
+.sheet-editor-tray-label {
+  color: var(--color-base-500,#6b7280);
+}
+
+.sheet-editor-add {
+  border: 1px dashed var(--color-base-400,#9ca3af);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  padding: .2rem .65rem;
+  font-size: .8rem;
+  cursor: pointer;
+}
+
+.sheet-editor-add:hover:not(:disabled) {
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+.sheet-editor-legend {
+  list-style: none;
+  padding: 0;
+  margin: .75rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1rem;
+  font-size: .78rem;
+  color: var(--color-base-500,#6b7280);
+}
+
+.sheet-editor-legend li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.sheet-editor-swatch {
+  width: .9rem;
+  height: .9rem;
+  border-radius: .2rem;
+  border: 1px solid rgba(0,0,0,.1);
+}
+
+.sheet-editor-swatch.is-head { background: #1d4ed8; }
+.sheet-editor-swatch.is-new { background: #dbeafe; border: 1px dashed #60a5fa; }
+.sheet-editor-swatch.is-synced { background: #ecfdf5; }
+.sheet-editor-swatch.is-clash { background: #fee2e2; border-color: #f87171; }
+.sheet-editor-swatch.is-beyond { background: repeating-linear-gradient(135deg,#fff 0 3px,#e2e8f0 3px 6px); }
+
+.sheet-editor-empty {
+  padding: 1.5rem;
+  border: 1px dashed var(--color-base-300,#d1d5db);
+  border-radius: .5rem;
+  text-align: center;
+}
+
+.sheet-map-details > summary,.sheet-sync-field-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: .9rem;
+  margin: .75rem 0 .5rem;
+}
+
+/* Dark theme */
+.dark .sheet-editor-title {
+  color: var(--color-base-100,#f3f4f6);
+}
+
+.dark .sheet-editor-scroll {
+  background: var(--color-base-900,#111827);
+  border-color: var(--color-base-700,#374151);
+}
+
+.dark .sheet-editor-grid th,.dark .sheet-editor-grid td {
+  border-color: var(--color-base-800,#1f2937);
+  color: var(--color-base-300,#d1d5db);
+}
+
+.dark .sheet-editor-letter,.dark .sheet-editor-rownum,.dark .sheet-editor-corner {
+  background: var(--color-base-800,#1f2937);
+}
+
+.dark .sheet-editor-grid td.is-head {
+  color: #fff;
+}
+
+.dark .sheet-editor-grid td.is-body { background: #172554; }
+.dark .sheet-editor-grid td.is-synced { background: #064e3b; }
+.dark .sheet-editor-grid td.is-clash { background: #450a0a; color: #fecaca; }
+.dark .sheet-editor-grid td.is-new { background: #1e3a8a; color: #bfdbfe; border-color: #3b82f6; }
+.dark .sheet-editor-append .sheet-editor-append-zone { background: #0f172a; color: #93c5fd; }
+.dark .sheet-editor-gaprow td { background: var(--color-base-800,#1f2937); }
+.dark .sheet-editor-notes .is-warn { color: #fbbf24; }
+.dark .sheet-editor-notes .is-info { color: #93c5fd; }
+
+/* The move review's warnings (sheet_sync.html, a synced table moved with the editor). */
+.sheet-sync-move-warnings {
+  margin: .75rem 0 0;
+  padding-left: 1.25rem;
+  color: #92400e;
+}
+
+.dark .sheet-sync-move-warnings {
+  color: #fcd34d;
+}

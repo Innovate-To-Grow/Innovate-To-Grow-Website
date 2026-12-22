@@ -1,9 +1,4 @@
-"""The System Intelligence configuration form.
-
-Each role (Default, Public Assistant) picks a provider and a model name. With no provider the model must be in the
-live Bedrock catalog (when the catalog can be read); with an AI provider any model name the provider serves is
-accepted. The model inputs suggest Bedrock catalog entries and the configured providers' known model names.
-"""
+"""One provider and model for all features. Only an enabled Bedrock selection needs the AWS catalog."""
 
 import logging
 
@@ -17,32 +12,23 @@ from .provider_forms import ModelIdInput
 
 logger = logging.getLogger(__name__)
 
-MODEL_PAIRS = (("default_model_id", "default_provider"), ("public_assistant_model_id", "public_assistant_provider"))
-NOT_IN_BEDROCK = "This is not an available Bedrock model. Select an AI provider for non-Bedrock models."
+NOT_IN_BEDROCK = "This is not an available Bedrock model. Choose another provider for non-Bedrock models."
 MODEL_REQUIRED = "Enter the model this AI provider should use."
 
 
 class SystemIntelligenceConfigForm(forms.ModelForm):
-    default_model_id = forms.CharField(
+    model_id = forms.CharField(
         required=False,
         max_length=256,
-        label="Default AI Model",
-        help_text="Bedrock model or inference profile ID, or the model name of the Default AI Provider "
-        "(e.g. deepseek-chat, kimi-k2-0905-preview).",
-    )
-    public_assistant_model_id = forms.CharField(
-        required=False,
-        max_length=256,
-        label="Public Assistant Model",
-        help_text="Model of the Public Assistant AI Provider (Bedrock when that is blank). Blank uses the Default AI "
-        "Provider and Model.",
+        label="AI Model",
+        help_text="Bedrock model or inference profile ID, or the model name of the AI Provider "
+        "(e.g. deepseek-chat, kimi-k2-0905-preview). Every System Intelligence feature uses it.",
     )
 
     class Meta:
         model = SystemIntelligenceConfig
         fields = "__all__"
         widgets = {
-            "system_prompt": UnfoldAdminTextareaWidget(attrs={"rows": 8}),
             "public_assistant_system_prompt": UnfoldAdminTextareaWidget(attrs={"rows": 8}),
             "public_assistant_unavailable_message": UnfoldAdminTextareaWidget(attrs={"rows": 3}),
             "public_assistant_welcome_message": UnfoldAdminTextareaWidget(attrs={"rows": 3}),
@@ -51,9 +37,7 @@ class SystemIntelligenceConfigForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._bedrock_ids = None
-        suggestions = self._bedrock_suggestions() + self._provider_suggestions()
-        for model_field, _provider_field in MODEL_PAIRS:
-            self.fields[model_field].widget = ModelIdInput(suggestions=suggestions)
+        self.fields["model_id"].widget = ModelIdInput(suggestions=self._provider_suggestions())
 
     def _bedrock_suggestions(self):
         """Live Bedrock catalog as ``(model_id, "Group · Name")``; empty (and no catalog check) if unreadable."""
@@ -69,8 +53,13 @@ class SystemIntelligenceConfigForm(forms.ModelForm):
         return entries
 
     def _provider_suggestions(self):
+        provider_id = self["provider"].value() if "provider" in self.fields else self.instance.provider_id
         entries, seen = [], set()
         for provider in LLMProviderConfig.objects.order_by("name"):
+            if provider.is_bedrock:
+                if provider.is_enabled and str(provider.pk) == str(provider_id):
+                    entries.extend(self._bedrock_suggestions())
+                continue
             for name in suggested_models(provider.preset):
                 if (provider.pk, name) not in seen:
                     seen.add((provider.pk, name))
@@ -79,17 +68,16 @@ class SystemIntelligenceConfigForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        for model_field, provider_field in MODEL_PAIRS:
-            model_id = (cleaned.get(model_field) or "").strip()
-            cleaned[model_field] = model_id
-            # A provider field left off the form (e.g. read-only) keeps the saved provider.
-            provider = (
-                cleaned.get(provider_field) if provider_field in self.fields else getattr(self.instance, provider_field)
-            )
-            unchanged = model_id == (self.initial.get(model_field) or "") and provider_field not in self.changed_data
-            if provider is None:
-                if model_id and self._bedrock_ids is not None and model_id not in self._bedrock_ids and not unchanged:
-                    self.add_error(model_field, NOT_IN_BEDROCK)
-            elif not model_id and model_field == "default_model_id":
-                self.add_error(model_field, MODEL_REQUIRED)
+        provider = cleaned.get("provider") if "provider" in self.fields else self.instance.provider
+        model_id = cleaned.get("model_id")
+        if provider and not model_id:
+            self.add_error("model_id", MODEL_REQUIRED)
+        elif (
+            provider
+            and provider.is_bedrock
+            and self._bedrock_ids is not None
+            and model_id not in self._bedrock_ids
+            and ("model_id" in self.changed_data or "provider" in self.changed_data)
+        ):
+            self.add_error("model_id", NOT_IN_BEDROCK)
         return cleaned

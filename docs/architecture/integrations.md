@@ -177,33 +177,34 @@ try again. A cached list or message never takes a slot.
 
 ## Amazon Bedrock (System Intelligence)
 
+Add and enable **Amazon Bedrock** in **System Intelligence → AI Providers**, then select that entry and a Bedrock model in the active **Assistant Settings** configuration. Only this provider uses the site AWS credentials for inference. Its connection test is **Test Bedrock API** on the AWS credential page.
+
 | Concern | Implementation |
 |---------|---------------|
-| AI behavior | `SystemIntelligenceConfig` (`src/apps/system_intelligence/models/config.py`) |
+| AI behavior | `SystemIntelligenceConfig` (`src/apps/system_intelligence/models/config.py`): the one AI provider and model (`provider`, `model_id`) every feature uses, set only in System Intelligence → Assistant Settings, plus the public assistant's prompts and limits |
 | Public spend limits | Per-visitor/member and global token budgets in PostgreSQL, set on the same config; see [Assistant and AI search limits](../integrations/limits/assistant-limits.md) |
 | AWS credentials | Shared `AWSCredentialConfig` Secrets Manager reference + `default_region` |
-| Runtime | `src/apps/system_intelligence/services/bedrock/` |
-| Record writes (admin assistant) | Single-record writes through `core`'s `safe_orm`, proposed by the assistant and applied only when the conversation's owner approves (`src/apps/system_intelligence/services/actions/`). Readable but never written (`DENIED_WRITE_MODEL_LABELS`): contact emails and phones, the email and phone verification challenges, admin invitations, the RSA sign-in key, the CLI audit log and background jobs; Django's auto-created many-to-many tables are never written either. Neither read nor written (`DENIED_MODEL_LABELS`): the CLI's authorization codes and access tokens, and the assistant's exports. Member writes (`db/member_guard.py`): any Admin may change, deactivate or delete any member through the assistant, another Admin included, but never writes `is_staff` or `is_superuser` (refused at proposal by `safe_orm` and again at approval: "Admin status is changed only on the member's page in the admin, not through the assistant."), and a delete or an update that sets `is_active` to false follows the Admin lockout rules (never the approver's own Admin account, never the last active Admin), checked at proposal and again on the locked row at approval. A refused approval fails the request and shows the reason in the chat panel. |
+| Runtime | Tool-free agent calls (`src/apps/system_intelligence/services/agents/`); Bedrock clients and model catalog (`src/apps/system_intelligence/services/bedrock/`) |
 
-Known Claude models with fixed sampling (including Fable 5) omit `temperature` in both Converse and agent calls. Older models retain the configured value. The admin connectivity test also omits optional sampling settings and reads text after any reasoning blocks. See [Anthropic sampling limits](https://platform.claude.com/docs/en/about-claude/models/extended-thinking-models).
+Known Claude models with fixed sampling (including Fable 5) omit `temperature` in agent calls. Older models retain the configured value. The admin connectivity test also omits optional sampling settings and reads text after any reasoning blocks. See [Anthropic sampling limits](https://platform.claude.com/docs/en/about-claude/models/extended-thinking-models).
 
 ## Other AI providers (System Intelligence)
 
-Besides Bedrock, System Intelligence can call any **OpenAI-compatible Chat Completions** API (OpenAI, DeepSeek, Kimi / Moonshot AI, a gateway) or any **Anthropic Messages**-format API (Anthropic, and the Anthropic-format endpoints DeepSeek and Kimi offer). All calls go through LiteLLM (`openai/<model>` or `anthropic/<model>` with an explicit base URL and key).
+Besides Bedrock, System Intelligence can call any **OpenAI-compatible Chat Completions** API (OpenAI, DeepSeek, Kimi / Moonshot AI, a gateway) or any **Anthropic Messages**-format API (Anthropic, and the Anthropic-format endpoints DeepSeek and Kimi offer). These calls go through LiteLLM (`openai/<model>` or `anthropic/<model>` with an explicit base URL and key).
 
 | Concern | Implementation |
 |---------|---------------|
-| Provider rows | `LLMProviderConfig` (`src/apps/system_intelligence/models/llm_provider.py`), admin under System Intelligence → AI Providers. Any Admin may add, change, key, test or delete a provider, and choose which provider a role uses. |
-| Which provider a feature uses | `SystemIntelligenceConfig.default_provider` (admin assistant, context summaries, mail scam review) and `public_assistant_provider` (public chat, past-project AI search, only when the Public Assistant Model is set). Blank = Bedrock. |
+| Provider rows | `LLMProviderConfig` (`src/apps/system_intelligence/models/llm_provider.py`), admin under System Intelligence → AI Providers. Admins manage providers here and can install and test keys for API-key providers. |
+| Which provider a feature uses | Every feature (public chat, past-project AI search, mail scam review) uses `SystemIntelligenceConfig.provider` and `model_id`, set only in System Intelligence → Assistant Settings. An empty selection or a disabled provider prevents model calls. |
 | Presets | `services/agents/providers/presets.py`: OpenAI, DeepSeek (OpenAI and Anthropic format), Kimi global / China (OpenAI format), Kimi (Anthropic format), Anthropic. **Custom endpoint** takes any https base URL that resolves only to public addresses (checked at save and before each call). Custom endpoints never follow HTTP redirects. |
 | API keys | Credential store secret `itg/backend/system-intelligence/llm-api-key` (`SystemIntelligenceLlmApiKeySecret` in `aws/cicd/identity-stack.json`): one version per installed key, pinned by the provider row. Installed and removed on the provider's own admin pages; never in the database, `.env` or `os.environ`. Changing a provider's endpoint unpins its key and disables it. After about 100 installs Secrets Manager may delete older unlabelled versions; reinstall a provider's key if its pin stops resolving. |
-| Runtime | `services/agents/providers/` (routing, LiteLLM arguments, temperature and context-window facts, fixed-text error messages) |
+| Runtime | `services/agents/providers/` (routing, LiteLLM arguments, temperature facts, fixed-text error messages) |
 
 Operational notes:
 
 - **Rollout:** deploy the identity stack (new secret, grant and resource policy) before installing a key in production, and confirm ECS tasks have outbound HTTPS to the provider hosts (Bedrock traffic does not prove this).
-- **Data handling:** a provider receives everything its role sends — staff chats and tool results (default), inbox mail content for the scam review (default), visitor questions (public). Keep a role on Bedrock if its data must stay in AWS.
-- **Usage dashboard:** the CloudWatch panel shows Bedrock traffic only. Token budgets and the audit log (`AssistantMessageLog.model_id` is `<preset>/<model>` for provider calls) cover every provider.
+- **Data handling:** the configured provider receives inbox mail content for the scam review and visitor questions with the public site context. Keep the config on Bedrock if that data must stay in AWS.
+- The [site AI usage dashboard](../integrations/limits/system-intelligence-usage.md) counts completed calls across providers for public chat, AI search, inbox scam review, and admin connection tests.
 - **Token usage:** OpenAI-format calls request streamed usage (`stream_options.include_usage`); when a provider returns none, the public features fall back to estimates.
 
 ## AWS S3 / Cloudflare R2

@@ -17,7 +17,6 @@ class AdminSidebarNavigationTest(SimpleTestCase):
             {"title": "Usage Dashboard", "link": "/admin/system-intelligence/usage/"},
             {"title": "Conversation Logs", "link": "/admin/system_intelligence/assistantconversationlog/"},
             {"title": "Message Logs", "link": "/admin/system_intelligence/assistantmessagelog/"},
-            {"title": "Action Requests", "link": "/admin/system_intelligence/systemintelligenceactionrequest/"},
         ]
 
         self.assertEqual(
@@ -25,7 +24,6 @@ class AdminSidebarNavigationTest(SimpleTestCase):
             [
                 "system_intelligence.assistantconversationlog",
                 "system_intelligence.assistantmessagelog",
-                "system_intelligence.systemintelligenceactionrequest",
             ],
         )
         self.assertEqual(model_tab["items"], expected_items)

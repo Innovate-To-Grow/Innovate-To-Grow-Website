@@ -1,6 +1,6 @@
 """
 Password transport: how the browser encrypts a password before sending it, and how the server stores the private keys
-that decrypt it. See docs/architecture/post-quantum-migration.md.
+that decrypt it. See docs/operations/post-quantum-migration.md.
 
 The values here are the defaults for every deployment; production reads each from the environment of the same name
 (config/settings/production/security.py) so an operator can roll back without a code change.

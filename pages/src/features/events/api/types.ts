@@ -1,4 +1,5 @@
 // Types for the events API: registration options, registrations, and the event schedule.
+import type {WinnersDisplay} from './winnersDisplay';
 
 export interface TicketOption {
   id: string;
@@ -178,7 +179,10 @@ export interface EventSchedulePayload {
    */
   event: {id: string; name: string; date?: string; location?: string; description?: string};
   show_winners: boolean;
-  grand_winners: {section: string; winner: string}[];
+  /** `award` is the award's name from the sheet's `Award:` row; blank or missing means the class's neutral default. */
+  grand_winners: {section: string; winner: string; award?: string}[];
+  /** How the winners section looks; an older backend sends none, which means today's look (resolveWinnersDisplay). */
+  winners_display?: WinnersDisplay;
   expo: ScheduleAgendaSection;
   presentations_title: string;
   sections: ScheduleSection[];

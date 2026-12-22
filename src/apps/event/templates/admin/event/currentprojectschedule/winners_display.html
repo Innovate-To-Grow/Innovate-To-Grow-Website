@@ -1,0 +1,154 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_preview.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_custom_html.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_placeholders.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'event/css/schedule_admin/winners_display_sizes.css' %}?v=1">
+    <script src="{% static 'admin/js/poll-backoff.js' %}" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_frame.js' %}?v=1" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_form.js' %}?v=3" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_custom_html.js' %}?v=2" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_placeholders.js' %}?v=1" defer></script>
+    <script src="{% static 'event/js/schedule_admin/winners_display_preview.js' %}?v=2" defer></script>
+{% endblock %}
+
+{% block breadcrumbs %}
+    <div class="winners-display-breadcrumbs">
+        <a href="{% url 'admin:index' %}">Home</a><span>/</span>
+        <a href="{% url 'admin:event_currentprojectschedule_changelist' %}">Current Project and Schedule</a><span>/</span>
+        <a href="{{ change_url }}">{{ schedule }}</a><span>/</span><span>Winners display</span>
+    </div>
+{% endblock %}
+
+{% block content %}
+<div class="winners-display-page">
+    <header class="winners-display-heading">
+        <div>
+            <p class="winners-display-eyebrow">{{ schedule }}</p>
+            <h1>Winners display</h1>
+            <p>Whether visitors see this event's winners, and how the winners section looks wherever the schedule appears. The preview shows these settings unsaved, drawn by the site itself.</p>
+        </div>
+        <nav class="winners-display-links" aria-label="Schedule tools">
+            <a href="{{ change_url }}">Back to the schedule</a>
+            <a href="{{ public_url }}" target="_blank" rel="noopener">View the schedule ↗</a>
+        </nav>
+    </header>
+
+    {% if form.errors %}<div class="winners-display-notice winners-display-notice--error" role="alert">Review the highlighted settings. Nothing was saved.{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="winners-display-layout">
+        <form method="post" action="{{ request.path }}" id="winners-display-form" class="winners-display-form"{% if form.is_bound %} data-form-bound{% endif %}>
+            {% csrf_token %}
+            <fieldset {% if not can_change %}disabled{% endif %}>
+                <section class="winners-display-card" aria-labelledby="winners-reveal-heading">
+                    <h2 id="winners-reveal-heading">The reveal</h2>
+                    <div class="winners-display-check">{{ form.show_winners }}<label for="{{ form.show_winners.id_for_label }}">{{ form.show_winners.label }}</label></div>
+                    <div data-field-errors="show_winners">{{ form.show_winners.errors }}</div>
+                    <p class="winners-display-hint">{{ form.show_winners.help_text }}</p>
+                    {% if reveal_confirm %}
+                        <div class="winners-display-field winners-display-confirm" data-reveal-confirm data-saved="{{ reveal_confirm.saved|yesno:'true,false' }}"{% if not reveal_confirm.pending %} hidden{% endif %}>
+                            <p id="reveal-confirm-note">{{ reveal_confirm.note }}</p>
+                            <label for="id_reveal_confirm">Type <strong>“{{ reveal_confirm.phrase }}”</strong> to confirm:</label>
+                            <input type="text" id="id_reveal_confirm" name="reveal_confirm" autocomplete="off" spellcheck="false" aria-describedby="reveal-confirm-note"{% if reveal_confirm.refused %} aria-invalid="true"{% endif %}>
+                            <p class="winners-display-hint">Only a change of Show winners asks for this; the other settings save with one click.</p>
+                        </div>
+                    {% endif %}
+                </section>
+
+                <section class="winners-display-card" aria-labelledby="winners-heading-heading">
+                    <h2 id="winners-heading-heading">Heading</h2>
+                    <div class="winners-display-field">
+                        <label for="{{ form.heading.id_for_label }}">{{ form.heading.label }}</label>
+                        {{ form.heading }}
+                        <div data-field-errors="heading">{{ form.heading.errors }}</div>
+                        <p class="winners-display-hint">{{ form.heading.help_text }}</p>
+                    </div>
+                    <div class="winners-display-check">{{ form.show_event_name }}<label for="{{ form.show_event_name.id_for_label }}">{{ form.show_event_name.label }}</label></div>
+                </section>
+
+                <section class="winners-display-card" aria-labelledby="winners-grand-heading">
+                    <h2 id="winners-grand-heading">Grand awards</h2>
+                    <div class="winners-display-check">{{ form.grand_show }}<label for="{{ form.grand_show.id_for_label }}">{{ form.grand_show.label }}</label></div>
+                    <fieldset class="winners-display-styles">
+                        <legend>{{ form.grand_style.label }}</legend>
+                        {{ form.grand_style }}
+                        <div data-field-errors="grand_style">{{ form.grand_style.errors }}</div>
+                        <p class="winners-display-hint">Line is the original look. Large is bigger text with a rule in the class colour. Card puts each award on its own card.</p>
+                    </fieldset>
+                    <h3 class="winners-display-subheading">Award labels</h3>
+                    <p class="winners-display-hint">Each award shows the label typed here, else the name in the sheet's <code>Award:</code> row, else a neutral default. Leave a label blank to use the sheet's.</p>
+                    {% for row in label_rows %}
+                        <div class="winners-display-field" data-label-row data-sheet-label="{{ row.sheet }}" data-default-label="{{ row.default }}">
+                            <label for="{{ row.field.id_for_label }}">{{ row.field.label }}</label>
+                            {{ row.field }}
+                            <div data-field-errors="{{ row.field.html_name }}">{{ row.field.errors }}</div>
+                            <p class="winners-display-hint" data-label-source>{{ row.source_text }}</p>
+                        </div>
+                    {% empty %}
+                        <p class="winners-display-hint">This schedule has no classes yet: pull it from its sheet first.</p>
+                    {% endfor %}
+                </section>
+
+                <section class="winners-display-card" aria-labelledby="winners-tracks-heading">
+                    <h2 id="winners-tracks-heading">Track winners</h2>
+                    <div class="winners-display-check">{{ form.tracks_show }}<label for="{{ form.tracks_show.id_for_label }}">{{ form.tracks_show.label }}</label></div>
+                    <p class="winners-display-hint">The winning team of each track, grouped by class, as on the schedule page.</p>
+                </section>
+
+                <section class="winners-display-card" aria-labelledby="winners-sizes-heading" data-text-sizes>
+                    <h2 id="winners-sizes-heading">Text sizes</h2>
+                    <p class="winners-display-hint">Each size scales its text on top of the grand-award style: Small is 87.5%, Large 125% and Extra large 150% of the size that style gives it. Default keeps the original look.</p>
+                    <div class="winners-display-sizes">
+                        {% for field in size_fields %}
+                            <div class="winners-display-field">
+                                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                <div data-field-errors="{{ field.html_name }}">{{ field.errors }}</div>
+                                <p class="winners-display-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+{% include "admin/event/currentprojectschedule/_winners_custom_html.html" %}
+            </fieldset>
+
+            <div class="winners-display-savebar">
+                <p>{% if can_change %}Nothing is saved until Save. Visitors see a saved change within about 1–6 minutes.{% else %}You can view these settings but not change them.{% endif %}</p>
+                <div class="winners-display-actions">
+                    <button type="button" class="winners-display-button" data-reset-defaults hidden {% if not can_change %}disabled{% endif %}>Reset to defaults</button>
+                    <a class="winners-display-button" href="{{ change_url }}">Cancel</a>
+                    <button type="submit" name="action" value="save" class="winners-display-button winners-display-button--primary" {% if not can_change %}disabled{% endif %}>Save</button>
+                </div>
+            </div>
+        </form>
+
+        <section class="winners-display-preview" id="winners-display-preview" aria-labelledby="winners-preview-heading" aria-busy="false"{% if preview_url %} data-preview-url="{{ preview_url }}"{% endif %}>
+            <div class="winners-display-preview-bar">
+                <h2 id="winners-preview-heading">Preview</h2>
+                <div class="winners-display-devices" role="group" aria-label="Preview width">
+                    <button type="button" class="winners-display-button" data-device="desktop" aria-pressed="true">Desktop</button>
+                    <button type="button" class="winners-display-button" data-device="tablet" aria-pressed="false">Tablet</button>
+                    <button type="button" class="winners-display-button" data-device="phone" aria-pressed="false">Phone</button>
+                </div>
+            </div>
+            <div class="winners-display-stage" data-preview-stage>
+                <iframe class="winners-display-frame" title="Winners section preview" data-preview-frame data-preview-base="{{ frontend_url }}"></iframe>
+            </div>
+            <p class="winners-display-status" role="status" data-preview-status>The preview needs JavaScript; the settings save without it.</p>
+            <p class="winners-display-busy" aria-hidden="true" data-preview-busy hidden>Updating the preview…</p>
+            <h3 class="winners-display-subheading">Notes</h3>
+            <ul class="winners-display-notes" data-preview-notes>
+                {% for note in saved_preview.notes %}<li data-level="{{ note.level }}">{{ note.text }}</li>{% endfor %}
+            </ul>
+        </section>
+    </div>
+    {{ saved_preview|json_script:"winners-display-saved" }}
+    {{ display_defaults|json_script:"winners-display-defaults" }}
+    {{ custom_html_examples|json_script:"winners-custom-html-examples" }}
+</div>
+{% endblock %}

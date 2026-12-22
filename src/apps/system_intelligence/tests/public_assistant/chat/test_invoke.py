@@ -5,15 +5,16 @@ from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
 
-from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.models import LLMProviderConfig, SystemIntelligenceConfig
 from apps.system_intelligence.services.bedrock import BedrockError
 from apps.system_intelligence.services.public_assistant.chat import estimates, invoke
 
 
 def _config(**overrides):
     defaults = {
+        "provider": LLMProviderConfig(preset="bedrock", is_enabled=True),
         "name": "Test",
-        "public_assistant_model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+        "model_id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
         "public_assistant_max_response_tokens": 1024,
         "public_assistant_temperature": 0.3,
     }
@@ -32,15 +33,23 @@ class InvokeTests(TestCase):
     def _patch_agent(self, result):
         with (
             patch("apps.system_intelligence.services.public_assistant.chat.invoke.run_tool_free_agent") as mock_agent,
-            patch("apps.system_intelligence.services.public_assistant.chat.invoke.AWSCredentialConfig") as mock_aws,
+            patch("apps.system_intelligence.services.agents.providers.routing.AWSCredentialConfig") as mock_aws,
         ):
             mock_agent.return_value = result
             yield {"run_tool_free_agent": mock_agent, "AWSCredentialConfig": mock_aws}
 
+    def test_no_provider_refused_before_context_or_agent(self):
+        with self._patch_agent(_agent_result()) as patched, patch.object(invoke, "build_public_context") as context:
+            with self.assertRaises(BedrockError):
+                invoke.answer_public_question(config=_config(provider=None), message="hi", history=[])
+        context.assert_not_called()
+        patched["AWSCredentialConfig"].load.assert_not_called()
+        patched["run_tool_free_agent"].assert_not_called()
+
     def test_no_model_raises(self):
         with self.assertRaises(BedrockError):
             invoke.answer_public_question(
-                config=_config(public_assistant_model_id="", default_model_id=""),
+                config=_config(model_id=""),
                 message="hi",
                 history=[],
                 context="",
@@ -143,11 +152,7 @@ class InvokeTests(TestCase):
         wrapped = RuntimeError("request failed")
         wrapped.__cause__ = ValueError("ValidationException: temperature not supported")
         runner = MagicMock(side_effect=[wrapped, _agent_result("ok")])
-        with patch.multiple(
-            "apps.system_intelligence.services.public_assistant.chat.invoke",
-            run_tool_free_agent=runner,
-            AWSCredentialConfig=MagicMock(),
-        ):
+        with patch.object(invoke, "run_tool_free_agent", runner), patch("apps.core.models.AWSCredentialConfig.load"):
             result = invoke.answer_public_question(config=_config(), message="hi", history=[], context="x")
         self.assertEqual(result["text"], "ok")
         self.assertEqual(runner.call_count, 2)
@@ -166,11 +171,8 @@ class InvokeTests(TestCase):
     def test_temperature_retry_failure_raises(self):
         runner = MagicMock(side_effect=[ValueError("temperature unsupported"), ValueError("still broken")])
         with (
-            patch.multiple(
-                "apps.system_intelligence.services.public_assistant.chat.invoke",
-                run_tool_free_agent=runner,
-                AWSCredentialConfig=MagicMock(),
-            ),
+            patch.object(invoke, "run_tool_free_agent", runner),
+            patch("apps.core.models.AWSCredentialConfig.load"),
             self.assertRaises(BedrockError),
         ):
             invoke.answer_public_question(config=_config(), message="hi", history=[], context="x")
@@ -178,11 +180,8 @@ class InvokeTests(TestCase):
     def test_non_temperature_error_raises(self):
         runner = MagicMock(side_effect=RuntimeError("network down"))
         with (
-            patch.multiple(
-                "apps.system_intelligence.services.public_assistant.chat.invoke",
-                run_tool_free_agent=runner,
-                AWSCredentialConfig=MagicMock(),
-            ),
+            patch.object(invoke, "run_tool_free_agent", runner),
+            patch("apps.core.models.AWSCredentialConfig.load"),
             self.assertRaises(BedrockError),
         ):
             invoke.answer_public_question(config=_config(), message="hi", history=[], context="x")

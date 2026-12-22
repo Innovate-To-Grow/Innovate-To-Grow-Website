@@ -36,11 +36,32 @@ In Django admin → Events → Event, choose **Manage sync**:
 3. Select the fields to synchronize. Changing a display label explicitly updates
    that header on the next sync. Later renames made directly in Google Sheets are
    preserved until the configured label changes again.
-4. Use **Check connection** and **Preview changes**. These actions read Google
-   Sheets but do not modify its content.
+4. Use **Check connection** and **Preview changes**, or simply edit the settings:
+   the preview card follows changes to the spreadsheet, worksheet, header row and
+   each field's include, label and column, using the form as it stands, before
+   anything is saved. It draws the selected tab column by column (letters, current
+   headers, which columns the sync keeps, takes over or adds, the header row and
+   the row new registrations go to), warns when the managed columns would not
+   start at column A (for example "Sync would start at AE — 29 blank columns
+   before it") and, on a tab the sync does not manage yet, when blank columns
+   would split them, as when only some fields have a Sheet column (for example
+   "11 columns would still be added at AE, after 27 blank columns"; this
+   warning comes first, and the status line next to **Save settings** repeats
+   it). It also lists the spreadsheet's tabs with their size, header labels
+   and whether a registration sync manages them; **Use this tab** fills in the
+   worksheet ID. Opening the page does not contact Google, and none of this
+   modifies the spreadsheet. Each refresh costs four Sheets API reads, six when
+   the tab list is read again (after a change of spreadsheet, worksheet or header
+   row), from the quota the service account shares with every sync (see
+   [Google Sheets API quota](#google-sheets-api-quota)). Refreshes wait for
+   typing to pause and run one at a time, at most one every 6 seconds. A refresh
+   gives up after 30 seconds, and each of its Google requests after 5 seconds
+   to connect or 20 seconds without an answer; the next change tries again.
+   After a 429, from Google or from the site's own request limiter, the preview
+   waits and then refreshes on its own.
 5. Resolve ambiguous initial field mappings using the column selectors. After a
-   field is bound, move its whole column in Google Sheets to relocate it. Preview
-   again after changing the destination, header row, or mappings.
+   field is bound, move its whole column in Google Sheets to relocate it. Choose
+   **Read the sheet again** in the preview after editing the spreadsheet itself.
 6. Choose **Sync now** to queue a non-destructive reconciliation, or review the
    legacy adoption action when existing rows have no registration IDs, or when
    rows belong to registrations deleted before managed sync (adoption marks
@@ -148,6 +169,22 @@ credentials with `python manage.py verify_service_configs --strict --require-goo
 
 Google service-account credentials are stored in the database via [`GoogleCredentialConfig`](../../../src/apps/core/models/base/service_credentials/shared/google.py). Paste the service-account JSON into Django admin → Site Settings → Google Credential Configs and mark the config as active. No process env vars are required, and the ECS task definition no longer carries `GOOGLE_SHEETS_*` keys.
 
+## Google Sheets API quota
+
+Google allows each user of a Cloud project 60 Sheets API read requests a minute, and the whole project 300; writes
+have the same limits ([usage limits](https://developers.google.com/sheets/api/limits)). The service account is a
+single user, so everything that uses it shares those **60 reads a minute**: the registration sync of every event,
+**Check connection**, **Preview changes** and the live preview on **Manage sync**, Member Sheet Sync, and the
+current-project schedule and past-projects pulls. Once they are spent, Google answers 429 until the quota refills (it
+refills every minute): a sync job retries with backoff and the preview waits, so the cost is a delay, not lost data.
+
+The live preview is the reader that follows typing. Per open **Manage sync** page it refreshes at most once every 6
+seconds, at four reads a refresh, six when it reads the tab list again. An admin editing without pause can therefore
+use 40 of the 60 reads a minute, and all 60 while changing the spreadsheet, worksheet or header row, so every event's
+syncs wait while that lasts. Avoid long editing sessions on **Manage sync** while many registrations are coming in.
+Google Cloud Console → APIs & Services → Google Sheets API → **Quotas** shows the usage, and is where to request a
+higher limit.
+
 ## Troubleshooting
 
 ### Sync not working
@@ -164,13 +201,14 @@ Google service-account credentials are stored in the database via [`GoogleCreden
 |-------|-------|-----|
 | `SpreadsheetNotFound` | Sheet ID is wrong or service account lacks access | Verify ID and sharing permissions |
 | `WorksheetNotFound` | GID doesn't match any worksheet in the spreadsheet | Check the GID in the sheet URL |
-| `APIError 429` | Google Sheets API rate limit exceeded | Let the durable job retry with backoff; inspect queue age and quota before an explicit retry |
+| `APIError 429` | Google Sheets API rate limit exceeded: the service account's 60 reads a minute are shared (see [Google Sheets API quota](#google-sheets-api-quota)) | Let the durable job retry with backoff; inspect queue age and quota before an explicit retry. The live preview on Manage sync waits and refreshes on its own |
 | `InvalidCredentials` | JSON key is malformed or expired | Re-generate the service account key |
 | No `GoogleCredentialConfig` found | No active config in database | Create one in Django admin |
 | Missing `Registration ID` | Legacy worksheet requires a reviewed identity mapping | Open Manage sync, preview the legacy row matches, then adopt or create a fresh worksheet |
 | Duplicate field binding or registration ID | A field bound to several columns, none or more than one of which is still headed by the field, or copied identities | Resolve the specific columns or rows listed in the preview and preview again |
 | `Google Sheets refused the sync: this worksheet has reached Google's limit of 30,000 characters of developer metadata per sheet` | Metadata from other tools on the worksheet leaves no room for the sync's entries (the sync already deletes its own copies) | Open Manage sync and use **Review new worksheet**, or remove the other tools' metadata, then **Sync now** |
 | Missing managed header row | A previously bound header row was deleted | Restore the original header row and mapping, or create a fresh managed worksheet after previewing recovery |
+| Managed columns start far to the right (for example at AA or AE) after empty columns | The worksheet held no values at its first sync, and earlier releases placed the managed columns after its grid instead of at column A | Check that nothing outside the spreadsheet refers to those columns by letter. Set the sync to Manual only, delete the whole empty columns on the left in Google Sheets (bindings move with their columns), and preview again: every column Managed, nothing to add. Then Sync now and restore the timing. Never cut and paste the cells instead: the next sync would add every row again |
 
 ### Data drift
 

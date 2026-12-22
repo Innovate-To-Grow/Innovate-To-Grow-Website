@@ -1,6 +1,6 @@
 from django.db import models, transaction
 
-from .config_agent import PROVIDER_FIELDS, AdminAgentConfigFields
+from .config_agent import PROVIDER_FIELDS, ModelConfigFields
 from .config_texts import (
     PUBLIC_ASSISTANT_SYSTEM_PROMPT,
     PUBLIC_ASSISTANT_UNAVAILABLE_MESSAGE,
@@ -22,8 +22,8 @@ def default_starter_questions():
     ]
 
 
-class SystemIntelligenceConfig(AdminAgentConfigFields):
-    """System Intelligence configuration: models, providers, prompts and public-assistant limits."""
+class SystemIntelligenceConfig(ModelConfigFields):
+    """System Intelligence configuration: the AI provider and model, the public assistant's prompts and limits."""
 
     # ------------------------------------------------------------------
     # Public, visitor-facing assistant (separate, tool-free, read-only)
@@ -32,13 +32,6 @@ class SystemIntelligenceConfig(AdminAgentConfigFields):
         default=False,
         verbose_name="Public Assistant Enabled",
         help_text="Enable the public, visitor-facing chatbot. When off, the widget reports as unavailable.",
-    )
-    public_assistant_model_id = models.CharField(
-        max_length=256,
-        blank=True,
-        default="",
-        verbose_name="Public Assistant Model",
-        help_text="Public assistant model (Bedrock ID or provider model name). Blank uses the Default AI Model.",
     )
     public_assistant_system_prompt = models.TextField(
         blank=True,
@@ -185,16 +178,16 @@ class SystemIntelligenceConfig(AdminAgentConfigFields):
             # model IDs so every invocation path fails closed.
             return cls(
                 id=None,
-                default_model_id="",
-                public_assistant_model_id="",
+                model_id="",
                 public_assistant_enabled=False,
             )
 
     @property
     def is_configured(self):
-        return bool(self.pk and self.is_active and self.default_model_id)
-
-    @property
-    def public_model_id(self) -> str:
-        """Resolve the model id for the public assistant (falls back to the default)."""
-        return self.public_assistant_model_id or self.default_model_id
+        return bool(
+            self.pk
+            and self.is_active
+            and self.provider_id
+            and self.provider.is_enabled
+            and (self.model_id or "").strip()
+        )

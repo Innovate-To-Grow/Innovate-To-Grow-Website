@@ -1,5 +1,5 @@
-"""The shared safe-ORM denylist keeps the Gmail API config and its impersonation allow-list away from the assistant
-and the CLI: either would let a caller widen which Workspace users the site may send as."""
+"""The shared safe-ORM denylist keeps the Gmail API config and its impersonation allow-list away from the assistant:
+either would let a caller widen which Workspace users the site may send as."""
 
 from unittest.mock import patch
 

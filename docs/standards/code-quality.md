@@ -1,8 +1,8 @@
 # Code Quality Rules
 
 Executable size, complexity, and dependency rules for the active code: the Django backend (`src/`),
-the React SPA (`pages/`), the `i2g-admin` CLI (`cli/`), the archive service (`archive/page/`), and the
-CI helpers (`scripts/`). Every rule here is enforced by a check you can run locally. CI and the
+the React SPA (`pages/`), the archive service (`archive/page/`), and the CI helpers
+(`scripts/`). Every rule here is enforced by a check you can run locally. CI and the
 pre-push hooks run the same commands.
 
 ## Commands
@@ -122,11 +122,13 @@ from the cycle check. They still count for boundaries.
 | `authn` | `core` |
 | `event` | `core`, `authn` |
 | `cms` | `core`, `authn`, `event` |
-| `mail` | `core`, `authn`, `cms`, `event`; from `system_intelligence` only `models`, `services.agents` and `services.bedrock` |
+| `mail` | `core`, `authn`, `cms`, `event`; from `system_intelligence` only `models` and `services.agents` |
 | `helpdesk` | `core`, `authn`, `event`, `mail` (it sits above `mail`; `mail` never imports it) |
+| `dynamic_forms` | `core`, `authn`, `cms` (it sits above `cms`; `cms` reaches it only through the block extension it registers from `ready()`) |
 | `projects` | `core`, `authn`; from `system_intelligence` only `models`, `services.agents`, `services.bedrock`, `services.public_assistant`, `services.usage_log` |
-| `system_intelligence` | `core`, `authn`, `cms`, `event`, `mail`, `projects` (its admin assistant reads every app) |
-| `cli_admin` | `core` (it reaches models only through `core.services.db_tools.safe_orm`) |
+| `system_intelligence` | `core`, `authn`, `cms`, `event`, `projects` (its public assistant's site context reads the content apps) |
+| `cli_admin` | nothing (migration-only compatibility package of the retired `i2g-admin` CLI) |
+| `mcp_server` | `core`, `authn`, `cms`, `event`, `projects`, `mail` (its generic tools reach every other model through the registered ModelAdmins, not imports) |
 
 An entry can be a whole app or one public module path inside it. A module entry admits that module and
 its submodules only (`event.services.public` does not admit `event.services.public_extra`).
@@ -149,11 +151,14 @@ app. Apps plug in instead:
   service-config checks) are composition roots and may import any app.
 
 **Exceptions** are listed individually in the TOML file as `from` (an fnmatch pattern of the importing
-module), `to` (a module prefix), and a `reason`. There are six today. Five are lazily imported admin or
+module), `to` (a module prefix), and a `reason`. There are eight today. Five are lazily imported admin or
 ticket helpers whose target cannot move without changing a Django app label. The sixth is the projects app's one
 gateway to current-semester projects: `projects.services.catalog.current_project_links` reads event `CurrentProject`s through
 `event.services.current_projects` (lazily, inside its lookups) for `/projects/<id>/`, `/projects/all/`, shares and AI
-search, so no other projects module imports `event`. **Known import cycles** would
+search, so no other projects module imports `event`. The seventh lets the CMS sponsor wall's "Scan projects" button
+read published past projects. The eighth sends the winners section's custom HTML
+(`event.services.schedule_display.custom_html`) through the CMS's HTML sanitizer, lazily inside the call, so the site
+keeps one sanitizer and one allowlist. **Known import cycles** would
 be listed with their member modules and a reason; there are none. (The last two, in `mail.admin.campaign`
 and `mail.admin.inbox`, came from views patching services through their own package `__init__`; the
 views now import a leaf `services.py` module instead.) An entry that no longer matches anything fails the
@@ -235,7 +240,7 @@ change the owners explicitly approved; it is empty.
 
 | Where | Finding | Reason |
 |---|---|---|
-| `python_dependencies.toml` | 6 boundary exceptions, no cycles | See the `reason` of each entry. |
+| `python_dependencies.toml` | 8 boundary exceptions, no cycles | See the `reason` of each entry. |
 
 ESLint has no `eslint-disable` exception for a quality rule. The frontend has no directory exception and
 no known cycle.

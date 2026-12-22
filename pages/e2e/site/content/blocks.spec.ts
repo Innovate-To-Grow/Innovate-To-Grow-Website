@@ -1,7 +1,8 @@
 // CMS block type rendering: exercises each block type through CMSPageComponent.
 // Uses the actual block data shapes matching each component's interface.
 import {test, expect} from '../../helpers/fixtures';
-import {cmsPageResponse, mockCmsPage} from '../../helpers';
+import {E2E_SPONSOR_IDS, cmsPageResponse, cmsSponsorWall, mockCmsPage} from '../../helpers';
+import {json} from '../../mocks/json';
 
 test('RichTextBlock renders HTML content', async ({page}) => {
   await mockCmsPage(page, 'richtext', cmsPageResponse({
@@ -74,15 +75,20 @@ test('NavigationGridBlock renders nav items', async ({page}) => {
   await expect(page.locator('.cms-page')).toContainText('Projects');
 });
 
-test('SponsorYearBlock renders sponsor names', async ({page}) => {
+test('SponsorCustomWallBlock renders the picked years and sponsors under its title', async ({page}) => {
+  await page.route('**/cms/sponsors/', (route) => route.fulfill(json(cmsSponsorWall())));
   await mockCmsPage(page, 'sponsors', cmsPageResponse({
     slug: 'sponsors', route: '/sponsors', title: 'Sponsors',
-    blocks: [{block_type: 'sponsor_year', sort_order: 0, data: {
-      year: '2026', sponsors: [{name: 'Acme Corp', logo_url: ''}],
+    blocks: [{block_type: 'sponsor_custom_wall', sort_order: 0, data: {
+      heading: 'Our Sponsors', years: [2025], sponsor_ids: [E2E_SPONSOR_IDS.globex],
     }}],
   }));
   await page.goto('/sponsors', {waitUntil: 'networkidle'});
-  await expect(page.locator('.cms-page')).toContainText('Acme Corp');
+  const wall = page.locator('.cms-sponsor-year');
+  await expect(wall.getByRole('heading', {name: 'Our Sponsors'})).toBeVisible();
+  // The whole 2025 year (Acme Corp) plus the single picked sponsor (Globex), A to Z; Initech is not picked.
+  await expect(wall.locator('.cms-sponsor-name')).toHaveText(['Acme Corp', 'Globex']);
+  await expect(wall).not.toContainText('Initech');
 });
 
 test('TableBlock renders tabular data', async ({page}) => {

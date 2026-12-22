@@ -12,6 +12,7 @@ from apps.projects.services.ai_search import (
 from apps.system_intelligence.models import (
     SystemIntelligenceConfig,
 )
+from apps.system_intelligence.tests.services.providers import make_keyed_provider
 
 from ..helpers.ai_search_helpers import SERVICE_AGENT, agent_result, create_project
 
@@ -21,9 +22,10 @@ class PreparePastProjectAISearchTests(TestCase):
     def setUp(self):
         cache.clear()
         self.config = SystemIntelligenceConfig.objects.create(
+            provider=make_keyed_provider(),
             name="AI",
             is_active=True,
-            default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
         )
         semester = Semester.objects.create(year=2025, season=Semester.Season.SPRING, is_published=True)
         self.project = create_project(semester, project_title="Solar Sensor Irrigation Network")

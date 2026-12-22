@@ -80,7 +80,7 @@ This generation guard prevents a slow request from an old login, logout, or anot
 
 1. Frontend fetches the public keys from `/authn/public-key/` (cached 5 minutes)
 2. User's password is encrypted client-side: hybrid post-quantum HPKE (ML-KEM-768 + X25519) when offered, else
-   RSA-OAEP ([Post-quantum migration](post-quantum-migration.md))
+   RSA-OAEP ([Post-quantum migration](../operations/post-quantum-migration.md))
 3. `POST /authn/login/` sends `{email, password, key_id}`, where `password` contains the ciphertext (`hpke1:`-prefixed
    for the hybrid scheme)
 4. Backend picks the scheme from the value, decrypts with the exact `auth-encryption` key identified by `key_id`, and

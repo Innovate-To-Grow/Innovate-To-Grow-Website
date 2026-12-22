@@ -65,7 +65,7 @@ variable; see [Microsoft Graph email → Optional: Message Trace](../integration
 | Variable | Purpose | Required in prod |
 |----------|---------|-----------------|
 | `AWS_STORAGE_BUCKET_NAME` | S3 bucket for static/media files | Yes |
-| `AWS_PRIVATE_EXPORT_BUCKET_NAME` | Dedicated private S3 bucket for System Intelligence exports. Provision with `aws/ecs/private-exports.yaml` before deploying. | Yes |
+| `AWS_PRIVATE_EXPORT_BUCKET_NAME` | Dedicated private S3 bucket for System Intelligence exports and dynamic form uploads and exports (storage alias `dynamic_form_files`, prefix `dynamic_forms/`). Provision with `aws/ecs/private-exports.yaml` before deploying; the `dynamic_forms/*` task-role grant needs a manual stack update ([Dynamic Forms](../architecture/dynamic-forms.md#private-file-storage)). | Yes |
 | `AWS_S3_REGION_NAME` | S3 region | Yes |
 | ECS task role | Temporary S3 credentials provided by AWS | Yes; no static access key needed |
 | `AWS_S3_ENDPOINT_URL` | Custom S3 endpoint (for R2 compatibility) | No |
@@ -80,7 +80,7 @@ The SES variables below matter only while AWS SES is the selected email provider
 |----------|---------|-----------------|
 | `SES_CONFIGURATION_SET_NAME` | Optional SES configuration set name for campaign tagging | No |
 | `SES_SNS_TOPIC_ARN` | SNS topic ARN used to validate SES bounce/complaint webhook | If using bounce webhook |
-| `SNS_REJECT_SIGNATURE_V1` | `true` refuses SNS SignatureVersion 1 (SHA-1) messages; set the topic to SignatureVersion 2 first ([Post-quantum migration](../architecture/post-quantum-migration.md#sns-sha-1-switch)) | No (deploy-config key, default `false`) |
+| `SNS_REJECT_SIGNATURE_V1` | `true` refuses SNS SignatureVersion 1 (SHA-1) messages; set the topic to SignatureVersion 2 first ([Post-quantum migration](../operations/post-quantum-migration.md#sns-sha-1-switch)) | No (deploy-config key, default `false`) |
 
 ### Microsoft Graph (email)
 
@@ -172,7 +172,7 @@ bad value raises `ImproperlyConfigured` before any process serves a request. Ref
 | `admission` | `concurrency_limit` (`UVICORN_LIMIT_CONCURRENCY`, 20), `p0_reserved_slots` 2, `retry_after_seconds` 2 |
 | `abuse` | `strike_window_seconds` 300, `strikes_to_block` 10, `block_base_seconds` 30 doubling to `block_max_seconds` 900, `level_memory_seconds` 3,600, `proof_promotions` 3 per solved proof within `proof_memory_seconds` 600 |
 | `store` | `mode` `auto`, `shared_backends` (the Redis backends), `heartbeat_seconds` 30, `process_expiry_seconds` 90, `process_prune_seconds` 86,400, `refusal_history_minutes` 15 |
-| `fallback` | `cli_prefix` `/admin-api/`, `admin_prefix` `/admin/` and the fallback scope names, `not_found`, `unproven` |
+| `fallback` | `admin_prefix` `/admin/` and the fallback scope names, `not_found`, `unproven` |
 
 **Counter modes.** With `REDIS_URL` set, the default cache is Redis and every limit is one atomic counter shared by all
 processes and tasks (**shared** mode). Without it (production today) each Uvicorn worker counts in its own in-process
@@ -220,7 +220,7 @@ effort:
 
 - the DRF throttles whose keys the server chooses (fairness only): the
   per-member throttles on authenticated endpoints (verification sends, project
-  share and AI search, the CLI). The assistant, page-view, SMS fallback and SES
+  share and AI search). The assistant, page-view, SMS fallback and SES
   webhook throttles are **not** here, because a caller can vary their key; see
   [The `throttle` cache alias](#the-throttle-cache-alias);
 - the per-invitation attempt counter of the admin invitation page (counted only
@@ -258,7 +258,7 @@ total page-view cap:
 | `PublicAssistantActorThrottle` | `POST /assistant/chat/` | visitor token, member, or one shared legacy bucket |
 | `PhoneAuthCodeRequestThrottle` | SMS code requests, only while no SMS daily budget is configured | client address as DRF reads it: in production the `X-Forwarded-For` entry the ALB appended (`NUM_PROXIES`, see [Client IP and proxy trust](backend.md#client-ip-and-proxy-trust)); with `NUM_PROXIES` unset (local, CI) the whole, forgeable header string. A speed bump only. While it applies, enforce mode sends no SMS and observe mode is bounded only per number, so configure `sms_daily_limit` |
 | `SesEventThrottle` | `POST /mail/ses/events/` | the same client address |
-| Request-limit counters, recent 429s and abuse blocks (per-process mode) | every limited request | a hash of the scope and bucket key (member, admin user, CLI token hash or client IP); `rl:<digest>` |
+| Request-limit counters, recent 429s and abuse blocks (per-process mode) | every limited request | a hash of the scope and bucket key (member, admin user or client IP); `rl:<digest>` |
 
 While `BACKGROUND_JOBS_ENABLED` is off it also holds the one-hour marker that
 limits newsletter unsubscribe / resubscribe confirmation emails to one per
@@ -333,8 +333,8 @@ Three per-view limiters also use the client IP, each for a stated reason:
 
 Their rates are request-limit policies (`view-ses-events`, `view-ses-rejected`,
 `view-csp-report`, `view-code-send-sms-ip`), editable in the admin. Apart from these and the
-request limiter's anonymous flood ceilings above, the client IP is only recorded, never limited on: `PageView.ip_address`, the assistant log's
-`ip_hash` and the CLI audit rows. The two anonymous endpoints with no
+request limiter's anonymous flood ceilings above, the client IP is only recorded, never limited on: `PageView.ip_address` and the assistant log's
+`ip_hash`. The two anonymous endpoints with no
 IP-independent bound on request count, `POST /analytics/pageview/` and
 `POST /assistant/chat/`, get an off-campus-only rate rule at the edge
 ([WAF rate limits](../operations/waf-rate-limits.md), pattern set C).
@@ -407,7 +407,7 @@ Before removing legacy env vars from a deployed environment, run `python manage.
 | Variable | Purpose | Required in prod |
 |----------|---------|-----------------|
 | `RSA_KEY_PASSPHRASE` | Unused: no code reads it. Password-transport private keys are encrypted at rest with a key derived from `DJANGO_SECRET_KEY` | No |
-| `AUTH_PASSWORD_ENCRYPTION` | Password transport: `rsa`, `hybrid_preferred` or `hybrid_only` ([Post-quantum migration](../architecture/post-quantum-migration.md)); anything else stops startup | No (deploy-config key, default `hybrid_preferred`) |
+| `AUTH_PASSWORD_ENCRYPTION` | Password transport: `rsa`, `hybrid_preferred` or `hybrid_only` ([Post-quantum migration](../operations/post-quantum-migration.md)); anything else stops startup | No (deploy-config key, default `hybrid_preferred`) |
 | `AUTH_KEY_AT_REST_ALGORITHM` | Write format of stored password-transport private keys: `aes256gcm` or `fernet` (rollback only) | No (deploy-config key, default `aes256gcm`) |
 | `DJANGO_SUPERUSER_EMAIL` | Email of the default Admin account (ECS startup, `ENSURE_DEFAULT_ADMIN`; Django's variable name) | No |
 | `DJANGO_SUPERUSER_PASSWORD` | Initial password of the default Admin account (ECS startup) | No |

@@ -54,8 +54,8 @@ class SeedTests(TestCase):
             "view-contact-email-create": (5, 3600),
             "view-past-project-share": (10, 60),
             "view-past-project-share-update": (120, 60),
-            "view-cli-read": (120, 60),
-            "view-cli-write": (60, 60),
+            "view-mcp-read": (120, 60),
+            "view-mcp-write": (30, 60),
             "view-pageview-visitor": (120, 60),
             "view-pageview-legacy": (600, 60),
             "view-pageview-total": (3000, 60),
@@ -75,6 +75,8 @@ class SeedTests(TestCase):
         self.assertEqual(view_rate("view-ticket-email-resend"), ViewRate(10, 3600))
         self.assertEqual(view_rate("view-maintenance-bypass"), ViewRate(20, 900))
         self.assertEqual(view_rate("view-ses-rejected"), ViewRate(60, 60))
+        # The MCP search paging cap (offset 1,000) plus one 50-row page, per Admin (D-14).
+        self.assertEqual(view_rate("view-mcp-rows"), ViewRate(1050, 3600))
 
     def test_no_query_while_the_limiter_is_off(self):
         with self.assertNumQueries(0):
@@ -125,12 +127,12 @@ class LivePolicyTests(TestCase):
         self.assertIsNone(view_rate("view-ai-search"))
 
     def test_an_admin_edit_applies_after_the_commit_without_a_restart(self):
-        self.assertEqual(view_rate("view-cli-write"), ViewRate(60, 60))
-        policy = RequestRateLimitPolicy.for_scope("view-cli-write")
+        self.assertEqual(view_rate("view-past-project-share-update"), ViewRate(120, 60))
+        policy = RequestRateLimitPolicy.for_scope("view-past-project-share-update")
         policy.smart_enabled, policy.manual_requests = False, 7
         with self.captureOnCommitCallbacks(execute=True):
             policy.save()
-        self.assertEqual(view_rate("view-cli-write"), ViewRate(7, 60))
+        self.assertEqual(view_rate("view-past-project-share-update"), ViewRate(7, 60))
 
     def test_smart_lowers_a_sheddable_limit_with_its_parent(self):
         set_factor("ai", 0.5)

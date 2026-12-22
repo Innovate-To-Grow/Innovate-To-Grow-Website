@@ -99,7 +99,8 @@ class SyncPastProjectsRunnerTest(_SyncPastProjectsRunnerCase):
 
     def test_cache_invalidated_after_sync(self):
         cache.set("projects:past-all", "STALE")
-        sync_past_projects(self.config, records=[_record()])
+        with self.captureOnCommitCallbacks(execute=True):  # cleared once the sync has committed
+            sync_past_projects(self.config, records=[_record()])
         self.assertIsNone(cache.get("projects:past-all"))
 
     def test_records_none_calls_fetch(self):

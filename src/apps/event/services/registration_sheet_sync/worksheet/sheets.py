@@ -153,7 +153,9 @@ def _get_worksheet_by_gid(spreadsheet, worksheet_gid: int):
     )
 
 
-def _get_worksheet(event: Event):
+def _get_worksheet(event: Event, *, timeout=None):
+    """The event's worksheet. ``timeout`` bounds every Google request made through it, opening it included, as
+    gspread takes it (seconds, or ``(connect, read)``); ``None`` waits as long as Google takes."""
     credentials = GoogleCredentialConfig.load()
     if not credentials.is_configured:
         raise RegistrationSyncError("No active Google service account is configured.")
@@ -161,6 +163,7 @@ def _get_worksheet(event: Event):
     import gspread
 
     client = gspread.service_account_from_dict(credentials.get_credentials_info())
+    client.set_timeout(timeout)
     spreadsheet = client.open_by_key(event.registration_sheet_id)
 
     if event.registration_sheet_gid is not None:

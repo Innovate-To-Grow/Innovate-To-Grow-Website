@@ -3,7 +3,7 @@ name: Post-Quantum TLS Probe
 # Scheduled check that the public hosts negotiate the hybrid post-quantum TLS key exchange (X25519MLKEM768) and still
 # serve a classical-only client. It ALERTS, it never fails a build: a mismatch opens (or comments on) one tracking
 # issue, and a clean run closes it. Kept out of ci.yml for the same reason as dependency-audit.yml: the result
-# depends on live infrastructure, not on the commit. See docs/architecture/post-quantum-migration.md.
+# depends on live infrastructure, not on the commit. See docs/operations/post-quantum-migration.md.
 on:
   schedule:
     # Mondays 05:00 UTC, after the dependency audit.

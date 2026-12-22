@@ -10,6 +10,7 @@ from apps.authn.services.security.login_guard import purge_expired_failure_windo
 from apps.authn.services.security.rsa.rsa_manager import purge_retired_auth_keypairs
 from apps.authn.services.send_verification import cleanup_expired_records, clear_expired_sessions
 from apps.core.services.delivery_rates import run_maintenance as run_delivery_rate_maintenance
+from apps.dynamic_forms.services.exports.upkeep import run_cleanup as run_dynamic_form_cleanup
 from apps.helpdesk.services.ingest.pipeline.jobs import ensure_scheduled as ensure_helpdesk_ingest_scheduled
 from apps.helpdesk.services.ingest.pipeline.jobs import purge_finished_jobs as purge_finished_helpdesk_ingests
 from apps.helpdesk.services.intake.jobs import ensure_scheduled as ensure_helpdesk_intake_scheduled
@@ -19,6 +20,7 @@ from apps.helpdesk.services.tickets.retention import purge_expired as purge_expi
 from apps.mail.services.inbox.polling.poller import ensure_scheduled as ensure_inbox_poll_scheduled
 from apps.mail.services.inbox.polling.poller import purge_finished_jobs as purge_finished_inbox_polls
 from apps.mail.services.sms.policy.opt_out_sync import run_scheduled as sync_sms_opt_outs
+from apps.mcp_server.services.maintenance import purge_expired_mcp_records
 from apps.system_intelligence.services.public_assistant import purge_expired_public_assistant_budgets
 
 from . import email_maintenance
@@ -141,13 +143,37 @@ def _helpdesk_automation(should_stop=None) -> None:
         )
 
 
+def _dynamic_forms_cleanup(should_stop=None) -> None:
+    # Dynamic forms retention: abandoned and removed uploads, expired exports, stale drafts, two-year-old audit events.
+    result = run_dynamic_form_cleanup(should_stop=should_stop)
+    if any(result.values()):
+        logger.info(
+            "Dynamic forms cleanup: deleted %(temporary_uploads)d temporary and %(rejected_uploads)d rejected uploads; "
+            "failed %(stalled_exports)d stalled and expired %(expired_exports)d exports; deleted %(export_rows)d "
+            "export rows, %(export_jobs)d export jobs, %(response_drafts)d drafts and %(audit_events)d audit events",
+            result,
+        )
+
+
+def _purge_mcp_records(should_stop=None) -> None:
+    # Expired MCP authorization requests, codes and tokens, and the call log, changes and approvals past retention.
+    result = purge_expired_mcp_records(should_stop=should_stop)
+    if any(result.values()):
+        logger.info(
+            "MCP cleanup: deleted %(requests)d authorization requests, %(codes)d codes, %(access_tokens)d access "
+            "tokens and %(refresh_tokens)d refresh tokens; past retention %(calls)d calls, %(changes)d changes and "
+            "%(approvals)d approvals",
+            result,
+        )
+
+
 # Periodic maintenance, run in this order every ``--maintenance-seconds`` (hourly by default). Each entry is
 # ``(name, callable)``; ``run_maintenance`` isolates every call, so one failure never stops the worker or the rest.
 # Every callable takes the stop check: the batched tasks (the three cleanups, the member import purge, the
-# bounced-address counting, the email telemetry retention and the helpdesk retention) hand it to their batch loops, so
-# a stop request ends them after the batch in flight; the two single-statement purges, the delivery-rate upkeep, the
-# certificate expiry check, the scan, trace and ingest scheduling and the SMS opt-out sync ignore it; the helpdesk automation checks it
-# between tickets.
+# bounced-address counting, the email telemetry retention, the helpdesk retention, the MCP cleanup and the dynamic
+# forms cleanup) hand it to their batch loops, so a stop request ends them after the batch in flight; the two
+# single-statement purges, the delivery-rate upkeep, the certificate expiry check, the scan, trace and ingest
+# scheduling and the SMS opt-out sync ignore it; the helpdesk automation checks it between tickets.
 MAINTENANCE_TASKS = (
     ("Retired RSA key purge", _purge_retired_keys),
     ("Retired hybrid key purge", _purge_retired_hybrid_keys),
@@ -168,4 +194,6 @@ MAINTENANCE_TASKS = (
     ("Helpdesk SLA and auto-close", _helpdesk_automation),
     ("Helpdesk retention", _purge_helpdesk),
     ("Inbox poll scheduling", _schedule_inbox_poll),
+    ("MCP cleanup", _purge_mcp_records),
+    ("Dynamic forms cleanup", _dynamic_forms_cleanup),
 )

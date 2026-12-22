@@ -215,7 +215,7 @@ server's wait has passed, doubling the wait for each refusal in a row (capped), 
   any failure of the hybrid library falls back to RSA
 - `encryptPasswordsWithCurrentKey([password, confirmation])` encrypts a pair under one scheme and one `key_id`
 - Returns base64 ciphertext (hybrid values are prefixed `hpke1:`) + `key_id` — see
-  [Post-quantum migration](post-quantum-migration.md)
+  [Post-quantum migration](../operations/post-quantum-migration.md)
 
 ## Styling
 

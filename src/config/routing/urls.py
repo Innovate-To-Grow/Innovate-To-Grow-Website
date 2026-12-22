@@ -68,20 +68,24 @@ urlpatterns = [
     path("ckeditor5/", include("django_ckeditor_5.urls")),
     # cms
     path("cms/", include("apps.cms.urls.cms")),
+    # dynamic forms (public form definitions, submissions, uploads, form-scoped verification)
+    path("dynamic-forms/", include("apps.dynamic_forms.urls")),
     # authn
     path("authn/", include("apps.authn.urls")),
     # analytics
     path("analytics/", include("apps.cms.urls.analytics")),
     # mail (magic login links)
     path("mail/", include("apps.mail.urls")),
-    # cli admin API (OAuth2 + PKCE generic CRUD for the i2g-admin CLI)
-    path("admin-api/", include("apps.cli_admin.urls")),
+    # remote MCP server for AI clients (OAuth 2.1 + /mcp, /.well-known/oauth-*) acting as an approving Admin
+    path("", include("apps.mcp_server.urls")),
     # public, visitor-facing AI assistant (tool-free, read-only)
     path("assistant/", include("apps.system_intelligence.urls")),
     # private, CloudFront-gated read-only gateway to the retired Flask site
     path("legacy-view/", include((get_legacy_view_urls(), "legacy_view"))),
 ]
 
+handler400 = "apps.core.views.custom_400"
+handler403 = "apps.core.views.custom_403"
 handler404 = "apps.core.views.custom_404"
 
 if settings.DEBUG:

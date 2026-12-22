@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl">
+    <div class="mb-6 rounded-default border border-base-200 p-4 text-sm dark:border-base-700">
+        <p><span class="text-base-500">Form:</span> <strong>{{ export.form.title }}</strong></p>
+        <p><span class="text-base-500">Format:</span> {{ export.get_format_display }}</p>
+        <p><span class="text-base-500">Responses:</span> {{ selection }}</p>
+        <p><span class="text-base-500">Status:</span> {{ export.get_status_display }}</p>
+    </div>
+    <p class="mb-4 text-sm">
+        Delete this export and its file? This cannot be undone. The responses themselves are not affected, and you can
+        request a new export at any time.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="flex gap-3">
+            <button type="submit" class="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Delete export</button>
+            <a href="{{ cancel_url }}" class="rounded-md border border-base-300 px-4 py-2 text-sm font-medium hover:bg-base-50 dark:border-base-600 dark:hover:bg-base-900">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

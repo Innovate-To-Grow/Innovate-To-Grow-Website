@@ -8,7 +8,8 @@
 - ``register_identity_resolver(scope, resolver)`` counts a scope per a key the app derives from the request (the
   destination of a code request, say) instead of per member;
 - ``register_priority_check(scope, check)`` keeps a P0 scope only for requests a person started (signed in, or a
-  valid proof as ``check`` sees it); the rest are counted in the unproven scope (``priority``).
+  valid proof as ``check`` sees it); the rest are counted in the unproven scope (``priority``), or in the scope
+  ``unproven=`` names (``mcp`` sends requests without a live MCP token to ``mcp-public``).
 
 ``view_limits`` gives the apps' finer per-view limits (DRF throttles, failure counters) their live policy rate.
 

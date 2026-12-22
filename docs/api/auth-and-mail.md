@@ -301,7 +301,7 @@ Returns the current public key(s) for password encryption. Frontend caches this 
 A client that uses it sends each password field as `hpke1:` + base64(HPKE `enc` ‖ ciphertext) together with
 `kem.key_id` as `key_id`; a value without the `hpke1:` label is treated as RSA-OAEP with the RSA `key_id`. Both
 fields of a pair (password and confirmation) must use the same scheme and key. Details, sizes and rollback:
-[Post-quantum migration](../architecture/post-quantum-migration.md).
+[Post-quantum migration](../operations/post-quantum-migration.md).
 
 The active key of each scheme is named `auth-encryption`. Public-key retrieval rotates a key
 older than one day into a new row with a new `key_id`. Retired rows remain
@@ -617,6 +617,73 @@ Returns the authenticated user's profile data.
 Updates profile fields. JSON supports `first_name`, `last_name`, `middle_name`, `organization`, `title`, and `email_subscribe`. Multipart requests may upload `profile_image` (JPEG, PNG, GIF, or WebP, maximum 5 MB).
 
 `email_subscribe` is not a member field: it reads and writes the `subscribe` flag of the primary contact email only (see [Contact emails](#contact-emails)).
+
+### Verified profile updates (step-up)
+
+Surfaces outside the account page (for example a dynamic form that offers to update a signed-in member's
+profile) change account data only after a fresh identity check: a 6-digit code sent to one of the member's own
+**verified** contacts. All three endpoints require authentication (`401` otherwise). Codes are never echoed,
+destinations are returned masked, and every response is `Cache-Control: no-store` where a grant or profile data is
+involved.
+
+**`POST /authn/profile/step-up/request-code/`** (rate-limit scope `auth-code-send`; send-verification operation
+`account_update.request_code`, so the body also carries the ALTCHA fields from [Send verification](#send-verification-altcha))
+
+```json
+{"contact_kind": "email", "contact_id": "<ContactEmail uuid>"}
+```
+
+`contact_kind` is `email` or `phone`; `contact_id` must be a verified `ContactEmail` or a verified US (`1-US`)
+`ContactPhone` of the caller. Anything else is `400` with
+`{"detail": "Choose a verified email address or phone number from your account.", "code": "step_up_contact_invalid"}`
+and nothing is sent. Success (`200`):
+
+```json
+{"detail": "Verification code sent.", "challenge_id": "<uuid>", "channel": "email", "destination": "o••••@example.com"}
+```
+
+`channel` is `email` or `sms`; SMS destinations look like `(•••) •••-0123`. Email codes use purpose `account_update`
+(10-minute TTL, the usual per-address cooldown and hourly cap); SMS codes use the same purpose with the phone OTP
+limits. Throttling and send failures use the standard send-verification and challenge error bodies.
+
+**`POST /authn/profile/step-up/verify-code/`** (scope `auth-code-verify`)
+
+```json
+{"contact_kind": "email", "contact_id": "<uuid>", "challenge_id": "<uuid>", "code": "123456"}
+```
+
+Success (`200`): `{"detail": "Identity confirmed.", "grant": "<opaque secret>", "expires_at": "<iso8601>"}`. The code
+is single-use; a wrong, expired, replayed or foreign code is `400` with
+`{"detail": "...", "code": "verification_invalid"}`; too many attempts use the standard challenge throttle body
+(`429`). The grant is stored as a SHA-256 hash bound to the member's current login session. Refreshing a token
+preserves the session identifier. Older access tokens without this identifier require a new check on their
+first refresh. The grant lasts 10 minutes, may be used for
+several edits within that window, and is revoked whenever the member's sessions are revoked (password change or
+reset) and when the member signs out (`POST /authn/logout/` revokes every live grant of the refresh token's member,
+since an access token issued before the logout stays valid for up to an hour). Keep it in memory only.
+
+**`PATCH /authn/profile/verified-update/`** (scope `member-write`)
+
+```json
+{
+  "grant": "<secret from verify-code>",
+  "changes": {"organization": "Analytical Engines", "title": "Analyst"},
+  "expected": {"organization": "", "title": ""}
+}
+```
+
+Only `first_name`, `middle_name`, `last_name`, `organization` and `title` can be changed; any other key in `changes`
+(email, phone, `email_subscribe`, `is_staff`, password, ...) is `400 {"changes": [...]}` and nothing is written.
+`expected` must hold the value the caller showed the member for **every** field in `changes` (`400 {"expected": [...]}`
+otherwise); values are validated like `PATCH /authn/profile/` (`400 {"<field>": [...]}`). Outcomes, checked in this
+order:
+
+| Status | Body | Meaning |
+|--------|------|---------|
+| `403` | `{"detail": "Confirm your identity to update your account.", "code": "step_up_required"}` | Missing, wrong, expired, revoked or issued in another session |
+| `400` | field errors | Malformed or disallowed change |
+| `409` | `{"detail": "...", "code": "profile_conflict", "current": {"first_name": "...", ...}}` | An `expected` value no longer matches the account; nothing is written |
+| `200` | the same body as `GET /authn/profile/` | Saved; the member's admin history records the changed field names (not values) |
 
 ## Contact emails
 

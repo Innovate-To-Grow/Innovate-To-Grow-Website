@@ -34,7 +34,13 @@
     .login-links a:focus-visible, .login-links button:focus-visible { outline: 2px solid var(--md-sys-color-primary, #305f9d); outline-offset: 2px; }
     .dark .login-links a, .dark .login-links button { color: var(--md-sys-color-primary, #a8c7fa); }
     .dark .login-links a:hover, .dark .login-links button:hover { background-color: color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 12%, transparent); }
-    .login-remembered-code-form { margin-top: 0.75rem; }
+    .login-remembered-code-form { margin-top: 1.5rem; }
+    /* Secondary (gray) action. The :not(#searchbar-submit) matches the global submit-button rule's specificity
+       in google-material-admin-elements.css, which forces every submit button to the primary colour with !important. */
+    .login-box button.login-code-btn:not(#searchbar-submit) { background-color: var(--md-sys-color-surface-container-high, #e8eaed) !important; border: 1px solid var(--md-sys-color-outline-variant, #c4c7ca); color: var(--md-sys-color-on-surface-variant, #3c4043) !important; }
+    .login-box button.login-code-btn:not(#searchbar-submit):hover { background-color: var(--md-sys-color-surface-container-highest, #dadce0) !important; }
+    .dark .login-box button.login-code-btn:not(#searchbar-submit) { background-color: var(--md-sys-color-surface-container-high, #2b2b2f) !important; border-color: var(--md-sys-color-outline-variant, #444746); color: var(--md-sys-color-on-surface-variant, #c4c7c5) !important; }
+    .dark .login-box button.login-code-btn:not(#searchbar-submit):hover { background-color: var(--md-sys-color-surface-container-highest, #36373b) !important; }
     .login-email-hint { font-size: 0.8125rem; color: var(--md-sys-color-on-surface-variant, #5f6368); margin-bottom: 1rem; }
     .login-email-hint strong { color: var(--md-sys-color-on-surface, #202124); }
     .dark .login-email-hint { color: var(--md-sys-color-on-surface-variant, #c4c7c5); }

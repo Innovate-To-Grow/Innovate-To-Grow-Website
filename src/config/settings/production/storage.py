@@ -36,6 +36,20 @@ STORAGES = {
             "object_parameters": {"CacheControl": "private, no-store"},
         },
     },
+    # Dynamic form uploads and exports share the private bucket; their keys start with "dynamic_forms/", the prefix
+    # aws/ecs/private-exports.yaml grants the task role (apps/dynamic_forms/storage.py builds every key).
+    "dynamic_form_files": {
+        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+        "OPTIONS": {
+            "bucket_name": AWS_PRIVATE_EXPORT_BUCKET_NAME,
+            "region_name": AWS_S3_REGION_NAME,
+            "custom_domain": None,
+            "file_overwrite": False,
+            "max_memory_size": 8 * 1024 * 1024,
+            "querystring_auth": True,
+            "object_parameters": {"CacheControl": "private, no-store"},
+        },
+    },
     "default": {
         "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
         "OPTIONS": {

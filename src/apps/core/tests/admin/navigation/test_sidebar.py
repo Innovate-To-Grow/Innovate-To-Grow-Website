@@ -38,7 +38,6 @@ class AdminSidebarNavigationTest(SimpleTestCase):
                 "Helpdesk",
                 "System Intelligence",
                 "Site Settings",
-                "CLI Admin",
             ],
         )
 
@@ -77,6 +76,7 @@ class AdminSidebarNavigationTest(SimpleTestCase):
         self.assertEqual(items_by_title["Site Maintenance Control"]["link"], "/admin/core/sitemaintenancecontrol/")
         self.assertEqual(items_by_title["Service Credentials"]["link"], "/admin/core/awscredentialconfig/")
         self.assertEqual(items_by_title["Request Limits"]["link"], "/admin/core/request-limits/")
+        self.assertEqual(items_by_title["MCP Connections"]["link"], "/admin/mcp_server/mcpconnection/")
         self.assertNotIn("Service Configs", items_by_title)
 
     def test_content_navigation_prioritizes_editing_before_analytics(self):
@@ -88,6 +88,9 @@ class AdminSidebarNavigationTest(SimpleTestCase):
         self.assertEqual(items_by_title["Route Redirects"]["link"], "/admin/cms/routeredirect/")
         self.assertEqual(items_by_title["News Management"]["link"], "/admin/cms/newsarticle/")
         self.assertEqual(items_by_title["Page Analytics"]["link"], "/admin/cms/pageview/")
+        # CMS Assets has no sidebar entry of its own: it is a tab beside Pages.
+        pages_tab = next(tab for tab in settings.UNFOLD["TABS"] if "cms.cmspage" in tab.get("models", []))
+        self.assertIn({"title": "Assets", "link": "/admin/cms/cmsasset/"}, pages_tab["items"])
 
     def test_events_and_projects_navigation_keeps_existing_names(self):
         navigation = settings.UNFOLD["SIDEBAR"]["navigation"]
@@ -138,7 +141,7 @@ class AdminSidebarNavigationTest(SimpleTestCase):
             ],
         )
 
-    def test_system_intelligence_navigation_lists_chat_providers_settings_and_usage(self):
+    def test_system_intelligence_navigation_lists_providers_settings_and_usage_without_chat(self):
         navigation = settings.UNFOLD["SIDEBAR"]["navigation"]
         system_intelligence_section = next(
             section for section in navigation if section["title"] == "System Intelligence"
@@ -147,7 +150,6 @@ class AdminSidebarNavigationTest(SimpleTestCase):
         self.assertEqual(
             [(item["title"], item["link"]) for item in system_intelligence_section["items"]],
             [
-                ("Chat", "/admin/system-intelligence/"),
                 ("AI Providers", "/admin/system_intelligence/llmproviderconfig/"),
                 ("Assistant Settings", "/admin/system_intelligence/systemintelligenceconfig/"),
                 ("Usage & Logs", "/admin/system-intelligence/usage/"),
@@ -165,7 +167,6 @@ class AdminSidebarNavigationTest(SimpleTestCase):
             "/admin/system-intelligence/usage/data/",
             "/admin/system_intelligence/assistantconversationlog/",
             "/admin/system_intelligence/assistantmessagelog/123/change/",
-            "/admin/system_intelligence/systemintelligenceactionrequest/",
         ):
             with self.subTest(path=path):
                 self.assertTrue(usage["active"](factory.get(path)))
@@ -176,17 +177,3 @@ class AdminSidebarNavigationTest(SimpleTestCase):
         ):
             with self.subTest(path=path):
                 self.assertFalse(usage["active"](factory.get(path)))
-
-    def test_system_intelligence_chat_sidebar_active_state_is_exact(self):
-        navigation = settings.UNFOLD["SIDEBAR"]["navigation"]
-        system_intelligence_section = next(
-            section for section in navigation if section["title"] == "System Intelligence"
-        )
-        items_by_title = {item["title"]: item for item in system_intelligence_section["items"]}
-        factory = RequestFactory()
-
-        chat_request = factory.get("/admin/system-intelligence/")
-        usage_request = factory.get("/admin/system-intelligence/usage/")
-
-        self.assertTrue(items_by_title["Chat"]["active"](chat_request))
-        self.assertFalse(items_by_title["Chat"]["active"](usage_request))

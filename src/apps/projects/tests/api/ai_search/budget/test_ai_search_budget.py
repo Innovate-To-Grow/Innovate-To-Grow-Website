@@ -29,6 +29,7 @@ from apps.system_intelligence.services.public_assistant import (
     record_usage,
     visitor_actor,
 )
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
 from ..helpers.ai_search_helpers import (
     OUTCOME_TOKENS,
@@ -49,9 +50,10 @@ class _PastProjectAISearchBudgetCase(TestCase):
         self.member = Member.objects.create_user(email="member@example.com", password="pw", is_active=True)
         self.other_member = Member.objects.create_user(email="other@example.com", password="pw", is_active=True)
         self.config = SystemIntelligenceConfig.objects.create(
+            provider=make_bedrock_provider(),
             name="AI",
             is_active=True,
-            default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
             public_assistant_ip_token_window_seconds=3600,
         )
         AWSCredentialConfig.objects.create(

@@ -204,22 +204,43 @@ Served from S3 via `django-storages`:
 | `/static/` | Collected static files (admin CSS, CKEditor assets) |
 | `/media/` | User uploads (CMS assets, profile images) |
 
-### System Intelligence export cutover
+### Removed admin chat: export files
 
-1. Deploy the `aws/ecs/private-exports.yaml` stack in the backend region with the intended bucket name and ECS task role. Set `AWS_PRIVATE_EXPORT_BUCKET_NAME` in backend deployment config and confirm the background worker is enabled.
-2. Block public and CDN reads for `media/system_intelligence_exports/*` in the old asset bucket, while retaining authenticated legacy reads for the backend and read/delete access for the migration operator. Invalidate any cached copies of that prefix. Run the application deployment after these checks and allow ten minutes for any cached pre-deploy System Intelligence CMS preview tokens to expire.
-3. Run `python manage.py system_intelligence_exports` with production settings for a read-only inventory. Run it with `--apply` to migrate in place. Rerun on interruption. Resolve any missing sources or checksum mismatches before continuing.
-4. Check representative existing download links as the export's owner (allowed), as another Admin (denied: an export downloads only for the Admin who created it), and anonymously (denied). Also verify that direct unsigned access to the private bucket and old media prefix is denied. Run the command with `--retire` only after those checks pass. Review unreferenced legacy objects separately and retire approved orphaned keys under the storage retention policy.
-5. Schedule `python manage.py system_intelligence_exports --queue-private-orphans` daily. It queues orphan files older than 24 hours and the background worker processes their deletion. Monitor failed `system_intelligence.delete_export` jobs and retry them after resolving storage failures.
+The admin chat and its exports were removed. Migration `system_intelligence.0012_remove_admin_chat` deletes every
+file under `system_intelligence_exports/` in the private export storage and the default (media) storage, deletes the
+queued `system_intelligence.delete_export` jobs, and then drops the chat, action-request and export tables. A
+storage error is logged and skipped. Keep `AWS_PRIVATE_EXPORT_BUCKET_NAME` and the `aws/ecs/private-exports.yaml`
+stack until that migration has run in production; after it, check the bucket is empty, then retire both.
 
-### System Intelligence AI providers (DeepSeek, Kimi, OpenAI, Anthropic)
+### Dynamic forms rollout
 
-Bedrock-only sites need nothing: every role keeps using Bedrock until a provider is selected. Before an Admin installs a provider key in production:
+1. Update the `aws/ecs/private-exports.yaml` stack (same parameters). Its task-role policy now also grants
+   `${ExportBucket.Arn}/dynamic_forms/*`, where the `dynamic_form_files` storage alias keeps uploads and exports.
+   The application deploy does not apply it; until the stack is updated, form uploads and exports fail.
+2. Apply the migrations (`dynamic_forms 0001`, `authn 0028`, `cms 0037`) as usual.
+3. Keep the background worker running: exports are the `dynamic_forms.export_responses` job and the retention
+   cleanup is a worker maintenance task. One large export occupies the single worker and its local temporary disk
+   while it runs.
+4. Details, limits and the residual authority of Admins and operators: [Dynamic Forms architecture](../architecture/dynamic-forms.md).
+
+### System Intelligence AI providers
+
+**Upgrade impact** — A blank AI Provider stops model calls, even if the site has active AWS credentials and a saved model ID. Migration `0013_explicit_bedrock_provider` leaves existing selections unchanged. Wait for the backend rollout to finish before adding a Bedrock provider.
+
+Public chat, project AI search and inbox scam review share the active **System Intelligence → Assistant Settings → AI Model** selection. Choose a provider approved to receive visitor questions, project data and mail content. Without a usable provider, chat and AI search report unavailable and scam detection continues with rules alone.
+
+#### Amazon Bedrock
+
+1. Confirm that Site Settings has an active AWS credential configuration with Bedrock access.
+2. In **System Intelligence → AI Providers**, add a provider, choose **Amazon Bedrock**, enable it and save. Bedrock needs no separate API key.
+3. In the active **Assistant Settings** configuration, select this provider and enter or confirm the Bedrock model or inference profile ID. Save the configuration. The public chatbot also requires **Public Assistant Enabled**.
+4. To verify access, **Test Bedrock API** on the AWS credential page sends one billable request.
+
+#### API-key providers
 
 1. Deploy `aws/cicd/identity-stack.json` so `itg/backend/system-intelligence/llm-api-key` (`SystemIntelligenceLlmApiKeySecret`), its `ecsTaskRole` grant and its resource policy exist. Until then, installing a key fails with a credential-store error and nothing is stored.
 2. Confirm the ECS tasks have outbound HTTPS to the provider hosts (for example `api.deepseek.com`, `api.moonshot.ai`, `api.openai.com`, `api.anthropic.com`); working Bedrock calls do not prove it.
-3. In Django admin → System Intelligence → AI Providers: add the provider, run **Install API key**, run **Test connection**, then enable it. Select it as the Default and/or Public Assistant AI Provider in the System Intelligence Config, with that provider's model name.
-4. Decide per role what data may leave AWS: the default role sends staff chats, tool results and the inbox scam review's mail content; the public role sends visitor questions. Keep a role on Bedrock (blank provider) where that is not acceptable.
+3. In **System Intelligence → AI Providers**, add the provider, run **Install API key**, run **Test connection**, then enable it. In the active **Assistant Settings** configuration, select it and enter its model name.
 
 `src/Dockerfile` collects the static files into the image at build time (`/app/static`), and `deploy-backend.yml` copies them out of the release image and syncs them to S3 (`--size-only`) before the rollout. `src/docker/runtime/entrypoint.sh` also runs `collectstatic` at every Web container start, because its fallback checks `staticfiles/`, which the image never contains; under the production settings that pass writes to the bucket's `static/` prefix, and if it fails it logs `collectstatic failed (non-fatal)` and the container still starts.
 

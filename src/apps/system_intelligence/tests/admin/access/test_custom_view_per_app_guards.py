@@ -1,25 +1,22 @@
 """Access to the System Intelligence custom admin views.
 
-Every custom URL in ``apps.system_intelligence.admin.chat.urls`` is wrapped with ``admin.site.admin_view``, which lets
+Every custom URL in ``apps.system_intelligence.admin.usage.urls`` is wrapped with ``admin.site.admin_view``, which lets
 in only an Admin (an active staff member). These tests drive the real URLs through the test client to confirm:
 
 * a signed-in regular member is sent to the admin login (302) and never reaches a view, and
-* every Admin is allowed.
+* every Admin is allowed, and
+* the removed admin chat has no URLs left.
 """
 
-import uuid
 from unittest.mock import patch
 
 from django.core.cache import cache
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from apps.core.models import AWSCredentialConfig
 from apps.event.tests.helpers import make_admin, make_member
-from apps.system_intelligence.models import (
-    ChatConversation,
-    SystemIntelligenceConfig,
-)
+from apps.system_intelligence.models import SystemIntelligenceConfig
 
 
 class SystemIntelligenceCustomViewGuardTests(TestCase):
@@ -39,8 +36,7 @@ class SystemIntelligenceCustomViewGuardTests(TestCase):
         SystemIntelligenceConfig.objects.create(
             name="System Intelligence",
             is_active=True,
-            default_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
-            system_prompt="Use tools.",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
         )
         self.denied_user = make_member(email="regular-member@example.com")
         self.allowed_user = make_admin(email="si-admin@example.com")
@@ -48,37 +44,16 @@ class SystemIntelligenceCustomViewGuardTests(TestCase):
     def tearDown(self):
         cache.clear()
 
-    def _convo_for(self, user):
-        return ChatConversation.objects.create(created_by=user)
-
-    # A UUID that does not need to match a real row: admin_view runs before any
-    # object lookup, so a refused request never reaches the 404 branch and an
-    # allowed request returns a non-redirect (404/200/405/...) before mutating.
-    DUMMY_ID = "00000000-0000-0000-0000-000000000000"
-
-    def _urls(self, conversation_id, action_id, export_id):
+    def _urls(self):
         """Map every guarded view name to (url, http_method)."""
         return [
-            (reverse("admin:system_intelligence"), "get"),
-            (reverse("admin:system_intelligence_conversations"), "get"),
-            (reverse("admin:system_intelligence_new"), "post"),
             (reverse("admin:system_intelligence_usage_dashboard"), "get"),
             (reverse("admin:system_intelligence_usage_data"), "get"),
-            (reverse("admin:system_intelligence_detail", args=[conversation_id]), "get"),
-            (reverse("admin:system_intelligence_send", args=[conversation_id]), "post"),
-            (reverse("admin:system_intelligence_command", args=[conversation_id]), "post"),
-            (reverse("admin:system_intelligence_delete", args=[conversation_id]), "post"),
-            (reverse("admin:system_intelligence_rename", args=[conversation_id]), "post"),
-            (reverse("admin:system_intelligence_action_approve", args=[action_id]), "post"),
-            (reverse("admin:system_intelligence_action_reject", args=[action_id]), "post"),
-            (reverse("admin:system_intelligence_action_preview", args=[action_id]), "get"),
-            (reverse("admin:system_intelligence_action_full_preview", args=[action_id]), "get"),
-            (reverse("admin:system_intelligence_export_download", args=[export_id]), "get"),
         ]
 
     def test_a_regular_member_is_sent_to_the_admin_login_on_every_custom_view(self):
         self.client.force_login(self.denied_user)
-        for url, method in self._urls(self.DUMMY_ID, self.DUMMY_ID, self.DUMMY_ID):
+        for url, method in self._urls():
             with self.subTest(url=url, method=method):
                 response = getattr(self.client, method)(url)
                 self.assertEqual(response.status_code, 302, f"{method.upper()} {url} should redirect a member")
@@ -86,12 +61,11 @@ class SystemIntelligenceCustomViewGuardTests(TestCase):
 
     @patch(
         "apps.system_intelligence.admin.usage.dashboard.get_dashboard_context",
-        return_value={"cloudwatch": {}},
+        return_value={"usage": {}},
     )
     def test_every_admin_is_allowed(self, _mock_dashboard_context):
         self.client.force_login(self.allowed_user)
-        convo = self._convo_for(self.allowed_user)
-        for url, method in self._urls(convo.id, uuid.uuid4(), uuid.uuid4()):
+        for url, method in self._urls():
             with self.subTest(url=url, method=method):
                 response = getattr(self.client, method)(url)
                 self.assertNotIn(
@@ -99,3 +73,16 @@ class SystemIntelligenceCustomViewGuardTests(TestCase):
                     (302, 403),
                     f"{method.upper()} {url} should be allowed for an Admin",
                 )
+
+    def test_the_admin_chat_urls_are_gone(self):
+        for name in (
+            "system_intelligence",
+            "system_intelligence_new",
+            "system_intelligence_send",
+            "system_intelligence_action_approve",
+            "system_intelligence_export_download",
+        ):
+            with self.subTest(name=name), self.assertRaises(NoReverseMatch):
+                reverse(f"admin:{name}")
+        self.client.force_login(self.allowed_user)
+        self.assertEqual(self.client.get("/admin/system-intelligence/").status_code, 404)

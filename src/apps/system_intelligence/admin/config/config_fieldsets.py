@@ -7,13 +7,14 @@ TAB = ["tab"]
 CONFIG_FIELDSETS = (
     (None, {"fields": ("name", "is_active")}),
     (
-        _("Admin Assistant"),
+        _("AI Model"),
         {
             "classes": TAB,
-            "description": "The staff assistant in System Intelligence → Chat. The same provider and model also "
-            "write context summaries and the inbox scam review. A blank provider means Amazon Bedrock through the "
-            "active AWS Credential Config; other providers are managed under AI Providers.",
-            "fields": ("default_provider", "default_model_id", "temperature", "max_tokens", "system_prompt"),
+            "description": "The one AI provider and model every System Intelligence feature uses: the public "
+            "assistant, past-project AI search and the inbox scam review. This is the only place the model is set. "
+            "Add and enable a provider under AI Providers, then select it here. A blank provider disables all model "
+            "calls. Only Amazon Bedrock uses the site AWS credentials.",
+            "fields": ("provider", "model_id"),
         },
     ),
     (
@@ -21,12 +22,10 @@ CONFIG_FIELDSETS = (
         {
             "classes": TAB,
             "description": "The public, visitor-facing chatbot and past-project AI search. It is tool-free and "
-            "read-only: it never reaches the admin assistant, its tools or private data. A blank Public Assistant "
-            "Model uses the admin assistant's provider and model.",
+            "read-only: it has no tools and never reaches private data. It uses the AI Model tab's provider and "
+            "model.",
             "fields": (
                 "public_assistant_enabled",
-                "public_assistant_provider",
-                "public_assistant_model_id",
                 "public_assistant_temperature",
                 "public_assistant_max_response_tokens",
                 "public_assistant_system_prompt",

@@ -25,7 +25,8 @@ class AdminIndexNavigationTest(_AdminIndexNavigationCase):
         self.assertContains(response, "Site Settings")
         self.assertContains(response, "Site Maintenance Control")
         self.assertContains(response, "Page Analytics")
-        self.assertContains(response, 'href="/admin/system-intelligence/"')
+        self.assertContains(response, 'href="/admin/system-intelligence/usage/"')
+        self.assertNotContains(response, 'href="/admin/system-intelligence/"')
         self.assertNotContains(response, "Models in the Administration application")
 
     def test_members_and_sheet_sync_render_as_admin_tabs(self):
@@ -148,12 +149,10 @@ class AdminIndexNavigationTest(_AdminIndexNavigationCase):
             "/admin/system-intelligence/usage/",
             "/admin/system_intelligence/assistantconversationlog/",
             "/admin/system_intelligence/assistantmessagelog/",
-            "/admin/system_intelligence/systemintelligenceactionrequest/",
         )
         for url, active_href in (
             (reverse("admin:system_intelligence_assistantconversationlog_changelist"), tab_links[1]),
             (reverse("admin:system_intelligence_assistantmessagelog_changelist"), tab_links[2]),
-            (reverse("admin:system_intelligence_systemintelligenceactionrequest_changelist"), tab_links[3]),
         ):
             with self.subTest(url=url):
                 response = self.client.get(url)

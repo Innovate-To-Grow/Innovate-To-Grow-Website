@@ -1,4 +1,4 @@
-"""Tests for the public-assistant fields/resolver on SystemIntelligenceConfig."""
+"""Tests for the model and public-assistant fields on SystemIntelligenceConfig."""
 
 from django.test import TestCase
 
@@ -6,14 +6,14 @@ from apps.system_intelligence.models import SystemIntelligenceConfig
 from apps.system_intelligence.models.config import default_starter_questions
 
 
-class PublicModelIdTests(TestCase):
-    def test_public_model_id_prefers_explicit(self):
-        config = SystemIntelligenceConfig(public_assistant_model_id="explicit-model", default_model_id="fallback-model")
-        self.assertEqual(config.public_model_id, "explicit-model")
+class ModelRouteTests(TestCase):
+    def test_route_for_is_the_one_provider_and_model(self):
+        config = SystemIntelligenceConfig(model_id="the-model")
+        self.assertEqual(config.route_for(), (None, "the-model"))
 
-    def test_public_model_id_falls_back_to_default(self):
-        config = SystemIntelligenceConfig(public_assistant_model_id="", default_model_id="fallback-model")
-        self.assertEqual(config.public_model_id, "fallback-model")
+    def test_there_is_no_separate_public_model(self):
+        field_names = {field.name for field in SystemIntelligenceConfig._meta.get_fields()}
+        self.assertFalse({"public_assistant_model_id", "public_assistant_provider"} & field_names)
 
     def test_default_starter_questions_is_non_empty_list(self):
         questions = default_starter_questions()

@@ -1,4 +1,5 @@
-"""First-setup column adoption: mappings outside the grid or onto a taken column are conflicts, not guesses."""
+"""First-setup column adoption: a mapping onto a taken column is a conflict, not a guess; one past the grid adds
+columns up to it."""
 
 from copy import deepcopy
 
@@ -19,9 +20,14 @@ class InitialColumnMappingConflictTests(_ManagedRegistrationSheetCase):
         draft.column_mappings = mappings
         return inspect_registration_sheet(self.event, config=draft)["conflicts"]
 
-    def test_mapping_beyond_the_worksheet_grid_is_invalid(self):
-        self.assertIn("Invalid explicit column mapping for First Name.", self.conflicts({"first_name": 27}))
+    def test_mapping_beyond_the_worksheet_grid_grows_the_grid(self):
         self.assertEqual(self.conflicts({"first_name": 26}), [])
+        self.assertEqual(self.conflicts({"first_name": 30}), [])
+        self.config.column_mappings = {"first_name": 30}
+        self.config.save()
+        sync_registrations_to_sheet(self.event)
+        self.assertEqual(self.column("first_name"), 30)
+        self.assertEqual(self.sheet.values[0][29], "First Name")
 
     def test_mapping_rejected_by_config_validation_never_reaches_the_planner(self):
         for mappings in ({"first_name": 0}, {"first_name": True}, {"first_name": 2, "last_name": 2}):

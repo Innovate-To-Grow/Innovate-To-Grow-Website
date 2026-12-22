@@ -1,0 +1,81 @@
+{% comment %}
+The preview card. The sheet-sync page shows it after Check connection or Preview changes; the live preview view
+(admin/registration_sheet/live_preview.py) renders it alone, for the settings as they stand in the form, and the
+page's script swaps it in. data-preview-summary is the one line the save bar repeats. Its canvas (json_script
+"sheet-sync-canvas") feeds the table editor above it (static/event/js/sheet_editor/), which reads it again each
+time the card is swapped in.
+{% endcomment %}
+<section class="sheet-sync-card sheet-sync-preview" id="sync-preview" aria-labelledby="sync-preview-heading"
+    data-preview-state="{% if live_error %}error{% elif not preview %}empty{% elif preview.conflicts %}error{% elif preview.layout.warnings %}warning{% else %}ok{% endif %}"
+    data-preview-summary="{% if live_error %}{{ live_error }}{% elif not preview %}{{ live_hint }}{% elif preview.conflicts %}{{ preview.conflicts|length }} conflict{{ preview.conflicts|length|pluralize }} to resolve before syncing.{% elif preview.layout.warnings %}{{ preview.layout.warnings.0 }}{% else %}{{ preview.layout.summary }}{% endif %}">
+    <div class="sheet-sync-card-heading">
+        <div>
+            <h2 id="sync-preview-heading">Connection and change preview</h2>
+            {% if preview %}
+                <p>Worksheet: <strong>{{ preview.connection.worksheet_title }}</strong> · Header row {{ preview.connection.header_row }}.{% if live %} Shows the settings below as they are now, unsaved.{% endif %} No changes have been applied.</p>
+            {% elif live_error or live_hint %}
+                <p>Shows the settings below as they are now, unsaved.</p>
+            {% else %}
+                <p>Change the connection, header row or columns below, or choose Preview changes, to see where new registrations would go. A saved spreadsheet is read as this page opens.</p>
+            {% endif %}
+        </div>
+        {% if can_change %}<button type="button" class="sheet-sync-button" data-live-preview-refresh hidden>Read the sheet again</button>{% endif %}
+    </div>
+
+    {% if live_error %}
+        <div class="sheet-sync-notice sheet-sync-notice--error" role="alert">{{ live_error }}{% if form.errors %}<ul>{% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}</div>
+    {% elif live_hint %}
+        <p class="sheet-sync-hint">{{ live_hint }}</p>
+    {% endif %}
+
+    {% if preview %}
+        <div class="sheet-sync-counts">
+            <span><strong>{{ preview.counts.added }}</strong> to add</span>
+            <span><strong>{{ preview.counts.updated }}</strong> to update</span>
+            <span><strong>{{ preview.counts.deleted }}</strong> to mark deleted</span>
+            <span><strong>{{ preview.counts.unchanged }}</strong> unchanged</span>
+            <span><strong>{{ preview.counts.header_changes }}</strong> header changes</span>
+        </div>
+        {% if preview.conflicts %}
+            <div class="sheet-sync-notice sheet-sync-notice--error"><strong>Resolve these conflicts before syncing:</strong><ul>{% for conflict in preview.conflicts %}<li>{{ conflict }}</li>{% endfor %}</ul></div>
+        {% elif preview.requires_adoption %}
+            <div class="sheet-sync-notice">This worksheet contains legacy rows. Review the matched rows below before migrating them.</div>
+        {% elif preview.can_sync and preview.layout.warnings %}
+            <p class="sheet-sync-hint">Nothing blocks a sync, but check where its columns would go, below.</p>
+        {% elif preview.can_sync %}
+            <p class="sheet-sync-ready">Ready for a safe sync.</p>
+        {% endif %}
+        {% if preview.canvas %}{{ preview.canvas|json_script:"sheet-sync-canvas" }}{% endif %}
+        {% if preview.layout %}<details class="sheet-map-details"{% if not preview.canvas %} open{% endif %}><summary>Column-by-column map</summary>{% include "admin/event/event/_sheet_sync_map.html" with layout=preview.layout %}</details>{% endif %}
+        {% if preview.worksheets %}{% include "admin/event/event/_sheet_sync_tabs.html" with listing=preview.worksheets %}{% elif live %}<div data-preview-tabs data-tabs-kept hidden></div>{% endif %}
+        <div class="sheet-sync-table-scroll">
+            <table class="sheet-sync-table">
+                <caption>Column preview</caption>
+                <thead><tr><th scope="col">Registration field</th><th scope="col">Sheet column</th><th scope="col">Ownership</th><th scope="col">Planned change</th></tr></thead>
+                <tbody>{% for column in preview.columns %}<tr><th scope="row">{{ column.label }}</th><td>{{ column.letter|default:column.column|default:"New column" }}</td><td>{% if column.managed %}Managed{% else %}Not managed yet{% endif %}</td><td>{{ column.action }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        {% if preview.legacy_matches %}
+        <div class="sheet-sync-table-scroll">
+            <table class="sheet-sync-table">
+                <caption>Matched legacy rows</caption>
+                <thead><tr><th scope="col">Sheet row</th><th scope="col">Ticket code</th><th scope="col">Registration</th></tr></thead>
+                <tbody>{% for match in preview.legacy_matches %}<tr><td>{{ match.row }}</td><td>{{ match.ticket_code }}</td><td>{{ match.registration_id }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        {% endif %}
+        {% if preview.stale_rows %}
+        <div class="sheet-sync-table-scroll">
+            <table class="sheet-sync-table">
+                <caption>Rows for deleted registrations (will be marked Deleted)</caption>
+                <thead><tr><th scope="col">Sheet row</th><th scope="col">Registration</th></tr></thead>
+                <tbody>{% for stale in preview.stale_rows %}<tr><td>{{ stale.row }}</td><td>{{ stale.registration_id }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        {% endif %}
+        {% if preview.requires_adoption and not preview.conflicts %}
+            <form method="post" action="{% url 'admin:event_event_sheet_sync' event.pk %}#sheet-sync-review">{% csrf_token %}<p class="sheet-sync-hint">Migration uses saved settings. Save any edits below before reviewing.</p><button type="submit" name="action" value="review_adoption" class="sheet-sync-button" {% if not can_change %}disabled{% endif %}>Review legacy migration</button></form>
+        {% endif %}
+        <template data-column-options>{% for column in preview.existing_columns %}<option value="{{ column.letter|default:column.column }}">{{ column.label }}</option>{% endfor %}</template>
+    {% endif %}
+</section>

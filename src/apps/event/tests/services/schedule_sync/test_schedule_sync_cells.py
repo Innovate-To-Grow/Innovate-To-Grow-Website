@@ -172,9 +172,10 @@ class CurrentProjectIdentityTest(TestCase):
         with CaptureQueriesContext(connection) as queries:
             self._sync(*rows)
 
-        # The save signal asks whether each project's schedule is live; the sync already holds that schedule.
+        # The save signal asks whether each project's schedule is live; the sync already holds that schedule. The
+        # one read left is the sync's own row lock on it (one sync of a schedule at a time), never one per project.
         schedule_table = f'"{CurrentProjectSchedule._meta.db_table}"'
         schedule_reads = [
             query["sql"] for query in queries.captured_queries if f"FROM {schedule_table}" in query["sql"]
         ]
-        self.assertEqual(schedule_reads, [])
+        self.assertEqual(len(schedule_reads), 1, schedule_reads)

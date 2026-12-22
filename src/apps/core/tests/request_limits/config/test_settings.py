@@ -23,6 +23,14 @@ def broken(mutate):
     return config
 
 
+# A sample route scope for the per-key validation cases.
+SCOPE = "scopes.member-read"
+
+
+def _scope(config):
+    return config["scopes"]["member-read"]
+
+
 class DefaultsTests(SimpleTestCase):
     def test_settings_carry_the_validated_defaults(self):
         self.assertEqual(settings.REQUEST_RATE_LIMITS, load_request_limits(DEFAULTS))
@@ -71,24 +79,24 @@ INVALID = {
     "top level": (lambda c: c.pop("abuse"), "(top level) must have exactly the sections"),
     "scopes not object": (lambda c: c.update(scopes=[]), "scopes must be an object"),
     "no scopes": (lambda c: c.update(scopes={}), "scopes must define at least one scope"),
-    "scope key": (lambda c: c["scopes"].update({"Bad Key": c["scopes"]["cli"]}), "scopes.Bad Key must be a lower-case"),
-    "scope keys": (lambda c: c["scopes"]["cli"].pop("label"), "scopes.cli must have exactly the keys"),
-    "scope object": (lambda c: c["scopes"].update(cli=[]), "scopes.cli must be an object"),
-    "label": (lambda c: c["scopes"]["cli"].update(label=" "), "scopes.cli.label must be non-empty text"),
-    "description": (lambda c: c["scopes"]["cli"].update(description=3), "scopes.cli.description must be text"),
-    "tier": (lambda c: c["scopes"]["cli"].update(tier="p9"), "scopes.cli.tier must be one of"),
-    "identity": (lambda c: c["scopes"]["cli"].update(identity="cookie"), "scopes.cli.identity must be one of"),
-    "requests": (lambda c: c["scopes"]["cli"].update(requests=0), "scopes.cli.requests must be a whole number"),
-    "bool requests": (lambda c: c["scopes"]["cli"].update(requests=True), "scopes.cli.requests must be a whole"),
-    "period": (lambda c: c["scopes"]["cli"].update(period_seconds=86_401), "scopes.cli.period_seconds must be"),
-    "flag": (lambda c: c["scopes"]["cli"].update(fixed="yes"), "scopes.cli.fixed must be true or false"),
-    "floor": (lambda c: c["scopes"]["cli"].update(smart_floor=0), "scopes.cli.smart_floor must be a share"),
-    "cap": (lambda c: c["scopes"]["cli"].update(global_cap=-1), "scopes.cli.global_cap must be a whole number"),
-    "ceiling": (lambda c: c["scopes"]["cli"].update(identity_ceiling=10), "scopes.cli.requests must not be above"),
+    "scope key": (lambda c: c["scopes"].update({"Bad Key": _scope(c)}), "scopes.Bad Key must be a lower-case"),
+    "scope keys": (lambda c: _scope(c).pop("label"), f"{SCOPE} must have exactly the keys"),
+    "scope object": (lambda c: c["scopes"].update({"member-read": []}), f"{SCOPE} must be an object"),
+    "label": (lambda c: _scope(c).update(label=" "), f"{SCOPE}.label must be non-empty text"),
+    "description": (lambda c: _scope(c).update(description=3), f"{SCOPE}.description must be text"),
+    "tier": (lambda c: _scope(c).update(tier="p9"), f"{SCOPE}.tier must be one of"),
+    "identity": (lambda c: _scope(c).update(identity="cookie"), f"{SCOPE}.identity must be one of"),
+    "requests": (lambda c: _scope(c).update(requests=0), f"{SCOPE}.requests must be a whole number"),
+    "bool requests": (lambda c: _scope(c).update(requests=True), f"{SCOPE}.requests must be a whole"),
+    "period": (lambda c: _scope(c).update(period_seconds=86_401), f"{SCOPE}.period_seconds must be"),
+    "flag": (lambda c: _scope(c).update(fixed="yes"), f"{SCOPE}.fixed must be true or false"),
+    "floor": (lambda c: _scope(c).update(smart_floor=0), f"{SCOPE}.smart_floor must be a share"),
+    "cap": (lambda c: _scope(c).update(global_cap=-1), f"{SCOPE}.global_cap must be a whole number"),
+    "ceiling": (lambda c: _scope(c).update(identity_ceiling=10), f"{SCOPE}.requests must not be above"),
     "routes not object": (lambda c: c.update(routes=[]), "routes must be an object"),
     "route scope": (lambda c: c["routes"].update(x="nope"), "routes.x must name a scope"),
     "route empty map": (lambda c: c["routes"].update(x={}), "routes.x must name at least one method"),
-    "route method": (lambda c: c["routes"].update(x={"get": "cli"}), "routes.x.get must be an upper-case HTTP method"),
+    "route method": (lambda c: c["routes"].update(x={"get": "member-read"}), "routes.x.get must be an upper-case"),
     "route map scope": (lambda c: c["routes"].update(x={"GET": "nope"}), "routes.x.GET must name a scope"),
     "exempt reason": (lambda c: c["exempt"].update(x=""), "exempt.x must be non-empty text"),
     "exempt and routed": (
@@ -132,7 +140,7 @@ INVALID = {
         "store.refusal_history_minutes must be a whole number between 1 and 120",
     ),
     "prefix": (lambda c: c["fallback"].update(admin_prefix="admin"), "fallback.admin_prefix must be a path"),
-    "fallback scope": (lambda c: c["fallback"].update(cli="nope"), "fallback.cli must name a route scope"),
+    "fallback scope": (lambda c: c["fallback"].update(admin="nope"), "fallback.admin must name a route scope"),
     "fallback view scope": (
         lambda c: c["fallback"].update(unproven="view-code-verify"),
         "fallback.unproven must name a route scope",
@@ -143,7 +151,7 @@ INVALID = {
         "scopes.view-code-verify.parent must name a route scope",
     ),
     "view scope parent is a view scope": (
-        lambda c: c["scopes"]["view-code-verify"].update(parent="view-cli-read"),
+        lambda c: c["scopes"]["view-code-verify"].update(parent="view-ai-search"),
         "scopes.view-code-verify.parent must name a route scope",
     ),
     "view scope parent type": (
@@ -159,11 +167,11 @@ INVALID = {
         'scopes.public-read.parent is only for a per-view limit (identity "view")',
     ),
     "view scope aggregate": (
-        lambda c: c["scopes"]["view-cli-read"].update(global_cap=5),
-        "scopes.view-cli-read.global_cap must be null",
+        lambda c: c["scopes"]["view-ai-search"].update(global_cap=5),
+        "scopes.view-ai-search.global_cap must be null",
     ),
     "route to a view scope": (
-        lambda c: c["routes"].update(x="view-cli-read"),
+        lambda c: c["routes"].update(x="view-ai-search"),
         "routes.x names a per-view limit",
     ),
 }

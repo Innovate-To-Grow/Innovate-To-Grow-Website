@@ -1,0 +1,49 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% comment %}
+    Error page for signed-in admins (apps/core/middleware/admin_errors.py). Shows no request data, settings or
+    local variables; the traceback, when there is one, is the plain Python traceback without locals.
+{% endcomment %}
+
+{% block title %}{{ title }} ({{ status_code }}) | I2G Admin{% endblock %}
+{% block extrahead %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/components/admin-error.css' %}?v=20261218-admin-error">
+{% endblock %}
+{% block content_title %}<h1>{{ title }} ({{ status_code }})</h1>{% endblock %}
+
+{% block content %}
+<section class="i2g-admin-error" data-admin-error>
+    <p class="i2g-admin-error__message">{{ message }}</p>
+
+    <dl class="i2g-admin-error__facts">
+        {% if error_id %}
+            <dt>Error ID</dt>
+            <dd><code data-admin-error-id>{{ error_id }}</code></dd>
+        {% endif %}
+        <dt>Request</dt>
+        <dd><code>{{ method }} {{ path }}</code></dd>
+        <dt>Time (UTC)</dt>
+        <dd><code>{% now "Y-m-d H:i:s" %}</code></dd>
+        <dt>Error</dt>
+        <dd><code data-admin-error-type>{{ exception_type }}</code></dd>
+        {% if exception_message %}
+            <dt>Message</dt>
+            <dd><pre class="i2g-admin-error__pre" data-admin-error-message>{{ exception_message }}</pre></dd>
+        {% endif %}
+    </dl>
+
+    {% if traceback %}
+        <details class="i2g-admin-error__traceback" open>
+            <summary>Traceback</summary>
+            <pre class="i2g-admin-error__pre" data-admin-error-traceback>{{ traceback }}</pre>
+        </details>
+    {% endif %}
+
+    <p class="i2g-admin-error__links">
+        {% if back_url %}<a href="{{ back_url }}" data-admin-error-back>Back</a>{% endif %}
+        <a href="{{ admin_home_url }}">Go to admin home</a>
+    </p>
+</section>
+{% endblock %}

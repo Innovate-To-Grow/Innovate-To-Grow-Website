@@ -2,7 +2,8 @@
 // CMSPageComponent. Asserts on heading elements rendered from block content
 // rather than the (document.title-only) page title.
 import {test, expect} from '../../helpers/fixtures';
-import {cmsPageResponse, mockCmsPage} from '../../helpers';
+import {cmsPageResponse, cmsSponsorWall, mockCmsPage} from '../../helpers';
+import {json} from '../../mocks/json';
 
 test('homepage renders CMS blocks via HomepageResolver', {tag: '@core'}, async ({page}) => {
   await mockCmsPage(page, '', cmsPageResponse({
@@ -74,14 +75,16 @@ test('CMS page renders rich text block content', async ({page}) => {
 });
 
 test('CMS page with multiple block types', async ({page}) => {
+  await page.route('**/cms/sponsors/', (route) => route.fulfill(json(cmsSponsorWall())));
   await mockCmsPage(page, 'home', cmsPageResponse({
     blocks: [
       {block_type: 'rich_text', sort_order: 0, data: {body_html: '<h2>Welcome</h2>'}},
-      {block_type: 'sponsor_year', sort_order: 1, data: {year: '2025', sponsors: [{name: 'Acme Corp', logo_url: ''}]}},
+      {block_type: 'sponsor_custom_wall', sort_order: 1, data: {heading: '2025 Sponsors', years: [2025]}},
     ],
   }));
   await page.goto('/home', {waitUntil: 'networkidle'});
   await expect(page.getByRole('heading', {name: 'Welcome'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: '2025 Sponsors'})).toBeVisible();
   await expect(page.locator('.cms-page')).toContainText('Acme Corp');
 });
 

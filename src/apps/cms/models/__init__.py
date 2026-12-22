@@ -22,6 +22,9 @@ from .content import (
     PageView,
     RouteRedirect,
     SiteSettings,
+    Sponsor,
+    SponsorAlias,
+    SponsorYear,
     validate_block_data,
 )
 from .media import CMSAsset
@@ -48,6 +51,10 @@ __all__ = [
     "NewsArticle",
     "NewsFeedSource",
     "NewsSyncLog",
+    # Sponsors
+    "Sponsor",
+    "SponsorAlias",
+    "SponsorYear",
     # Analytics
     "PageView",
 ]

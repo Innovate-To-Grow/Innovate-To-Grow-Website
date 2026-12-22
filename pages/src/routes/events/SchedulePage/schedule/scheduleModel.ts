@@ -2,17 +2,9 @@ import type {ScheduleSection, ScheduleTrack} from '@/features/events/api';
 import {addMinutes} from '@/lib/format';
 
 const SECTION_ORDER = ['CAP', 'CEE', 'ENGSL', 'CSE'] as const;
-const GRAND_AWARD_LABELS: Record<string, string> = {
-  CAP: 'F3 Innovate Engineering Award',
-  CSE: 'F3 Innovate Software Award',
-  CEE: 'F3 Innovate Civil & Environmental Award',
-  ENGSL: 'F3 Innovate Engineering Award',
-};
-
-export const grandAwardLabel = (sectionCode: string) => GRAND_AWARD_LABELS[sectionCode] ?? 'F3 Innovate Award';
 
 /** Known classes in their fixed order, then any others by their display order. */
-export function orderSections(sections: ScheduleSection[]): ScheduleSection[] {
+export function orderSections<T extends Pick<ScheduleSection, 'code' | 'display_order'>>(sections: T[]): T[] {
   const orderMap = new Map<string, number>(SECTION_ORDER.map((code, index) => [code, index]));
   return [...sections].sort((left, right) => {
     const leftRank = orderMap.get(left.code) ?? left.display_order + 100;

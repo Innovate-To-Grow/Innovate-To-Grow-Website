@@ -1,4 +1,4 @@
-"""The AI provider admin: endpoints other than Amazon Bedrock that System Intelligence can call."""
+"""The AI provider admin: Amazon Bedrock and API-key providers."""
 
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
@@ -20,12 +20,12 @@ class LLMProviderConfigAdmin(ProviderKeyActionsMixin, BaseModelAdmin):
             None,
             {
                 "fields": ("name", "preset", "is_enabled"),
-                "description": "Install the API key with the Install API key action, test it, then enable the "
-                "provider and select it in the System Intelligence Config.",
+                "description": "Amazon Bedrock uses the active AWS credentials in Site Settings. For other providers, "
+                "install and test an API key first. Enable the provider and select it in Assistant Settings.",
             },
         ),
         (_("Custom endpoint"), {"fields": ("api_format", "base_url")}),
-        (_("Limits"), {"fields": ("request_timeout_seconds", "context_window_tokens")}),
+        (_("Limits"), {"fields": ("request_timeout_seconds",)}),
         (_("API key"), {"fields": ("key_display", "key_installed_at")}),
         (_("Info"), {"fields": ("id", "created_at", "updated_at")}),
     )
@@ -37,8 +37,12 @@ class LLMProviderConfigAdmin(ProviderKeyActionsMixin, BaseModelAdmin):
 
     @display(description="Endpoint")
     def endpoint_display(self, obj):
+        if obj.is_bedrock:
+            return "Amazon Bedrock"
         return f"{obj.get_api_format_display() if obj.is_custom else ''} {obj.effective_base_url}".strip() or "—"
 
     @display(description="API Key")
     def key_display(self, obj):
+        if obj.is_bedrock:
+            return "Site Settings · AWS credentials"
         return f"Installed (ends …{obj.key_hint})" if obj.key_configured else "Not installed"

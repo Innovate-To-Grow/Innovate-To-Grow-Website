@@ -20,7 +20,7 @@ Runbooks, security controls and operator tools:
 - [Legacy read-only viewer](../operations/legacy-view.md) — Private CloudFront gateway to the retired Flask site, launched from Admin
 - [WAF rate limits](../operations/waf-rate-limits.md) — Campus-aware AWS WAF rules for the unauthenticated auth endpoints
 - [Operations runbook (skeleton)](../operations/ops-runbook.md) — Owners, expiry calendar, deploy and rollback, incident playbooks; values live in the private ops doc
-- [i2g-admin CLI](../operations/cli-admin.md) — Terminal CRUD over `/admin-api/` via OAuth2 + PKCE, riding the admin login
+- [MCP server](../operations/mcp-server.md) — Claude, ChatGPT and Codex operate I2G Admin at `/mcp` as the approving Admin (OAuth 2.1, audited, rollback)
 
 ## Related integrations
 

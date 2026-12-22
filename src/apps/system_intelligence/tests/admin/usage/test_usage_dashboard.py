@@ -1,4 +1,4 @@
-"""Tests for the assistant usage dashboard admin views (CloudWatch mocked)."""
+"""The site dashboard and its authenticated, aggregate-only refresh feed."""
 
 from unittest.mock import patch
 
@@ -8,74 +8,60 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.event.tests.helpers import make_superuser
-from apps.system_intelligence.models import AssistantConversationLog
-from apps.system_intelligence.services.usage_stats import dashboard as dashboard_module
-
-# Patch where fetch_bedrock_metrics is *used* so no boto3 call ever happens.
-FETCH_PATH = "apps.system_intelligence.services.usage_stats.dashboard.fetch_bedrock_metrics"
-
-_EMPTY_CW = {
-    "available": False,
-    "reason": "unconfigured",
-    "by_model": [],
-    "daily": [],
-    "today": {"input_tokens": 0, "output_tokens": 0, "invocations": 0},
-    "totals": {"input_tokens": 0, "output_tokens": 0, "invocations": 0},
-}
+from apps.system_intelligence.models import DailyAIUsage
 
 
 class UsageDashboardViewTest(TestCase):
     def setUp(self):
-        self.superuser = make_superuser(email="usageadmin@example.com")
-        self.client.force_login(self.superuser)
-        cache.delete(dashboard_module.CLOUDWATCH_CACHE_KEY)
-        cache.delete(dashboard_module.LOCAL_CACHE_KEY)
-        AssistantConversationLog.objects.create(
-            source=AssistantConversationLog.SOURCE_PUBLIC_CHAT,
-            message_count=1,
-            total_tokens=10,
-            last_activity_at=timezone.now(),
+        self.client.force_login(make_superuser(email="usageadmin@example.com"))
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.row = DailyAIUsage.objects.create(
+            feature=DailyAIUsage.Feature.MAIL,
+            day=timezone.localdate(timezone=timezone.get_default_timezone()),
+            model_id="deepseek-chat",
+            provider_name="Team Gateway",
+            invocations=4,
+            input_tokens=123,
+            output_tokens=20,
         )
 
-    def tearDown(self):
-        cache.delete(dashboard_module.CLOUDWATCH_CACHE_KEY)
-        cache.delete(dashboard_module.LOCAL_CACHE_KEY)
-
     def test_page_renders_for_staff(self):
-        with patch(FETCH_PATH, return_value=_EMPTY_CW) as fetch:
+        with patch("boto3.client") as client:
             response = self.client.get(reverse("admin:system_intelligence_usage_dashboard"))
+        client.assert_not_called()
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "admin/system_intelligence/usage_dashboard.html")
-        self.assertContains(response, "Assistant Usage")
-        # The banner reason is embedded in the injected JSON.
-        self.assertContains(response, "unconfigured")
+        self.assertContains(response, "Site AI Usage")
+        self.assertContains(response, "Team Gateway")
+        self.assertContains(response, "By Provider and Model")
+        self.assertContains(response, "By Feature")
+        self.assertNotContains(response, "CloudWatch")
         self.assertContains(response, "si-usage-refresh")
         self.assertContains(response, 'id="tabs-items"')
         self.assertContains(response, 'href="/admin/system_intelligence/systemintelligenceconfig/"')
         self.assertContains(response, 'href="/admin/system-intelligence/usage/" class="active"')
         self.assertContains(response, 'href="/admin/system_intelligence/assistantconversationlog/"')
         self.assertNotContains(response, "si-usage-fullscreen")
-        fetch.assert_called_once()
 
     def test_page_uses_theme_aware_dashboard_assets(self):
-        with patch(FETCH_PATH, return_value=_EMPTY_CW):
-            response = self.client.get(reverse("admin:system_intelligence_usage_dashboard"))
+        response = self.client.get(reverse("admin:system_intelligence_usage_dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "system_intelligence/css/usage-dashboard.css?v=20260608-model-wide")
-        self.assertContains(response, "CloudWatch Bedrock metrics for 30-day token")
+        self.assertContains(response, "system_intelligence/css/usage-dashboard.css?v=20261220-site-usage")
+        self.assertContains(response, "Completed model calls across all providers")
         self.assertContains(response, "si-usage-title")
         self.assertContains(response, "si-usage-hero-row")
         self.assertContains(response, "si-usage-hero-copy")
         self.assertContains(response, "si-usage-scroll-panel")
         self.assertContains(response, "si-usage-scroll-body")
         self.assertContains(response, "lg:col-span-2")
-        self.assertContains(response, 'data-stat-label="today_input"')
-        self.assertContains(response, 'data-stat-detail="today_input"')
+        self.assertContains(response, 'data-stat-label="input_tokens"')
+        self.assertContains(response, 'data-stat-detail="input_tokens"')
         self.assertContains(response, "Input Tokens (30d)")
         self.assertContains(response, "Output Tokens (30d)")
         self.assertContains(response, "Invocations (30d)")
-        self.assertContains(response, "CloudWatch Bedrock total")
+        self.assertContains(response, "All providers")
         self.assertContains(response, "renderFallbackBars")
         self.assertContains(response, "si-usage-fallback-chart")
         self.assertContains(response, "preferSvgCharts")
@@ -108,23 +94,23 @@ class UsageDashboardViewTest(TestCase):
         self.assertIn("/admin/login/", response["Location"])
 
     def test_data_endpoint_returns_json_with_expected_keys(self):
-        with patch(FETCH_PATH, return_value=_EMPTY_CW):
-            response = self.client.get(reverse("admin:system_intelligence_usage_data"))
+        response = self.client.get(reverse("admin:system_intelligence_usage_data"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/json")
         payload = response.json()
-        self.assertIn("cloudwatch", payload)
-        self.assertNotIn("local", payload)
-        self.assertFalse(payload["cloudwatch"]["available"])
+        self.assertEqual(set(payload), {"usage"})
+        usage = payload["usage"]
+        self.assertTrue(usage["available"])
+        self.assertEqual(usage["totals"], {"input_tokens": 123, "output_tokens": 20, "invocations": 4})
+        self.assertEqual(usage["by_feature"][0]["feature"], "Inbox Scam Review")
 
     def test_data_endpoint_force_bypasses_cache(self):
-        # Warm the cache with one value, then force a recompute with another.
-        with patch(FETCH_PATH, return_value=dict(_EMPTY_CW, reason="first")):
-            self.client.get(reverse("admin:system_intelligence_usage_data"))
-        with patch(FETCH_PATH, return_value=dict(_EMPTY_CW, reason="second")) as fetch:
-            response = self.client.get(reverse("admin:system_intelligence_usage_data"), {"force": "1"})
-        fetch.assert_called_once()
-        self.assertEqual(response.json()["cloudwatch"]["reason"], "second")
+        url = reverse("admin:system_intelligence_usage_data")
+        self.client.get(url)
+        self.row.delete()
+        self.assertEqual(self.client.get(url).json()["usage"]["totals"]["invocations"], 4)
+        response = self.client.get(url, {"force": "1"})
+        self.assertEqual(response.json()["usage"]["totals"]["invocations"], 0)
 
     def test_data_endpoint_redirects_anonymous(self):
         self.client.logout()

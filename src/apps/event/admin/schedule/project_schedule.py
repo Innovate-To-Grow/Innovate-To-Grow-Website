@@ -12,6 +12,7 @@ from apps.core.models import GoogleCredentialConfig
 from ...models import CurrentProjectSchedule, EventScheduleTrack
 from .agenda import EventAgendaItemInline
 from .sheet_pull import ScheduleSheetPullMixin
+from .winners_display import WinnersDisplayAdminMixin
 
 SHEET_LINK_FIELD = "google_sheet_link"
 
@@ -31,25 +32,33 @@ def _with_sheet_link(options):
 
 
 @admin.register(CurrentProjectSchedule)
-class CurrentProjectScheduleAdmin(ScheduleSheetPullMixin, BaseModelAdmin):
+class CurrentProjectScheduleAdmin(WinnersDisplayAdminMixin, ScheduleSheetPullMixin, BaseModelAdmin):
     list_display = ("name", "is_active", "last_synced_at", "sync_error_short", "created_at")
     list_filter = ("is_active",)
     search_fields = ("name", "sheet_id")
-    readonly_fields = (SHEET_LINK_FIELD, "last_synced_at", "sync_error", "created_at", "updated_at")
+    readonly_fields = (
+        SHEET_LINK_FIELD,
+        "winners_display_summary",
+        "last_synced_at",
+        "sync_error",
+        "created_at",
+        "updated_at",
+    )
     change_list_template = "admin/event/currentprojectschedule/change_list.html"
     # Each schedule row (e.g. one per event year) has its own Google Sheet, so
     # every row — not only the active one — can be pulled from the changelist
     # and from its change form. The "Pull" object-tool above the list stays
     # scoped to the overview schedule (see ``_overview_schedule``).
-    actions_row = ["sync_from_google_sheets"]
-    actions_detail = ["sync_from_google_sheets_detail"]
+    # Show winners and the winners section's look are set on the Winners display page (one place), not here.
+    actions_row = ["sync_from_google_sheets", "open_winners_display"]
+    actions_detail = ["sync_from_google_sheets_detail", "open_winners_display"]
     inlines = [EventAgendaItemInline]
 
     fieldsets = (
         (
             "Event",
             {
-                "fields": ("name", "date", "location", "description", "is_active", "show_winners"),
+                "fields": ("name", "date", "location", "description", "is_active", "winners_display_summary"),
             },
         ),
         (

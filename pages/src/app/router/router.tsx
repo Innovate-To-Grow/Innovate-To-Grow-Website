@@ -54,6 +54,8 @@ const VerifyEmailPage = React.lazy(() => import('@/features/auth/components/page
 const VerifyPhonePage = React.lazy(() => import('@/features/auth/components/pages/verify/VerifyPhonePage').then(m => ({default: m.VerifyPhonePage})));
 
 // Content pages (lazy) — only non-CMS pages
+// The admin's Winners display preview: lazy, so the schedule's CSS stays out of the main bundle.
+const WinnersPreviewPage = React.lazy(() => import('@/routes/events/SchedulePage/winners/WinnersPreviewPage').then(m => ({default: m.WinnersPreviewPage})));
 const NewsPage = React.lazy(() => import('@/routes/news/NewsPage').then(m => ({default: m.NewsPage})));
 const NewsDetailPage = React.lazy(() => import('@/routes/news/NewsDetailPage').then(m => ({default: m.NewsDetailPage})));
 const ProjectsPage = React.lazy(() => import('@/routes/projects/ProjectsPage').then(m => ({default: m.ProjectsPage})));
@@ -69,6 +71,7 @@ const LoginLinkPage = React.lazy(() => import('@/routes/auth/LoginLinkPage').the
 const SmsLinkPage = React.lazy(() => import('@/routes/auth/SmsLinkPage').then(m => ({default: m.SmsLinkPage})));
 const EmailAuthLinkPage = React.lazy(() => import('@/routes/auth/EmailAuthLinkPage').then(m => ({default: m.EmailAuthLinkPage})));
 const ImpersonateLoginPage = React.lazy(() => import('@/routes/auth/ImpersonateLoginPage').then(m => ({default: m.ImpersonateLoginPage})));
+const DynamicFormPage = React.lazy(() => import('@/routes/forms/DynamicFormPage').then(m => ({default: m.DynamicFormPage})));
 
 // Every page inside the site layout (menu, footer, content column).
 const pageRoutes = (): RouteObject[] => [
@@ -123,6 +126,7 @@ const pageRoutes = (): RouteObject[] => [
 
     // Subscribe
     {path: 'subscribe', element: lazyRoute(<SubscribePage/>), ...titled('Subscriptions')},
+    {path: 'forms/:formSlug', element: lazyRoute(<DynamicFormPage/>), ...titled('Form', {noindex: true})},
 
     // Auto-login from email links
     {path: 'login-link', element: lazyRoute(<LoginLinkPage/>), ...titled('Sign In')},
@@ -167,6 +171,7 @@ const buildRoutes = (latestLocation: LatestLocationSource): RouteObject[] => [
     // Block preview route — rendered in iframe for admin live preview, no menu/footer
     {path: '/_block-preview', element: <BlockPreviewPage/>, ...topLevelError},
     {path: '/_footer-preview', element: <FooterPreviewPage/>, ...topLevelError},
+    {path: '/_winners-preview', element: lazyRoute(<WinnersPreviewPage/>), ...topLevelError},
     // Public embed widget — rendered in third-party iframe, no menu/footer
     {path: '/_embed/:embedSlug', element: <EmbedBlockPage appRoutes={EMBED_APP_ROUTES}/>, ...topLevelError},
     {

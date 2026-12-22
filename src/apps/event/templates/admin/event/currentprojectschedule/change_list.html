@@ -15,9 +15,11 @@
 {% endblock %}
 
 {% block content %}
-{% include "admin/event/currentprojectschedule/_sync_panel.html" %}
+    {% include "admin/event/currentprojectschedule/_sync_panel.html" %}
 
     {{ block.super }}
 
-{% include "admin/event/currentprojectschedule/_schedule_tables.html" %}
+    <div class="mt-6">
+        {% include "admin/event/currentprojectschedule/_schedule_tables.html" %}
+    </div>
 {% endblock %}

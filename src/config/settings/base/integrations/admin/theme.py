@@ -23,8 +23,8 @@ UNFOLD_THEME = {
         },
     },
     "STYLES": [
-        lambda request: static("admin/css/material/google-material-admin.css"),
-        lambda request: static("admin/css/components/tabs.css"),
+        lambda request: f"{static('admin/css/material/google-material-admin.css')}?v=20261218-select-options",
+        lambda request: f"{static('admin/css/components/tabs.css')}?v=20261218-more-tabs-button",
         lambda request: static("admin/css/components/file-input.css"),
     ],
     "SCRIPTS": [

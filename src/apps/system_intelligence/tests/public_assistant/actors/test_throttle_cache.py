@@ -19,6 +19,7 @@ from apps.core.models import AWSCredentialConfig
 from apps.core.utils.throttle_cache import throttle_cache
 from apps.system_intelligence.models import SystemIntelligenceConfig
 from apps.system_intelligence.services.public_assistant.chat import actors
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 from apps.system_intelligence.views import PublicAssistantActorThrottle
 from config.settings.base.framework.cache import THROTTLE_CACHE
 
@@ -58,10 +59,11 @@ class AssistantThrottleCacheTests(TestCase):
         self.chat_url = reverse("system_intelligence:public-assistant-chat")
         self.config_url = reverse("system_intelligence:public-assistant-config")
         SystemIntelligenceConfig.objects.create(
+            provider=make_bedrock_provider(),
             name="Test",
             is_active=True,
             public_assistant_enabled=True,
-            public_assistant_model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
+            model_id="us.anthropic.claude-sonnet-4-20250514-v1:0",
             public_assistant_system_prompt="Be brief.",
             public_assistant_max_response_tokens=100,
         )

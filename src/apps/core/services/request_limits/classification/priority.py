@@ -9,6 +9,10 @@ requests within ``abuse.proof_memory_seconds`` (a retry or two) and a replayed p
 A request of such a scope that has neither is **not promoted**: it is counted in ``fallback.unproven`` (P2, per
 source and everyone together) instead, so scripted floods without a proof never take P0's reserved capacity. Being promoted is not an
 exemption either: the scope's own limits, the per-view limits and abuse escalation still apply.
+
+A check may name its own unproven scope (``register_priority_check(scope, check, unproven="other")``): a scope that
+is not P0 uses this to keep anonymous traffic out of the aggregate cap its proven callers count in (``mcp`` keeps
+live MCP tokens, and the rest is counted in ``mcp-public``).
 """
 
 import logging
@@ -23,15 +27,26 @@ from . import identity
 logger = logging.getLogger("apps.core.services.request_limits.priority")
 
 _CHECKS: dict[str, Callable | str] = {}
+_UNPROVEN: dict[str, str] = {}
 
 
-def register_priority_check(scope: str, check: Callable | str) -> None:
-    """Promote ``scope``'s anonymous requests only when ``check(request)`` (a callable or its dotted path) is true."""
+def register_priority_check(scope: str, check: Callable | str, *, unproven: str | None = None) -> None:
+    """Promote ``scope``'s anonymous requests only when ``check(request)`` (a callable or its dotted path) is true;
+    the others are counted in ``unproven`` when given, else in ``fallback.unproven``."""
     _CHECKS[scope] = check
+    if unproven:
+        _UNPROVEN[scope] = unproven
+    else:
+        _UNPROVEN.pop(scope, None)
 
 
 def registered_checks() -> dict:
     return dict(_CHECKS)
+
+
+def registered_unproven_scopes() -> dict:
+    """The unproven scope each check names, for the checks that name one (a copy)."""
+    return dict(_UNPROVEN)
 
 
 def _proof(check, request):
@@ -61,4 +76,4 @@ def promoted_scope(request, scope: str) -> str:
     proof = _proof(check, request)
     if proof and _fresh(scope, proof):
         return scope
-    return section("fallback")["unproven"]
+    return _UNPROVEN.get(scope) or section("fallback")["unproven"]

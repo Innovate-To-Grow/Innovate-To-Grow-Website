@@ -30,7 +30,7 @@ The I2G platform supports the School of Engineering's Innovate to Grow program a
                                 │  /api/
                                 ▼
  Staff ──▶ /admin/ ────▶ Backend (Django web application, in containers on AWS)
- Developers ──▶ CLI ───▶   ├── PostgreSQL database ..... members, contacts, events, registrations, website pages,
+                           ├── PostgreSQL database ..... members, contacts, events, registrations, website pages,
                            │                              campaigns, email records, settings
                            ├── File storage (S3) ....... images and uploaded files
                            ├── Background worker ....... campaign sends, bounce scans, sheet syncs, clean-ups
@@ -52,7 +52,6 @@ The I2G platform supports the School of Engineering's Innovate to Grow program a
 | Background worker | A separate container that works through the job queue in the database: one job per campaign recipient, bounce scans every 10 minutes, Google Sheet syncs, hourly clean-ups | Nobody directly; staff see its results |
 | Database | PostgreSQL. Holds all records, the job queue and most settings | The backend only |
 | File storage | Amazon S3. Holds uploaded images and files, and the admin's static files | The backend; every uploaded file is public to anyone who has its link |
-| `i2g-admin` CLI | Terminal access to records for developers who are Admins; credentials, tokens and a few other sensitive tables are never available through it | Developers |
 | Archive site | A small separate site that serves the event pages of past years | Visitors |
 
 How a request travels from a browser to the database is described in [Request flow](request-flow.md), and the code
@@ -137,7 +136,9 @@ in [Microsoft Graph email](../integrations/messaging/microsoft-graph-email.md).
   (their emails, phones, password and flags). There are no per-section grants and no higher tier; the former
   "I2G Master" (superuser) tier and the per-app grants (`Member.admin_apps`) were retired, and every Admin now has
   what the I2G Master had. `is_superuser` is only a mirror of `is_staff` that `Member.save()` keeps in step;
-  project code decides on `is_staff` (`apps.core.utils.access.user_is_admin`).
+  project code decides on `is_staff` (`apps.core.utils.access.user_is_admin`). The one exception is
+  **Dynamic Forms**: every Admin may list, create and read form designs, but editing, publishing, responses, files,
+  exports and deletion need a per-form grant ([Dynamic Forms](dynamic-forms.md#access-and-permissions)).
 - **Lockout rules.** Two rules apply to every Admin, on every path that removes an Admin (the member page and its
   bulk actions, delete, Email Monitoring, the member import's deactivation tick, the AI assistant, the account
   page's own deletion): nobody deletes, deactivates or removes Admin access from **their own** Admin account
@@ -149,15 +150,13 @@ in [Microsoft Graph email](../integrations/messaging/microsoft-graph-email.md).
   release](../deployment/production.md#single-admin-role-release)).
 - **What stays refused for everyone.** **Login as Member** never impersonates an Admin account. The member import
   never grants or removes Admin access: Admin access changes only on the member's own page (or through an Admin
-  invitation, which always makes a full Admin). The CLI and the AI assistant never write `is_staff` or
+  invitation, which always makes a full Admin). The AI assistant never writes `is_staff` or
   `is_superuser`.
 - **Confirmation.** Saving a change, a bulk action and most risky operations show a summary first and ask you to
   type a confirmation word (sending a campaign asks for the campaign's name).
 - **History.** Changes saved on a record's page, deletions and a few settings pages are recorded with who and when:
   on each record's **History** page and in **Site Settings → Admin Log**. Most bulk actions run from a list, the
   member import and replies from the inbox page are not recorded there; a campaign records who sent it.
-- **The CLI** (`i2g-admin`) signs in through the admin; any Admin may use it, and a denylist keeps identity,
-  credential and token tables out of its reach.
 
 The day-to-day tasks are described for staff in the [staff handbook](../staff/README.md).
 

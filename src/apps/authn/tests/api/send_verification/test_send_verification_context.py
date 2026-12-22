@@ -22,6 +22,7 @@ from apps.authn.services.send_verification.rules.constants import (
     FIELD_CHALLENGE_ID,
     FIELD_PAYLOAD,
     FIELD_REQUEST_ID,
+    OP_ACCOUNT_UPDATE_REQUEST_CODE,
     OP_CHANGE_PASSWORD_REQUEST_CODE,
     OP_CONTACT_EMAIL_CREATE,
     OP_CONTACT_EMAIL_REQUEST_VERIFICATION,
@@ -93,6 +94,8 @@ class SendVerificationCoverageTests(APITestCase):
             allow_secondary_email=True,
             verify_secondary_email=True,
         )
+        primary = ContactEmail.objects.get(email_address=self.email)
+        step_up_path = "/authn/profile/step-up/request-code/"
         return (
             (OP_EMAIL_AUTH_REQUEST_CODE, "/authn/email-auth/request-code/", {"email": "new@example.com"}, {}),
             (OP_PHONE_AUTH_REQUEST_CODE, "/authn/phone-auth/request-code/", {"phone_number": "2025550100"}, {}),
@@ -137,6 +140,18 @@ class SendVerificationCoverageTests(APITestCase):
                 OP_EVENT_SEND_SECONDARY_EMAIL_CODE,
                 "/event/send-secondary-email-code/",
                 {"email": "new@example.com", "event_slug": event.slug},
+                {},
+            ),
+            (
+                OP_ACCOUNT_UPDATE_REQUEST_CODE,
+                step_up_path,
+                {"contact_kind": "email", "contact_id": str(primary.pk)},
+                {},
+            ),
+            (
+                OP_ACCOUNT_UPDATE_REQUEST_CODE,
+                step_up_path,
+                {"contact_kind": "phone", "contact_id": str(self.phone.pk)},
                 {},
             ),
         )

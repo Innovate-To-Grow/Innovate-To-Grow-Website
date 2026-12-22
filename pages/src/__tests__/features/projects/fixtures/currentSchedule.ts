@@ -114,7 +114,7 @@ export const currentSchedulePayload = (): EventSchedulePayload => ({
   // Production sends only {id, name} here.
   event: {id: '64d87471-dcd2-474d-a705-b0e63d7a32e9', name: '2026 Spring I2G Event'} as EventSchedulePayload['event'],
   show_winners: true,
-  grand_winners: [{section: 'CAP', winner: 'CAP-104: MillGuard Systems'}],
+  grand_winners: [{section: 'CAP', winner: 'CAP-104: MillGuard Systems', award: 'Lakireddy Engineering Award'}],
   expo: {title: 'EXPO: POSTERS AND DEMOS', location: 'Gym (only, NO Zoom)', items: []},
   presentations_title: 'PRESENTATIONS',
   sections: [

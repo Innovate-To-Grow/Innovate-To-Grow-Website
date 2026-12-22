@@ -1,0 +1,16 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+    <div class="i2g-admin-object-tools i2g-admin-object-tools--separated">
+        <form method="post" action="{{ scan_url }}">
+            {% csrf_token %}
+            <button type="submit"
+                    class="i2g-admin-action i2g-admin-action--primary"
+                    title="Add the organizations of current and past projects that are not on the sponsor wall yet">
+                <span class="material-symbols-outlined">travel_explore</span>
+                Scan projects
+            </button>
+        </form>
+        {{ block.super }}
+    </div>
+{% endblock %}

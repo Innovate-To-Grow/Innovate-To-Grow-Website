@@ -14,7 +14,8 @@
 │   │   ├── mail/           # Campaigns, recipient logs, login links
 │   │   ├── helpdesk/       # Tickets from the i2g@ mailbox (ServiceNow-style service desk)
 │   │   ├── system_intelligence/  # Admin AI assistant (agents, actions, exports)
-│   │   └── cli_admin/      # OAuth2 + PKCE CRUD API for the i2g-admin CLI
+│   │   ├── cli_admin/      # Migration-only compatibility package of the retired i2g-admin CLI (see below)
+│   │   └── mcp_server/     # Remote MCP server: AI clients (Claude, ChatGPT) operate I2G Admin over OAuth 2.1
 │   ├── config/             # Django settings (base/, production/ overrides, environments/ entrypoints), routing/, deploy/ (ASGI/WSGI)
 │   ├── assets/             # Pinned third-party static libs (vendor/), app-agnostic
 │   ├── docker/             # Container pieces: runtime/entrypoint.sh and security/debian/ (Debian package floors + their installer)
@@ -35,7 +36,6 @@
 │   ├── vitest.config.ts    # Test runner config
 │   ├── playwright.config.ts
 │   └── eslint.config.js, eslint.quality.js, tsconfig*.json
-├── cli/                    # Standalone i2g-admin Python CLI (own pyproject.toml, uv.lock, tests)
 ├── archive/                # legacy/webpages.zip (old-site fixture for the legacy-view tests) and page/ (Flask archive service)
 ├── aws/                    # ecs/ (backend + archive task-definition templates), cicd/ (deploy-config keys, identity stack),
 │                           #   legacy/ (CloudFormation + nginx of the old site)
@@ -52,7 +52,7 @@
 ```
 
 Nothing else lives at the root. Every directory above has one owner-level purpose: application code under `src/`,
-`pages/`, `cli/` and `archive/page/`; infrastructure templates under `aws/`; automation under `scripts/` and
+`pages/` and `archive/page/`; infrastructure templates under `aws/`; automation under `scripts/` and
 `.github/`; prose under `docs/`.
 
 ## Backend app layout
@@ -80,6 +80,14 @@ stay as plain `.py` files (for example `apps/core/renderers.py`, `apps/cms/signa
 or the migration history require: `management/commands/` is always a package, and
 `apps/core/models/base/system_intelligence/` is a migration-compatibility shim that must stay byte-stable.
 
+`apps/cli_admin/` is what remains of the retired `i2g-admin` CLI: a migration-only compatibility package with no
+views, URLs, admin or services. It keeps `apps.py`, `migrations/` (`0001_initial` byte-identical) and a `models/`
+package holding only the expiry helpers `0001` imports, plus tests of its retired state and its retirement migration. It stays in
+`INSTALLED_APPS` until every deployed database has applied `cli_admin.0002_retire_cli_admin`, which drops the
+access-token and authorization-code tables and keeps `cli_admin_cliauditlog` as a read-only archive table (no FK
+constraint, no model); content types are left alone. The `i2g-admin-*` CSS classes and admin-theme names are
+unrelated to it.
+
 ### A note on `apps/core`
 
 `core` holds the framework primitives every other app builds on: `ProjectControlModel`,
@@ -90,14 +98,13 @@ that names no business app:
 | Subsystem | Path | Importing apps |
 |---|---|---|
 | Durable job queue | `core/services/background_jobs/` | `authn`, `cms`, `event`, `mail` (each registers its job kinds in `AppConfig.ready()`) |
-| Read-only ORM sandbox | `core/services/db_tools/safe_orm/` | `cli_admin`, `system_intelligence` |
+| Read-only ORM sandbox | `core/services/db_tools/safe_orm/` | `mcp_server`, `system_intelligence` |
 | AWS credentials, SMS sending and AWS limit reads | `core/services/aws/` | `authn`, `event`, `mail` |
 | Email delivery (MIME, SES/SMTP/Graph/Gmail API) | `core/services/email/` | `authn`, `event`, `mail` |
 | Delivery-rate limiter (Smart rate, budgets, stops) | `core/services/delivery_rates/` | `authn`, `event`, `mail` (job kinds declare a delivery family and lane in `register_job_kind`) |
 
 Domain subsystems that used to live here have moved to their owners. The Bedrock client is now
-`system_intelligence/services/bedrock/`, the assistant's query tools are
-`system_intelligence/services/query_tools/`, and the sitemap view is `cms/views/sitemap.py`.
+`system_intelligence/services/bedrock/` and the sitemap view is `cms/views/sitemap.py`.
 `core` does not import business apps at module level, and
 `scripts/ci/python_dependencies/` enforces that. See
 [Code Quality Rules](code-quality.md#dependency-directions) for the allowed direction of every app
@@ -166,7 +173,6 @@ Allowed imports between these layers are listed in
 | File | Purpose |
 |------|---------|
 | `pyproject.toml` | Ruff (line length 120, Python 3.11, double quotes, LF endings), Bandit and coverage settings for `src/` |
-| `cli/pyproject.toml` | The CLI's own package metadata, dependencies and coverage settings |
 | `src/.env` | Local env vars (SECRET_KEY, DB, AWS, Google Sheets) — not committed |
 | `src/.env.example` | Template for `.env` with all expected variables |
 | `src/requirements/*.txt` | Dependency inputs: `base.txt` → `production.txt` → `local.txt`; plain pins, no hashes |

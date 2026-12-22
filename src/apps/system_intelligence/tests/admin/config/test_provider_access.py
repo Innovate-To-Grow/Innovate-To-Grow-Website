@@ -1,6 +1,6 @@
 """Who may route System Intelligence to an AI provider: any Admin.
 
-Every Admin may add, change, key, test and delete providers and choose which provider a config role calls. A signed-in
+Every Admin may add, change, key, test and delete providers and choose which provider the config calls. A signed-in
 member who is not an Admin, or an Admin who has been deactivated, is sent to the admin sign-in and changes nothing.
 """
 
@@ -10,7 +10,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from apps.event.tests.helpers import make_admin, make_member
-from apps.system_intelligence.admin.config.forms import MODEL_REQUIRED, NOT_IN_BEDROCK, SystemIntelligenceConfigForm
+from apps.system_intelligence.admin.config.forms import MODEL_REQUIRED, SystemIntelligenceConfigForm
 from apps.system_intelligence.models import SystemIntelligenceConfig
 
 from .test_model_admin import BEDROCK, GROUPED, _form_data
@@ -91,7 +91,7 @@ class ConfigProviderFieldAccessTests(ProviderAdminTestCase):
         super().setUp()
         self.provider = make_provider()
         self.config = SystemIntelligenceConfig.objects.create(
-            name="Routed", default_provider=self.provider, default_model_id="deepseek-chat"
+            name="Routed", provider=self.provider, model_id="deepseek-chat"
         )
         self.url = reverse("admin:system_intelligence_systemintelligenceconfig_change", args=[self.config.pk])
 
@@ -105,30 +105,27 @@ class ConfigProviderFieldAccessTests(ProviderAdminTestCase):
         return page, response
 
     def test_any_admin_can_save_a_provider_model(self):
-        page, response = self._open_and_save(default_model_id="my-fine-tune")
+        page, response = self._open_and_save(model_id="my-fine-tune")
         self.assertEqual(response.status_code, 302, getattr(response, "context", None) and response.context["errors"])
         self.config.refresh_from_db()
-        self.assertEqual(self.config.route_for("default"), (self.provider, "my-fine-tune"))
+        self.assertEqual(self.config.route_for(), (self.provider, "my-fine-tune"))
 
     def test_blank_model_with_a_provider_is_rejected(self):
-        _page, response = self._open_and_save(default_model_id="")
+        _page, response = self._open_and_save(model_id="")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["adminform"].form.errors["default_model_id"], [MODEL_REQUIRED])
+        self.assertEqual(response.context["adminform"].form.errors["model_id"], [MODEL_REQUIRED])
 
     def test_any_admin_can_change_and_clear_providers(self):
-        page, response = self._open_and_save(
-            public_assistant_provider=str(self.provider.pk), public_assistant_model_id="deepseek-reasoner"
-        )
-        self.assertContains(page, 'name="default_provider"')
-        self.assertContains(page, 'name="public_assistant_provider"')
+        page, response = self._open_and_save(provider=str(self.provider.pk), model_id="deepseek-reasoner")
+        self.assertContains(page, 'name="provider"')
         self.assertEqual(response.status_code, 302)
         self.config.refresh_from_db()
-        self.assertEqual(self.config.route_for("public"), (self.provider, "deepseek-reasoner"))
+        self.assertEqual(self.config.route_for(), (self.provider, "deepseek-reasoner"))
 
-        _page, response = self._open_and_save(default_provider="", default_model_id="claude-2")
+        _page, response = self._open_and_save(provider="", model_id="claude-2")
         self.assertEqual(response.status_code, 302)
         self.config.refresh_from_db()
-        self.assertEqual(self.config.route_for("default"), (None, "claude-2"))
+        self.assertEqual(self.config.route_for(), (None, "claude-2"))
 
 
 class ConfigFormProviderChangeTests(ProviderAdminTestCase):
@@ -140,16 +137,13 @@ class ConfigFormProviderChangeTests(ProviderAdminTestCase):
             form.is_valid()
         return form
 
-    def test_clearing_the_provider_but_keeping_its_model_is_checked_against_bedrock(self):
-        config = SystemIntelligenceConfig.objects.create(
-            name="Cfg", default_provider=make_provider(), default_model_id="deepseek-chat"
-        )
-        form = self._form(config, default_provider=None)
-        self.assertEqual(form.errors["default_model_id"], [NOT_IN_BEDROCK])
+    def test_clearing_the_provider_leaves_the_model_unconfigured(self):
+        config = SystemIntelligenceConfig.objects.create(name="Cfg", provider=make_provider(), model_id="deepseek-chat")
+        form = self._form(config, provider=None)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.save().provider)
 
     def test_a_provider_field_left_off_the_form_keeps_the_saved_provider(self):
-        config = SystemIntelligenceConfig.objects.create(
-            name="Cfg", default_provider=make_provider(), default_model_id="deepseek-chat"
-        )
-        form = self._form(config, without=("default_provider",), default_model_id="")
-        self.assertEqual(form.errors["default_model_id"], [MODEL_REQUIRED])
+        config = SystemIntelligenceConfig.objects.create(name="Cfg", provider=make_provider(), model_id="deepseek-chat")
+        form = self._form(config, without=("provider",), model_id="")
+        self.assertEqual(form.errors["model_id"], [MODEL_REQUIRED])

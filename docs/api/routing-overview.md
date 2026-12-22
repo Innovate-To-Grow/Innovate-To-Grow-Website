@@ -23,7 +23,7 @@ URL organization for the Django backend, defined in `src/config/routing/urls.py`
 | `/projects/` | `apps.projects.urls` | Past project archives and the all-projects list |
 | `/assistant/` | `apps.system_intelligence.urls` | Public assistant (tool-free, read-only chat) |
 | `/mail/` | `apps.mail.urls` | Login links, subscription links, and SES delivery events |
-| `/admin-api/` | `apps.cli_admin.urls` | OAuth2 + PKCE generic CRUD for the `i2g-admin` CLI |
+| `/mcp`, `/mcp/oauth/*`, `/.well-known/oauth-*` | `apps.mcp_server.urls` | Remote MCP server for AI clients and its OAuth 2.1 authorization server (no trailing slashes) |
 | `/ckeditor5/` | CKEditor 5 | Rich text editor file uploads |
 
 ## Route groups by domain
@@ -89,14 +89,15 @@ See [Assistant and AI search limits](../integrations/limits/assistant-limits.md)
 - `/mail/resubscribe/{token}/` — `POST`-only undo of that unsubscribe (1 hour); see [Auth & Mail](auth-and-mail.md#one-click-unsubscribe-and-resubscribe)
 - `/mail/ses/events/` — Signed SES delivery-event webhook
 
-### Admin API (`/admin-api/`)
+### MCP server (`/mcp`, `/mcp/oauth/`, `/.well-known/`)
 
-Generic, denylist-gated CRUD for the `i2g-admin` terminal CLI, authenticated by a short-lived bearer token minted from the staff admin login via OAuth2 + PKCE. An active Admin account (`is_staff`) is the gate (no per-model or per-app permissions); a SimpleJWT is rejected here. See [CMS & Admin: i2g-admin CLI](../operations/cli-admin.md) for the full guide.
+The remote MCP endpoint AI clients (Claude.ai, ChatGPT, Codex, Claude Code) connect to, and the OAuth 2.1 authorization server that grants them access as one Admin. Mounted at the site root without trailing slashes: clients compare these URLs as exact strings, and RFC 8414 / RFC 9728 fix the `.well-known` paths. Use the backend host (`https://api.i2g.ucmerced.edu/mcp`): on the frontend host `/.well-known/` reaches the SPA. See [MCP server](../operations/mcp-server.md).
 
-- `/admin-api/oauth/authorize/`, `/admin-api/oauth/token/` — PKCE authorization-code flow
-- `/admin-api/whoami/`, `/admin-api/models/`, `/admin-api/models/{app}/{model}/schema/`
-- `/admin-api/records/{app}/{model}/` — list / create
-- `/admin-api/records/{app}/{model}/{pk}/` — retrieve / update / delete
+- `POST /mcp` — Streamable HTTP, stateless, one JSON-RPC message per POST, JSON responses; `GET`/`DELETE` answer 405. Bearer access token required; without one the 401 `WWW-Authenticate` names the protected-resource metadata. Request-limit scope `mcp` (per live token; requests without one are counted per IP in `mcp-public`), plus `view-mcp-read` / `view-mcp-write` per connection for each tool call and `view-mcp-rows` per Admin for the records the read tools return (all three counted from the call log)
+- `/.well-known/oauth-protected-resource/mcp` (and `/.well-known/oauth-protected-resource`) — RFC 9728 protected-resource metadata
+- `/.well-known/oauth-authorization-server` — RFC 8414 authorization-server metadata
+- `/mcp/oauth/authorize` — validates the client (Client ID Metadata Document on an allowed host), then sends the Admin to sign in and to `/mcp/oauth/consent/{uuid}`, where they pick the access level and how long the grant lasts
+- `/mcp/oauth/token` — authorization-code (PKCE S256) and refresh-token grants; `/mcp/oauth/revoke` — RFC 7009 revocation
 
 ## Frontend route mapping
 

@@ -1,4 +1,4 @@
-"""The request-limit models: the seed migration, self-healing rows, the deployer ceilings and the CLI denylist."""
+"""The request-limit models: the seed migration, self-healing rows, the deployer ceilings and the safe_orm denylist."""
 
 import importlib
 from decimal import Decimal
@@ -36,9 +36,9 @@ class SeedMigrationTests(TestCase):
         self.assertEqual(RequestRateLimitPolicy.objects.get(scope="auth-sign-in").smart_floor, Decimal("1.000"))
 
     def test_seeding_again_keeps_rows_and_reverse_removes_them(self):
-        RequestRateLimitPolicy.objects.filter(scope="cli").update(manual_requests=7)
+        RequestRateLimitPolicy.objects.filter(scope="member-read").update(manual_requests=7)
         MIGRATION.seed_request_limit_policies(django_apps, None)
-        self.assertEqual(RequestRateLimitPolicy.objects.get(scope="cli").manual_requests, 7)
+        self.assertEqual(RequestRateLimitPolicy.objects.get(scope="member-read").manual_requests, 7)
         MIGRATION.remove_request_limit_policies(django_apps, None)
         self.assertFalse(RequestRateLimitPolicy.objects.exists())
         self.assertFalse(RequestRateLimitState.objects.exists())
@@ -49,9 +49,11 @@ class SeedMigrationTests(TestCase):
         self.assertEqual(set(MIGRATION.COPIED_FIELDS) | {"manual_requests", "smart_floor"}, set(SEED_FIELDS))
 
     def test_explicit_floor_wins_and_missing_settings_are_skipped(self):
-        spec = {**SCOPES["cli"], "smart_floor": 0.3}
+        spec = {**SCOPES["member-read"], "smart_floor": 0.3}
         self.assertEqual(MIGRATION._seed(spec, {})["smart_floor"], Decimal("0.300"))
-        self.assertEqual(MIGRATION._seed({**SCOPES["cli"], "smart_floor": None}, {})["smart_floor"], Decimal("1.000"))
+        self.assertEqual(
+            MIGRATION._seed({**SCOPES["member-read"], "smart_floor": None}, {})["smart_floor"], Decimal("1.000")
+        )
         MIGRATION.remove_request_limit_policies(django_apps, None)
         with self.settings(REQUEST_RATE_LIMITS={}):
             MIGRATION.seed_request_limit_policies(django_apps, None)
@@ -60,10 +62,10 @@ class SeedMigrationTests(TestCase):
 
 class PolicyTests(TestCase):
     def test_for_scope_heals_a_deleted_row_and_refuses_unknown_scopes(self):
-        RequestRateLimitPolicy.objects.filter(scope="cli").delete()
-        healed = RequestRateLimitPolicy.for_scope("cli")
-        self.assertEqual(healed.manual_requests, SCOPES["cli"]["requests"])
-        self.assertEqual(RequestRateLimitPolicy.for_scope("cli").pk, healed.pk)
+        RequestRateLimitPolicy.objects.filter(scope="member-read").delete()
+        healed = RequestRateLimitPolicy.for_scope("member-read")
+        self.assertEqual(healed.manual_requests, SCOPES["member-read"]["requests"])
+        self.assertEqual(RequestRateLimitPolicy.for_scope("member-read").pk, healed.pk)
         with self.assertRaisesMessage(ValueError, "Unknown request-limit scope: 'nope'"):
             RequestRateLimitPolicy.for_scope("nope")
 
@@ -78,7 +80,7 @@ class PolicyTests(TestCase):
             self.assertIn("It can be lowered here, not raised", str(error.exception.message_dict["global_cap"]))
 
     def test_manual_limit_stays_within_the_per_caller_ceiling(self):
-        policy = RequestRateLimitPolicy.objects.get(scope="cli")
+        policy = RequestRateLimitPolicy.objects.get(scope="member-read")
         policy.identity_ceiling = 50
         policy.manual_requests = 51
         with self.assertRaises(ValidationError) as error:
@@ -94,17 +96,17 @@ class PolicyTests(TestCase):
         self.assertIn("not in REQUEST_RATE_LIMITS", str(error.exception))
 
     def test_str(self):
-        policy = RequestRateLimitPolicy.objects.get(scope="cli")
-        self.assertEqual(str(policy), "i2g-admin CLI (P1 interactive): Smart limit")
+        policy = RequestRateLimitPolicy.objects.get(scope="member-read")
+        self.assertEqual(str(policy), "Member page data (P1 interactive): Smart limit")
         policy.smart_enabled = False
-        self.assertEqual(str(policy), "i2g-admin CLI (P1 interactive): 300/60s")
-        self.assertEqual(str(RequestRateLimitState(scope="cli", factor=0.5)), "cli: × 0.50")
+        self.assertEqual(str(policy), "Member page data (P1 interactive): 600/60s")
+        self.assertEqual(str(RequestRateLimitState(scope="member-read", factor=0.5)), "member-read: × 0.50")
         self.assertEqual(str(RequestLimitProcess(host="web", pid=7)), "web:7")
         self.assertEqual(str(RequestLimitProcess(pid=7)), "?:7")
 
 
 class DenylistTests(SimpleTestCase):
-    def test_the_cli_and_the_assistant_cannot_touch_request_limits(self):
+    def test_the_assistant_cannot_touch_request_limits(self):
         for model in (RequestRateLimitPolicy, RequestRateLimitState, RequestLimitProcess):
             with self.subTest(model=model.__name__):
                 self.assertIn(model._meta.label_lower, DENIED_MODEL_LABELS)

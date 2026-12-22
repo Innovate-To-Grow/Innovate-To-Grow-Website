@@ -22,16 +22,19 @@
         const schema = BLOCK_SCHEMAS[blockType];
         if (!schema) return {};
         const data = {};
-        schema.required.forEach(field => { data[field] = ['items', 'sections', 'columns', 'rows', 'proposals', 'sponsors'].includes(field) ? [] : ''; });
+        schema.required.forEach(field => { data[field] = ['items', 'sections', 'columns', 'rows', 'proposals'].includes(field) ? [] : ''; });
         if (blockType === 'embed') {
             data.sandbox = window.CMS_EMBED_DEFAULT_SANDBOX || 'allow-scripts allow-same-origin allow-forms allow-popups';
             data.aspect_ratio = '16:9';
             data.allowfullscreen = true;
         }
+        if (blockType === 'sponsor_wall' || blockType === 'sponsor_custom_wall') data.show_without_logo = true;
+        if (blockType === 'sponsor_custom_wall') { data.heading = ''; data.years = []; data.sponsor_ids = []; }
         if (blockType === 'embed_widget') {
             data.aspect_ratio = '';
             data.hidden_sections = [];
         }
+        if (blockType === 'dynamic_form') Object.assign(data, { show_title: true, show_description: true, width: 'standard', show_progress: true });
         return data;
     }
 
@@ -115,7 +118,6 @@
             'numbered_list.items': () => '',
             'proposal_cards.proposals': () => ({type: '', title: '', organization: '', background: '', problem: '', objectives: ''}),
             'navigation_grid.items': () => ({title: '', url: '', description: '', is_external: false}),
-            'sponsor_year.sponsors': () => ({name: '', logo_url: '', website: ''}),
         };
         return defaults[blockType + '.' + fieldName] ? defaults[blockType + '.' + fieldName]() : {};
     }

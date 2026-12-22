@@ -15,7 +15,10 @@ registration UUID, and preserves columns that belong to spreadsheet editors.
 Open an Event and select **Manage sync**. The dedicated management page contains
 connection settings, synchronization timing, field selection and labels, initial
 column mappings, a read-only preview, and execution history. Merely opening the
-page does not call Google or synchronize data.
+page does not call Google or synchronize data. Once a setting changes, the preview
+follows the unsaved form: a map of the selected tab, a warning when the managed
+columns would not start at column A or, on a tab not managed yet, would be split
+by blank columns, and the spreadsheet's other tabs.
 
 `RegistrationSheetSyncConfig` stores per-event settings and durable scheduling
 state. Existing Event destination and last-sync fields remain available for
@@ -93,7 +96,12 @@ between a row and its notes. Editors should operate on complete records.
 
 ### Connecting existing worksheets
 
-An empty worksheet can be initialized automatically. An existing worksheet with
+An empty worksheet can be initialized automatically, with its managed columns
+starting at column A. A worksheet whose cells are all blank or only whitespace
+counts as empty, whatever its grid size. On a worksheet with content, a field
+with no matching header gets a new column after the worksheet's last grid
+column, so blank custom columns are never taken over; an already managed
+worksheet places new fields the same way. An existing worksheet with
 recognizable headers is mapped using unique normalized names and known aliases;
 manual column mappings resolve labels the system cannot recognize. Once metadata
 exists it takes precedence over visible header wording.
@@ -179,7 +187,8 @@ synced independently — not only the one marked **Active**.
    deleted. `EventAgendaItem` rows (the Expo and Awards tables) are **not** replaced: the first sync
    of a schedule seeds the defaults from `defaults.py`, and from then on they are edited in the schedule's admin
    change form and never rewritten by a sync
-5. Records grand winners on the schedule and writes a `ScheduleSyncLog` entry
+5. Records the grand winners on the schedule (`grand_winners`, one `{section, winner, award}` entry per `Award:`
+   row; see [Sheet structure](#sheet-structure)) and writes a `ScheduleSyncLog` entry
 6. The active schedule's projects show on `/all-projects` (`GET /projects/all/`) ahead of the archive, with the text
    the sync stored (placeholders included); a team the sheet only lists, without a slot, gets the schedule's term.
    There is no cache to clear: the list's `ETag` comes from its content.
@@ -193,6 +202,15 @@ The schedule sheet is expected to contain:
   blank; it is kept as a non-presenting project and gets no schedule slot. A row with only one of the two filled,
   or with a non-numeric value (e.g. `TBD`), is malformed and skipped entirely.
 - Timing information mapped to schedule sections
+- **Award rows** in the tracks tab name the grand awards: `Award:` in `Track`, the class in `Class`, the award's name
+  in `Topic` and the winning team in `Winner`. With the columns `Track | Room | Zoom live | Class | Topic | # | Winner`:
+  `Award: | TriCal Engineering Award | | CAP | TriCal Engineering Award | | CAP-202: Once Upon a Spine`.
+  The name is read from an `Award` or `Award Name` column when the sheet has one, else from `Topic`, else from
+  `Room`; the first non-blank one wins. A row without a `Winner` is skipped. The schedule page shows the name as
+  the award's label, unless a label is typed for the class on the schedule's **Winners display** admin page (which
+  wins); when both are blank it shows a sponsor-neutral default for the class
+  (CAP and ENGSL "Engineering Award", CSE "Software Award", CEE "Civil & Environmental Award", else "Grand Award").
+  A changed name reaches the site at the next sync of that schedule; a sync never changes a typed label.
 
 ### `CurrentProjectSchedule` fields
 
@@ -203,6 +221,7 @@ The schedule sheet is expected to contain:
 | `sheet_id` | Google Sheets document ID for **this** schedule |
 | `tracks_gid` / `projects_gid` | Worksheet GIDs for the tracks and projects tabs |
 | `auto_sync_enabled` / `sync_interval_minutes` | Per-row cron settings honoured by `sync_schedule` |
+| `show_winners` / `winners_display` | Whether visitors see the winners, and how the winners section looks; set on the row's **Winners display** page ([Django admin](../../cms-admin/django-admin.md#winners-display)), never by a sync |
 
 These are configured per row in Django admin → Events → Current Project and Schedule. CMS pages pick which
 schedule an embedded `/schedule` widget shows — see

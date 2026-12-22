@@ -4,6 +4,7 @@ from unittest.mock import patch
 from apps.core.management.commands import run_background_worker
 from apps.core.tests.project.commands.worker.test_maintenance_task import _MaintenanceTaskCase
 from apps.core.tests.project.commands.worker.test_run_background_worker import (
+    DYNAMIC_FORMS_NOTHING_CLEANED,
     HELPDESK_NOTHING_PURGED,
     LOGGER_NAME,
     MAINTENANCE_SERVICES,
@@ -80,6 +81,20 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
         )
         self.assertIn("counted 1 bounce reports, 0 SES events and 0 left-the-organisation notices", older.output[0])
 
+    def test_the_dynamic_forms_cleanup_logs_counts_only_when_it_changed_something(self):
+        cleaned = {**DYNAMIC_FORMS_NOTHING_CLEANED, "temporary_uploads": 2, "expired_exports": 1}
+        with self.assertLogs(LOGGER_NAME, level="INFO") as logs:
+            mocks = self.run_patched(run_dynamic_form_cleanup=lambda **_kwargs: cleaned)
+
+        mocks["run_dynamic_form_cleanup"].assert_called_once_with(should_stop=None)
+        self.assertEqual(
+            logs.output,
+            [
+                f"INFO:{LOGGER_NAME}:Dynamic forms cleanup: deleted 2 temporary and 0 rejected uploads; failed 0 "
+                "stalled and expired 1 exports; deleted 0 export rows, 0 export jobs, 0 drafts and 0 audit events"
+            ],
+        )
+
     def test_a_stop_request_skips_the_remaining_tasks(self):
         ran = []
         tasks = (
@@ -142,6 +157,8 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             run_helpdesk_automation=RuntimeError("m"),
             purge_expired_helpdesk=RuntimeError("k"),
             ensure_inbox_poll_scheduled=RuntimeError("m"),
+            run_dynamic_form_cleanup=RuntimeError("n"),
+            purge_expired_mcp_records=RuntimeError("o"),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -154,3 +171,18 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
         self.assertEqual(len(logs.output), len(run_background_worker.MAINTENANCE_TASKS))
         claim.assert_called_once_with(batch_size=1)
         publish.assert_called_once_with({"heartbeat": 1})
+
+    def test_counts_are_logged_only_when_something_was_cleaned(self):
+        cleaned = {"expired_challenges": 2, "deleted_challenges": 3, "deleted_requests": 4}
+        with self.assertLogs(LOGGER_NAME, level="INFO") as logs:
+            self.run_patched(cleanup_expired_records=lambda **_kwargs: cleaned)
+
+        self.assertEqual(
+            logs.output,
+            [
+                f"INFO:{LOGGER_NAME}:Send verification cleanup: expired 2 challenges; deleted 3 challenges "
+                "and 4 send requests"
+            ],
+        )
+        with self.assertNoLogs(LOGGER_NAME, level="INFO"):
+            self.run_patched()

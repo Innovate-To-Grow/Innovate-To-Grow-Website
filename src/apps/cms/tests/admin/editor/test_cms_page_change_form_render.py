@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from apps.authn.models import ContactEmail
 from apps.cms.admin.cms.page_admin.editor import save_blocks_from_json
-from apps.cms.models import CMSPage
+from apps.cms.models import CMSPage, Sponsor, SponsorYear
 from apps.cms.tests.admin.editor.test_cms_admin import Member, _MessageCollector
 
 
@@ -125,6 +125,19 @@ class CMSPageChangeFormRenderTests(_CMSPageChangeFormRenderCase):
         self.assertIn("cms-block-editor.js", content)
         self.assertIn("block-editor/assets.js", content)
         self.assertIn("CMS_ASSET_MANAGER", content)
+
+    def test_change_form_injects_the_sponsor_wall_and_picker_script(self):
+        sponsor = Sponsor.objects.create(name="Acme")
+        SponsorYear.objects.create(sponsor=sponsor, year=2024)
+
+        response = self.client.get(reverse("admin:cms_cmspage_change", args=[self.page.pk]))
+
+        content = response.content.decode()
+        match = re.search(r"window\.CMS_SPONSOR_WALL = (.*?);\n", content)
+        self.assertIsNotNone(match)
+        acme = {"id": str(sponsor.pk), "name": "Acme", "logo_url": "", "website": ""}
+        self.assertEqual(json.loads(match.group(1)), {"years": [{"year": 2024, "sponsors": [acme]}]})
+        self.assertLess(content.index("block-editor/sponsor-picker.js"), content.index("cms-block-editor.js"))
 
     def test_change_form_has_preview_button(self):
         url = reverse("admin:cms_cmspage_change", args=[self.page.pk])

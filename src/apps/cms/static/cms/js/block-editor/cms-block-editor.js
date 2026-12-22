@@ -65,6 +65,7 @@
     }
 
     function renderAll() { renderApi.renderAll(blocks, collapsedSet, previewSet); }
+    function resetPickerFilters() { if (window.ITGCmsSponsorPicker) window.ITGCmsSponsorPicker.resetFilters(); }
     function syncToJson() {
         const hidden = document.getElementById('id_blocks_json');
         if (hidden) hidden.value = JSON.stringify(blocks);
@@ -94,6 +95,7 @@
         blocks.splice(idx, 1);
         collapsedSet = new Set([...collapsedSet].flatMap(i => i < idx ? [i] : i > idx ? [i - 1] : []));
         previewSet = new Set([...previewSet].flatMap(i => i < idx ? [i] : i > idx ? [i - 1] : []));
+        resetPickerFilters();
         renderAll(); syncToJson();
     };
     window.moveBlock = function (idx, direction) {
@@ -102,6 +104,7 @@
         [blocks[idx], blocks[newIdx]] = [blocks[newIdx], blocks[idx]];
         collapsedSet = new Set([...collapsedSet].map(i => i === idx ? newIdx : i === newIdx ? idx : i));
         previewSet = new Set([...previewSet].map(i => i === idx ? newIdx : i === newIdx ? idx : i));
+        resetPickerFilters();
         renderAll(); syncToJson();
     };
     window.toggleCollapse = function (idx) { collapsedSet.has(idx) ? collapsedSet.delete(idx) : collapsedSet.add(idx); renderAll(); };
@@ -124,6 +127,16 @@
     window.getEmbedWidgetHiddenSectionPresets = getEmbedWidgetHiddenSectionPresets;
     window.getEmbedWidgetSelectedHiddenSections = getEmbedWidgetSelectedHiddenSections;
     window.findEmbedWidget = findEmbedWidget;
+    // Adds or removes one value of a list field (a sponsor_custom_wall block's years or sponsor_ids). Ticking a single
+    // sponsor skips the re-render so the sponsor list keeps its scroll position.
+    window.toggleBlockListValue = function (idx, field, value, rerender, checked) {
+        const data = blocks[idx].data;
+        const list = (Array.isArray(data[field]) ? data[field] : []).filter(item => item !== value);
+        if (checked) list.push(value);
+        data[field] = list;
+        if (rerender) renderAll();
+        syncToJson();
+    };
     window.addRepeaterItem = function (blockIdx, fieldName) { const data = blocks[blockIdx].data; if (!data[fieldName]) data[fieldName] = []; data[fieldName].push(P.getRepeaterDefault(blocks[blockIdx].block_type, fieldName)); renderAll(); syncToJson(); };
     window.removeRepeaterItem = function (blockIdx, fieldName, itemIdx) { const arr = blocks[blockIdx].data[fieldName]; if (!arr) return; arr.splice(itemIdx, 1); renderAll(); syncToJson(); };
     window.moveRepeaterItem = function (blockIdx, fieldName, itemIdx, direction) { const arr = blocks[blockIdx].data[fieldName]; const newIdx = itemIdx + direction; if (!arr || newIdx < 0 || newIdx >= arr.length) return; [arr[itemIdx], arr[newIdx]] = [arr[newIdx], arr[itemIdx]]; renderAll(); syncToJson(); };
@@ -139,6 +152,7 @@
             blocks = parsed;
             collapsedSet.clear();
             previewSet.clear();
+            resetPickerFilters();
             renderAll();
             syncToJson();
         } catch (e) {

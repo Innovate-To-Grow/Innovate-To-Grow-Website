@@ -1,5 +1,5 @@
 """Recording which password-transport scheme each sign-in / password request used, so a date to stop accepting RSA
-can be set from real traffic (docs/architecture/post-quantum-migration.md, "Monitoring the RSA fallback").
+can be set from real traffic (docs/operations/post-quantum-migration.md, "Monitoring the RSA fallback").
 
 One INFO line per request on the ``apps.authn.password_transport`` logger: the scheme, the path and a coarse browser
 family + major version. Never the password, the ciphertext, the key id, the IP address or the full User-Agent.

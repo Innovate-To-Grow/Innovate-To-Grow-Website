@@ -1,5 +1,6 @@
 import uuid
 
+from django.apps import apps
 from django.core.exceptions import PermissionDenied
 from django.test import TestCase, tag
 
@@ -12,8 +13,7 @@ from apps.authn.models import (
     PhoneVerificationChallenge,
     RSAKeypair,
 )
-from apps.cli_admin.models import CliAccessToken, CliAuditLog, CliAuthorizationCode
-from apps.core.models import BackgroundJob
+from apps.core.models import AWSCredentialConfig, BackgroundJob, EmailServiceConfig
 from apps.core.services.db_tools.safe_orm import (
     DENIED_MODEL_LABELS,
     DENIED_WRITE_MODEL_LABELS,
@@ -31,19 +31,51 @@ from apps.core.tests.services.platform.orm.test_safe_orm import Member
 from apps.event.tests.helpers import make_admin, make_member
 from apps.mail.models import EmailCampaign
 from apps.projects.models import Semester
-from apps.system_intelligence.models import SystemIntelligenceExport
+
+# Every model the shared denylist refused, read and write, when the CLI admin API and the admin chat were retired
+# (their own tables went with them). Removing a label from DENIED_MODEL_LABELS must be a deliberate change to this list as well.
+PINNED_DENIED_MODEL_LABELS = """
+auth.group auth.permission authn.memberimportbatch authn.memberimportrow cms.cmsblock cms.cmspage
+core.awscredentialconfig core.deliveryratelimit core.deliveryratepolicy core.deliveryratestate
+core.deliveryusagebucket core.emailbounce core.emaildeliverytracestate core.emailmonitorstate
+core.emailserviceconfig core.gmailaccessaccount core.gmailapiproviderconfig core.gmailapisubject
+core.googlecredentialconfig core.inboundmessage core.microsoftgraphaccesscheck core.microsoftgraphcertificate
+core.microsoftgraphmailboxscope core.microsoftgraphpermissioncheck core.microsoftgraphproviderconfig
+core.outboundemail core.outboundemailattempt core.requestlimitprocess core.requestratelimitpolicy
+core.requestratelimitstate helpdesk.assignmentgroup helpdesk.helpdesksettings helpdesk.ingestrecord
+helpdesk.intakestate helpdesk.responsetemplate helpdesk.slatarget helpdesk.ticket helpdesk.ticketattachment
+helpdesk.ticketcategory helpdesk.ticketevent helpdesk.ticketmessage mail.bounceaggregationstate
+mail.bouncedaddress mail.bouncedaddressaction mail.bouncedaddresscampaign mail.inboxaccountstate
+mail.smslinkrevocation mail.smsoptout mail.smsoptoutsyncstate mail.ticketsms
+system_intelligence.systemintelligenceconfig
+""".split()
+
+
+@tag("safe_orm")
+class PinnedDenylistTests(TestCase):
+    def test_every_pinned_model_is_still_denied_read_and_write(self):
+        self.assertEqual(set(PINNED_DENIED_MODEL_LABELS) - DENIED_MODEL_LABELS, set())
+        for label in PINNED_DENIED_MODEL_LABELS:
+            model = apps.get_model(label)
+            for write, access in ((False, "Read"), (True, "Write")):
+                with self.subTest(model=label, write=write), self.assertRaises(ActionRequestError) as error:
+                    resolve_model(model._meta.app_label, model.__name__, write=write)
+                self.assertEqual(str(error.exception), f"{access} access is not allowed for {model._meta.label}.")
+
+    def test_no_retired_cli_label_is_left(self):
+        labels = DENIED_MODEL_LABELS | DENIED_WRITE_MODEL_LABELS
+        self.assertEqual({label for label in labels if label.startswith("cli_admin.")}, set())
 
 
 @tag("safe_orm")
 class WriteDenylistTests(TestCase):
     """Tables a proposed record write never touches. Contact rows (sign-in factors), verification challenges (proofs of
-    a code), admin invitations (they make staff), the RSA sign-in key, the CLI audit log and background jobs can be
-    read, never written; the CLI's sign-in codes and tokens and the assistant's exports can't be read either."""
+    a code), admin invitations (they make staff), the RSA sign-in key and background jobs can be read, never written;
+    the assistant's exports can't be read either."""
 
     WRITE_DENIED = (
         AdminInvitation,
         BackgroundJob,
-        CliAuditLog,
         ContactEmail,
         ContactPhone,
         EmailAuthChallenge,
@@ -51,7 +83,7 @@ class WriteDenylistTests(TestCase):
         PhoneVerificationChallenge,
         RSAKeypair,
     )
-    FULLY_DENIED = (CliAccessToken, CliAuthorizationCode, SystemIntelligenceExport)
+    FULLY_DENIED = (AWSCredentialConfig, EmailServiceConfig)
 
     def test_each_model_is_listed_by_its_label(self):
         self.assertEqual(DENIED_WRITE_MODEL_LABELS, {model._meta.label_lower for model in self.WRITE_DENIED})
@@ -68,7 +100,7 @@ class WriteDenylistTests(TestCase):
                     resolve_model(model._meta.app_label, model.__name__, write=True)
                 self.assertEqual(str(error.exception), f"Write access is not allowed for {label}.")
 
-    def test_cli_sign_in_and_exports_can_be_neither_read_nor_written(self):
+    def test_exports_can_be_neither_read_nor_written(self):
         for model in self.FULLY_DENIED:
             for write in (False, True):
                 with self.subTest(model=model.__name__, write=write):

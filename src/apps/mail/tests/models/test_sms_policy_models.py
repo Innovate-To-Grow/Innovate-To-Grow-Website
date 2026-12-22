@@ -1,5 +1,5 @@
 """The SMS policy's models: the one SMS Settings row and its checks, a campaign's link checks, and the tables kept out
-of reach of the assistant and the /admin-api/ CLI (the shared safe_orm layer)."""
+of reach of the assistant (the shared safe_orm layer)."""
 
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase, TestCase

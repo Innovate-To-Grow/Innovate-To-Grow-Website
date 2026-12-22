@@ -105,7 +105,7 @@
             <form action="{{ request.get_full_path }}" method="post" class="login-remembered-code-form">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="remembered_code">
-                {% component "unfold/components/button.html" with submit=1 variant="primary" class="submit-row w-full" %}
+                {% component "unfold/components/button.html" with submit=1 variant="secondary" class="login-code-btn w-full" %}
                     {% translate "Send verification code instead" %}
                 {% endcomponent %}
             </form>

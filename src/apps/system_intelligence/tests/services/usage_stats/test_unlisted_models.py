@@ -10,13 +10,7 @@ from unittest.mock import MagicMock, patch
 from django.core.cache import cache
 from django.test import TestCase
 
-from apps.event.tests.helpers import make_superuser
-from apps.system_intelligence.models import (
-    AssistantConversationLog,
-    AssistantMessageLog,
-    ChatConversation,
-    ChatMessage,
-)
+from apps.system_intelligence.models import AssistantConversationLog, AssistantMessageLog
 from apps.system_intelligence.services.usage_stats import fetch_bedrock_metrics
 
 CLOUDWATCH_PATH = "apps.system_intelligence.services.usage_stats.cloudwatch"
@@ -53,12 +47,14 @@ def _fake_cloudwatch():
 class UnlistedModelUsageTests(TestCase):
     def setUp(self):
         cache.clear()
-        conversation = ChatConversation.objects.create(created_by=make_superuser())
-        for model_id in (OLD_MODEL, "deepseek-chat"):  # the second one is served by an API-key provider
-            reply = ChatMessage.objects.create(
-                conversation=conversation, role="assistant", content="ok", model_id=model_id
+        search = AssistantConversationLog.objects.create(
+            source=AssistantConversationLog.SOURCE_AI_SEARCH, last_activity_at=NOW - timedelta(days=20)
+        )
+        for model_id in (OLD_MODEL, "deepseek/deepseek-chat"):  # the second one is served by an API-key provider
+            turn = AssistantMessageLog.objects.create(
+                conversation=search, prompt="find", status=AssistantMessageLog.STATUS_OK, model_id=model_id
             )
-            ChatMessage.objects.filter(pk=reply.pk).update(created_at=NOW - timedelta(days=20))
+            AssistantMessageLog.objects.filter(pk=turn.pk).update(created_at=NOW - timedelta(days=20))
         public = AssistantConversationLog.objects.create(
             source=AssistantConversationLog.SOURCE_PUBLIC_CHAT, last_activity_at=NOW
         )
@@ -84,4 +80,4 @@ class UnlistedModelUsageTests(TestCase):
     def test_a_model_without_cloudwatch_data_gets_no_row(self):
         model_ids = [row["model_id"] for row in self.fetch()["by_model"]]
 
-        self.assertNotIn("deepseek-chat", model_ids)
+        self.assertNotIn("deepseek/deepseek-chat", model_ids)

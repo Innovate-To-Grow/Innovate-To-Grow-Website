@@ -5,7 +5,7 @@ SENSITIVE_FIELD_RE = re.compile(
     re.IGNORECASE,
 )
 # is_staff makes a member an Admin with every permission (is_superuser only mirrors it), so neither is ever read or
-# written through the assistant or the CLI: account elevation stays in the Members admin.
+# written through the assistant: account elevation stays in the Members admin.
 DENIED_FIELD_NAMES = {
     "is_staff",
     "is_superuser",
@@ -14,21 +14,37 @@ DENIED_FIELD_NAMES = {
     "permissions",
     "bypass_password",
 }
-DENIED_READ_APP_LABELS = {"admin", "contenttypes", "sessions"}
+# Dynamic forms as a whole: respondents' answers and files, private exports, per-form access grants and their audit
+# trail. They are reachable only through CMS → Dynamic Forms, which checks each form's grants (apps/dynamic_forms/
+# access.py); the app label also covers every model the app adds later and Django's tables for them.
+DENIED_READ_APP_LABELS = {"admin", "contenttypes", "sessions", "dynamic_forms"}
 DENIED_WRITE_APP_LABELS = DENIED_READ_APP_LABELS | {"auth"}
 DENIED_MODEL_LABELS = {
     "auth.group",
     "auth.permission",
+    # Step-up grants: a short-lived proof that a member just passed an identity check, which authorizes a verified
+    # profile update. A written or read grant row would let a caller skip that check. Its name matches no name part.
+    "authn.accountstepupgrant",
     # Staged member imports: sheet values, member snapshots and the admin's pending choices, written only by the
     # Members → Import review and purged on a schedule. None of their names matches DENIED_MODEL_NAME_PARTS.
     "authn.memberimportbatch",
     "authn.memberimportrow",
-    # The i2g-admin CLI's sign-in: the token exchange issues a bearer token for whichever member an authorization
-    # code names, so a written code is a CLI session as anyone, any Admin included. The CLI denies both tables
-    # for itself as well; the access tokens also match "token" in DENIED_MODEL_NAME_PARTS.
-    "cli_admin.cliaccesstoken",
-    "cli_admin.cliauthorizationcode",
     "core.awscredentialconfig",
+    # The MCP server's grants and their trail. A written connection, authorization request or code would hand an AI
+    # client an Admin's access (or widen it); tokens are bearer secrets (stored hashed, but a written hash is a known
+    # token); a written approval would let a client run a destructive call no Admin approved; the call log and changes
+    # are the audit trail of every MCP write, and a change's before/after snapshots hold full rows (any field of any
+    # model a tool touched). Staff read them in MCP Server.
+    # Only some names match DENIED_MODEL_NAME_PARTS ("token"), so every model is listed.
+    "mcp_server.mcpaccesstoken",
+    "mcp_server.mcpapproval",
+    "mcp_server.mcpauthorizationcode",
+    "mcp_server.mcpauthorizationrequest",
+    "mcp_server.mcpcalllog",
+    "mcp_server.mcpchange",
+    "mcp_server.mcpconnection",
+    "mcp_server.mcpjoblink",
+    "mcp_server.mcprefreshtoken",
     # Delivery-rate policy, live pacing state and usage: changing them would let a caller raise a rate or reopen a
     # provider breaker outside Mail → Delivery Rates. None of their names matches DENIED_MODEL_NAME_PARTS.
     "core.deliveryratelimit",
@@ -92,13 +108,7 @@ DENIED_MODEL_LABELS = {
     "mail.smsoptout",
     "mail.smsoptoutsyncstate",
     "mail.ticketsms",
-    "system_intelligence.chatconversation",
-    "system_intelligence.chatmessage",
-    "system_intelligence.systemintelligenceactionrequest",
     "system_intelligence.systemintelligenceconfig",
-    # An admin's export belongs to them, like their conversations: its download authorizes on ``created_by``, so a
-    # written owner hands one admin's file to another. The export tools create these rows themselves.
-    "system_intelligence.systemintelligenceexport",
     "cms.cmsblock",
     "cms.cmspage",
 }
@@ -109,12 +119,11 @@ DENIED_MODEL_NAME_PARTS = ("credential", "config", "permission", "session", "log
 # Verification challenges are the proof of a one-time code: a pending admin sign-in code re-pointed to another member
 # signs in as them, and a phone challenge set to "verified" is a grant that event registration accepts. Accepting an
 # admin invitation makes its address's member an Admin (is_staff is full power), so invitations are written only in
-# the admin. The active RSA and hybrid key pairs decrypt every password sign-in: a written public half breaks sign-in
-# until a new key is made.
-# The CLI audit log is the trail of every CLI write. Background jobs run whatever kind and payload a row names (a
-# notification email to any address, a resent campaign or ticket), and retries go through the admin's Retry action
-# and its guards; nothing in the assistant queues a job. The admin keeps the key, the audit log and the jobs read-only
-# too. (The CLI denies all of authn.)
+# the admin. The active RSA and hybrid key pairs decrypt password sign-ins. Replacing a public key breaks sign-in
+# until a new key pair is made.
+# Background jobs run whatever kind and payload a row names (a notification email to any address, a resent campaign
+# or ticket), and retries go through the admin's Retry action and its guards; nothing in the assistant queues a job.
+# The admin keeps the keys and the jobs read-only too.
 DENIED_WRITE_MODEL_LABELS = frozenset(
     {
         "authn.admininvitation",
@@ -124,7 +133,6 @@ DENIED_WRITE_MODEL_LABELS = frozenset(
         "authn.hybridkemkeypair",
         "authn.phoneverificationchallenge",
         "authn.rsakeypair",
-        "cli_admin.cliauditlog",
         "core.backgroundjob",
     }
 )
@@ -163,5 +171,5 @@ __all__ = [
     "SENSITIVE_FIELD_RE",
 ]
 
-# Most rows any record listing (assistant tool or CLI admin API) returns in one call.
+# Most rows any record listing (an assistant tool) returns in one call.
 MAX_ROWS = 50

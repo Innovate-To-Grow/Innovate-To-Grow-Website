@@ -49,8 +49,9 @@ def _project_sync_key(fields_or_project) -> tuple:
     return (semester_id, class_code, team_number)
 
 
-def _importable_row(raw: dict[str, Any]) -> dict[str, Any] | None:
-    """Map one sheet record to project fields; None when it cannot be imported."""
+def _importable_row(raw: dict[str, Any], resolve=resolve_project_row) -> dict[str, Any] | None:
+    """Map one sheet record to project fields; None when it cannot be imported. ``resolve`` turns the row's
+    Year-Semester into its Semester (``resolve_project_row`` creates and publishes it; a plan passes a lookup)."""
     # Normalize header whitespace before mapping: the live sheet has headers
     # like "Project Title " (trailing space), and get_all_records() keys rows
     # by the exact header text, so a strict lookup would silently miss them.
@@ -64,16 +65,16 @@ def _importable_row(raw: dict[str, Any]) -> dict[str, Any] | None:
     match = YEAR_SEMESTER_RE.match(mapped["Year-Semester"])
     if match is None or int(match.group(2)) not in _VALID_SEASONS or not mapped["project_title"]:
         return None
-    return resolve_project_row(mapped, sheet_link=None)
+    return resolve(mapped, sheet_link=None)
 
 
-def _parse_records(records, stats: PastProjectSyncStats):
+def _parse_records(records, stats: PastProjectSyncStats, resolve=resolve_project_row):
     """Importable rows (first occurrence of each project), the keys seen, and the semesters touched."""
     parsed: list[dict[str, Any]] = []
     touched_semester_pks: set[Any] = set()
     seen: set[tuple] = set()
     for raw in records:
-        resolved = _importable_row(raw)
+        resolved = _importable_row(raw, resolve)
         if resolved is None:
             stats.rows_skipped += 1
             continue

@@ -1,6 +1,8 @@
 """Unfold tab groups for related models and custom admin pages."""
 
+from .dynamic_forms import DYNAMIC_FORMS_TABS
 from .helpdesk import HELPDESK_TABS
+from .mcp_server import MCP_SERVER_TABS
 from .system_intelligence import SYSTEM_INTELLIGENCE_TABS
 
 _DELIVERY_RATES_PATH = "/admin/mail/settings/rates/"
@@ -26,6 +28,7 @@ def _is_notification_delivery(request):
 
 TABS = [
     *HELPDESK_TABS,
+    *DYNAMIC_FORMS_TABS,
     {
         "models": list(SERVICE_CREDENTIAL_MODELS),
         "items": [
@@ -98,6 +101,8 @@ TABS = [
         "models": [
             "cms.sitesettings",
             "cms.cmspage",
+            "cms.cmsasset",
+            "cms.sponsor",
             "cms.cmsembedwidget",
             "cms.cmsembedallowedhost",
             "cms.menu",
@@ -107,6 +112,8 @@ TABS = [
         "items": [
             {"title": "Home Page", "link": "/admin/cms/sitesettings/"},
             {"title": "Pages", "link": "/admin/cms/cmspage/"},
+            {"title": "Assets", "link": "/admin/cms/cmsasset/"},
+            {"title": "Sponsors", "link": "/admin/cms/sponsor/"},
             {"title": "Embed Widgets", "link": "/admin/cms/cmsembedwidget/"},
             {"title": "Embed Allowed Hosts", "link": "/admin/cms/cmsembedallowedhost/"},
             {"title": "Menus", "link": "/admin/cms/menu/"},
@@ -164,17 +171,6 @@ TABS = [
             {"title": "Member Imports", "link": "/admin/authn/memberimportbatch/"},
         ],
     },
-    {
-        "models": [
-            "cli_admin.cliaccesstoken",
-            "cli_admin.cliauthorizationcode",
-            "cli_admin.cliauditlog",
-        ],
-        "items": [
-            {"title": "Access Tokens", "link": "/admin/cli_admin/cliaccesstoken/"},
-            {"title": "Authorization Codes", "link": "/admin/cli_admin/cliauthorizationcode/"},
-            {"title": "Audit Log", "link": "/admin/cli_admin/cliauditlog/"},
-        ],
-    },
     *SYSTEM_INTELLIGENCE_TABS,
+    *MCP_SERVER_TABS,
 ]

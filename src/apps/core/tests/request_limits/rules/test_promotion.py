@@ -24,12 +24,14 @@ UNPROVEN = "auth-code-unproven"
 
 
 def keep_checks(test):
-    saved = dict(priority._CHECKS)
-    priority._CHECKS.clear()
+    saved = [(registry, dict(registry)) for registry in (priority._CHECKS, priority._UNPROVEN)]
+    for registry, _values in saved:
+        registry.clear()
 
     def restore():
-        priority._CHECKS.clear()
-        priority._CHECKS.update(saved)
+        for registry, values in saved:
+            registry.clear()
+            registry.update(values)
 
     test.addCleanup(restore)
 
@@ -103,6 +105,26 @@ class PromotionTests(TestCase):
     def test_a_check_for_an_unknown_scope_is_a_system_check_error(self):
         register_priority_check("nope", has_proof)
         self.assertEqual([problem.id for problem in check_request_limits()], ["core.E011"])
+
+    def test_a_check_may_count_its_unproven_requests_in_a_scope_of_its_own(self):
+        register_priority_check("t-p0", has_proof, unproven="t-p2")
+        self.assertEqual(self.classify(), scopes.Classification("t-p2", None, "unproven"))
+        self.assertEqual(self.classify(HTTP_X_PROOF="ok").scope, "t-p0")
+        self.assertEqual(priority.registered_unproven_scopes(), {"t-p0": "t-p2"})
+
+    def test_registering_again_without_a_scope_of_its_own_uses_the_shared_one(self):
+        register_priority_check("t-p0", has_proof, unproven="t-p2")
+        register_priority_check("t-p0", has_proof)
+        self.assertEqual(self.classify().scope, UNPROVEN)
+        self.assertEqual(priority.registered_unproven_scopes(), {})
+
+    @override_settings(REQUEST_RATE_LIMITS_ENABLED=True)
+    def test_an_unknown_unproven_scope_is_a_system_check_error(self):
+        # The limiter skips a scope it has no policy for: those requests would go unlimited.
+        register_priority_check("t-p0", has_proof, unproven="nope")
+        problems = check_request_limits()
+        self.assertEqual([problem.id for problem in problems], ["core.E013"])
+        self.assertIn("t-p0 -> nope", problems[0].msg)
 
 
 SCOPES = {**TEST_SCOPES, UNPROVEN: make_scope("p2", 100, identity="global", global_cap=2)}

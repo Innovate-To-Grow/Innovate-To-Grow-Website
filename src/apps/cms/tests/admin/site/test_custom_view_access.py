@@ -11,7 +11,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
-from apps.cms.models import CMSEmbedWidget, CMSPage
+from apps.cms.models import CMSEmbedWidget, CMSPage, Sponsor
 from apps.event.tests.helpers import make_admin, make_member
 
 CUSTOM_URLS = [
@@ -26,6 +26,7 @@ CUSTOM_URLS = [
     ("admin:cms_cmsembedwidget_page_blocks", "get", {}),
     ("admin:cms_cmsembedwidget_page_info", "get", {}),
     ("admin:cms_pageview_ip_geo_lookup", "get", {"data": {"ip": ""}}),
+    ("admin:cms_sponsor_scan", "post", {}),
 ]
 
 
@@ -69,6 +70,7 @@ class CMSCustomViewAccessTests(TestCase):
             widget_admin.app_routes_view,
             widget_admin.page_blocks_view,
             widget_admin.page_info_view,
+            admin.site._registry[Sponsor].scan,
         ]
         for view in views:
             with self.subTest(view=view.__name__), self.assertRaises(PermissionDenied):

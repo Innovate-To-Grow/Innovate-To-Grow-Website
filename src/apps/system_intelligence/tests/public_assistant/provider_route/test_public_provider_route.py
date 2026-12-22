@@ -1,4 +1,4 @@
-"""The public assistant on an API-key provider: ``answer_public_question`` passes the public route's provider, and
+"""The public assistant on an API-key provider: ``answer_public_question`` passes the configured provider, and
 the chat endpoint is available with a usable provider and no AWS, unavailable when the provider is disabled or
 keyless, and audits ``<preset>/<model>`` as the model id."""
 
@@ -35,8 +35,8 @@ class AnswerPublicQuestionProviderTests(ProviderStoreMixin, TestCase):
     def test_public_provider_and_model_are_passed(self):
         config = SystemIntelligenceConfig(
             name="SI",
-            public_assistant_provider=self.provider,
-            public_assistant_model_id="  deepseek-chat ",
+            provider=self.provider,
+            model_id="  deepseek-chat ",
             public_assistant_temperature=0.3,
         )
         with patch(AGENT_PATH, return_value=_result()) as agent:
@@ -45,20 +45,17 @@ class AnswerPublicQuestionProviderTests(ProviderStoreMixin, TestCase):
         self.assertEqual(kwargs["provider"], self.provider)
         self.assertEqual(kwargs["model_id"], "deepseek-chat")
         self.assertEqual(kwargs["temperature"], 0.3)
+        self.assertIsNone(kwargs["aws_config"])
 
-    def test_blank_public_model_falls_back_to_default_provider(self):
-        config = SystemIntelligenceConfig(
-            name="SI", default_provider=self.provider, default_model_id="deepseek-reasoner"
-        )
+    def test_uses_the_selected_provider_model(self):
+        config = SystemIntelligenceConfig(name="SI", provider=self.provider, model_id="deepseek-reasoner")
         with patch(AGENT_PATH, return_value=_result()) as agent:
             self._answer(config)
         self.assertEqual(agent.call_args.kwargs["provider"], self.provider)
         self.assertEqual(agent.call_args.kwargs["model_id"], "deepseek-reasoner")
 
     def test_temperature_retry_keeps_the_provider(self):
-        config = SystemIntelligenceConfig(
-            name="SI", public_assistant_provider=self.provider, public_assistant_model_id="deepseek-chat"
-        )
+        config = SystemIntelligenceConfig(name="SI", provider=self.provider, model_id="deepseek-chat")
         with patch(AGENT_PATH, side_effect=[Exception("Invalid temperature"), _result()]) as agent:
             self._answer(config)
         first, second = agent.call_args_list
@@ -67,9 +64,7 @@ class AnswerPublicQuestionProviderTests(ProviderStoreMixin, TestCase):
         self.assertFalse(second.kwargs["include_temperature"])
 
     def test_failed_retry_raises_bedrock_error(self):
-        config = SystemIntelligenceConfig(
-            name="SI", public_assistant_provider=self.provider, public_assistant_model_id="deepseek-chat"
-        )
+        config = SystemIntelligenceConfig(name="SI", provider=self.provider, model_id="deepseek-chat")
         effects = [Exception("Invalid temperature"), RuntimeError("still failing")]
         with patch(AGENT_PATH, side_effect=effects), self.assertLogs(invoke.logger, level="ERROR"):
             with self.assertRaises(BedrockError):
@@ -89,8 +84,8 @@ class PublicChatEndpointProviderTests(ProviderStoreMixin, TestCase):
             name="SI",
             is_active=True,
             public_assistant_enabled=True,
-            public_assistant_provider=self.provider,
-            public_assistant_model_id="deepseek-chat",
+            provider=self.provider,
+            model_id="deepseek-chat",
         )
 
     def _post(self):
@@ -100,7 +95,9 @@ class PublicChatEndpointProviderTests(ProviderStoreMixin, TestCase):
 
     def test_available_with_provider_and_no_aws(self):
         self.assertFalse(AWSCredentialConfig.load().is_configured)
-        response, answer = self._post()
+        with patch.object(AWSCredentialConfig, "load") as load:
+            response, answer = self._post()
+        load.assert_not_called()
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data["available"])
         self.assertEqual(response.data["reply"], MOCK_RESULT["text"])
@@ -124,8 +121,8 @@ class PublicChatEndpointProviderTests(ProviderStoreMixin, TestCase):
         keyless = make_provider(name="Kimi", preset="moonshot", with_key=False, enabled=False)
         keyless.is_enabled = True  # enabled without a key (bypassing clean): still never called
         keyless.save()
-        self.config.public_assistant_provider = keyless
-        self.config.public_assistant_model_id = "kimi-latest"
+        self.config.provider = keyless
+        self.config.model_id = "kimi-latest"
         self.config.save()
         response, answer = self._post()
         self.assertFalse(response.data["available"])

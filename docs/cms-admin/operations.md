@@ -226,7 +226,7 @@ intentionally fails closed.
 
 - The request log `apps.authn.password_transport` shows which scheme each sign-in used (`scheme=hybrid|rsa`). To
   stop offering the hybrid scheme, set the deploy-config key `AUTH_PASSWORD_ENCRYPTION=rsa` and redeploy; browsers
-  return to RSA within five minutes ([rollback](../architecture/post-quantum-migration.md#rollback)).
+  return to RSA within five minutes ([rollback](../operations/post-quantum-migration.md#rollback)).
 - If private-key decryption began failing after `DJANGO_SECRET_KEY` changed,
   confirm the secret change first. Restore the prior secret when continuity is
   required, or deliberately regenerate the active `auth-encryption` key in

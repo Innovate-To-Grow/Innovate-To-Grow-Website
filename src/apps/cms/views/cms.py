@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.authn.security import SoftJWTAuthentication
 from apps.cms.models import CMSPage, RouteRedirect, SiteSettings
 from apps.cms.serializers.cms import CMSPageSerializer
+from apps.cms.services.pages.sponsors.wall import get_sponsor_wall
 from apps.cms.services.routing.route_redirects import (
     normalize_and_validate_cms_page_route,
     normalize_and_validate_legacy_source,
@@ -48,6 +49,19 @@ class CMSEmbedHostsView(APIView):
             f"public, max-age={EMBED_HOST_CACHE_TTL}, stale-while-revalidate={EMBED_HOST_CACHE_TTL}"
         )
         return response
+
+
+class SponsorWallView(APIView):
+    """The sponsor wall (Sponsors in the admin) that sponsor_wall blocks show, grouped by year."""
+
+    rate_limit_scope = "public-read"
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    # noinspection PyMethodMayBeStatic
+    def get(self, request):
+        return public_json_response(request, get_sponsor_wall())
 
 
 def _legacy_route_response(request, raw_route: str):

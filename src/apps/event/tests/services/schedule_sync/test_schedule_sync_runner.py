@@ -15,6 +15,26 @@ class SyncScheduleRunnerTest(TestCase):
     def setUp(self):
         self.config = CurrentProjectSchedule.objects.create(name="Demo Day")
 
+    def test_stores_each_grand_winner_with_the_award_name_from_its_award_row(self):
+        award = "TriCal Engineering Award"
+        tracks = [
+            {"Track": 1, "Room": "GLCR 165", "Class": "CAP", "Topic": "Mechanics", "Winner": "CAP-203: Power Aspire"},
+            {"Track": "Award:", "Room": award, "Class": "CAP", "Topic": award, "Winner": "CAP-202: Once Upon a Spine"},
+            {"Track": "Award:", "Room": "", "Class": "CSE", "Topic": "", "Winner": "CSE-417: CADalysts"},
+        ]
+        projects = [{"Track": 1, "Order": 1, "Class": "CAP", "Team#": "CAP-202", "Project Title": "Spine"}]
+
+        sync_schedule(self.config, tracks_records=tracks, projects_records=projects)
+
+        self.config.refresh_from_db()
+        self.assertEqual(
+            self.config.grand_winners,
+            [
+                {"section": "CAP", "winner": "CAP-202: Once Upon a Spine", "award": award},
+                {"section": "CSE", "winner": "CSE-417: CADalysts", "award": ""},
+            ],
+        )
+
     def test_empty_parsed_data_raises_schedule_sync_error(self):
         with self.assertRaises(ScheduleSyncError) as ctx:
             sync_schedule(self.config, tracks_records=[], projects_records=[])
@@ -73,7 +93,8 @@ class SyncScheduleRunnerTest(TestCase):
         sync_schedule(archived, tracks_records=tracks, projects_records=projects)
         self.assertEqual(cache.get("event:current-projects"), {"cached": True})
 
-        sync_schedule(self.config, tracks_records=tracks, projects_records=projects)
+        with self.captureOnCommitCallbacks(execute=True):  # the cache is cleared once the sync has committed
+            sync_schedule(self.config, tracks_records=tracks, projects_records=projects)
         self.assertIsNone(cache.get("event:current-projects"))
 
     def test_generic_exception_wrapped_in_schedule_sync_error(self):

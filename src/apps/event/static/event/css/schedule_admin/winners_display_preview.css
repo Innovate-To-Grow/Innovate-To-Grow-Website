@@ -1,0 +1,191 @@
+/* The Winners display page's buttons and preview panel, the layout on narrow screens (the preview stacks above the form)
+   and on wide ones (the preview stays in view beside the form), and dark mode. The page's layout and form:
+   winners_display.css. */
+.winners-display-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-base-300,#d1d5db);
+  border-radius: .4rem;
+  padding: .55rem .95rem;
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.winners-display-page a.winners-display-button {
+  color: inherit;
+}
+
+.winners-display-button:hover {
+  background: var(--color-base-50,#f9fafb);
+}
+
+.winners-display-button--primary,.winners-display-button[aria-pressed=true] {
+  background: var(--color-primary-600,#2563eb);
+  border-color: var(--color-primary-600,#2563eb);
+  color: #fff;
+}
+
+.winners-display-button--primary:hover,.winners-display-button[aria-pressed=true]:hover {
+  background: var(--color-primary-700,#1d4ed8);
+}
+
+.winners-display-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.winners-display-button:focus-visible,.winners-display-page input:focus-visible {
+  outline: 2px solid var(--color-primary-500,#3b82f6);
+  outline-offset: 2px;
+}
+
+.winners-display-devices .winners-display-button {
+  padding: .35rem .75rem;
+  font-size: .8rem;
+}
+
+.winners-display-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .6rem 1rem;
+  margin-bottom: .9rem;
+}
+
+.winners-display-preview-bar h2 {
+  margin: 0;
+}
+
+/* The frame is drawn at the device width and scaled down to fit (winners_display_frame.js sets its size). */
+.winners-display-stage {
+  position: relative;
+  overflow: hidden;
+  min-height: 160px;
+  border: 1px dashed var(--color-base-300,#d1d5db);
+  border-radius: .4rem;
+  background: #fff;
+}
+
+.winners-display-frame {
+  display: block;
+  margin: 0 auto;
+  border: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  background: #fff;
+}
+
+.winners-display-status,.winners-display-busy {
+  font-size: .85rem;
+  margin: .75rem 0 0;
+  line-height: 1.5;
+}
+
+.winners-display-status[data-state=current] {
+  color: #15803d;
+}
+
+.winners-display-status[data-state=error] {
+  color: #b91c1c;
+}
+
+.winners-display-busy {
+  color: var(--color-base-500,#6b7280);
+}
+
+.winners-display-notes {
+  list-style: disc;
+  padding-left: 1.2rem;
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.winners-display-notes li[data-level=warning],#reveal-confirm-note {
+  color: #92400e;
+}
+
+@media (max-width: 1100px) {
+  .winners-display-layout {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .winners-display-preview {
+    order: -1;
+  }
+}
+
+/* Side by side (from where the stacked layout above stops), the preview stays in view while the form scrolls: it sticks
+   1rem below the window's top (the admin's header scrolls away), and a preview taller than the window scrolls inside
+   its panel, so all of it stays in reach. The stable gutter keeps the panel's width the same whether it scrolls or not:
+   winners_display_frame.js scales the frame to that width, so a scrollbar that came and went would resize the frame. */
+@media (min-width: 1101px) {
+  .winners-display-preview {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (max-width: 900px) {
+  .winners-display-heading {
+    flex-direction: column;
+  }
+}
+
+.dark .winners-display-page {
+  color: var(--color-base-300,#d1d5db);
+}
+
+.dark .winners-display-page a:not(.winners-display-button) {
+  color: var(--color-primary-400,#82adf0);
+}
+
+.dark .winners-display-card,.dark .winners-display-preview {
+  background: var(--color-base-900,#111827);
+  border-color: var(--color-base-700,#374151);
+}
+
+.dark .winners-display-card h2,.dark .winners-display-preview h2 {
+  color: var(--color-base-100,#f3f4f6);
+}
+
+.dark .winners-display-field input[type=text],.dark .winners-display-button,.dark .winners-display-stage {
+  border-color: var(--color-base-700,#374151);
+}
+
+.dark .winners-display-button:hover {
+  background: var(--color-base-800,#1f2937);
+}
+
+.dark .winners-display-button--primary,.dark .winners-display-button[aria-pressed=true] {
+  background: var(--color-primary-600,#2563eb);
+  border-color: var(--color-primary-600,#2563eb);
+}
+
+.dark .winners-display-notice {
+  background: #450a0a;
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+
+.dark .winners-display-page .errorlist,.dark .winners-display-status[data-state=error] {
+  color: #fca5a5;
+}
+
+.dark .winners-display-status[data-state=current] {
+  color: #86efac;
+}
+
+.dark .winners-display-notes li[data-level=warning],.dark #reveal-confirm-note {
+  color: #fde68a;
+}

@@ -80,14 +80,9 @@ jobs:
       - name: Install pip-audit
         run: pip install "pip-audit==2.7.3"
 
-      # Accept an advisory here and in ci.yml's python-dependency-audit together,
-      # each with `--ignore-vuln <ID>` and a comment naming what blocks the fix.
-      # scripts/ci/tool_versions/ fails while the two lists differ.
+      # Use the same audit and time-limited policy as ci.yml.
       - name: Audit Python dependencies
+        working-directory: .
         run: |
           set -o pipefail
-          pip-audit \
-            --requirement requirements.txt \
-            --progress-spinner off \
-            --format columns \
-            | tee "$GITHUB_STEP_SUMMARY"
+          python -m scripts.ci.dependencies.audit_python | tee "$GITHUB_STEP_SUMMARY"

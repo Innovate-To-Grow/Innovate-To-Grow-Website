@@ -7,10 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.authn.security import SoftJWTAuthentication
-from apps.core.models import AWSCredentialConfig
 from apps.system_intelligence.models import AssistantMessageLog, SystemIntelligenceConfig
 from apps.system_intelligence.serializers import PublicAssistantChatSerializer
-from apps.system_intelligence.services.agents.providers import PUBLIC_ROLE, resolve_route, route_problem
+from apps.system_intelligence.services.agents.providers import resolve_route, route_problem
 from apps.system_intelligence.services.public_assistant import (
     VISITOR_FIELD,
     client_ip,
@@ -37,14 +36,15 @@ class PublicAssistantConfigView(APIView):
         starter_questions = config.public_assistant_starter_questions
         if not isinstance(starter_questions, list):
             starter_questions = []
+        enabled = config.public_assistant_enabled and not route_problem(resolve_route(config))
         payload = {
-            "enabled": config.public_assistant_enabled,
+            "enabled": enabled,
             "welcome_message": config.public_assistant_welcome_message,
             "starter_questions": starter_questions,
             "unavailable_message": config.public_assistant_unavailable_message,
             "max_message_chars": config.public_assistant_max_message_chars,
         }
-        if config.public_assistant_enabled:
+        if enabled:
             # A fresh signed visitor identity for browsers that do not hold one
             # yet. Stateless: nothing is stored until the visitor spends tokens.
             payload[VISITOR_FIELD] = issue_visitor_token()
@@ -98,7 +98,7 @@ class PublicAssistantChatView(APIView):
         # The actor (visitor / member / shared legacy bucket) keys every limit. ip_hash is
         # recorded in the audit log only; it keys no limit. Both are resolved up front so
         # every terminal branch can audit and answer with them.
-        route = resolve_route(config, PUBLIC_ROLE)
+        route = resolve_route(config)
         turn = _ChatTurn(
             config=config,
             actor=resolve_chat_actor(request),
@@ -111,7 +111,7 @@ class PublicAssistantChatView(APIView):
         )
 
         # 3. Provider (AWS / API key) or model not configured -> graceful unavailable.
-        if route_problem(route, aws_config=AWSCredentialConfig.load()):
+        if route_problem(route):
             turn.log(AssistantMessageLog.STATUS_UNAVAILABLE)
             return _unavailable_response(config, turn.actor)
 

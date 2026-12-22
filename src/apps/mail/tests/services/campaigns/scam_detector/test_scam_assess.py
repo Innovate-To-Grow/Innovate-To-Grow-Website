@@ -1,6 +1,6 @@
 """Coverage for the on-demand scam assessment and optional LLM classifier."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase, TestCase
 
@@ -8,14 +8,14 @@ from apps.core.models import AWSCredentialConfig
 from apps.mail.services.scam_detector import analyze_email, assess_email
 from apps.mail.services.scam_detector.llm_classifier import (
     _build_prompt,
-    _call_bedrock,
     _normalize,
     _parse_json,
     llm_review,
 )
 from apps.system_intelligence.models import SystemIntelligenceConfig
+from apps.system_intelligence.tests.services.providers import make_bedrock_provider
 
-_LLM_PATH = "apps.mail.services.scam_detector.llm_classifier.invoke_bedrock"
+_LLM_PATH = "apps.mail.services.scam_detector.llm_classifier.run_tool_free_agent"
 
 
 def _medium_msg(**overrides):
@@ -38,6 +38,7 @@ def _aws_configured():
     )
     SystemIntelligenceConfig.objects.create(
         name="Mail scam review",
+        provider=make_bedrock_provider(),
         is_active=True,
     )
     return aws
@@ -100,7 +101,7 @@ class LlmReviewTests(TestCase):
 
     def test_success_returns_normalized(self):
         _aws_configured()
-        payload = {"text": '{"verdict": "scam", "confidence": 0.9, "risk_score": 95, "reasons": ["spoofed"]}'}
+        payload = MagicMock(text='{"verdict": "scam", "confidence": 0.9, "risk_score": 95, "reasons": ["spoofed"]}')
         with patch(_LLM_PATH, return_value=payload):
             review = llm_review(_medium_msg())
         self.assertEqual(review["verdict"], "scam")
@@ -113,13 +114,8 @@ class LlmReviewTests(TestCase):
 
     def test_unparseable_output_returns_none(self):
         _aws_configured()
-        with patch(_LLM_PATH, return_value={"text": "sorry, I cannot help"}):
+        with patch(_LLM_PATH, return_value=MagicMock(text="sorry, I cannot help")):
             self.assertIsNone(llm_review(_medium_msg()))
-
-    def test_call_bedrock_non_dict_response_returns_empty(self):
-        _aws_configured()
-        with patch(_LLM_PATH, return_value="not a dict"):
-            self.assertEqual(_call_bedrock("prompt"), "")
 
 
 class AssessEmailTests(TestCase):
@@ -151,7 +147,9 @@ class AssessEmailTests(TestCase):
 
     def test_medium_escalates_on_scam_verdict_without_persisting_result(self):
         _aws_configured()
-        payload = {"text": '{"verdict": "scam", "confidence": 0.95, "risk_score": 96, "reasons": ["spoofed sender"]}'}
+        payload = MagicMock(
+            text='{"verdict": "scam", "confidence": 0.95, "risk_score": 96, "reasons": ["spoofed sender"]}'
+        )
         with patch(_LLM_PATH, return_value=payload) as mock_llm:
             first = assess_email(_medium_msg())
             second = assess_email(_medium_msg())
@@ -165,7 +163,7 @@ class AssessEmailTests(TestCase):
 
     def test_medium_legitimate_fuses_down_to_low(self):
         _aws_configured()
-        payload = {"text": '{"verdict": "legitimate", "confidence": 0.9, "risk_score": 5, "reasons": []}'}
+        payload = MagicMock(text='{"verdict": "legitimate", "confidence": 0.9, "risk_score": 5, "reasons": []}')
         with patch(_LLM_PATH, return_value=payload):
             result = assess_email(_medium_msg())
         self.assertEqual(result["risk_level"], "low")
@@ -175,7 +173,9 @@ class AssessEmailTests(TestCase):
     def test_medium_partial_fusion_keeps_medium(self):
         _aws_configured()
         rule_only = analyze_email(_medium_msg())
-        payload = {"text": '{"verdict": "suspicious", "confidence": 0.5, "risk_score": 60, "reasons": ["odd link"]}'}
+        payload = MagicMock(
+            text='{"verdict": "suspicious", "confidence": 0.5, "risk_score": 60, "reasons": ["odd link"]}'
+        )
         with patch(_LLM_PATH, return_value=payload):
             result = assess_email(_medium_msg())
         self.assertEqual(result["risk_level"], "medium")

@@ -36,7 +36,10 @@ INSTALLED_APPS = [
     "apps.projects.apps.ProjectsConfig",
     "apps.mail.apps.MailConfig",
     "apps.helpdesk.apps.HelpdeskConfig",
+    "apps.dynamic_forms.apps.DynamicFormsConfig",
+    # Migration-only: carries cli_admin.0002 (retires the i2g-admin CLI). Remove once every deployed DB has applied it.
     "apps.cli_admin.apps.CliAdminConfig",
+    "apps.mcp_server.apps.McpServerConfig",
     # Third-party
     "corsheaders",
     "rest_framework",
@@ -64,6 +67,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Innermost, so its process_exception sees an admin view's exception first: the in-layout error page with an
+    # error ID and traceback, for active staff only (apps/core/middleware/admin_errors.py).
+    "apps.core.middleware.AdminErrorPageMiddleware",
 ]
 
 # Hosts CMS content may embed in iframes; the CSP middleware allows them as
@@ -135,6 +141,11 @@ STORAGES = {
     "system_intelligence_exports": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
         "OPTIONS": {"location": BASE_DIR / "private_exports"},
+    },
+    # Dynamic form uploads and response exports: private, never under MEDIA_ROOT (production: the private bucket).
+    "dynamic_form_files": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": BASE_DIR / "private_form_files"},
     },
 }
 

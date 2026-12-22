@@ -40,7 +40,7 @@ def sync_schedule(
             sync_type=sync_type,
         )
     except Exception as exc:
-        _record_sync_failure(config, exc, sync_type)
+        record_sync_failure(config, exc, sync_type)
         if isinstance(exc, ScheduleSyncError):
             raise
         raise ScheduleSyncError(str(exc)) from exc
@@ -66,6 +66,8 @@ def _sync_schedule(
 
     # The projects too: a sync that fails part way must not leave some teams renumbered or retitled.
     with transaction.atomic():
+        # One sync of a schedule at a time: the admin's actions, the cron command and MCP all take this lock first.
+        CurrentProjectSchedule.objects.select_for_update().filter(pk=config.pk).first()
         current_projects, touched_project_pks = sync_projects_from_slots(config, parsed_slots)
         clear_schedule(config, touched_project_pks)
         sections_by_code = create_sections(config, parsed_tracks, parsed_slots, stats)
@@ -79,8 +81,9 @@ def _sync_schedule(
         grand_winners=grand_winners,
     )
     if config.is_active:
-        # /event/projects/ only ever caches the active schedule's projects.
-        cache.delete(CURRENT_PROJECTS_CACHE_KEY)
+        # /event/projects/ only ever caches the active schedule's projects. After the commit (at once outside a
+        # transaction), so a request between the delete and a caller's commit cannot cache the old schedule again.
+        transaction.on_commit(lambda: cache.delete(CURRENT_PROJECTS_CACHE_KEY))
     _record_sync_success(config, stats, sync_type)
     return stats
 
@@ -100,7 +103,8 @@ def _record_sync_success(
     )
 
 
-def _record_sync_failure(config: CurrentProjectSchedule, exc: Exception, sync_type: str) -> None:
+def record_sync_failure(config: CurrentProjectSchedule, exc: Exception, sync_type: str) -> None:
+    """Record a failed sync on the schedule and in its sync log (also after a caller's transaction rolled back)."""
     error_message = str(exc)
     if not config.pk or config._state.adding:
         return

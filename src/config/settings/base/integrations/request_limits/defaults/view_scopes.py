@@ -52,8 +52,27 @@ P1_VIEW_SCOPES = {
         HOUR,
         "New. Per member: resending a ticket email (each builds the barcode and calendar file and sends a mail).",
     ),
-    "view-cli-read": _view("CLI reads, per member", "p1", "cli", 120, MINUTE, "Per staff member (cli_read)."),
-    "view-cli-write": _view("CLI writes, per member", "p1", "cli", 60, MINUTE, "Per staff member (cli_write)."),
+    "view-mcp-read": _view(
+        "MCP read tool calls, per connection", "p1", "mcp", 120, MINUTE, "New. Per MCP connection (read tools)."
+    ),
+    "view-mcp-write": _view(
+        "MCP write tool calls, per connection",
+        "p1",
+        "mcp",
+        30,
+        MINUTE,
+        "New. Per MCP connection (write and destructive tools).",
+    ),
+    # The search paging cap (offset 1,000) plus one 50-row page, so a pager reaches the "paging stops" note.
+    "view-mcp-rows": _view(
+        "MCP records read, per Admin",
+        "p1",
+        "mcp",
+        1050,
+        HOUR,
+        "Per Admin, over all their MCP connections: records the read tools returned in the last hour (keeps bulk "
+        "exports in I2G Admin). One-record reads still run once it is spent.",
+    ),
 }
 
 P2_VIEW_SCOPES = {

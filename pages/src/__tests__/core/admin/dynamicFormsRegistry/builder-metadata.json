@@ -1,0 +1,1207 @@
+{
+  "field_types": [
+    {
+      "type": "short_text",
+      "label": "Short answer",
+      "description": "One line of text.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": true,
+      "default_kind": "text",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "min_length",
+          "label": "Minimum length",
+          "kind": "int",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no minimum.",
+          "min": 0,
+          "max": 500
+        },
+        {
+          "key": "max_length",
+          "label": "Maximum length",
+          "kind": "int",
+          "default": 300,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 500
+        },
+        {
+          "key": "pattern",
+          "label": "Allowed characters",
+          "kind": "select",
+          "default": null,
+          "required": false,
+          "help": "Preset rules only; custom expressions are not supported.",
+          "choices": [
+            {
+              "value": null,
+              "label": "Any text"
+            },
+            {
+              "value": "letters",
+              "label": "Letters and spaces only"
+            },
+            {
+              "value": "digits",
+              "label": "Digits only (0-9)"
+            },
+            {
+              "value": "alphanumeric",
+              "label": "Letters, digits and spaces only"
+            },
+            {
+              "value": "no_spaces",
+              "label": "No spaces"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "rule": "ordered",
+          "low": "min_length",
+          "high": "max_length",
+          "message": "Minimum length cannot be greater than maximum length."
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "label": "Paragraph",
+      "description": "Several lines of text.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": true,
+      "default_kind": "textarea",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "min_length",
+          "label": "Minimum length",
+          "kind": "int",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no minimum.",
+          "min": 0,
+          "max": 10000
+        },
+        {
+          "key": "max_length",
+          "label": "Maximum length",
+          "kind": "int",
+          "default": 5000,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 10000
+        }
+      ],
+      "checks": [
+        {
+          "rule": "ordered",
+          "low": "min_length",
+          "high": "max_length",
+          "message": "Minimum length cannot be greater than maximum length."
+        }
+      ]
+    },
+    {
+      "type": "full_name",
+      "label": "Full name",
+      "description": "First, middle and last name as separate parts.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "full_name",
+      "profile_field_label": "Full name",
+      "supports_verification": false,
+      "export_group": "name",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "show_middle",
+          "label": "Ask for a middle name",
+          "kind": "bool",
+          "default": true,
+          "required": false,
+          "help": ""
+        },
+        {
+          "key": "require_middle",
+          "label": "Middle name is required",
+          "kind": "bool",
+          "default": false,
+          "required": false,
+          "help": ""
+        }
+      ],
+      "checks": [
+        {
+          "rule": "requires",
+          "key": "require_middle",
+          "needs": "show_middle",
+          "message": "A required middle name must also be shown."
+        }
+      ]
+    },
+    {
+      "type": "first_name",
+      "label": "First name",
+      "description": "A first (given) name.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "first_name",
+      "profile_field_label": "First name",
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "max_length",
+          "label": "Maximum length",
+          "kind": "int",
+          "default": 150,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 255
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "middle_name",
+      "label": "Middle name",
+      "description": "A middle name.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "middle_name",
+      "profile_field_label": "Middle name",
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "max_length",
+          "label": "Maximum length",
+          "kind": "int",
+          "default": 150,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 255
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "last_name",
+      "label": "Last name",
+      "description": "A last (family) name.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "last_name",
+      "profile_field_label": "Last name",
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "max_length",
+          "label": "Maximum length",
+          "kind": "int",
+          "default": 150,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 255
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "organization",
+      "label": "Organization",
+      "description": "A company or organization.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "organization",
+      "profile_field_label": "Organization",
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "max_length",
+          "label": "Maximum length",
+          "kind": "int",
+          "default": 255,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 255
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "job_title",
+      "label": "Job title",
+      "description": "A job title or position.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "job_title",
+      "profile_field_label": "Job title",
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "max_length",
+          "label": "Maximum length",
+          "kind": "int",
+          "default": 255,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 255
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "email",
+      "label": "Email",
+      "description": "An email address, optionally verified with a code.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "email",
+      "profile_field_label": "Account email address",
+      "supports_verification": true,
+      "export_group": "email",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "allowed_domains",
+          "label": "Allowed email domains",
+          "kind": "domains",
+          "default": [],
+          "required": false,
+          "help": "Optional, e.g. ucmerced.edu. Subdomains are accepted too. Leave empty to allow any domain.",
+          "max_items": 20
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "phone",
+      "label": "Phone",
+      "description": "A 10-digit US phone number, optionally verified by text message.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": true,
+      "profile_field": "phone",
+      "profile_field_label": "Account phone number",
+      "supports_verification": true,
+      "export_group": "phone",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [],
+      "checks": []
+    },
+    {
+      "type": "url",
+      "label": "Website (URL)",
+      "description": "A web address starting with http:// or https://.",
+      "category": "text",
+      "category_label": "Text and identity",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "text",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [],
+      "checks": []
+    },
+    {
+      "type": "number",
+      "label": "Number",
+      "description": "A number with optional limits.",
+      "category": "choice",
+      "category_label": "Numeric and choice",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": true,
+      "default_kind": "number",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "number",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "min",
+          "label": "Minimum",
+          "kind": "number",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no minimum.",
+          "min": -1000000000000000,
+          "max": 1000000000000000
+        },
+        {
+          "key": "max",
+          "label": "Maximum",
+          "kind": "number",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no maximum.",
+          "min": -1000000000000000,
+          "max": 1000000000000000
+        },
+        {
+          "key": "integer_only",
+          "label": "Whole numbers only",
+          "kind": "bool",
+          "default": false,
+          "required": false,
+          "help": ""
+        },
+        {
+          "key": "decimal_places",
+          "label": "Decimal places allowed",
+          "kind": "int",
+          "default": 2,
+          "required": false,
+          "help": "",
+          "min": 0,
+          "max": 6
+        }
+      ],
+      "checks": [
+        {
+          "rule": "ordered",
+          "low": "min",
+          "high": "max",
+          "message": "Minimum cannot be greater than maximum."
+        },
+        {
+          "rule": "whole_bounds",
+          "when": "integer_only",
+          "keys": [
+            "min",
+            "max"
+          ],
+          "message": "Minimum and maximum must be whole numbers when only whole numbers are accepted."
+        }
+      ]
+    },
+    {
+      "type": "single_choice",
+      "label": "Single choice",
+      "description": "Pick one option (radio buttons).",
+      "category": "choice",
+      "category_label": "Numeric and choice",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": true,
+      "default_kind": "option",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "choice",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "options",
+          "label": "Options",
+          "kind": "options",
+          "default": [],
+          "required": true,
+          "help": "Each option keeps a stable id; renaming an option does not change earlier answers.",
+          "max_items": 100
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "checkboxes",
+      "label": "Checkboxes",
+      "description": "Pick any number of options.",
+      "category": "choice",
+      "category_label": "Numeric and choice",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": true,
+      "default_kind": "options",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "choice",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "options",
+          "label": "Options",
+          "kind": "options",
+          "default": [],
+          "required": true,
+          "help": "Each option keeps a stable id; renaming an option does not change earlier answers.",
+          "max_items": 100
+        },
+        {
+          "key": "min_selections",
+          "label": "Minimum selections",
+          "kind": "int",
+          "default": null,
+          "required": false,
+          "help": "",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "key": "max_selections",
+          "label": "Maximum selections",
+          "kind": "int",
+          "default": null,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 100
+        }
+      ],
+      "checks": [
+        {
+          "rule": "selection_limits",
+          "low": "min_selections",
+          "high": "max_selections",
+          "count_of": "options",
+          "message": "Minimum selections cannot be greater than maximum selections.",
+          "count_message": "Selection limits cannot be greater than the number of options."
+        }
+      ]
+    },
+    {
+      "type": "dropdown",
+      "label": "Dropdown",
+      "description": "Pick one option from a list.",
+      "category": "choice",
+      "category_label": "Numeric and choice",
+      "has_answer": true,
+      "supports_placeholder": true,
+      "supports_default": true,
+      "default_kind": "option",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "choice",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "options",
+          "label": "Options",
+          "kind": "options",
+          "default": [],
+          "required": true,
+          "help": "Each option keeps a stable id; renaming an option does not change earlier answers.",
+          "max_items": 100
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "yes_no",
+      "label": "Yes / No",
+      "description": "A yes or no answer.",
+      "category": "choice",
+      "category_label": "Numeric and choice",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": true,
+      "default_kind": "bool",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "bool",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [],
+      "checks": []
+    },
+    {
+      "type": "rating",
+      "label": "Rating",
+      "description": "A star rating from 1 to the highest rating.",
+      "category": "choice",
+      "category_label": "Numeric and choice",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": true,
+      "default_kind": "int",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "scale",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "max",
+          "label": "Highest rating",
+          "kind": "int",
+          "default": 5,
+          "required": false,
+          "help": "",
+          "min": 3,
+          "max": 10
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "linear_scale",
+      "label": "Linear scale",
+      "description": "A numbered scale with optional end labels.",
+      "category": "choice",
+      "category_label": "Numeric and choice",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": true,
+      "default_kind": "int",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "scale",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "min",
+          "label": "Scale starts at",
+          "kind": "select",
+          "default": 1,
+          "required": false,
+          "help": "",
+          "choices": [
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 1,
+              "label": "1"
+            }
+          ]
+        },
+        {
+          "key": "max",
+          "label": "Scale ends at",
+          "kind": "int",
+          "default": 5,
+          "required": false,
+          "help": "",
+          "min": 2,
+          "max": 10
+        },
+        {
+          "key": "min_label",
+          "label": "Label for the lowest value",
+          "kind": "text",
+          "default": "",
+          "required": false,
+          "help": "",
+          "max_length": 60
+        },
+        {
+          "key": "max_label",
+          "label": "Label for the highest value",
+          "kind": "text",
+          "default": "",
+          "required": false,
+          "help": "",
+          "max_length": 60
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "date",
+      "label": "Date",
+      "description": "A calendar date.",
+      "category": "temporal",
+      "category_label": "Date and time",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": true,
+      "default_kind": "date",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "date",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "min_date",
+          "label": "Earliest allowed",
+          "kind": "date",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no limit."
+        },
+        {
+          "key": "max_date",
+          "label": "Latest allowed",
+          "kind": "date",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no limit."
+        }
+      ],
+      "checks": [
+        {
+          "rule": "ordered",
+          "low": "min_date",
+          "high": "max_date",
+          "message": "The earliest allowed value cannot be after the latest allowed value."
+        }
+      ]
+    },
+    {
+      "type": "time",
+      "label": "Time",
+      "description": "A time of day (24-hour).",
+      "category": "temporal",
+      "category_label": "Date and time",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": true,
+      "default_kind": "time",
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "time",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "min_time",
+          "label": "Earliest allowed",
+          "kind": "time",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no limit."
+        },
+        {
+          "key": "max_time",
+          "label": "Latest allowed",
+          "kind": "time",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no limit."
+        }
+      ],
+      "checks": [
+        {
+          "rule": "ordered",
+          "low": "min_time",
+          "high": "max_time",
+          "message": "The earliest allowed value cannot be after the latest allowed value."
+        }
+      ]
+    },
+    {
+      "type": "datetime",
+      "label": "Date and time",
+      "description": "A date and time in the site timezone (America/Los_Angeles).",
+      "category": "temporal",
+      "category_label": "Date and time",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "datetime",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "min_datetime",
+          "label": "Earliest allowed",
+          "kind": "datetime",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no limit."
+        },
+        {
+          "key": "max_datetime",
+          "label": "Latest allowed",
+          "kind": "datetime",
+          "default": null,
+          "required": false,
+          "help": "Leave blank for no limit."
+        }
+      ],
+      "checks": [
+        {
+          "rule": "ordered",
+          "low": "min_datetime",
+          "high": "max_datetime",
+          "message": "The earliest allowed value cannot be after the latest allowed value."
+        }
+      ]
+    },
+    {
+      "type": "file_upload",
+      "label": "File upload",
+      "description": "Private file attachments (documents and images).",
+      "category": "other",
+      "category_label": "Other inputs",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "file",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "allowed_types",
+          "label": "Allowed file types",
+          "kind": "filetypes",
+          "default": [
+            "pdf",
+            "docx",
+            "png",
+            "jpeg"
+          ],
+          "required": false,
+          "help": "",
+          "choices": [
+            {
+              "value": "pdf",
+              "label": "PDF (.pdf)"
+            },
+            {
+              "value": "docx",
+              "label": "Word (.docx)"
+            },
+            {
+              "value": "xlsx",
+              "label": "Excel (.xlsx)"
+            },
+            {
+              "value": "pptx",
+              "label": "PowerPoint (.pptx)"
+            },
+            {
+              "value": "png",
+              "label": "PNG image (.png)"
+            },
+            {
+              "value": "jpeg",
+              "label": "JPEG image (.jpg, .jpeg)"
+            },
+            {
+              "value": "txt",
+              "label": "Plain text (.txt)"
+            },
+            {
+              "value": "csv",
+              "label": "CSV (.csv)"
+            }
+          ]
+        },
+        {
+          "key": "max_files",
+          "label": "Maximum number of files",
+          "kind": "int",
+          "default": 1,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 10
+        },
+        {
+          "key": "max_file_size_mb",
+          "label": "Maximum size per file (MB)",
+          "kind": "int",
+          "default": 10,
+          "required": false,
+          "help": "",
+          "min": 1,
+          "max": 25
+        }
+      ],
+      "checks": []
+    },
+    {
+      "type": "consent",
+      "label": "Consent / agreement",
+      "description": "A checkbox the respondent ticks to agree to a statement.",
+      "category": "other",
+      "category_label": "Other inputs",
+      "has_answer": true,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "consent",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [
+        {
+          "key": "statement",
+          "label": "Statement",
+          "kind": "textarea",
+          "default": null,
+          "required": true,
+          "help": "",
+          "max_length": 2000
+        },
+        {
+          "key": "link_url",
+          "label": "Link URL",
+          "kind": "text",
+          "default": "",
+          "required": false,
+          "help": "Optional link to the full terms: a path on this site (/terms) or an https:// URL.",
+          "max_length": 500,
+          "format": "link"
+        },
+        {
+          "key": "link_label",
+          "label": "Link text",
+          "kind": "text",
+          "default": "",
+          "required": false,
+          "help": "",
+          "max_length": 100
+        }
+      ],
+      "checks": [
+        {
+          "rule": "requires",
+          "key": "link_label",
+          "needs": "link_url",
+          "message": "Add a link URL or remove the link text."
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "label": "Section",
+      "description": "Groups the questions that follow under a title.",
+      "category": "layout",
+      "category_label": "Layout",
+      "has_answer": false,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "layout",
+      "layout_fields": [
+        "label",
+        "text"
+      ],
+      "required_layout_fields": [],
+      "config": [],
+      "checks": []
+    },
+    {
+      "type": "page_break",
+      "label": "Page break",
+      "description": "Starts a new page; respondents move through pages in order.",
+      "category": "layout",
+      "category_label": "Layout",
+      "has_answer": false,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "layout",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [],
+      "checks": []
+    },
+    {
+      "type": "heading",
+      "label": "Heading",
+      "description": "A title between questions.",
+      "category": "layout",
+      "category_label": "Layout",
+      "has_answer": false,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "layout",
+      "layout_fields": [
+        "label",
+        "text"
+      ],
+      "required_layout_fields": [
+        "label"
+      ],
+      "config": [],
+      "checks": []
+    },
+    {
+      "type": "description",
+      "label": "Description",
+      "description": "A paragraph of explanatory text.",
+      "category": "layout",
+      "category_label": "Layout",
+      "has_answer": false,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "layout",
+      "layout_fields": [
+        "text"
+      ],
+      "required_layout_fields": [
+        "text"
+      ],
+      "config": [],
+      "checks": []
+    },
+    {
+      "type": "divider",
+      "label": "Divider",
+      "description": "A horizontal line.",
+      "category": "layout",
+      "category_label": "Layout",
+      "has_answer": false,
+      "supports_placeholder": false,
+      "supports_default": false,
+      "default_kind": null,
+      "supports_source": false,
+      "profile_field": null,
+      "profile_field_label": null,
+      "supports_verification": false,
+      "export_group": "layout",
+      "layout_fields": [],
+      "required_layout_fields": [],
+      "config": [],
+      "checks": []
+    }
+  ],
+  "categories": [
+    {
+      "key": "text",
+      "label": "Text and identity"
+    },
+    {
+      "key": "choice",
+      "label": "Numeric and choice"
+    },
+    {
+      "key": "temporal",
+      "label": "Date and time"
+    },
+    {
+      "key": "other",
+      "label": "Other inputs"
+    },
+    {
+      "key": "layout",
+      "label": "Layout"
+    }
+  ],
+  "profile_fields": [
+    {
+      "type": "full_name",
+      "profile_field": "full_name",
+      "label": "Full name"
+    },
+    {
+      "type": "first_name",
+      "profile_field": "first_name",
+      "label": "First name"
+    },
+    {
+      "type": "middle_name",
+      "profile_field": "middle_name",
+      "label": "Middle name"
+    },
+    {
+      "type": "last_name",
+      "profile_field": "last_name",
+      "label": "Last name"
+    },
+    {
+      "type": "organization",
+      "profile_field": "organization",
+      "label": "Organization"
+    },
+    {
+      "type": "job_title",
+      "profile_field": "job_title",
+      "label": "Job title"
+    },
+    {
+      "type": "email",
+      "profile_field": "email",
+      "label": "Account email address"
+    },
+    {
+      "type": "phone",
+      "profile_field": "phone",
+      "label": "Account phone number"
+    }
+  ],
+  "account_access_modes": [
+    "login_required",
+    "restricted"
+  ],
+  "limits": {
+    "items": 200,
+    "options": 100,
+    "domains": 20,
+    "label": 300,
+    "help_text": 2000,
+    "text": 2000,
+    "placeholder": 200,
+    "error_message": 300,
+    "option_label": 200
+  },
+  "patterns": {
+    "item_id": "^[a-z][a-z0-9_]{2,39}$",
+    "option_id": "^[a-z0-9_]{1,40}$"
+  },
+  "reserved_ids": [
+    "__proto__",
+    "constructor",
+    "prototype"
+  ],
+  "sources": [
+    {
+      "value": "user_input",
+      "label": "Respondent enters a value"
+    },
+    {
+      "value": "member_profile",
+      "label": "Filled from the respondent's account"
+    }
+  ],
+  "verification_modes": [
+    {
+      "value": "none",
+      "label": "No verification"
+    },
+    {
+      "value": "required",
+      "label": "Require a verification code"
+    }
+  ]
+}

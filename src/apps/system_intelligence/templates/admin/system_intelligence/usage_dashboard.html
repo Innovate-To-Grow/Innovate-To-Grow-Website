@@ -6,8 +6,8 @@
 
 {% block extrahead %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'system_intelligence/css/usage-dashboard.css' %}?v=20260608-model-wide">
-{{ cloudwatch|json_script:"si-usage-cloudwatch" }}
+<link rel="stylesheet" href="{% static 'system_intelligence/css/usage-dashboard.css' %}?v=20261220-site-usage">
+{{ usage|json_script:"si-usage-site" }}
 {% endblock %}
 
 {% block content %}
@@ -19,10 +19,11 @@
       <div class="si-usage-hero-copy">
         <p class="si-usage-eyebrow text-xs font-semibold uppercase tracking-wide">System Intelligence</p>
         <h2 class="si-usage-title mt-1 text-xl font-semibold">
-          Assistant Usage Dashboard
+          Site AI Usage Dashboard
         </h2>
         <p class="si-usage-muted mt-1 text-sm">
-          CloudWatch Bedrock metrics for 30-day token, invocation, and model-level usage.
+          Completed model calls across all providers in the last 30 days, including connection tests.
+          Chat and search may estimate tokens. Historical coverage depends on retained logs.
         </p>
       </div>
       <button type="button" id="si-usage-refresh"
@@ -37,17 +38,15 @@
     <div class="flex items-start gap-3">
       <span class="material-symbols-outlined text-amber-600 dark:text-amber-400" style="font-size:24px">warning</span>
       <p class="text-sm">
-        AWS metrics unavailable (<span id="si-usage-banner-reason">unknown</span>).
-        Grant <code>cloudwatch:GetMetricData</code> + <code>cloudwatch:ListMetrics</code> to the IAM user.
-        The dashboard will stay empty until AWS publishes Bedrock CloudWatch metrics.
+        Could not load the latest site usage. Please refresh to try again.
       </p>
     </div>
   </div>
 
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-    <div class="si-usage-metric-card rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs uppercase tracking-wide si-usage-card-title" data-stat-label="today_input">Input Tokens (30d)</p><p class="si-usage-value mt-2 text-2xl font-bold si-usage-stat-value" data-stat="today_input">0</p><p class="si-usage-muted mt-1 text-xs" data-stat-detail="today_input">CloudWatch Bedrock total</p></div><span class="si-usage-metric-icon material-symbols-outlined text-primary-600" style="font-size:28px">login</span></div></div>
-    <div class="si-usage-metric-card rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs uppercase tracking-wide si-usage-card-title" data-stat-label="today_output">Output Tokens (30d)</p><p class="si-usage-value mt-2 text-2xl font-bold si-usage-stat-value" data-stat="today_output">0</p><p class="si-usage-muted mt-1 text-xs" data-stat-detail="today_output">CloudWatch Bedrock total</p></div><span class="si-usage-metric-icon si-usage-metric-icon--success material-symbols-outlined text-green-600" style="font-size:28px">logout</span></div></div>
-    <div class="si-usage-metric-card rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs uppercase tracking-wide si-usage-card-title" data-stat-label="today_invocations">Invocations (30d)</p><p class="si-usage-value mt-2 text-2xl font-bold si-usage-stat-value" data-stat="today_invocations">0</p><p class="si-usage-muted mt-1 text-xs" data-stat-detail="today_invocations">CloudWatch Bedrock total</p></div><span class="si-usage-metric-icon si-usage-metric-icon--info material-symbols-outlined text-blue-600" style="font-size:28px">bolt</span></div></div>
+    <div class="si-usage-metric-card rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs uppercase tracking-wide si-usage-card-title" data-stat-label="input_tokens">Input Tokens (30d)</p><p class="si-usage-value mt-2 text-2xl font-bold si-usage-stat-value" data-stat="input_tokens">0</p><p class="si-usage-muted mt-1 text-xs" data-stat-detail="input_tokens">All providers</p></div><span class="si-usage-metric-icon material-symbols-outlined text-primary-600" style="font-size:28px">login</span></div></div>
+    <div class="si-usage-metric-card rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs uppercase tracking-wide si-usage-card-title" data-stat-label="output_tokens">Output Tokens (30d)</p><p class="si-usage-value mt-2 text-2xl font-bold si-usage-stat-value" data-stat="output_tokens">0</p><p class="si-usage-muted mt-1 text-xs" data-stat-detail="output_tokens">All providers</p></div><span class="si-usage-metric-icon si-usage-metric-icon--success material-symbols-outlined text-green-600" style="font-size:28px">logout</span></div></div>
+    <div class="si-usage-metric-card rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4"><div class="flex items-start justify-between gap-3"><div><p class="text-xs uppercase tracking-wide si-usage-card-title" data-stat-label="invocations">Invocations (30d)</p><p class="si-usage-value mt-2 text-2xl font-bold si-usage-stat-value" data-stat="invocations">0</p><p class="si-usage-muted mt-1 text-xs" data-stat-detail="invocations">All providers</p></div><span class="si-usage-metric-icon si-usage-metric-icon--info material-symbols-outlined text-blue-600" style="font-size:28px">bolt</span></div></div>
   </div>
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -62,11 +61,21 @@
     </div>
 
     <div class="si-usage-panel si-usage-scroll-panel lg:col-span-2 rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4">
-      <h3 class="si-usage-heading text-sm font-semibold mb-3"><span class="si-usage-heading-icon material-symbols-outlined align-middle mr-1" style="font-size:18px">smart_toy</span>By Model (30d)</h3>
+      <h3 class="si-usage-heading text-sm font-semibold mb-3"><span class="si-usage-heading-icon material-symbols-outlined align-middle mr-1" style="font-size:18px">smart_toy</span>By Provider and Model (30d)</h3>
       <div class="si-usage-scroll-body overflow-x-auto">
         <table class="w-full text-sm">
-          <thead><tr class="si-usage-table-head text-left border-b border-base-100 dark:border-base-800"><th class="py-1.5 pr-2">Model</th><th class="py-1.5 px-2 text-right">Input</th><th class="py-1.5 px-2 text-right">Output</th><th class="py-1.5 pl-2 text-right">Invocations</th></tr></thead>
+          <thead><tr class="si-usage-table-head text-left border-b border-base-100 dark:border-base-800"><th class="py-1.5 pr-2">Provider</th><th class="py-1.5 px-2">Model</th><th class="py-1.5 px-2 text-right">Input</th><th class="py-1.5 px-2 text-right">Output</th><th class="py-1.5 pl-2 text-right">Invocations</th></tr></thead>
           <tbody id="si-usage-by-model"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="si-usage-panel si-usage-scroll-panel lg:col-span-2 rounded-default border border-base-200 dark:border-base-700 bg-white dark:bg-base-900 p-4">
+      <h3 class="si-usage-heading text-sm font-semibold mb-3"><span class="si-usage-heading-icon material-symbols-outlined align-middle mr-1" style="font-size:18px">category</span>By Feature (30d)</h3>
+      <div class="si-usage-scroll-body overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="si-usage-table-head text-left border-b border-base-100 dark:border-base-800"><th class="py-1.5 pr-2">Feature</th><th class="py-1.5 px-2 text-right">Input</th><th class="py-1.5 px-2 text-right">Output</th><th class="py-1.5 pl-2 text-right">Invocations</th></tr></thead>
+          <tbody id="si-usage-by-feature"></tbody>
         </table>
       </div>
     </div>

@@ -13,6 +13,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authn.security.throttles import ChangePasswordThrottle
+from apps.authn.security.tokens import SessionRefreshToken
 from apps.authn.serializers import ChangePasswordSerializer
 from apps.authn.services import revoke_member_sessions
 
@@ -57,7 +58,7 @@ class ChangePasswordView(APIView):
                 # A new password ends every other session; the caller's own continues with the fresh pair below.
                 revoke_member_sessions(request.user)
                 # Issue a fresh token pair so the current session continues
-                fresh = RefreshToken.for_user(request.user)
+                fresh = SessionRefreshToken.for_user(request.user)
                 new_access = str(fresh.access_token)
                 new_refresh = str(fresh)
             except TokenError:

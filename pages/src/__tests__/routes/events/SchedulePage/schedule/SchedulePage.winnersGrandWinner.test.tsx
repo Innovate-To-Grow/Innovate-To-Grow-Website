@@ -32,8 +32,9 @@ describe('SchedulePage', () => {
     const payload = schedulePayload();
     payload.show_winners = true;
     payload.grand_winners = [
-      {section: 'CAP', winner: 'Grand Winner A'},
+      {section: 'CAP', winner: 'Grand Winner A', award: 'TriCal Engineering Award'},
       {section: 'XYZ', winner: 'Grand Winner B'},
+      {section: 'CSE', winner: 'Grand Winner C', award: '  '},
     ];
     payload.sections = [
       {
@@ -63,10 +64,14 @@ describe('SchedulePage', () => {
     );
 
     expect(screen.getByText('Winners!')).toBeInTheDocument();
-    expect(screen.getByText('F3 Innovate Engineering Award:')).toBeInTheDocument();
-    expect(screen.getByText('F3 Innovate Award:')).toBeInTheDocument();
+    // The sheet's award name wins; a missing or blank one falls back to the class's sponsor-neutral default.
+    expect(screen.getByText('TriCal Engineering Award:')).toBeInTheDocument();
+    expect(screen.getByText('Grand Award:')).toBeInTheDocument();
+    expect(screen.getByText('Software Award:')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('F3');
     expect(screen.getByText('Grand Winner A')).toBeInTheDocument();
     expect(screen.getByText('Grand Winner B')).toBeInTheDocument();
+    expect(screen.getByText('Grand Winner C')).toBeInTheDocument();
     expect(screen.getByText('Team Alpha')).toBeInTheDocument();
   });
 
