@@ -145,18 +145,28 @@ test('a longer CMS menu shortens the member name before it wraps, the same way a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('focusing the pinned row does not scroll the page, and Shift+Tab out of it scrolls back to what gets focus', async ({page}) => {
+test('focusing the pinned row does not scroll the page, and Shift+Tab out of it scrolls back to what gets focus', async ({page, browserName}) => {
   await openPage(page, 1200);
   await scrollTo(page, SCROLLED_Y);
   await waitForPinnedRow(page);
 
-  await page.locator('.site-header-menu-logo').focus();
+  // Windows WebKit skips links on Tab unless their tab stop is explicit. Keep DOM order
+  // and any intentional tabindex (including -1) so the browser still chooses the next link.
+  if (browserName === 'webkit' && process.platform === 'win32') {
+    await page.locator('.site-header a[href]:not([tabindex])').evaluateAll((links) => {
+      for (const link of links) link.setAttribute('tabindex', '0');
+    });
+  }
+  const logo = page.locator('.site-header-menu-logo');
+  await logo.focus();
+  await expect(logo).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('.site-header-nav .menu-bar-link').first()).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(SCROLLED_Y);
 
   // Back past the logo: the blue bar's last link has scrolled away, so focusing it brings it back on screen.
   await page.keyboard.press('Shift+Tab');
+  await expect(logo).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('.site-header-bar').getByRole('link', {name: 'Give'})).toBeFocused();
   await expect
