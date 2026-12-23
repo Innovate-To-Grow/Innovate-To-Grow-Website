@@ -2,7 +2,7 @@
 
 from apps.core.utils.access import user_is_admin
 
-from .tabs import SERVICE_CREDENTIAL_MODELS
+from ..tabs.service_credentials import SERVICE_CREDENTIAL_MODELS
 
 # Broadcast Delivery → Email Sending Method: its page, each method's test page and the switch. Not under
 # /admin/mail/settings/, so no Delivery Operations tab (and with it that sidebar entry) claims them too.

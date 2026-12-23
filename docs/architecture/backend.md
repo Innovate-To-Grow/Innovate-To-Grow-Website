@@ -63,9 +63,9 @@ config/settings/
 │       │   └── __init__.py           # DRF config, JWT (1h access, 7d refresh)
 │       ├── admin/                    # Unfold admin configuration
 │       │   ├── __init__.py           # Assembles and exports UNFOLD
-│       │   ├── theme.py              # Branding, colors, styles, and scripts
-│       │   ├── tabs.py               # Model and custom-page tab groups
-│       │   └── navigation.py         # Sidebar links and permission callbacks
+│       │   ├── layout/               # theme (branding, colors, styles, scripts), navigation (sidebar), visibility (who sees each entry)
+│       │   ├── tabs/                 # Tab groups of related models and custom pages, one module per app
+│       │   └── sections/             # Tab groups and callbacks of Helpdesk, Dynamic Forms, MCP, System Intelligence, Developer Tools
 │       ├── editor/
 │       │   └── __init__.py           # CKEditor 5 toolbar and uploads
 │       ├── credential_store/         # Private-key store backend and secret names

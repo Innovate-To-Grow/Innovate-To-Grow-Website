@@ -839,8 +839,8 @@ that mailbox." It does not stop Graph sending: the Sender Mailbox's own mail kee
 |--------|-------|--------|
 | `Microsoft Graph sendMail was not accepted: status=… code=… request_id=…` (WARNING) | Backend and worker logs (CloudWatch Logs) | Alert on a burst; see the [error reference](#error-reference). |
 | `Microsoft Graph mailbox read was refused: …` and `Inbox fragment could not be loaded: …` (WARNING) | Backend logs | A `403` means the Exchange restriction changed; run the access check. |
-| `Microsoft rejected the Graph credentials (…)` | Email Log, Background Jobs **Last error**, test email | Certificate or app problem; see [Access token requests](#access-token-requests). |
-| `The Microsoft Graph private key could not be read: …` | Email Log, Background Jobs **Last error**, test email | The secret, its version or the task role's access; see [Refused before any request is made](#refused-before-any-request-is-made). |
+| `Microsoft rejected the Graph credentials (…)` | Email Log, Developer Tools → Background Jobs **Last error**, test email | Certificate or app problem; see [Access token requests](#access-token-requests). |
+| `The Microsoft Graph private key could not be read: …` | Email Log, Developer Tools → Background Jobs **Last error**, test email | The secret, its version or the task role's access; see [Refused before any request is made](#refused-before-any-request-is-made). |
 | `Microsoft Graph certificate expiry warning: <n> days left; …` (WARNING, hourly) | Worker logs, from `GRAPH_CERTIFICATE_EXPIRY_WARNING_DAYS` (default 60) days before the active configuration's certificate expires | Rotate ([Rotate the certificate](#rotate-the-certificate)). |
 | Certificate expiry | The panel's expiry badge (amber at the warning, red at `GRAPH_CERTIFICATE_EXPIRY_CRITICAL_DAYS`, default 14); `verify_service_configs --strict` fails from the critical threshold while Graph is selected | Rotate before the critical threshold. |
 | Certificate changes | Admin history (`LogEntry`) of the Graph configuration: install, rollback and removal, with the actor, thumbprint, key version and reason | Review after any change. |
@@ -926,10 +926,9 @@ Afterwards:
 - A campaign the web process was already sending when the provider changed (background jobs disabled)
   keeps the provider it started with; after step 2 its remaining recipients are recorded `failed`. With
   background jobs enabled each email reads the current provider, so queued ones go through SES.
-- Re-send what failed during the window: with background jobs, use the Background Jobs retry action for
-  failed and uncertain jobs, within a week of the failure (the worker deletes failed jobs a week after they
-  failed; uncertain jobs stay until someone reviews them); the in-process sender does not re-send failed
-  campaign recipients.
+- To retry failed and uncertain jobs, open Developer Tools → Background Jobs and use the retry action.
+  The worker deletes failed jobs one week after failure. Uncertain jobs stay until someone reviews them.
+  The in-process sender does not re-send failed campaign recipients.
 - Create a new key pair, have OIT register it, install it ([Rotate the certificate](#rotate-the-certificate)),
   re-run the [access check](#validate-the-access-restriction), and record the incident with InfoSec.
 
@@ -1042,7 +1041,7 @@ the test email show the error and can be repeated.
 
 The **Message recorded** columns below are the provider's message. **Send Test Email** shows it, the
 in-process sender stores it on the Email Log, queued ticket emails store it on the registration, and with
-the worker it is the job's **Last error** (Admin → Background Jobs). With the worker, the Email Log and the
+the worker it is the job's **Last error** (Developer Tools → Background Jobs). With the worker, the Email Log and the
 send-status page show only `Temporary delivery failure; retry scheduled.`, `Delivery failed before the
 provider confirmed acceptance.`, or `Provider call outcome is uncertain; review before retrying.`; ticket
 emails sent from the admin record `Ticket email delivery provider failed.`
@@ -1129,7 +1128,7 @@ A token request sends no mail, so these failures are always certain: nothing was
    same app or mailbox, keep Smart rate on (or lower the manual rate) for **Email · Microsoft Graph** under
    Mail → Delivery Rates, and see [Limits](#limits).
 7. **Campaign recipients marked `uncertain`, or `failed` after a Graph error.** Read the job's **Last
-   error** (Admin → Background Jobs) and the [error reference](#error-reference); check Sent Items before
+   error** (Developer Tools → Background Jobs) and the [error reference](#error-reference); check Sent Items before
    sending again.
 8. **Install refused.** The page names the reason: a key that does not match, a key shorter than 2048 bits,
    a certificate that is not valid now, an unexpected SHA-1 thumbprint, or Entra's answer

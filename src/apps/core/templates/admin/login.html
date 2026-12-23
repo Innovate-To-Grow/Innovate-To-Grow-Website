@@ -10,6 +10,9 @@
 {% block extrahead %}
     {{ block.super }}
     <script src="{% static 'admin/js/i2g-admin-theme-runtime.js' %}?v=20260608-admin-theme-global"></script>
+    <script src="{% static 'admin/js/login-mode.js' %}" defer
+            data-session-key="{{ send_verification_session_key }}"
+            nonce="{{ request.csp_nonce }}"></script>
     <script src="{% static 'admin/js/send-verification.js' %}?v=20260905-send-verification-fix"
             data-challenge-url="{% url 'admin-send-verification-challenge' %}"
             data-altcha-url="{% static 'vendor/altcha/altcha.umd.js' %}"
@@ -154,7 +157,7 @@
             </form>
 
             <div class="login-links" style="justify-content: center;">
-                <a href="{{ email_code_mode_url }}">{% translate "Sign in with email code instead" %}</a>
+                <a href="{{ email_code_mode_url }}" data-login-mode-switch>{% translate "Sign in with email code instead" %}</a>
             </div>
 
         {% else %}
@@ -183,7 +186,7 @@
             </form>
 
             <div class="login-links" style="justify-content: center;">
-                <a href="{{ password_mode_url }}">{% translate "Sign in with password instead" %}</a>
+                <a href="{{ password_mode_url }}" data-login-mode-switch>{% translate "Sign in with password instead" %}</a>
             </div>
         {% endif %}
     </div>

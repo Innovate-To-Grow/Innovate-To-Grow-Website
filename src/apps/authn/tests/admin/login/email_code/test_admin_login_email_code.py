@@ -121,6 +121,28 @@ class AdminLoginViewTest(_AdminLoginViewCase):
         self.assertNotContains(resp, "Last signed in")
         self.assertNotContains(resp, "admin@example.com")
 
+    def test_switching_login_modes_keeps_different_email_selected(self):
+        self.client.cookies[LAST_ADMIN_LOGIN_COOKIE_NAME] = _last_admin_cookie_value(self.staff)
+        next_url = "/admin/cms/cmspage/?q=home&p=2"
+        remembered = self.client.get(LOGIN_URL, {"mode": "password", "next": next_url})
+        self.assertContains(remembered, "Last signed in")
+
+        email = self.client.get(LOGIN_URL + remembered.context["different_email_url"])
+        self.assertContains(email, "Sign in with password instead")
+
+        password = self.client.get(LOGIN_URL + email.context["password_mode_url"])
+        self.assertContains(password, 'name="email"')
+        self.assertContains(password, 'name="password"')
+        self.assertNotContains(password, 'name="remembered_admin"')
+        self.assertNotContains(password, "Last signed in")
+        self.assertEqual(password.wsgi_request.GET["next"], next_url)
+
+        email = self.client.get(LOGIN_URL + password.context["email_code_mode_url"])
+        self.assertContains(email, 'name="email"')
+        self.assertNotContains(email, 'name="password"')
+        self.assertNotContains(email, "Last signed in")
+        self.assertEqual(email.wsgi_request.GET["next"], next_url)
+
     def test_get_with_ineligible_last_admin_cookie_ignores_summary(self):
         inactive_staff = Member.objects.create_user(
             password="testpass123",
