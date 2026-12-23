@@ -1,5 +1,6 @@
 // Event registration: the unauthenticated email step, a full completion to the
 // ticket confirmation, and the already-registered short-circuit.
+import type {Page} from '@playwright/test';
 import {test, expect} from '../helpers/fixtures';
 import {
   mockEventRegistration,
@@ -15,6 +16,19 @@ const contactOptions = (overrides: Parameters<typeof registrationOptions>[0] = {
   ...overrides,
 });
 
+// After an invalid submit the form focuses the first error on the next frame and scrolls
+// it into view. A late focus can interrupt phone input, and a moving button can miss a click.
+async function waitForContactValidation(page: Page) {
+  await expect(page.locator('#secondary-email')).toBeFocused();
+  await page.waitForFunction(async () => {
+    const top = window.scrollY;
+    const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await nextFrame();
+    await nextFrame();
+    return window.scrollY === top;
+  });
+}
+
 test('verifies both required contacts and submits their event-scoped receipts', {tag: '@core'}, async ({page}) => {
   await seedAuthenticatedSession(page, {mockDashboardSideEffects: false});
   const mocked = await mockEventRegistration(page, {
@@ -29,6 +43,7 @@ test('verifies both required contacts and submits their event-scoped receipts', 
   await page.getByRole('button', {name: 'Register', exact: true}).click();
   await expect(page.getByText('Phone number is required.', {exact: true})).toBeVisible();
   await expect(page.getByText('Secondary email is required.', {exact: true})).toBeVisible();
+  await waitForContactValidation(page);
 
   await page.locator('#phone').fill('2025550123');
   await page.locator('#secondary-email').fill('personal@example.com');
@@ -63,6 +78,7 @@ test('allows blank optional contacts while requiring verification for supplied c
   await expect(page.getByText('Phone number must be verified.', {exact: true})).toBeVisible();
   await expect(page.getByText('Secondary email must be verified.', {exact: true})).toBeVisible();
   expect(mocked.created).toHaveLength(0);
+  await waitForContactValidation(page);
   await page.locator('#phone').focus();
   await expect(page.locator('#phone')).toHaveValue('2025550123');
   await page.locator('#phone').fill('');
@@ -85,6 +101,7 @@ test('requires contact entry independently of verification', async ({page}) => {
   await page.getByRole('button', {name: 'Register', exact: true}).click();
   await expect(page.getByText('Phone number is required.', {exact: true})).toBeVisible();
   await expect(page.getByText('Secondary email is required.', {exact: true})).toBeVisible();
+  await waitForContactValidation(page);
   await page.locator('#phone').fill('2025550123');
   await page.locator('#secondary-email').fill('personal@example.com');
   await expect(page.getByRole('button', {name: /Send .* code/})).toHaveCount(0);
@@ -110,6 +127,7 @@ test('recognizes verified profile contacts and invalidates verification after ed
   await page.getByRole('button', {name: 'Register', exact: true}).click();
   await expect(page.getByText('Secondary email must be verified.', {exact: true})).toBeVisible();
   expect(mocked.created).toHaveLength(0);
+  await waitForContactValidation(page);
   await page.getByRole('button', {name: 'Send secondary email code', exact: true}).click();
   await page.getByLabel('Secondary email verification code', {exact: true}).fill('123456');
   await page.getByRole('button', {name: 'Verify secondary email', exact: true}).click();
