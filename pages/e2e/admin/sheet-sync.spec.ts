@@ -16,6 +16,11 @@ async function openSyncManager(page: Page) {
   await expect(page).toHaveURL(/\/sheet-sync\/$/);
 }
 
+async function saveSettings(page: Page) {
+  await page.getByRole('button', {name: 'Save settings', exact: true}).click();
+  await expect(page.getByText('Sync settings saved. Pending changes follow the selected timing.')).toBeVisible();
+}
+
 // The seed database contains no Google credentials and no worker is started.
 // This exercises the actual server-rendered management form without provider writes.
 test.describe.serial('Registration sheet management', {tag: '@admin'}, () => {
@@ -27,7 +32,7 @@ test.describe.serial('Registration sheet management', {tag: '@admin'}, () => {
 
     await page.locator('input[name="sync_mode"][value="manual"]').check();
     await page.locator('#id_header_row').fill('3');
-    await page.getByRole('button', {name: 'Save settings', exact: true}).click();
+    await saveSettings(page);
     await page.reload();
     await expect(page.locator('input[name="sync_mode"][value="manual"]')).toBeChecked();
     await expect(page.locator('#id_header_row')).toHaveValue('3');
@@ -44,7 +49,7 @@ test.describe.serial('Registration sheet management', {tag: '@admin'}, () => {
 
     await page.locator('input[name="sync_mode"][value="interval"]').check();
     await page.locator('#id_interval_minutes').selectOption('15');
-    await page.getByRole('button', {name: 'Save settings', exact: true}).click();
+    await saveSettings(page);
     await page.reload();
     await expect(page.locator('input[name="sync_mode"][value="interval"]')).toBeChecked();
     await expect(page.locator('#id_interval_minutes')).toHaveValue('15');
@@ -59,7 +64,7 @@ test.describe.serial('Registration sheet management', {tag: '@admin'}, () => {
     // Restore the isolated fixture for other admin browser flows.
     await page.locator('input[name="sync_mode"][value="automatic"]').check();
     await page.locator('#id_header_row').fill('1');
-    await page.getByRole('button', {name: 'Save settings', exact: true}).click();
+    await saveSettings(page);
     expect(errors).toEqual([]);
   });
 });
