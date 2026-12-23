@@ -19,6 +19,8 @@ class MyModelAdmin(BaseModelAdmin):
     ...
 ```
 
+`ReadOnlyModelAdmin` is a `BaseModelAdmin` with no add, change or delete, so none of those asks for the typed confirmation. A read-only page whose list action does change something sets `require_action_confirmation = True`: choosing the action then opens the same type-to-confirm page as any other admin's list action (the word is the model's name), while `ADMIN_REQUIRE_CONFIRMATION` is on (it is in production). Background Jobs (retry) and CSS History (restore) do. Do not set `require_confirmation = True` for this: it would also hold a delete POST on the confirmation page, ahead of Django's own check of the delete permission.
+
 ### Sidebar organization
 
 The admin sidebar is organized into nine sections. Every Admin sees every section: there is one Admin tier, and each entry uses the same visibility rule.
@@ -37,13 +39,13 @@ The admin sidebar is organized into nine sections. Every Admin sees every sectio
 
 **Developer Tools** holds what the system keeps for itself, not content or settings an Admin edits:
 
-- **Background Jobs** is the durable job queue (notification emails and texts, sheet syncs, inbox polling, bounce scans and more): each job's kind, status, attempts and last error, with an action that explicitly retries the selected failed or uncertain jobs. The page is view-only.
+- **Background Jobs** is the durable job queue (notification emails and texts, sheet syncs, inbox polling, bounce scans and more): each job's kind, status, attempts and last error, with an action that explicitly retries the selected failed or uncertain jobs (it asks you to type *background job* first, as list actions do elsewhere). The page is view-only.
 - **Encryption Keys** lists the RSA keypairs that encrypt passwords in the browser. The active key rotates to a new row after one day (checked when the browser asks for the public key), and the worker purges retired keys after 48 hours.
 - **Token Blacklist** has two tabs: **Outstanding Tokens** (every sign-in refresh token issued) and **Blacklisted Tokens** (those that can no longer be used: after a sign-out or a password change, or once a refresh has replaced them).
 
 ### Tab groups
 
-Related models are grouped into tabs in the admin interface; a few pages sit in a row that belongs to a sibling page (Check-in Records beside Check-ins, Link Revocations beside SMS Links, CSS History beside Footer under Page Content). Tab configuration is in `src/config/settings/base/integrations/admin/tabs/` (one module per app); the groups of Helpdesk, Dynamic Forms, MCP Connections, System Intelligence and Developer Tools are in `src/config/settings/base/integrations/admin/sections/`. For example, event-related models appear as tabs when viewing an event.
+Related models are grouped into tabs in the admin interface; a few pages sit in a row that belongs to a sibling page (Check-in Records beside Check-ins, Link Revocations at the end of the Broadcast Campaigns row, CSS History beside Footer under Page Content). Unfold moves the last tabs of a row that does not fit the window behind **···**, so the order of a row decides which ones those are; Link Revocations is last so that SMS Settings stays in view. Tab configuration is in `src/config/settings/base/integrations/admin/tabs/` (one module per app); the groups of Helpdesk, Dynamic Forms, MCP Connections, System Intelligence and Developer Tools are in `src/config/settings/base/integrations/admin/sections/`. For example, event-related models appear as tabs when viewing an event.
 
 ## Custom admin views
 

@@ -2,6 +2,7 @@
 Base admin classes for consistent admin interface across the project.
 """
 
+from django.conf import settings
 from django.db.models.constants import LOOKUP_SEP
 from unfold.admin import ModelAdmin
 
@@ -109,7 +110,18 @@ class ReadOnlyModelAdmin(BaseModelAdmin):
     not be edited through the admin interface.
     """
 
+    # Nothing is added, changed or deleted here, so there is no such step to confirm. A page whose list action does
+    # change something sets ``require_action_confirmation`` instead of this: ``require_confirmation = True`` would also
+    # hold a delete POST on the confirmation page, ahead of Django's own check of the delete permission.
     require_confirmation = False
+    # The list action asks for the typed word first, as every other admin's list actions do (only while
+    # ``ADMIN_REQUIRE_CONFIRMATION`` is on, as in production).
+    require_action_confirmation = False
+
+    def action_confirmation_off(self, request) -> bool:
+        if self.require_action_confirmation:
+            return not getattr(settings, "ADMIN_REQUIRE_CONFIRMATION", True)
+        return super().action_confirmation_off(request)
 
     def has_add_permission(self, request):
         """Prevent adding new objects."""

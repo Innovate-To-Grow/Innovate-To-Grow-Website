@@ -39,6 +39,7 @@ class BackgroundJobAdmin(ReadOnlyModelAdmin):
         "updated_at",
     )
     actions = ("retry_selected_jobs",)
+    require_action_confirmation = True
 
     @action(description="Explicitly retry selected failed/uncertain jobs")
     def retry_selected_jobs(self, request, queryset):
