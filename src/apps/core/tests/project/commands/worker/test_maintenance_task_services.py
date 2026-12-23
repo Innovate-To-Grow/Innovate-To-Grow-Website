@@ -143,6 +143,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             cleanup_expired_records=RuntimeError("c"),
             clear_expired_sessions=RuntimeError("d"),
             purge_expired_failure_windows=RuntimeError("e"),
+            flush_expired_tokens=RuntimeError("p"),
             purge_member_imports=RuntimeError("j"),
             run_delivery_rate_maintenance=RuntimeError("g"),
             active_certificate_expiry=RuntimeError("f"),
@@ -156,6 +157,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             run_helpdesk_automation=RuntimeError("m"),
             purge_expired_helpdesk=RuntimeError("k"),
             ensure_inbox_poll_scheduled=RuntimeError("m"),
+            purge_finished_jobs_of_kinds=RuntimeError("q"),
             run_dynamic_form_cleanup=RuntimeError("n"),
             purge_expired_mcp_records=RuntimeError("o"),
         ):

@@ -22,7 +22,7 @@ from apps.mail.services.sms.policy.opt_out_sync import run_scheduled as sync_sms
 from apps.mcp_server.services.maintenance import purge_expired_mcp_records
 from apps.system_intelligence.services.public_assistant import purge_expired_public_assistant_budgets
 
-from . import email_maintenance
+from . import email_maintenance, retention_maintenance
 
 # The worker command's logger: maintenance logs under the same name as the rest of the worker.
 logger = logging.getLogger("apps.core.management.commands.run_background_worker")
@@ -162,17 +162,18 @@ def _purge_mcp_records(should_stop=None) -> None:
 
 # Periodic maintenance, run in this order every ``--maintenance-seconds`` (hourly by default). Each entry is
 # ``(name, callable)``; ``run_maintenance`` isolates every call, so one failure never stops the worker or the rest.
-# Every callable takes the stop check: the batched tasks (the three cleanups, the member import purge, the
-# bounced-address counting, the email telemetry retention, the helpdesk retention, the MCP cleanup and the dynamic
-# forms cleanup) hand it to their batch loops, so a stop request ends them after the batch in flight; the two
-# single-statement purges, the delivery-rate upkeep, the certificate expiry check, the scan, trace and ingest
-# scheduling and the SMS opt-out sync ignore it; the helpdesk automation checks it between tickets.
+# Every callable takes the stop check: the batched tasks (the three cleanups, the member import purge, the token flush,
+# the finished job purge, the bounced-address counting, the email telemetry retention, the helpdesk retention, the MCP
+# cleanup and the dynamic forms cleanup) hand it to their batch loops, so a stop request ends them after the batch in
+# flight; the two single-statement purges, the delivery-rate upkeep, the certificate expiry check, the scan, trace and
+# ingest scheduling and the SMS opt-out sync ignore it; the helpdesk automation checks it between tickets.
 MAINTENANCE_TASKS = (
     ("Retired RSA key purge", _purge_retired_keys),
     ("Public assistant budget purge", _purge_public_assistant_budgets),
     ("Send verification cleanup", _cleanup_send_verification),
     ("Expired session cleanup", _clear_expired_sessions),
     ("Login failure window purge", _purge_login_failure_windows),
+    ("Expired token flush", retention_maintenance.flush_token_tables),
     ("Member import purge", _purge_member_imports),
     ("Delivery-rate maintenance", _delivery_rate_maintenance),
     ("Microsoft Graph certificate expiry check", email_maintenance.check_graph_certificate_expiry),
@@ -186,6 +187,7 @@ MAINTENANCE_TASKS = (
     ("Helpdesk SLA and auto-close", _helpdesk_automation),
     ("Helpdesk retention", _purge_helpdesk),
     ("Inbox poll scheduling", _schedule_inbox_poll),
+    ("Finished background job purge", retention_maintenance.purge_finished_background_jobs),
     ("MCP cleanup", _purge_mcp_records),
     ("Dynamic forms cleanup", _dynamic_forms_cleanup),
 )
