@@ -190,6 +190,7 @@ pages/test-results/
 # JetBrains (PyCharm, WebStorm, etc.)
 .idea/
 .junie/
+/.run/
 
 # VS Code
 # .vscode/
