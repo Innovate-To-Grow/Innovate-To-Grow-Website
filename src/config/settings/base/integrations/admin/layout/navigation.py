@@ -1,8 +1,8 @@
 """Unfold sidebar navigation. Its request-dependent visibility callbacks are in ``visibility``."""
 
-from .dynamic_forms import FORMS_LINK, is_dynamic_forms
-from .mcp_server import MCP_SIDEBAR_ITEM
-from .system_intelligence import SYSTEM_INTELLIGENCE_SECTION
+from ..sections.dynamic_forms import FORMS_LINK, is_dynamic_forms
+from ..sections.mcp_server import MCP_SIDEBAR_ITEM
+from ..sections.system_intelligence import SYSTEM_INTELLIGENCE_SECTION
 from .visibility import (
     _SENDING_METHOD_PATH,
     _can_open_legacy_viewer,
@@ -128,6 +128,20 @@ SIDEBAR = {
                     "permission": _can_open_legacy_viewer,
                 },
                 {"title": "Admin Log", "link": "/admin/admin/logentry/", "permission": _is_admin},
+            ],
+        },
+        {
+            # State the system keeps for itself, not content or settings an Admin edits. Last, so no other entry moves.
+            "title": "Developer Tools",
+            "permission": _is_admin,
+            "items": [
+                {"title": "Background Jobs", "link": "/admin/core/backgroundjob/", "permission": _is_admin},
+                {"title": "Encryption Keys", "link": "/admin/authn/rsakeypair/", "permission": _is_admin},
+                {
+                    "title": "Token Blacklist",
+                    "link": "/admin/token_blacklist/outstandingtoken/",
+                    "permission": _is_admin,
+                },
             ],
         },
     ],

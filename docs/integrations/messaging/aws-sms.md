@@ -148,7 +148,7 @@ With **Allow links in SMS** on, a Broadcast SMS may use:
     commits first wins over a click.
   - **Changed outside the app** (raw SQL, which skips all of the above): opening a personal link while the switches
     say off revokes every outstanding one then, and so does the next save of SMS Settings, which logs a warning.
-  - **Audit:** each revocation is a row in **SMS link revocations** (Broadcast Campaigns tabs): who, when, why
+  - **Audit:** each revocation is a row under **Link Revocations** (Broadcast Campaigns tabs): who, when, why
     (personal sign-in links or links in SMS turned off, or links found live while off), how many links and the new
     epoch. SMS Settings shows the last five. Before saving, the "Links in SMS" section says how many personal links
     still work, and the type-to-confirm page lists the revocation; the save then says how many were revoked.

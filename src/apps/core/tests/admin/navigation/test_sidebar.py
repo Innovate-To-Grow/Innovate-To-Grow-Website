@@ -38,6 +38,7 @@ class AdminSidebarNavigationTest(SimpleTestCase):
                 "Helpdesk",
                 "System Intelligence",
                 "Site Settings",
+                "Developer Tools",
             ],
         )
 
