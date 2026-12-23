@@ -241,6 +241,16 @@ reason = "Django admin loads admin/base_site.html, admin/index.html, admin/login
 # Migration guard (R024). Enforced in CI: an existing file under a protected path may not be modified, deleted,
 # renamed or change type; added files pass. List a change in `allowed_changes` (as
 # `{ paths = ["..."], reason = "..." }`) only when the owners explicitly approved it.
+[[exceptions]]
+paths = ["docs/admin-tutorials"]
+rules = ["R002"]
+reason = "Recorded admin video tutorials, one MP4 per task, kept in one flat folder so each file is addressed as docs/admin-tutorials/<slug>.mp4 from the README, the wiki and the release."
+
+[[exceptions]]
+paths = ["docs"]
+rules = ["R003-width"]
+reason = "docs/admin-tutorials is the ninth documentation chapter; the chapter directories are the structure the docs-to-wiki workflow groups pages by."
+
 # ---------------------------------------------------------------------------------------------------------------
 
 [migrations]
