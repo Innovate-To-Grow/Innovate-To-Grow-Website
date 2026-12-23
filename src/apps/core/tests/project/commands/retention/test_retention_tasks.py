@@ -95,6 +95,23 @@ class RetentionTaskRowsTests(TestCase):
             BlacklistedToken.objects.create(token=token)
         return token
 
+    def test_each_covered_kind_loses_its_old_finished_jobs_and_keeps_the_rest(self):
+        finished = (Status.SUCCEEDED, Status.FAILED, Status.CANCELLED)
+        for kind in retention_maintenance.PURGED_JOB_KINDS:
+            with self.subTest(kind=kind):
+                BackgroundJob.objects.all().delete()
+                for status in finished:
+                    self.job(kind, status, 8 * DAY)
+                kept = {self.job(kind, status, 6 * DAY).pk for status in finished}
+                kept |= {
+                    self.job(kind, status, 30 * DAY).pk
+                    for status in (Status.UNCERTAIN, Status.PENDING, Status.PROCESSING, Status.RETRY)
+                }
+
+                retention_maintenance.purge_finished_background_jobs()
+
+                self.assertEqual(set(BackgroundJob.objects.values_list("pk", flat=True)), kept)
+
     def test_the_worker_flushes_expired_tokens_and_purges_old_finished_jobs_and_nothing_else(self):
         member = create_test_member("retention-owner@example.com")
         self.token(member, -DAY, blacklisted=True)
