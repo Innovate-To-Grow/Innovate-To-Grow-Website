@@ -3,6 +3,7 @@
 // The bundle carries all of the site's CSS, so the shell mock's empty /layout/theme.css is enough.
 import {test, expect} from '../../helpers/fixtures';
 import {cmsEmbedResponse, mockCmsEmbed} from '../../helpers';
+import {waitForHeaderMetrics} from './headerScrollFixtures';
 
 const PHONE = {width: 390, height: 844};
 
@@ -20,6 +21,7 @@ test('isolated routes reserve no room for the header that they do not mount', as
   // A normal page still keeps the fixed phone bar's room above the content.
   await page.goto('/login', {waitUntil: 'domcontentloaded'});
   await expect(page.locator('.site-header-bar')).toBeVisible();
+  await waitForHeaderMetrics(page);
   const room = await page.evaluate(() => ({
     mainTop: document.getElementById('main')!.getBoundingClientRect().top,
     barBottom: document.querySelector('.site-header-bar')!.getBoundingClientRect().bottom,
@@ -56,6 +58,7 @@ test('the phone bar shows the UC Merced wordmark at the top and the i2G logo onc
       };
     });
 
+  await waitForHeaderMetrics(page);
   const atTop = await barState();
   // 56px bar + the 5px gold rule, the menu button at the end.
   expect(atTop.bar).toEqual([0, 0, PHONE.width, 61]);
