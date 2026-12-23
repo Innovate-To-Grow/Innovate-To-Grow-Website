@@ -9,7 +9,9 @@ import {
   mockAccountDashboard,
   mockLoginCodeFlow,
   mockPastProjects,
+  mockProfileEndpoint,
   pastProjectRows,
+  profileResponse,
   seedAuthenticatedSession,
 } from '../../helpers';
 import {
@@ -106,8 +108,9 @@ test('login-link that has expired replaces another members stored session and la
 test('login-link already used, with a dead stored session, offers the emailed-code sign-in and lands on the link destination', async ({page}) => {
   const deadEmail = 'dead-session@example.com';
   const email = 'used-link@example.com';
+  const user = {email, member_uuid: 'm-used'};
   const loginCode = await mockLoginCodeFlow(page, {
-    verifyResponse: loginResponse({user: {email, member_uuid: 'm-used'}}),
+    verifyResponse: loginResponse({user}),
   });
   await mockPastProjects(page, pastProjectRows());
   // A session left behind by an account the server no longer accepts: both the
@@ -157,6 +160,8 @@ test('login-link already used, with a dead stored session, offers the emailed-co
   await expect(page).toHaveURL(/\/login-link$/);
   await expect(page.locator(ERROR_MARKUP)).toHaveCount(0);
 
+  // The destination fetches the new member's profile after the code exchange.
+  await mockProfileEndpoint(page, {current: profileResponse(user)});
   await page.getByLabel('Email address').fill(email);
   await page.getByRole('button', {name: 'Send sign-in code'}).click();
   await page.getByRole('textbox', {name: '6-digit verification code'}).fill('123456');
