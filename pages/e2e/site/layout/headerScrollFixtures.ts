@@ -52,6 +52,23 @@ export const signInAs = async (page: Page) => {
   await seedAuthenticatedSession(page, {user: {...name, email: 'member@example.com'}, profile: name});
 };
 
+// Header height variables update on the next animation frame. A stale reservation can
+// collapse after scrolling and send WebKit back to the top, even when fonts are ready.
+export async function waitForHeaderMetrics(page: Page) {
+  await page.waitForFunction(() => {
+    // Before the stylesheet loads, both the measured and published heights can agree on an unstyled bar.
+    const root = document.getElementById('menu-root');
+    const bar = document.querySelector('.site-header-bar');
+    if (!root || !bar || (getComputedStyle(root).position !== 'sticky' && getComputedStyle(bar).position !== 'fixed')) return false;
+    const matches = (selector: string, property: string) => {
+      const height = document.querySelector(selector)?.getBoundingClientRect().height;
+      const published = parseFloat(document.documentElement.style.getPropertyValue(property));
+      return height !== undefined && Math.abs(published - height) < 0.5;
+    };
+    return matches('.site-header-bar', '--itg-header-bar-height') && matches('.site-header-menu', '--itg-header-menu-height');
+  });
+}
+
 export async function openPage(page: Page, width: number, {items = MAIN_MENU, signedIn = false} = {}) {
   await page.setViewportSize({width, height: 900});
   await mockMainMenu(page, items);
@@ -67,6 +84,7 @@ export async function openPage(page: Page, width: number, {items = MAIN_MENU, si
   await page.addStyleTag({content: '#footer-root { min-height: 3000px; }'});
   await expect(page.locator('.site-header-nav .menu-bar-item')).toHaveCount(items.length);
   await page.evaluate(() => document.fonts.ready);
+  await waitForHeaderMetrics(page);
 }
 
 export const scrollTo = (page: Page, y: number) => page.evaluate((top) => window.scrollTo(0, top), y);
