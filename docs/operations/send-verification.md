@@ -420,24 +420,34 @@ maintenance tasks once at start and then every `--maintenance-seconds` (alias
 | Send verification cleanup | `cleanup_expired_records` | Marks overdue pending challenges expired; deletes challenges and send requests past retention |
 | Expired session cleanup | `clear_expired_sessions` | Expired `django_session` rows (`clearsessions` for the configured engine; the default database engine is used) |
 | Login failure window purge | `purge_expired_failure_windows` | `authn_loginfailurewindow` rows whose window has ended (never lifts a live lock) |
+| Expired token flush | `flush_expired_tokens` | SimpleJWT refresh tokens (`token_blacklist_outstandingtoken`) that have expired, with their blacklist entries; a blacklisted token that has not expired stays |
+| Finished background job purge | `purge_finished_jobs_of_kinds` | `succeeded`, `failed` and `cancelled` background jobs of the kinds named under [Finished background jobs](#finished-background-jobs), seven days after they finished |
 
 Each task is isolated: a failure is logged as `<task name> failed` with a
 traceback, and the remaining tasks and job processing continue. The
-send-verification, session and login-window steps work through at most 1000
-primary keys per statement, each batch committed on its own, so a large backlog
-never holds one long transaction. Counts are logged only when something was
-removed. `python manage.py cleanup_send_verification [--batch-size N]` runs the
-send-verification step on demand. The tables are all database-backed, so
-running maintenance in the worker container (which does not share the web
-container's file cache) is correct.
+send-verification, session, login-window, token-flush and job-purge steps work
+through at most 1000 primary keys per statement, each batch committed on its
+own, so a large backlog never holds one long transaction. Counts are logged
+only when something was removed. `python manage.py cleanup_send_verification
+[--batch-size N]` runs the send-verification step on demand. The tables are all
+database-backed, so running maintenance in the worker container (which does not
+share the web container's file cache) is correct.
 
 A stop request (`SIGTERM`/`SIGINT`) is checked before every task and before
-every batch of those three steps: the run ends after the batch in flight,
-which has already committed, and the worker exits without waiting for the
-backlog. Nothing is left half done; the next run (maintenance runs once at
-worker start) carries on with the rows that remain. So even the large backlog
-of a first run after a deploy cannot hold a shutdown past the worker
-container's 120-second `stopTimeout`.
+every batch of those three steps and of the token flush and job purge: the run
+ends after the batch in flight, which has already committed, and the worker
+exits without waiting for the backlog. Nothing is left half done; the next run
+(maintenance runs once at worker start) carries on with the rows that remain.
+So even the large backlog of a first run after a deploy cannot hold a shutdown
+past the worker container's 120-second `stopTimeout`.
+
+**Expired tokens.** The flush deletes the SimpleJWT refresh tokens whose own
+expiry has passed, with their blacklist entries: the rows `manage.py
+flushexpiredtokens` deletes, in batches (that command loads every expired row
+and deletes them in one transaction, which has no bound on a table that was
+never flushed). A refresh token that is blacklisted but has not expired keeps
+both rows: its blacklist entry is what refuses it until it expires, seven days
+after it was issued. Token lifetimes and blacklisting are unchanged.
 
 **Not cleaned up.** `EmailAuthChallenge` (`authn_emailauthchallenge`),
 `PhoneVerificationChallenge` (`authn_phoneverificationchallenge`),
@@ -449,6 +459,32 @@ retention step is added for the two challenge tables, it must keep **at least
 the failed guesses on challenges issued in the last 24 hours, and the SMS
 hourly cap counts `send_reserved_at` over the last hour. Deleting younger rows
 would reset both.
+
+#### Finished background jobs
+
+`succeeded`, `failed` and `cancelled` jobs are deleted seven days after they
+finished (`completed_at`; `FINISHED_JOB_RETENTION` in
+`core/services/background_jobs/queue.py`), for the kinds in `PURGED_JOB_KINDS`
+(`core/management/operations/retention_maintenance.py`): the member and
+registration sheet syncs, notification and ticket emails, helpdesk replies and
+staff notices, campaign email and SMS recipients, and ticket SMS. The bounce
+scan, delivery trace, helpdesk ingest and intake, inbox poll and dynamic forms
+export jobs have purges of their own, run by the tasks that own them (seven
+days; the inbox poll's one day).
+
+Never deleted: `uncertain` jobs (an Admin reviews them); jobs that are
+`pending`, `processing` or waiting to `retry`, however old; and the
+`cms.amplify_redirects` jobs, whose finished rows are the redirect sync's
+configuration ledger. A test requires every registered job kind to be in one of
+these groups, so a new kind gets a retention decision when it is added.
+
+Only queue rows go. Campaign recipient logs, tickets and the other records a job
+worked on stay, and an MCP call's link to a deleted job goes with it (the call
+log stays). A deleted job's `(kind, dedupe_key)` can be queued again; the kinds
+above were checked for that. A failed job can be retried from **Background
+Jobs** for a week, after which it is gone. The worker's `FailedJobs` metric
+counts the failed jobs still in the table, so for these kinds it now covers the
+last week, not all time.
 
 ### Keyed payload fingerprint rollout
 

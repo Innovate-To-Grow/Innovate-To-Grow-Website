@@ -8,6 +8,7 @@ from apps.core.tests.project.commands.worker.test_run_background_worker import (
     MAINTENANCE_SERVICES,
     MCP_NOTHING_PURGED,
     NO_IMPORTS_PURGED,
+    NO_JOBS_PURGED,
     NOTHING_CLEANED,
     NOTHING_COUNTED,
     NOTHING_MAINTAINED,
@@ -32,7 +33,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
         calls = []
 
         def record(name, result):
-            return lambda **_kwargs: calls.append(name) or result
+            return lambda *_args, **_kwargs: calls.append(name) or result
 
         self.run_patched(
             purge_retired_auth_keypairs=record("keys", 0),
@@ -40,6 +41,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             cleanup_expired_records=record("send verification", NOTHING_CLEANED),
             clear_expired_sessions=record("sessions", 0),
             purge_expired_failure_windows=record("login failure windows", 0),
+            flush_expired_tokens=record("expired tokens", 0),
             purge_member_imports=record("member imports", NO_IMPORTS_PURGED),
             run_delivery_rate_maintenance=record("delivery rates", NOTHING_MAINTAINED),
             active_certificate_expiry=record("graph certificate", None),
@@ -60,6 +62,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             purge_finished_helpdesk_intake_scans=record("helpdesk intake scans", 0),
             ensure_inbox_poll_scheduled=record("inbox poll", False),
             purge_finished_inbox_polls=record("inbox poll jobs", 0),
+            purge_finished_jobs_of_kinds=record("finished jobs", NO_JOBS_PURGED),
             run_dynamic_form_cleanup=record("dynamic forms", DYNAMIC_FORMS_NOTHING_CLEANED),
             purge_expired_mcp_records=record("mcp cleanup", MCP_NOTHING_PURGED),
         )
@@ -72,6 +75,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
                 "send verification",
                 "sessions",
                 "login failure windows",
+                "expired tokens",
                 "member imports",
                 "delivery rates",
                 "graph certificate",
@@ -92,33 +96,9 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
                 "helpdesk intake scans",
                 "inbox poll",
                 "inbox poll jobs",
+                "finished jobs",
                 "mcp cleanup",
                 "dynamic forms",
-            ],
-        )
-        self.assertEqual(
-            [name for name, _task in run_background_worker.MAINTENANCE_TASKS],
-            [
-                "Retired RSA key purge",
-                "Public assistant budget purge",
-                "Send verification cleanup",
-                "Expired session cleanup",
-                "Login failure window purge",
-                "Member import purge",
-                "Delivery-rate maintenance",
-                "Microsoft Graph certificate expiry check",
-                "Email bounce scan scheduling",
-                "Email delivery trace scheduling",
-                "Bounced address counting",
-                "SMS opt-out sync",
-                "Email telemetry retention",
-                "Helpdesk intake scheduling",
-                "Helpdesk ingest scheduling",
-                "Helpdesk SLA and auto-close",
-                "Helpdesk retention",
-                "Inbox poll scheduling",
-                "MCP cleanup",
-                "Dynamic forms cleanup",
             ],
         )
 

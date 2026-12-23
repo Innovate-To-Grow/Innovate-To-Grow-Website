@@ -926,8 +926,9 @@ Afterwards:
 - A campaign the web process was already sending when the provider changed (background jobs disabled)
   keeps the provider it started with; after step 2 its remaining recipients are recorded `failed`. With
   background jobs enabled each email reads the current provider, so queued ones go through SES.
-- Re-send what failed during the window: with background jobs, use the retry action of Developer Tools → Background Jobs for
-  failed and uncertain jobs; the in-process sender does not re-send failed campaign recipients.
+- To retry failed and uncertain jobs, open Developer Tools → Background Jobs and use the retry action.
+  The worker deletes failed jobs one week after failure. Uncertain jobs stay until someone reviews them.
+  The in-process sender does not re-send failed campaign recipients.
 - Create a new key pair, have OIT register it, install it ([Rotate the certificate](#rotate-the-certificate)),
   re-run the [access check](#validate-the-access-restriction), and record the incident with InfoSec.
 

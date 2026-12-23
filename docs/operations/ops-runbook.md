@@ -67,7 +67,8 @@ Put each date in a shared calendar with a reminder well before it. Keep the cale
 ## 5. Background worker
 
 It sends queued email and SMS, scans the mailbox for bounce reports, syncs Google Sheets and runs the hourly
-clean-ups. Signs that it is down: **Bounce processing** shows "No recent successful scan"; campaigns stay
+clean-ups (among them expired sign-in tokens, and finished background jobs a week after they finish:
+[Scheduled cleanup](send-verification.md#scheduled-cleanup)). Signs that it is down: **Bounce processing** shows "No recent successful scan"; campaigns stay
 **Queued**.
 
 Once the helpdesk ships (pull request #728), the worker also runs the helpdesk's intake, its own scan of the same
