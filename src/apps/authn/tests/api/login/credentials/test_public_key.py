@@ -33,7 +33,8 @@ class PublicKeyViewTests(APITestCase):
         self.assertEqual(keypair.key_id, key_id)
         self.assertEqual(response.data["public_key"], keypair.public_key_pem)
         self.assertNotIn("PRIVATE", response.data["public_key"])
-        self.assertEqual(set(response.data), {"public_key", "key_id"})
+        # The RSA fields are unchanged; the hybrid key is an additional field (see test_public_key_hybrid).
+        self.assertEqual(set(response.data), {"public_key", "key_id", "kem"})
 
     def test_endpoint_is_public(self):
         # No auth header, should still work

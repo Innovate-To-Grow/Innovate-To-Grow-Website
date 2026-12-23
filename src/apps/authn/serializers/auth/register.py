@@ -116,6 +116,7 @@ class RegisterSerializer(PendingMemberMixin, serializers.Serializer):
             password_key="password",
             confirm_key="password_confirm",
             user=candidate,
+            request=self.context.get("request"),
         )
         return attrs
 

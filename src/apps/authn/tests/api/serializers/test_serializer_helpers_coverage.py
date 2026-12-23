@@ -62,7 +62,7 @@ class DecryptPasswordPairTests(TestCase):
     def test_confirm_decrypt_error_wrapped(self):
         calls = []
 
-        def fake_decrypt(value, key_id=None):
+        def fake_decrypt(value, key_id=None, **_kwargs):
             calls.append(value)
             if value == "confirmval":
                 raise serializers.ValidationError("bad confirm")

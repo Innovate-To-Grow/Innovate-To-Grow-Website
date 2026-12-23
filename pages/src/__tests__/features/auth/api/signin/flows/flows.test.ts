@@ -14,6 +14,11 @@ vi.mock('@/features/auth/api/session/client', () => ({
 
 vi.mock('@/lib/security', () => ({
   encryptPasswordWithCurrentKey: mocks.encrypt,
+  encryptPasswordsWithCurrentKey: async (passwords: string[]) => {
+    const results: {encryptedPassword: string; keyId: string}[] = [];
+    for (const password of passwords) results.push(await mocks.encrypt(password));
+    return {encryptedPasswords: results.map((r) => r.encryptedPassword), keyId: results[0]?.keyId};
+  },
   clearKeyCache: mocks.clearKeyCache,
 }));
 

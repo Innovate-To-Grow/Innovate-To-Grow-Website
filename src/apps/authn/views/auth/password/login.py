@@ -38,7 +38,7 @@ class LoginView(APIView):
 
     # noinspection PyMethodMayBeStatic
     def post(self, request):
-        serializer = LoginSerializer(data=request.data)
+        serializer = LoginSerializer(data=request.data, context={"request": request})
 
         try:
             is_valid = serializer.is_valid()

@@ -39,12 +39,12 @@ class ChangePasswordSerializer(serializers.Serializer):
         key_id = attrs.get("key_id", "")
 
         try:
-            current_password = decrypt_field(attrs["current_password"], key_id)
+            current_password = decrypt_field(attrs["current_password"], key_id, request=self.context.get("request"))
         except serializers.ValidationError as exc:
             raise serializers.ValidationError({"current_password": exc.detail}) from exc
 
         if not user.check_password(current_password):
             raise serializers.ValidationError({"current_password": "Current password is incorrect."})
 
-        attrs["_decrypted_new_password"] = decrypt_password_pair(attrs, user=user)
+        attrs["_decrypted_new_password"] = decrypt_password_pair(attrs, user=user, record=False)
         return attrs

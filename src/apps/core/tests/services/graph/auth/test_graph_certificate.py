@@ -26,7 +26,7 @@ AUDIENCE = f"https://login.microsoftonline.com/{TENANT_ID}/oauth2/v2.0/token"
 
 
 def _other_rsa_key():
-    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return rsa.generate_private_key(public_exponent=65537, key_size=3072)
 
 
 class DescribeCertificateTests(SimpleTestCase):
@@ -65,7 +65,7 @@ class DescribeCertificateTests(SimpleTestCase):
     def test_identity_and_validity_are_described(self):
         self.assertEqual((self.facts.subject, self.facts.issuer), ("CN=i2g-graph-test", "CN=i2g-graph-test"))
         self.assertEqual(self.facts.serial_number, format(self.certificate.serial_number, "X"))
-        self.assertEqual(self.facts.key_bits, 2048)
+        self.assertEqual(self.facts.key_bits, 3072)
         now = datetime.datetime.now(datetime.UTC)
         self.assertLess(self.facts.not_before, now)
         self.assertAlmostEqual(

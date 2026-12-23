@@ -17,6 +17,7 @@ from apps.authn.services.members.sheet_sync.admin import MemberSheetSyncConfigAd
 from .members.contact import ContactEmailAdmin, ContactPhoneAdmin
 from .members.import_.batch import MemberImportBatchAdmin
 from .members.member.admin import MemberAdmin
+from .security.hybrid_kem_keypair import HybridKEMKeypairAdmin
 from .security.invitation import AdminInvitationAdmin
 from .security.rsa_keypair import RSAKeypairAdmin
 from .security.send_verification import SendVerificationConfigAdmin
@@ -34,6 +35,7 @@ __all__ = [
     # Member imports (history)
     "MemberImportBatchAdmin",
     # Security
+    "HybridKEMKeypairAdmin",
     "RSAKeypairAdmin",
     "SendVerificationConfigAdmin",
     # Sheet Sync

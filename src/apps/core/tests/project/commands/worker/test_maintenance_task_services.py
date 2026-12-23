@@ -139,6 +139,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
     def test_the_worker_cycle_survives_every_task_failing(self, _startup, _recover, claim, _metrics, publish):
         for patcher in patch_maintenance(
             purge_retired_auth_keypairs=RuntimeError("a"),
+            purge_retired_auth_kem_keypairs=RuntimeError("a2"),
             purge_expired_public_assistant_budgets=RuntimeError("b"),
             cleanup_expired_records=RuntimeError("c"),
             clear_expired_sessions=RuntimeError("d"),
@@ -170,3 +171,18 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
         self.assertEqual(len(logs.output), len(run_background_worker.MAINTENANCE_TASKS))
         claim.assert_called_once_with(batch_size=1)
         publish.assert_called_once_with({"heartbeat": 1})
+
+    def test_counts_are_logged_only_when_something_was_cleaned(self):
+        cleaned = {"expired_challenges": 2, "deleted_challenges": 3, "deleted_requests": 4}
+        with self.assertLogs(LOGGER_NAME, level="INFO") as logs:
+            self.run_patched(cleanup_expired_records=lambda **_kwargs: cleaned)
+
+        self.assertEqual(
+            logs.output,
+            [
+                f"INFO:{LOGGER_NAME}:Send verification cleanup: expired 2 challenges; deleted 3 challenges "
+                "and 4 send requests"
+            ],
+        )
+        with self.assertNoLogs(LOGGER_NAME, level="INFO"):
+            self.run_patched()

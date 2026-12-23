@@ -9,6 +9,10 @@ vi.mock('@/features/auth/api/session/client', () => ({authApi: {post: mocks.post
 vi.mock('@/features/auth/api/session/storage', () => ({getRefreshToken: mocks.getRefreshToken}));
 vi.mock('@/lib/security', () => ({
   encryptPasswordWithCurrentKey: vi.fn(async (value: string) => ({encryptedPassword: `enc:${value}`, keyId: 'k1'})),
+  encryptPasswordsWithCurrentKey: vi.fn(async (values: string[]) => ({
+    encryptedPasswords: values.map((value) => `enc:${value}`),
+    keyId: 'k1',
+  })),
 }));
 vi.mock('@/features/auth/verification', () => ({withVerifiedSend: vi.fn()}));
 

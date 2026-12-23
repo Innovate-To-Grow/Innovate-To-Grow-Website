@@ -11,6 +11,7 @@ from typing import Any
 from .task_definition_legacy_view import _validate_legacy_view
 from .task_definition_rules import (
     AMPLIFY_CONFIG_REVISION_RE,
+    CHOICE_ENV,
     POSITIVE_INT_RE,
     REQUIRED_SHARED_ENV,
     REQUIRED_SHARED_SECRETS,
@@ -131,6 +132,8 @@ def validate_task_definition(taskdef: dict[str, Any], *, rendered: bool) -> None
             bool(POSITIVE_INT_RE.fullmatch(web_env["NUM_PROXIES"])),
             "NUM_PROXIES must be a positive integer (trusted proxy hops in front of uvicorn; the ALB is one).",
         )
+        for name, allowed in CHOICE_ENV.items():
+            _require(web_env[name] in allowed, f"{name} must be one of {', '.join(sorted(allowed))}.")
         _require(not _contains_placeholder(taskdef), "Rendered task definition still contains a template placeholder.")
         _require(
             all(value.startswith(SECRET_ARN_PREFIXES) for value in web_secrets.values()),
@@ -142,6 +145,8 @@ def validate_task_definition(taskdef: dict[str, Any], *, rendered: bool) -> None
             web_env["NUM_PROXIES"] == "__NUM_PROXIES__",
             "Template NUM_PROXIES must retain its deployment placeholder.",
         )
+        for name in CHOICE_ENV:
+            _require(web_env[name] == f"__{name}__", f"Template {name} must retain its deployment placeholder.")
         _require(
             web_env["AMPLIFY_CONFIG_REVISION"] == "__AMPLIFY_CONFIG_REVISION__",
             "Template AMPLIFY_CONFIG_REVISION must retain its deployment placeholder.",

@@ -10,6 +10,7 @@ from .members import AdminInvitation, Member, MemberImportBatch, MemberImportRow
 from .security import (
     AccountStepUpGrant,
     EmailAuthChallenge,
+    HybridKEMKeypair,
     ImpersonationToken,
     LoginFailureWindow,
     PhoneVerificationChallenge,
@@ -32,6 +33,7 @@ __all__ = [
     # Security
     "AccountStepUpGrant",
     "EmailAuthChallenge",
+    "HybridKEMKeypair",
     "ImpersonationToken",
     "LoginFailureWindow",
     "PhoneVerificationChallenge",

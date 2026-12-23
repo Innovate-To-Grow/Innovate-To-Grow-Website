@@ -36,6 +36,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
 
         self.run_patched(
             purge_retired_auth_keypairs=record("keys", 0),
+            purge_retired_auth_kem_keypairs=record("hybrid keys", 0),
             purge_expired_public_assistant_budgets=record("assistant budgets", 0),
             cleanup_expired_records=record("send verification", NOTHING_CLEANED),
             clear_expired_sessions=record("sessions", 0),
@@ -68,6 +69,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             calls,
             [
                 "keys",
+                "hybrid keys",
                 "assistant budgets",
                 "send verification",
                 "sessions",
@@ -100,6 +102,7 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
             [name for name, _task in run_background_worker.MAINTENANCE_TASKS],
             [
                 "Retired RSA key purge",
+                "Retired hybrid key purge",
                 "Public assistant budget purge",
                 "Send verification cleanup",
                 "Expired session cleanup",
@@ -183,18 +186,3 @@ class MaintenanceTaskTests(_MaintenanceTaskCase):
                 ("INFO", "Purged 4 expired login failure windows"),
             ],
         )
-
-    def test_counts_are_logged_only_when_something_was_cleaned(self):
-        cleaned = {"expired_challenges": 2, "deleted_challenges": 3, "deleted_requests": 4}
-        with self.assertLogs(LOGGER_NAME, level="INFO") as logs:
-            self.run_patched(cleanup_expired_records=lambda **_kwargs: cleaned)
-
-        self.assertEqual(
-            logs.output,
-            [
-                f"INFO:{LOGGER_NAME}:Send verification cleanup: expired 2 challenges; deleted 3 challenges "
-                "and 4 send requests"
-            ],
-        )
-        with self.assertNoLogs(LOGGER_NAME, level="INFO"):
-            self.run_patched()

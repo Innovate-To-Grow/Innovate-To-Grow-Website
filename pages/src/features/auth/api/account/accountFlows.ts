@@ -1,6 +1,6 @@
 // Password reset, password change, and account deletion: the code-verified account flows.
 
-import { encryptPasswordWithCurrentKey } from '@/lib/security';
+import { encryptPasswordsWithCurrentKey } from '@/lib/security';
 import { withVerifiedSend } from '@/features/auth/verification';
 import { authApi } from '../session/client';
 import { getRefreshToken } from '../session/storage';
@@ -70,8 +70,10 @@ export const confirmPasswordReset = async (
   newPassword: string,
   confirmPassword: string,
 ): Promise<MessageResponse> => {
-  const { encryptedPassword, keyId } = await encryptPasswordWithCurrentKey(newPassword);
-  const { encryptedPassword: encryptedConfirm } = await encryptPasswordWithCurrentKey(confirmPassword);
+  const {
+    encryptedPasswords: [encryptedPassword, encryptedConfirm],
+    keyId,
+  } = await encryptPasswordsWithCurrentKey([newPassword, confirmPassword]);
   const response = await authApi.post<MessageResponse>('/authn/password-reset/confirm/', {
     email,
     verification_token: verificationToken,
@@ -130,8 +132,10 @@ export const confirmPasswordChange = async (
   newPassword: string,
   confirmPassword: string,
 ): Promise<MessageResponse> => {
-  const { encryptedPassword, keyId } = await encryptPasswordWithCurrentKey(newPassword);
-  const { encryptedPassword: encryptedConfirm } = await encryptPasswordWithCurrentKey(confirmPassword);
+  const {
+    encryptedPasswords: [encryptedPassword, encryptedConfirm],
+    keyId,
+  } = await encryptPasswordsWithCurrentKey([newPassword, confirmPassword]);
   const response = await authApi.post<MessageResponse>('/authn/change-password/confirm/', {
     verification_token: verificationToken,
     new_password: encryptedPassword,

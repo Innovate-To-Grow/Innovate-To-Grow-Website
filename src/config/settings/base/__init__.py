@@ -15,6 +15,7 @@ from .framework.django import *  # noqa: F403       # apps, middleware, template
 from .framework.cache import *  # noqa: F403        # dev/CI CACHES + the shared throttle alias
 from .integrations.admin import *  # noqa: F403     # Unfold admin theme
 from .integrations.api import *  # noqa: F403       # DRF + SimpleJWT
+from .integrations.api.password_transport import *  # noqa: F403  # password-transport scheme, at-rest key encryption
 from .integrations.editor import *  # noqa: F403    # CKEditor 5
 from .integrations.email.credential_store import *  # noqa: F403  # private-key store backend + secret names
 from .integrations.email.microsoft_graph import *  # noqa: F403  # Graph certificate limits

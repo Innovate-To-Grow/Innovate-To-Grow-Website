@@ -106,13 +106,27 @@ A5K7SCSlT4nt8j5SSgwXg0N4xMu/EpWf0UsjpC6KTDo679ANMQTcZUNzwOGz/Wds
 FQIDAQAB
 -----END PUBLIC KEY-----`;
 
-/** Serve the encryption public key so RSA-OAEP password flows can run. */
-export async function mockPublicKey(page: Page): Promise<void> {
+/** The hybrid post-quantum key `/authn/public-key/` may also advertise (`kem`). */
+export interface MockKemKey {
+  algorithm: string;
+  public_key: string;
+  key_id: string;
+}
+
+/**
+ * Serve the encryption public key so password flows can run: RSA-OAEP only by default, plus a hybrid `kem` key
+ * when given (the browser then seals with HPKE and sends `hpke1:` values with the kem key id).
+ */
+export async function mockPublicKey(page: Page, opts: {kem?: MockKemKey} = {}): Promise<void> {
   await page.route('**/authn/public-key/', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({public_key: MOCK_RSA_PUBLIC_KEY_PEM, key_id: 'e2e-key'}),
+      body: JSON.stringify({
+        public_key: MOCK_RSA_PUBLIC_KEY_PEM,
+        key_id: 'e2e-key',
+        ...(opts.kem ? {kem: opts.kem} : {}),
+      }),
     }),
   );
 }

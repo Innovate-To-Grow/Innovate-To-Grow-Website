@@ -142,7 +142,9 @@ class ChangePasswordCodeConfirmSerializer(serializers.Serializer):
     refresh = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     def validate(self, attrs: dict) -> dict:
-        attrs["decrypted_new_password"] = decrypt_password_pair(attrs, user=self.context["request"].user)
+        attrs["decrypted_new_password"] = decrypt_password_pair(
+            attrs, user=self.context["request"].user, request=self.context["request"]
+        )
         return attrs
 
     def save(self):
