@@ -232,10 +232,10 @@ the article page's text and hero image, so the edit belongs at the source.
 
 | Minimum grant | Tool | How to use it |
 |---|---|---|
-| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). |
+| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). A draft's `recipient_limit` is the most recipients one send may queue; a larger audience is `blocked` (see [Recipient limit](#recipient-limit)). |
 | Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations, conflicts and the latest sync job (`latest_job`) locally. |
-| Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. |
-| Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply. |
+| Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. An audience over the [recipient limit](#recipient-limit) is refused. |
+| Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply, and so does the recipient limit. |
 | Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`; the answer's `job_id` follows it. Only the event's configured managed table is in scope. |
 | Read | `get_email_monitoring_summary` | Review aggregate outcomes and provider health for 24h, 7d, 30d or a custom range. |
 | Read | `get_ticket_email_status` | Give `registration_ids`. Review counts, held rows and the proposed revision. |
@@ -311,6 +311,38 @@ only to a full connection with delivery enabled while background jobs are on. Us
 `sync_member_sheet` for the member sheet, `cms.RouteRedirect.retry_edge_sync` for the hosting provider, and the
 model's export workflow for a signed-in file download. The changelist handler refuses unreviewed actions before it
 requests approval. The matrix and `tests/admin_tools/bridge/test_action_review.py` enforce explicit review.
+
+### Sign-in tokens
+
+Outstanding and blacklisted refresh tokens are read-only in Admin and MCP. The protected records tools
+omit the token and JTI. Neither model offers a write or export operation.
+
+### Recipient limit
+
+One call may queue at most **500 recipients**. A campaign send (`send_email_campaign`, `send_sms_campaign`) counts the
+campaign's eligible recipients: the audience as `get_campaign_status` reports it (`total`), without the addresses left
+out (`skipped`, for example bounced addresses and SMS opt-outs). The campaigns' *resume paused recipients* action, which queues again the recipients the delivery limits held back,
+counts the paused recipients it would queue; a campaign that is still sending is left alone by the action, so its
+paused recipients do not count. `send_ticket_emails` keeps its own bound (at most 100 registrations, and the email
+channel's current batch limit).
+
+- `get_campaign_status` reports the limit as `recipient_limit`. For a draft over it, the status leaves out
+  `send_arguments` and answers `blocked`, so there is nothing to ask an Admin to approve.
+- A send or resume that still reaches the server over the limit (arguments from before the limit fell, a resume of
+  many campaigns) is refused with the count and the limit **before any approval is requested**.
+- An approved call is checked again when it queues, against the audience or the paused recipients as they are then. An
+  audience that grew past the limit after the approval, or a lowered limit, refuses the call; the campaign stays a
+  draft and the approval is not used up.
+- The approval preview of a resume shows `paused_recipients` and `recipient_limit`.
+- Nothing is cut to fit, so no send ever reaches a part of an audience that no Admin saw. A larger audience is sent
+  from I2G Admin, whose send asks for the campaign's name; a person may also split it into several campaigns, each
+  approved on its own. The AI is told not to split one itself unless the user asks.
+
+The limit is the `MCP_MAX_CAMPAIGN_RECIPIENTS` setting (a whole number above 0; anything else is ignored, so a typo
+cannot lift the limit) and 500 when it is not set. 500 is the figure the delivery-rate seeds already use for Microsoft
+Graph's recipients per message and external recipients per hour. It is a ceiling for one call, not a rate: the
+[delivery limits](../integrations/limits/delivery-rates.md) still pace and budget what is queued, per channel and per
+day. The ceiling is the same for email and SMS (`services/limits/recipients.py`).
 
 ## Google Sheet syncs and background jobs
 
@@ -446,6 +478,10 @@ registration Sheet, member Sheet and Amplify redirect syncs. Restoring a row can
 **Read limits** apply across calls. Generic searches return at most 50 rows per page, through offset 1,000.
 Member lookups return at most 50. Other workflows indicate their own page boundaries with `next_offset`.
 Use an approved export for bulk data. File responses go to the authorized browser.
+
+**Campaign sends and resumes** share a [recipient limit](#recipient-limit) of 500 per call by default.
+The server checks the limit before requesting approval and again before queuing the approved call.
+Use I2G Admin for larger audiences.
 
 **Arguments and response limits.** Tool schemas reject undeclared keys before a call can change anything.
 An unknown argument still counts toward the rate limit. A misspelled `filters` or invented `dry_run` fails
@@ -661,5 +697,5 @@ def status(inv):
 | Sheet syncs and jobs | `services/tools/sheets/` (members, schedule, past projects, revisions, snapshots and `write_syncs.py`), `services/tools/jobs/` (kind allowlist, access, retry), `models/jobs.py` (`McpJobLink`); dry-run plans in `apps/event/services/schedule_sync_plan/` and `apps/projects/services/sheet_sync/plan.py` |
 | Approvals | `models/approval.py`, `services/tools/core/approvals.py`, the gates in `services/tools/admin/writes/gates.py` and `services/tools/cms/gates.py`, member previews and the approver-only note in `services/tools/admin/bridge/members.py`, `admin/approvals.py`, `admin/approval_view.py`, `services/operations/framework/browser.py`, approvals end with their Admin's access in `services/owners/revocation.py` |
 | Audit and rollback | `models/audit.py`, `services/audit/` (conflicts, `restorer.py` writing one rollback), `admin/` |
-| Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/` |
+| Limits | `services/limits/`, scopes in `config/settings/base/integrations/request_limits/defaults/`; the per-call recipient limit in `services/limits/recipients.py` |
 | Cleanup | `services/maintenance/`, `management/commands/mcp_server_cleanup.py` |

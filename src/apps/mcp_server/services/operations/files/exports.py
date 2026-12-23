@@ -25,6 +25,8 @@ NO_EXPORT = {
     "mcp_server.McpApproval",
     "mcp_server.McpConnection",
     "mcp_server.McpCallLog",
+    "token_blacklist.OutstandingToken",
+    "token_blacklist.BlacklistedToken",
 }
 SPECIFIC = {
     "members.excel": ("authn.Member", "export_members_to_excel", ("authn_member_export_excel",)),

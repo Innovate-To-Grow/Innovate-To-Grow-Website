@@ -16,7 +16,6 @@ SELECTIONS = {
     "authn.MemberSheetSyncConfig": "delete_selected",
     "core.SendVerificationConfig": "delete_selected",
     "system_intelligence.LLMProviderConfig": "delete_selected",
-    "token_blacklist.BlacklistedToken": "delete_selected",
     "cms.CMSPage": "duplicate_pages delete_selected",
     "cms.RouteRedirect": "retry_edge_sync",
     "dynamic_forms.DynamicFormResponse": "mark_reviewed mark_unreviewed",

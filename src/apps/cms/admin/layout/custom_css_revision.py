@@ -13,6 +13,7 @@ class CustomCssRevisionAdmin(ReadOnlyModelAdmin):
     readonly_fields = ("created_at", "created_by", "css_display")
     fields = ("created_at", "created_by", "css_display")
     actions = ["restore_revision"]
+    require_action_confirmation = True
 
     @admin.display(description="Size")
     def size(self, obj):

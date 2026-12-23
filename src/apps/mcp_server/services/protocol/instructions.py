@@ -25,7 +25,9 @@ the approval_id and do not repeat that call. Otherwise, after the Admin approves
 ten minutes. Respect denials. If the reviewed data changes, check it again and request a new approval. Never retry a \
 send or other external effect blindly. The call log identifies effects that cannot be rolled back.
 5. For email, SMS, tickets and registration sync, check status and pass the supplied send_arguments or sync_arguments \
-unchanged. Review uncertain delivery in Admin. Never resubmit it as a failure. For Google Sheets, use get_member_sheet_status, preview_schedule_sync or preview_past_projects_sync. \
+unchanged. Campaign sends and resumes must stay within the recipient_limit reported by get_campaign_status. \
+Use I2G Admin for larger audiences. Never split a send unless the user asks. Review uncertain delivery in Admin. \
+Never resubmit it as a failure. For Google Sheets, use get_member_sheet_status, preview_schedule_sync or preview_past_projects_sync. \
 Show the user counts, deletions and warnings before a sync. Track queued work with get_background_job_status. \
 Use its retry_arguments with retry_background_job, or inspect jobs.retry for other supported workers.
 6. Reconnecting the same client replaces the previous grant. The hourly read budget spans all of this Admin's connections. \

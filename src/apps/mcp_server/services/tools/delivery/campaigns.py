@@ -20,6 +20,7 @@ from apps.mail.services.sms.content.compose import refuse_unsendable
 from apps.mail.services.sms.policy import quiet_hours
 from apps.mail.services.sms.policy.errors import SmsSendRefused
 
+from ...limits.recipients import max_campaign_recipients, send_refusal
 from ..core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from .campaign_read import campaign_revision, delivery_counts, find_campaign
 from .common import (
@@ -59,6 +60,7 @@ def campaign_status(ctx, arguments):
 
     recipients = channel.recipients(campaign)
     result.update(total=len(recipients), skipped=len(recipients.skipped), audience=campaign.get_audience_type_display())
+    result["recipient_limit"] = max_campaign_recipients()
     if channel is SMS:
         # Reading status must not create the deployment's SMS settings singleton.
         config = SmsConfig.objects.first() or SmsConfig()
@@ -81,7 +83,7 @@ def campaign_status(ctx, arguments):
     if not recipients:
         result["blocked"] = "No eligible recipients."
         return result
-    if blocked := jobs_off(CAMPAIGN_JOBS_OFF):
+    if blocked := jobs_off(CAMPAIGN_JOBS_OFF) or send_refusal(len(recipients)):
         return {**result, "blocked": blocked}
     result["send_arguments"] = {
         "campaign_id": str(campaign.pk),
@@ -138,6 +140,8 @@ def send_campaign(ctx, arguments, *, channel):
         raise ToolError("Only drafts can be sent. Check get_campaign_status for progress.")
 
     def validate(locked, recipients):
+        if reason := send_refusal(len(recipients)):
+            raise ToolError(reason)
         count = arguments["recipient_count"]
         if type(count) is not int or count <= 0 or count != len(recipients):
             raise ToolError("The recipient count must match the non-empty audience in get_campaign_status.")
@@ -167,8 +171,9 @@ register(
         name="get_campaign_status",
         title="Check an email or SMS campaign",
         description="Get aggregate delivery progress or a draft's eligible audience size and send arguments. "
-        "Progress counts uncertain deliveries (they may have reached the person) apart from failed ones. "
-        "Identify the draft with get_record before requesting approval. No messages are sent.",
+        "Progress counts uncertain deliveries (they may have reached the person) apart from failed ones. A draft's "
+        "recipient_limit is the most recipients one send may queue; a larger audience is blocked here: send it in I2G "
+        "Admin. Identify the draft with get_record before requesting approval. No messages are sent.",
         handler=campaign_status,
         input_schema=inputs(channel={"type": "string", "enum": list(CHANNELS)}, campaign_id=IDENTIFIER),
     ),
@@ -177,7 +182,8 @@ register(
             name=f"send_{name}_campaign",
             title="Send an SMS campaign" if name == "sms" else "Send an email campaign",
             description=f"Queue a saved {name} draft for delivery. Call with send_arguments from "
-            "get_campaign_status. Delivery cannot be undone." + APPROVAL_NOTE,
+            "get_campaign_status; an audience over its recipient_limit is refused. Delivery cannot be undone."
+            + APPROVAL_NOTE,
             approval_reason=f"Queues {name} messages to every recipient in the preview; delivery cannot be undone.",
             access=FULL,
             requires_delivery=True,

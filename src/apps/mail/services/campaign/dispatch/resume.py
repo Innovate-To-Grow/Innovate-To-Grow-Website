@@ -20,7 +20,7 @@ from .channels import EMAIL, PAUSED_STATUS, SMS, DeliveryChannel, aggregate_camp
 
 logger = logging.getLogger("apps.mail.services.campaign.dispatch")
 # A campaign whose recipients are still being sent is left alone: its runner or its jobs own them.
-_BUSY_STATUSES = ("sending", "queued")
+BUSY_STATUSES = ("sending", "queued")
 
 
 def resume_paused_email_recipients(campaign) -> int:
@@ -52,7 +52,7 @@ def _queue_paused(channel: DeliveryChannel, campaign) -> int:
     available_at = channel.available_at(now)
     with transaction.atomic():
         campaign = channel.campaign_model.objects.select_for_update().get(pk=campaign.pk)
-        if campaign.status in _BUSY_STATUSES:
+        if campaign.status in BUSY_STATUSES:
             return 0
         logs = list(channel.log_model.objects.select_for_update().filter(campaign=campaign, status=PAUSED_STATUS))
         for log in logs:
@@ -74,7 +74,7 @@ def _start_paused_run(channel: DeliveryChannel, campaign, runner) -> int:
     now = timezone.now()
     with transaction.atomic():
         campaign = channel.campaign_model.objects.select_for_update().get(pk=campaign.pk)
-        if campaign.status in _BUSY_STATUSES:
+        if campaign.status in BUSY_STATUSES:
             return 0
         resumed = _reset(channel.log_model.objects.filter(campaign=campaign, status=PAUSED_STATUS), now)
         if not resumed:

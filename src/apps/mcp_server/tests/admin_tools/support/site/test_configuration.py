@@ -105,24 +105,28 @@ class ConfigurationTests(WorkflowTests):
         obj.refresh_from_db()
         self.assertFalse(obj.bypass_password)
 
-    def test_revoke_by_row_id_without_any_token_data(self):
+    def test_token_records_are_read_only_and_hide_tokens_and_identifiers(self):
         outstanding = apps.get_model("token_blacklist.OutstandingToken")
         blocked = apps.get_model("token_blacklist.BlacklistedToken")
         row = outstanding.objects.create(
             user=self.admin, jti="internal-reference", token="internal-credential", expires_at=timezone.now()
         )
-        pk = str(row.pk)
-        self.assertNotIn(row.token, str(self.inspect("token_blacklist.OutstandingToken.records", pk=pk)))
-        result = self.apply("token_blacklist.BlacklistedToken.add", outstanding_id=pk)
-        self.assertEqual(blocked.objects.get(pk=result["pk"]).token_id, row.pk)
-        other = outstanding.objects.create(
-            user=self.admin, jti="another-reference", token="another-credential", expires_at=timezone.now()
-        )
-        self.apply("token_blacklist.BlacklistedToken.change", pk=result["pk"], outstanding_id=str(other.pk))
-        self.assertEqual(blocked.objects.get(pk=result["pk"]).token_id, other.pk)
-        self.assertNotIn(other.token, str(list(McpApproval.objects.values())))
-        self.assertNotIn(other.jti, str(list(McpApproval.objects.values())))
-        self.assertNotIn(row.token, str(list(McpApproval.objects.values())))
-        self.assertNotIn(row.jti, str(list(McpApproval.objects.values())))
-        self.apply("token_blacklist.BlacklistedToken.delete_selected", pks=[result["pk"]])
-        self.assertFalse(blocked.objects.exists())
+        revocation = blocked.objects.create(token=row)
+        for obj in (row, revocation):
+            label, pk = obj._meta.label, str(obj.pk)
+            view = self.inspect(label + ".records", pk=pk)
+            self.assertNotIn(row.token, str(view))
+            self.assertNotIn(row.jti, str(view))
+            for operation, values in (
+                ("add", {"outstanding_id": str(row.pk)}),
+                ("change", {"pk": pk, "outstanding_id": str(row.pk)}),
+                ("delete_selected", {"pks": [pk]}),
+                ("export", {"pks": [pk]}),
+            ):
+                with self.subTest(model=label, operation=operation):
+                    self.assertIn("Unknown operation", self.fails(EXECUTE, args(f"{label}.{operation}", **values)))
+        self.assertEqual(blocked.objects.get(pk=revocation.pk).token_id, row.pk)
+        self.assertFalse(McpApproval.objects.exists())
+        logs = str(list(McpCallLog.objects.values()))
+        self.assertNotIn(row.token, logs)
+        self.assertNotIn(row.jti, logs)

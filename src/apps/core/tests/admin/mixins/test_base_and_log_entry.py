@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.admin.sites import AdminSite
 from django.contrib.contenttypes.models import ContentType
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.authn.models import Member
 from apps.core.admin.common.base import AppAccessInlineMixin, BaseModelAdmin, ReadOnlyModelAdmin
@@ -72,6 +72,22 @@ class ReadOnlyModelAdminTest(TestCase):
         self.assertFalse(self.admin.has_add_permission(request))
         self.assertFalse(self.admin.has_change_permission(request))
         self.assertFalse(self.admin.has_delete_permission(request))
+
+    def test_list_actions_have_no_typed_confirmation_by_default(self):
+        with override_settings(ADMIN_REQUIRE_CONFIRMATION=True):
+            self.assertTrue(self.admin.action_confirmation_off(MagicMock()))
+
+    def test_a_page_can_keep_the_typed_confirmation_for_its_list_action_only(self):
+        class AsksFirst(LogEntryAdmin):
+            require_action_confirmation = True
+
+        page = AsksFirst(LogEntry, AdminSite())
+
+        with override_settings(ADMIN_REQUIRE_CONFIRMATION=True):
+            self.assertFalse(page.action_confirmation_off(MagicMock()))
+        with override_settings(ADMIN_REQUIRE_CONFIRMATION=False):  # the site's switch still rules
+            self.assertTrue(page.action_confirmation_off(MagicMock()))
+        self.assertTrue(page._should_skip_confirmation(MagicMock()))  # add / change / delete are never held
 
 
 class LogEntryAdminTest(TestCase):

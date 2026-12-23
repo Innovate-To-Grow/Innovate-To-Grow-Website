@@ -140,7 +140,7 @@ do not stop someone with more power than the application gives:
 - **Login as Member** (never for Admin accounts) lets an Admin act as a member, including that member's own
   responses and saved progress on Login Required forms (an account change from a form still needs a code sent to
   the member's own verified contact).
-- The Background Jobs and Admin Log pages show job and log rows to every Admin (export jobs carry only ids).
+- The Background Jobs (Developer Tools) and Admin Log (Site Settings) pages show job and log rows to every Admin (export jobs carry only ids).
 
 ## Account-linked fields
 

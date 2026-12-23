@@ -7,7 +7,6 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.db import transaction
 from django.test import override_settings
-from django.utils import timezone
 
 from apps.authn.models import ContactEmail
 from apps.cms.models import CMSPage
@@ -26,11 +25,7 @@ from .browser import ActionCase, selection
 
 class BulkDeleteTests(ActionCase):
     def extras(self):
-        outstanding = apps.get_model("token_blacklist.OutstandingToken").objects.create(
-            user=self.admin, jti="identifier", token="test-credential", expires_at=timezone.now()
-        )
         return [
-            apps.get_model("token_blacklist.BlacklistedToken").objects.create(token=outstanding),
             CMSPage.objects.create(title="Page", slug="page", route="/page"),
             PastProjectShare.objects.create(created_by=self.admin, name="Temporary"),
             create_ticket(subject="Question", requester_email="requester@example.com"),
@@ -54,6 +49,7 @@ class BulkDeleteTests(ActionCase):
     def test_every_registered_delete_selected_with_history(self, provider):
         self.enterContext(override_settings(MEDIA_ROOT=self.enterContext(TemporaryDirectory())))
         targets = {row.model for row in inventory() if row.kind == "action" and row.name == "delete_selected"}
+        self.assertNotIn("token_blacklist.BlacklistedToken", targets)
         seeds = {**form_cases(), **protected.cases()}
         extras = {obj._meta.label: obj for obj in self.extras()}
         for label in sorted(targets):

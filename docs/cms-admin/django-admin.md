@@ -4,7 +4,7 @@ Admin interface customization, theme configuration, and extension patterns.
 
 ## Unfold theme
 
-The admin uses the [Unfold](https://github.com/unfoldadmin/django-unfold) theme with a custom OKLch color palette (purple primary). Configuration is in `src/config/settings/base/integrations/admin/theme.py`.
+The admin uses the [Unfold](https://github.com/unfoldadmin/django-unfold) theme with a custom OKLch color palette (purple primary). Configuration is in `src/config/settings/base/integrations/admin/layout/theme.py`.
 
 ### Base classes
 
@@ -19,21 +19,33 @@ class MyModelAdmin(BaseModelAdmin):
     ...
 ```
 
+`ReadOnlyModelAdmin` is a `BaseModelAdmin` with no add, change or delete, so none of those asks for the typed confirmation. A read-only page whose list action does change something sets `require_action_confirmation = True`: choosing the action then opens the same type-to-confirm page as any other admin's list action (the word is the model's name), while `ADMIN_REQUIRE_CONFIRMATION` is on (it is in production). Background Jobs (retry) and CSS History (restore) do. Do not set `require_confirmation = True` for this: it would also hold a delete POST on the confirmation page, ahead of Django's own check of the delete permission.
+
 ### Sidebar organization
 
-The admin sidebar is organized into five sections:
+The admin sidebar is organized into nine sections. Every Admin sees every section: there is one Admin tier, and each entry uses the same visibility rule.
 
-| Section | Models |
-|---------|--------|
-| Site Settings | SiteSettings, SiteMaintenanceControl, GoogleCredentialConfig, AWSCredentialConfig; the Request Limits page ([Request limits](../integrations/limits/request-limits.md)) |
-| CMS | CMSPage, CMSBlock, CMSAsset, NewsArticle, NewsFeedSource, Menu, HeaderLink, FooterContent |
-| Events | Event, EventRegistration, Ticket, Question, CheckIn, CurrentProjectSchedule |
-| Projects | Semester, Project |
-| Members & Auth | Member, ContactEmail, ContactPhone, AdminInvitation, EmailAuthChallenge |
+| Section | Entries |
+|---------|---------|
+| Content Management System | Page Content, Route Redirects, News Management, Page Analytics, Dynamic Forms |
+| Events | Events & Registrations, Current Projects & Schedule |
+| Projects | Projects, Project Resources |
+| Members & Authentication | Members, Emails & Phones, Admin Invitations |
+| Broadcast Delivery | Delivery Operations, Email Sending Method, Broadcast Campaigns, Inbox |
+| Helpdesk | Queue, Settings |
+| System Intelligence | AI Providers, Assistant Settings, Usage & Logs |
+| Site Settings | Site Maintenance Control, Service Credentials, Request Limits ([Request limits](../integrations/limits/request-limits.md)), MCP Connections, Legacy Viewer (only when the legacy viewer is enabled), Admin Log |
+| Developer Tools | Background Jobs, Encryption Keys, Token Blacklist |
+
+**Developer Tools** holds what the system keeps for itself, not content or settings an Admin edits:
+
+- **Background Jobs** is the durable job queue (notification emails and texts, sheet syncs, inbox polling, bounce scans and more): each job's kind, status, attempts and last error, with an action that explicitly retries the selected failed or uncertain jobs (it asks you to type *background job* first, as list actions do elsewhere). The page is view-only.
+- **Encryption Keys** lists the RSA keypairs that encrypt passwords in the browser. The active key rotates to a new row after one day (checked when the browser asks for the public key), and the worker purges retired keys after 48 hours.
+- **Token Blacklist** has two tabs: **Outstanding Tokens** (every sign-in refresh token issued) and **Blacklisted Tokens** (those that can no longer be used: after a sign-out or a password change, or once a refresh has replaced them). Both pages are view-only (list, search, open a row): the sign-in, sign-out and password flows maintain these tables, and deleting a blacklisted row would make a revoked token usable again, so nobody can add, change or delete a row here, and there are no bulk actions. The pages are `src/apps/authn/admin/security/token_blacklist.py`; they replace the admin pages SimpleJWT registers for the same tables.
 
 ### Tab groups
 
-Related models are grouped into tabs in the admin interface. Tab configuration is in `src/config/settings/base/integrations/admin/tabs.py`. For example, event-related models appear as tabs when viewing an event.
+Related models are grouped into tabs in the admin interface; a few pages sit in a row that belongs to a sibling page (Check-in Records beside Check-ins, Link Revocations at the end of the Broadcast Campaigns row, CSS History beside Footer under Page Content). Unfold moves the last tabs of a row that does not fit the window behind **···**, so the order of a row decides which ones those are; Link Revocations is last so that SMS Settings stays in view. Tab configuration is in `src/config/settings/base/integrations/admin/tabs/` (one module per app); the groups of Helpdesk, Dynamic Forms, MCP Connections, System Intelligence and Developer Tools are in `src/config/settings/base/integrations/admin/sections/`. For example, event-related models appear as tabs when viewing an event.
 
 ## Custom admin views
 
@@ -267,8 +279,10 @@ Rich text editing for CMS block content and email campaign bodies.
 
 1. Create an admin class inheriting from `apps.core.admin.BaseModelAdmin`
 2. Register it in the app's `admin.py`
-3. Add it to the appropriate sidebar section in `config/settings/base/integrations/admin/navigation.py`
-4. If it should appear in a tab group with related models, add it to `config/settings/base/integrations/admin/tabs.py`
+3. Add it to the appropriate sidebar section in `config/settings/base/integrations/admin/layout/navigation.py`
+4. If it should appear in a tab group with related models, add it to the app's module in `config/settings/base/integrations/admin/tabs/` (list the model in the group's `models` and give it a tab in `items`)
+
+A test (`apps.core.tests.project.config.admin.test_every_admin_model_is_reachable`) fails until every registered model is linked from the sidebar or from a tab row.
 
 ## Related pages
 

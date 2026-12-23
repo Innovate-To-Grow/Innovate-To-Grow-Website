@@ -45,8 +45,6 @@ def field_path(model, verb, name, default):
         return "schedule.add" if verb == "add" else "schedule.source"
     if label == "event.EventRegistration" and name == "send_ticket_email":
         return "tickets.create_and_send" if verb == "add" else "tickets.save_and_send"
-    if label == "token_blacklist.BlacklistedToken" and name == "token":
-        return default
     if label == "cms.CMSPage" and name == "keep_previous_url_as_redirect":
         return "cms_update_page"
     if label in FORMS and is_model_field(model, name):
