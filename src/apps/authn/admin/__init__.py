@@ -6,7 +6,8 @@ Registers all authn models with Django admin for user management:
 - members.contact: ContactEmail, ContactPhone admins; members.inlines: their rows on a member's page
 - members.import_: member import pages and the read-only history of imports
 - members.primary_switch: the Switch primary email page; members.shared: filters, search, labels, sign-in warning
-- security: AdminInvitation, RSAKeypair and SendVerificationConfig (a core model owned by this feature) admins
+- security: AdminInvitation, RSAKeypair and SendVerificationConfig (a core model owned by this feature) admins, and
+  the view-only pages for SimpleJWT's token tables (they replace SimpleJWT's own admins)
 """
 
 from django.contrib import admin
@@ -20,6 +21,7 @@ from .members.member.admin import MemberAdmin
 from .security.invitation import AdminInvitationAdmin
 from .security.rsa_keypair import RSAKeypairAdmin
 from .security.send_verification import SendVerificationConfigAdmin
+from .security.token_blacklist import BlacklistedTokenAdmin, OutstandingTokenAdmin
 
 admin.site.unregister(Group)
 
@@ -36,6 +38,9 @@ __all__ = [
     # Security
     "RSAKeypairAdmin",
     "SendVerificationConfigAdmin",
+    # JWT token tables (view-only)
+    "BlacklistedTokenAdmin",
+    "OutstandingTokenAdmin",
     # Sheet Sync
     "MemberSheetSyncConfigAdmin",
     "MemberSheetSyncLogAdmin",
