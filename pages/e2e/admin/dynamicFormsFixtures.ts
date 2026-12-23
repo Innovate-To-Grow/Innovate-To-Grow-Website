@@ -13,7 +13,21 @@ export async function confirmTypedIfRequired(page: Page): Promise<void> {
   if (!/\/confirm-(change|action)\//.test(page.url())) return;
   const word = JSON.parse((await page.locator('#confirmation-word-data').textContent()) ?? '""') as string;
   await page.locator('#confirm-input').fill(word);
-  await page.locator('#confirm-btn, button[type="submit"]').first().click();
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    page.locator('#confirm-btn, button[type="submit"]').first().click(),
+  ]);
+}
+
+/** A POST redirect can arrive while Chromium is still replacing the page. Wait for the new document before reloading. */
+export async function saveAndReload(page: Page): Promise<void> {
+  await Promise.all([
+    page.waitForResponse((response) => response.request().isNavigationRequest() && response.request().method() === 'POST' && response.status() === 302),
+    page.waitForEvent('domcontentloaded'),
+    page.locator('button[name="_continue"], input[name="_continue"]').first().click(),
+  ]);
+  await confirmTypedIfRequired(page);
+  await page.reload({waitUntil: 'domcontentloaded'});
 }
 
 /** The form's primary key, read from its Builder link in the forms list. */
