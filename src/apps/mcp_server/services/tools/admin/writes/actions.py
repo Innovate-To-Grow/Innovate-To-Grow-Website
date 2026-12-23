@@ -11,6 +11,7 @@ for full access and an Admin's approval of the exact call (``ctx.require_approva
 
 from apps.core.services.db_tools.safe_orm import record_repr
 
+from ....limits.recipients import resume_preview, resume_refusal
 from ...core import WRITE, Tool, ToolError, register
 from ...core.admin_request import build_admin_request, collected_messages, require_permission
 from ...members import admin_accounts
@@ -60,6 +61,8 @@ def _prepare(ctx, arguments: dict):
     if missing:
         raise ToolError(f"No {model._meta.verbose_name} with pk {', '.join(missing)} (or you cannot see it).")
     admin_accounts.refuse_action(model, name, pks)
+    if reason := resume_refusal(model, name, pks):
+        raise ToolError(reason)
     return model, model_admin, available[name], pks, queryset
 
 
@@ -81,6 +84,7 @@ def preview_action(ctx, arguments: dict) -> dict:
         "records": [{"pk": str(obj.pk), "repr": record_repr(obj), **record_details(model, obj)} for obj in selected],
         "note": SIDE_EFFECT_NOTE,
         **action_review(model, name, selected),
+        **resume_preview(model, name, pks),
     }
 
 
@@ -117,9 +121,10 @@ RUN_ADMIN_ACTION = Tool(
     description=(
         "Run one of a model's I2G Admin actions (describe_model lists them) on selected records, as the changelist "
         "does; the result lists the rows the action created (created). Actions that need their own page or only "
-        "download a file are not offered: describe_model's unavailable_actions says why. Two actions run at 'Read "
-        "and edit' without an approval: duplicate_campaigns_action on mail.EmailCampaign and publish_selected on "
-        "projects.Semester. Every other action needs full access, and its first call changes nothing: it returns "
+        "download a file are not offered: describe_model's unavailable_actions says why. Resuming paused recipients "
+        "queues at most the recipient_limit get_campaign_status reports; resume more in I2G Admin. Two actions run at "
+        "'Read and edit' without an approval: duplicate_campaigns_action on mail.EmailCampaign and publish_selected "
+        "on projects.Semester. Every other action needs full access, and its first call changes nothing: it returns "
         "status 'approval_required' with a preview and an approval_url; once an Admin has approved it in I2G Admin, "
         "call again with exactly the same arguments."
     ),
