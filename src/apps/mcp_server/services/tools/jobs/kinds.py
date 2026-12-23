@@ -1,9 +1,7 @@
-"""The background job kinds MCP manages, and what each needs before a client may see or retry one of its jobs.
+"""Sheet destinations and duplicate checks for retry_background_job.
 
-Only Google Sheet syncs are listed: each run rewrites the sheet from the database, so a second run cannot duplicate
-anything. Every other kind is refused, email and SMS deliveries above all (a retry of an uncertain delivery may send
-the message twice). A retry also needs the opt-ins the tool that queues such a job needs, holds the lock the tools
-that queue such a job take, and is bound to where the job writes (its destination fingerprint).
+These syncs rewrite a known sheet. Other workers use the named jobs.retry workflow or, for private
+response files, forms.retry_export. Both paths keep delivery retries out of the sheet tool.
 """
 
 from uuid import UUID
@@ -98,10 +96,10 @@ KINDS = {MEMBER_SHEET_JOB_KIND: MemberSheetKind(), REGISTRATION_SHEET_JOB_KIND: 
 
 
 def refusal(kind: str) -> str:
-    """Why a job of an unlisted kind is never retried over MCP."""
+    """Why this job requires a different review path."""
     if any(part in kind for part in DELIVERY_KIND_PARTS):
         return (
-            "This job delivers email or SMS. A failed or uncertain delivery may already have reached people, so it "
-            "is never retried over MCP; review it in I2G Admin (Background jobs)."
+            "This job delivers email or SMS. A failed or uncertain delivery may already have reached people, so "
+            "retry_background_job refuses it. See jobs.retry for separate approval in I2G Admin."
         )
-    return "Only Google Sheet sync jobs can be retried over MCP; review this job in I2G Admin (Background jobs)."
+    return "Only Google Sheet sync jobs use retry_background_job. See jobs.retry or review this job in I2G Admin."

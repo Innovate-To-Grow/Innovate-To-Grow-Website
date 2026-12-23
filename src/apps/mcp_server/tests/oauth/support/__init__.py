@@ -1,4 +1,4 @@
-"""Fixtures for the OAuth tests: a fake Claude.ai metadata document (no network), PKCE pairs, and ready-made
+"""Fixtures for the OAuth tests: fake Claude and ChatGPT client metadata (no network), PKCE pairs, and ready-made
 authorization requests and codes."""
 
 import base64
@@ -26,7 +26,13 @@ CODE_DOCUMENT = {
     "client_name": "Claude Code",
     "redirect_uris": ["http://localhost/callback", "http://127.0.0.1/callback"],
 }
-DOCUMENTS = {CLAUDE_CIMD: CLAUDE_DOCUMENT, CODE_CIMD: CODE_DOCUMENT}
+CHATGPT_DOCUMENT = {
+    "client_id": "https://chatgpt.com/oauth/client.json",
+    "client_name": "ChatGPT",
+    "redirect_uris": ["https://chatgpt.com/connector_platform_oauth_redirect"],
+    "token_endpoint_auth_method": "private_key_jwt",
+}
+DOCUMENTS = {doc["client_id"]: doc for doc in (CLAUDE_DOCUMENT, CODE_DOCUMENT, CHATGPT_DOCUMENT)}
 
 
 def fake_fetch(host, path):

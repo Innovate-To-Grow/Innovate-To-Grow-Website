@@ -109,6 +109,14 @@ def render_reply_html(body_text, original_from="", original_date="", quoted_text
     )
 
 
+def validated_cc(to_email: str, cc_email: str) -> list[str] | None:
+    """A reply may default to an untrusted From header. Check every address before review and delivery."""
+    cc_list = [email.strip() for email in cc_email.split(",") if email.strip()] if cc_email else []
+    if not all(is_plain_address(address) for address in (to_email, *cc_list)):
+        return None
+    return cc_list
+
+
 def send_reply(
     *,
     to_email: str,
@@ -125,9 +133,8 @@ def send_reply(
     """Send a reply From ``sender`` (a ``senders.SendIdentity`` key; ``default``: Notification Delivery). Returns ""
     when the provider accepted it, else the error to show."""
     config = EmailServiceConfig.load()
-    cc_list = [email.strip() for email in cc_email.split(",") if email.strip()] if cc_email else []
-    # The To address comes from the original sender's From header, so it may be crafted.
-    if not all(is_plain_address(address) for address in (to_email, *cc_list)):
+    cc_list = validated_cc(to_email, cc_email)
+    if cc_list is None:
         return REPLY_INVALID_ADDRESS_MESSAGE
     html = render_reply_html(reply_body, original_from, original_date, quoted_text)
     message = _build_reply_message(

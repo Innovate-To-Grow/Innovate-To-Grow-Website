@@ -66,11 +66,11 @@ def file_row(meta, uploads, request, *, can_download, can_review) -> dict:
     return row
 
 
-def answer_rows(request, response) -> list[dict]:
+def answer_rows(request, response, *, include_downloads=True) -> list[dict]:
     form = response.form
     current = current_question_ids(form)
     uploads = {str(upload.pk): upload for upload in response.uploads.all()}
-    can_download = has(request, form, "download_files")
+    can_download = include_downloads and has(request, form, "download_files")
     can_review = has(request, form, "review_responses")
     rows = []
     for entry in document_entries(response.answers):

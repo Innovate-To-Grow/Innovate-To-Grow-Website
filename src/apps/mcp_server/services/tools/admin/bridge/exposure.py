@@ -19,12 +19,12 @@ MCP_DENIED_APP_LABELS = frozenset({"mcp_server", "admin", "auth", "contenttypes"
 # Single models that are sign-in credentials in all but name (an impersonation or login link signs in as a member),
 # and the AI assistant's conversation logs (D-7): visitors' and staff's own chats with the site assistant, read only by
 # Admins in I2G Admin -> AI usage, never handed to another AI client.
+PRIVATE_LOGS = frozenset({"system_intelligence.AssistantConversationLog", "system_intelligence.AssistantMessageLog"})
 MCP_DENIED_MODEL_LABELS = frozenset(
     {
         "authn.impersonationtoken",
         "mail.loginlinktoken",
-        "system_intelligence.assistantconversationlog",
-        "system_intelligence.assistantmessagelog",
+        *(label.lower() for label in PRIVATE_LOGS),
     }
 )
 # Settings safe_orm denies by the "config" name rule although they hold no secret (D-6). The generic tools may read
@@ -46,7 +46,7 @@ DEDICATED_TOOLS = {
     # A job row holds its raw payload (addresses, message ids); its retry has a kind allowlist and duplicate checks.
     "core.backgroundjob": "get_background_job_status and retry_background_job",
 }
-# Fields that choose where a dedicated sync tool reads from: an MCP client never re-points them at another sheet.
+# Generic forms cannot redirect a sync. Source changes use the approved schedule.source operation.
 SOURCE_FIELDS = {"event.currentprojectschedule": frozenset({"sheet_id", "tracks_gid", "projects_gid"})}
 
 
@@ -80,12 +80,24 @@ def is_exposed(model, *, write: bool = False) -> bool:
     return not write or is_writable_target(model)
 
 
-# Admin actions that deliver email or SMS to real recipients. They stay out of the generic action path unless the
-# connection opted in to delivery (full access + allow_delivery) and background jobs are on, so no in-process sender
-# starts from a web request. Every action not withheld below is offered, so
-# tests/admin_tools/bridge/test_action_review.py fails on an action nobody has reviewed for MCP yet.
-# The background job retry is not listed: core.backgroundjob is a dedicated model (DEDICATED_TOOLS), so the generic
-# tools never reach it or its actions; retry_background_job replaces them with a kind allowlist and duplicate checks.
+# An unreviewed custom action stays unavailable until classified here or handled by a named adapter.
+# Delivery also requires full access, the delivery opt-in and background workers. Dedicated models such
+# as core.BackgroundJob expose their actions separately, with their own kind and retry checks.
+REVIEWED_ACTIONS = frozenset(
+    {
+        # Change only this site's data; a job one of them starts, a plain edit of the same rows starts too.
+        ("authn.member", "activate_members"),
+        ("authn.member", "deactivate_members"),
+        ("cms.customcssrevision", "restore_revision"),
+        ("cms.routeredirect", "activate_redirects"),
+        ("cms.routeredirect", "deactivate_redirects"),
+        ("event.eventregistration", "revoke_login_links_action"),
+        ("mail.emailcampaign", "duplicate_campaigns_action"),
+        ("mail.emailcampaign", "revoke_login_links_action"),
+        ("projects.semester", "publish_selected"),
+        ("projects.semester", "unpublish_selected"),
+    }
+)
 DELIVERY_ACTIONS = frozenset(
     {
         ("mail.emailcampaign", "resume_paused_recipients_action"),
@@ -98,21 +110,20 @@ DELIVERY_ACTIONS = frozenset(
 NEVER_EXPOSED_ACTIONS = {
     "sync_registrations_to_sheet": "It rewrites the registration sheet in the request; use sync_registration_sheet.",
     "resend_ticket_email": (
-        "It sends ticket emails inside the request; use get_ticket_email_status, then send_ticket_emails."
+        "It sends ticket emails inside the request; use get_ticket_email_status, then send_ticket_emails. See also tickets.send."
     ),
     "sync_all_members_to_sheet": "It rewrites the member sheet inside the request; use sync_member_sheet.",
-    "retry_edge_sync": "It pushes the redirects to the hosting provider; retry it in I2G Admin.",
+    "retry_edge_sync": "It pushes the redirects to the hosting provider; use cms.RouteRedirect.retry_edge_sync.",
 }
-# Actions that always open their own page (they ask for more input) or only download a file. Over MCP they could only
-# fail, and only after an Admin approved them, so they are never offered either.
+# These actions ask for more input or download a file. Route them to the corresponding adapter before approval.
 ADMIN_PAGE_ACTIONS = {
     "export_data": (
-        "It opens its own page to choose columns and a format, then downloads a file; read rows with search_records."
+        "It opens its own page to choose columns and a format, then downloads a file; read rows with search_records or use the model's export operation."
     ),
-    "merge_selected": "It opens its own page to choose the record to keep; merge in I2G Admin.",
-    "export_members_to_excel": "It only downloads a file; read members with search_records or find_members.",
-    "export_members_to_vcard": "It only downloads a file; read members with search_records or find_members.",
-    "export_pages": "It only downloads a file; read pages with cms_get_page.",
+    "merge_selected": "It opens its own page to choose the record to keep; use sponsor.merge.",
+    "export_members_to_excel": "It only downloads a file. Use members.excel.",
+    "export_members_to_vcard": "It only downloads a file. Use members.vcard.",
+    "export_pages": "It only downloads a file. Use cms.export or read pages with cms_get_page.",
 }
 NO_DELIVERY = (
     "It sends email or SMS. Reconnect with full access and enable campaign sends and registration sheet sync on the "
@@ -139,6 +150,13 @@ def split_actions(model_admin, request) -> tuple[dict, dict]:
         reason = NEVER_EXPOSED_ACTIONS.get(name) or ADMIN_PAGE_ACTIONS.get(name)
         if not reason and (label, name) in DELIVERY_ACTIONS:
             reason = _delivery_refusal(request)
+        if (
+            not reason
+            and is_exposed(model_admin.model, write=True)
+            and name != "delete_selected"
+            and (label, name) not in DELIVERY_ACTIONS | REVIEWED_ACTIONS
+        ):
+            reason = "This action needs an MCP coverage declaration. Review it in I2G Admin."
         if reason:
             withheld[name] = (action, reason)
         else:
@@ -165,7 +183,11 @@ def resolve_model(label, *, write: bool = False):
             dedicated = DEDICATED_TOOLS.get(wanted)
             hint = f" Use {dedicated} instead." if dedicated else ""
             raise ToolError(f"{model._meta.label} is not available through the generic tools.{hint}")
-        if write and not is_exposed(model, write=True):
+        if write and wanted in READ_ONLY_CONFIG_LABELS:
             raise ToolError(f"{model._meta.label} is read-only over MCP; change it in I2G Admin.")
+        if write and not is_exposed(model, write=True):
+            raise ToolError(
+                f"{model._meta.label} is read-only over MCP generic tools. See list_admin_capabilities for reviewed operations."
+            )
         return model, model_admin
     raise ToolError(f"Unknown model '{label}'. Use list_models to see the models you can reach.")

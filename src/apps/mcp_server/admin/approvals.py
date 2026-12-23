@@ -14,7 +14,7 @@ from apps.core.admin import ReadOnlyModelAdmin
 from apps.mcp_server.models import McpApproval
 
 from .approval_view import decision_page
-from .display import APPROVAL_COLORS, NoExportMixin, admin_link, pretty_json_html
+from .display import APPROVAL_COLORS, WorkflowAuditMixin, admin_link, pretty_json_html
 
 Status = McpApproval.Status
 
@@ -46,7 +46,7 @@ class ApprovalStateFilter(admin.SimpleListFilter):
 
 
 @admin.register(McpApproval)
-class McpApprovalAdmin(NoExportMixin, ReadOnlyModelAdmin):
+class McpApprovalAdmin(WorkflowAuditMixin, ReadOnlyModelAdmin):
     list_display = ("created_at", "tool", "state_badge", "reason", "connection", "decided_by", "expires_at")
     list_filter = (ApprovalStateFilter, "tool", "connection")
     list_select_related = ("connection", "decided_by")
@@ -97,7 +97,7 @@ class McpApprovalAdmin(NoExportMixin, ReadOnlyModelAdmin):
 
     def get_actions_detail(self, request, object_id=None):
         actions = super().get_actions_detail(request, object_id)
-        approval = McpApproval.objects.filter(pk=object_id).first() if object_id else None
+        approval = self.get_queryset(request).filter(pk=object_id).first() if object_id else None
         if approval is None or not approval.is_open:
             return [item for item in actions if not item.action_name.endswith("decide")]
         return actions

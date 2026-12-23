@@ -20,11 +20,8 @@ from .retry_evidence import (
     has_unaggregated_permanent_or_complaint,
     retryable_campaign_evidence,
 )
+from .retry_reasons import RetryReason, RetryRefused
 from .retry_route import assert_alternate_retry_route, rejected_sender_provider
-
-
-class RetryRefused(ValueError):
-    """The requested retry no longer satisfies its safety policy."""
 
 
 @dataclass(frozen=True)
@@ -129,22 +126,22 @@ def assert_retry_campaign_eligible(campaign, *, recipient_log=None) -> RetryElig
     try:
         campaign._enforce_retry_shape()
     except ValidationError as exc:
-        raise RetryRefused("The retry audience no longer matches its locked address.") from exc
+        raise RetryRefused(RetryReason.AUDIENCE_CHANGED) from exc
     if campaign.pk and (campaign.selected_members.exists() or campaign.exclude_members.exists()):
-        raise RetryRefused("A retry cannot contain selected or excluded members.")
+        raise RetryRefused(RetryReason.MEMBER_SELECTION)
     eligibility = retry_eligibility_for(campaign.retry_source_campaign, campaign.retry_address)
     if eligibility is None:
-        raise RetryRefused("The retry address is no longer eligible.")
+        raise RetryRefused(RetryReason.CONTACT_INELIGIBLE)
     assert_alternate_retry_route(eligibility.rejected_sender_provider, campaign.retry_sending_provider)
     if campaign.status == "draft" and campaign.recipient_logs.exists():
-        raise RetryRefused("A retry with prior delivery records cannot be queued again.")
+        raise RetryRefused(RetryReason.PREVIOUS_DELIVERY)
     if recipient_log is not None:
         if campaign.recipient_logs.count() != 1:
-            raise RetryRefused("A retry must have exactly one recipient log.")
+            raise RetryRefused(RetryReason.LOG_COUNT)
         if normalize_address(recipient_log.email_address) != campaign.retry_address:
-            raise RetryRefused("The retry recipient no longer matches its locked address.")
+            raise RetryRefused(RetryReason.LOG_ADDRESS)
         if recipient_log.member_id != eligibility.member_id:
-            raise RetryRefused("The retry recipient is no longer linked to the eligible contact.")
+            raise RetryRefused(RetryReason.LOG_CONTACT)
     successful_other = (
         EmailCampaign.objects.filter(
             retry_source_campaign_id=campaign.retry_source_campaign_id,
@@ -155,7 +152,7 @@ def assert_retry_campaign_eligible(campaign, *, recipient_log=None) -> RetryElig
         .exists()
     )
     if successful_other:
-        raise RetryRefused("This source campaign/address has already been retried successfully.")
+        raise RetryRefused(RetryReason.ALREADY_RETRIED)
     return eligibility
 
 
@@ -165,9 +162,9 @@ def assert_retry_recipients(campaign, recipients, *, eligibility=None) -> None:
         return
     eligibility = eligibility or assert_retry_campaign_eligible(campaign)
     if len(recipients) != 1:
-        raise RetryRefused("A retry must resolve to exactly one recipient.")
+        raise RetryRefused(RetryReason.RECIPIENT_COUNT)
     recipient = recipients[0]
     if normalize_address(recipient.get("email")) != campaign.retry_address:
-        raise RetryRefused("The resolved retry recipient does not match its locked address.")
+        raise RetryRefused(RetryReason.RECIPIENT_ADDRESS)
     if recipient.get("member_id") != eligibility.member_id:
-        raise RetryRefused("The resolved retry recipient is no longer the eligible linked contact.")
+        raise RetryRefused(RetryReason.RECIPIENT_CONTACT)

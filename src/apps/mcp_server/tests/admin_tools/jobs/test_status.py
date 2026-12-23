@@ -1,10 +1,11 @@
-"""get_background_job_status: only sheet sync jobs, never a payload or raw error, and an honest retry verdict."""
+"""get_background_job_status: worker progress without private payloads, and an honest retry verdict."""
 
 from unittest.mock import patch
 
 from django.contrib import admin
 
 from apps.authn.models import MemberSheetSyncConfig
+from apps.core.models import BackgroundJob
 from apps.event.models import Event
 from apps.mcp_server.models import McpJobLink
 from apps.mcp_server.tests.helpers import McpTestClient, make_admin, make_connection, make_token
@@ -30,6 +31,17 @@ class JobStatusTests(JobCase):
         self.assertNotIn("svc@", status["error"])
         self.assert_no_secret(status, self.last_call("get_background_job_status").result_summary)
 
+    def test_restricted_changelist_also_hides_status_and_prevents_retries(self):
+        job = self.job()
+        args = self.status(job)["retry_arguments"]
+        with patch.object(
+            admin.site._registry[BackgroundJob], "get_queryset", return_value=BackgroundJob.objects.none()
+        ):
+            self.assertIn("not available", self.fails("get_background_job_status", {"job_id": str(job.pk)}))
+            self.assertIn("not available", self.fails("retry_background_job", args))
+        job.refresh_from_db()
+        self.assertEqual(job.status, Status.FAILED)
+
     def test_each_state_says_why_it_cannot_be_retried(self):
         for state, reason in (
             (Status.SUCCEEDED, "already succeeded"),
@@ -43,12 +55,13 @@ class JobStatusTests(JobCase):
             self.assertIn(reason, status["retry_blocked"])
             self.assertNotIn("retry_arguments", status)
 
-    def test_other_kinds_and_unknown_ids_are_not_available(self):
+    def test_other_kinds_are_redacted_and_unknown_ids_unavailable(self):
         email = self.job(kind=EMAIL_KIND, payload={"to": "someone@example.com"})
-        for job_id in (str(email.pk), "1b4e28ba-2fa1-11d2-883f-0016d3cca427"):
-            message = self.fails("get_background_job_status", {"job_id": job_id})
-            self.assertIn("not available over MCP", message)
-            self.assertNotIn("someone@", message)
+        info = self.status(email)
+        self.assertFalse(info["safe_to_retry"])
+        self.assertNotIn("someone@", str(info))
+        message = self.fails("get_background_job_status", {"job_id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427"})
+        self.assertIn("not available over MCP", message)
         self.assertIn("UUID", self.fails("get_background_job_status", {"job_id": "1"}))
         refusal = self.fails("get_background_job_status", {"job_id": str(email.pk), "kind": "x"})
         self.assertIn("Unknown argument 'kind'", refusal)

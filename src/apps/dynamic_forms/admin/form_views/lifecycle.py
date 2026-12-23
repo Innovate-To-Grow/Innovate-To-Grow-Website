@@ -121,10 +121,8 @@ def _revision(value):
         return -1
 
 
-def _perform(name, request, form) -> str:
-    user = request.user
+def apply_lifecycle(name, form, user, expected=None) -> str:
     if name == "publish":
-        expected = _revision(request.POST.get("draft_revision"))
         if is_scheduling(form):
             version = schedule(form, user, opens_at=form.opens_at, expected_revision=expected)
             return f"“{form}” was scheduled (version {version.number})."
@@ -144,7 +142,7 @@ def lifecycle_view(model_admin, request, form, name: str):
     errors = [blocked] if blocked else []
     if request.method == "POST" and not blocked:
         try:
-            success = _perform(name, request, form)
+            success = apply_lifecycle(name, form, request.user, _revision(request.POST.get("draft_revision")))
         except StaleDraftError:
             errors = [STALE_PUBLISH]
         except LifecycleError as exc:

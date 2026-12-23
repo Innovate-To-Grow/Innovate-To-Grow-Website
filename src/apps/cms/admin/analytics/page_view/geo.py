@@ -11,23 +11,28 @@ IP_GEO_CACHE_TTL = 86400
 
 def ip_geo_lookup_view(request):
     """Look up geolocation for an IP address, cached for 24 hours."""
-    import requests as http_requests
 
     # Served only through ``admin_view`` (Admins only): page-view IPs are visitor PII
     # and the lookup hits an external geolocation service.
-    ip = request.GET.get("ip", "").strip()
+    payload, status = lookup_ip(request.GET.get("ip", "").strip())
+    return JsonResponse(payload, status=status)
+
+
+def lookup_ip(ip):
+    import requests as http_requests
+
     if not ip:
-        return JsonResponse({"error": "No IP provided"}, status=400)
+        return {"error": "No IP provided"}, 400
 
     try:
         ipaddress.ip_address(ip)
     except ValueError:
-        return JsonResponse({"error": "Invalid IP address"}, status=400)
+        return {"error": "Invalid IP address"}, 400
 
     cache_key = f"{IP_GEO_CACHE_PREFIX}{ip}"
     cached = cache.get(cache_key)
     if cached is not None:
-        return JsonResponse(cached)
+        return cached, 200
 
     try:
         resp = http_requests.get(
@@ -37,7 +42,7 @@ def ip_geo_lookup_view(request):
         )
         data = resp.json()
     except Exception:
-        return JsonResponse({"error": "Geolocation service unavailable"}, status=502)
+        return {"error": "Geolocation service unavailable"}, 502
 
     if data.get("status") == "fail":
         result = {"error": data.get("message", "Lookup failed"), "ip": ip}
@@ -56,4 +61,4 @@ def ip_geo_lookup_view(request):
         }
         cache.set(cache_key, result, IP_GEO_CACHE_TTL)
 
-    return JsonResponse(result)
+    return result, 200

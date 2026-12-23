@@ -319,6 +319,9 @@ jobs:
       - name: Ensure no pending migrations remain
         run: .venv/bin/python manage.py migrate --check
 
+      - name: Check Django Admin and MCP capability parity
+        run: .venv/bin/python manage.py mcp_admin_coverage --check
+
       # Placeholder production environment: the settings must import and pass
       # `check --deploy` without reaching any real service.
       - name: Import production settings and run Django deploy checks

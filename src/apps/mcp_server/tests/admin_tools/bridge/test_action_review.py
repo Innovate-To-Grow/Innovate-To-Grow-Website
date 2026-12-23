@@ -74,4 +74,8 @@ class ActionReviewTests(TestCase):
         for name, reason in {**NEVER_EXPOSED_ACTIONS, **ADMIN_PAGE_ACTIONS}.items():
             with self.subTest(action=name):
                 self.assertTrue(reason.endswith("."), reason)
-                self.assertRegex(reason, r"I2G Admin|search_records|cms_get_page|sync_|send_ticket_emails")
+                from apps.mcp_server.services.operations.framework.registry import OPERATIONS
+                from apps.mcp_server.services.tools import all_tools
+
+                targets = set(OPERATIONS) | {tool.name for tool in all_tools()} | {"I2G Admin"}
+                self.assertTrue(any(target in reason for target in targets), reason)

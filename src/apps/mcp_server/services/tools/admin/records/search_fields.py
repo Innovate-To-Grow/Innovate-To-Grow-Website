@@ -8,15 +8,22 @@ value one character at a time (does any row contain "a"? "ab"?). Each entry is w
 
 import copy
 
+from django.contrib import admin
 from django.core.exceptions import FieldDoesNotExist
 
 from ..bridge.exposure import is_exposed_target
 from ..bridge.fields import is_name_denied
+from ..related.visibility import visible_names
 
 
 def safe_search_fields(model, model_admin, request) -> list[str]:
     """The admin's search fields (``get_search_fields``) whose every hop MCP may read."""
-    return [str(item) for item in model_admin.get_search_fields(request) or [] if _is_safe(model, str(item))]
+    fields = [str(item) for item in model_admin.get_search_fields(request) or [] if _is_safe(model, str(item))]
+    if not isinstance(model_admin, admin.ModelAdmin):
+        return fields
+    shown = visible_names(model_admin, request)
+    blocked = {f.name for f in model._meta.concrete_fields if f.name not in shown}
+    return [name for name in fields if name.lstrip("^=@").split("__", 1)[0] not in blocked]
 
 
 def safe_search_admin(model_admin, fields: list[str]):

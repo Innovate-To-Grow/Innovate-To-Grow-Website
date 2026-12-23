@@ -17,6 +17,9 @@ from .writes import PAGE_LABEL
 
 def _blockers(page_admin, request, page) -> list[str]:
     _deleted, _counts, _perms_needed, protected = page_admin.get_deleted_objects([page], request)
+    if _perms_needed and not protected:
+        require_permission(page_admin, request, "delete", page)
+        raise ToolError("Permission denied for related rows.")
     return [str(item) for item in protected]
 
 
@@ -30,6 +33,7 @@ def _deletable(ctx, arguments, *, lock=False):
             "This page cannot be deleted: " + " ".join(blockers) + " Retarget or deactivate the redirect first."
         )
     require_permission(page_admin, request, "delete", page)
+    ctx.bind_rows(rows_for_delete([page]))
     return page, page_admin, request
 
 

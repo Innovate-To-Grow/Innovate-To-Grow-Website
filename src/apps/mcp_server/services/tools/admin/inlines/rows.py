@@ -39,10 +39,10 @@ def operation(item, where: str) -> tuple[object, dict, bool]:
     pk, values, delete = item.get("pk"), item.get("values"), item.get("delete", False)
     if not isinstance(delete, bool):
         raise ToolError(f"{where}: 'delete' must be true or false.")
-    if pk is not None and not isinstance(pk, str | int):
+    if pk is not None and (isinstance(pk, bool) or not isinstance(pk, str | int) or pk == ""):
         raise ToolError(f"{where}: 'pk' must be the row's pk as get_record shows it.")
     if delete:
-        if pk is None or values is not None:
+        if pk is None or "values" in item:
             raise ToolError(f"{where}: deleting a row takes its 'pk' and no 'values'.")
         return pk, {}, True
     if not isinstance(values, dict) or not values:
@@ -63,6 +63,8 @@ def checked_values(child, form, values: dict, readonly, managed, where: str) -> 
         if name in managed or name in FORMSET_FIELDS or name not in form.fields:
             allowed = settable_fields(child, form.fields, managed)
             raise ToolError(f"{where}: '{name}' is not on the inline form. Fields you can set: {', '.join(allowed)}.")
+        if name in renamed or form.fields[name].disabled:
+            raise ToolError(f"{where}: '{name}' is not an editable inline field or was specified twice.")
         if is_form_only_refused(child, name):
             raise ToolError(
                 f"{where}: '{name}' is an option of the inline form, not a stored field, so it cannot be set over MCP."
@@ -74,7 +76,9 @@ def checked_values(child, form, values: dict, readonly, managed, where: str) -> 
 def settable_fields(child, form_fields, managed) -> list[str]:
     """The inline form's fields an AI may give a value for."""
     skip = set(managed) | FORMSET_FIELDS
-    return [name for name in form_fields if name not in skip and is_settable(child, name)]
+    return [
+        name for name in form_fields if name not in skip and not form_fields[name].disabled and is_settable(child, name)
+    ]
 
 
 def row_data(form, row_prefix: str, values: dict, skip) -> dict:

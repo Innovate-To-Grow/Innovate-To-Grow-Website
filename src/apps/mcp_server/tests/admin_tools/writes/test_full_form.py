@@ -52,7 +52,8 @@ class FullFormTests(AdminToolTestCase):
         self.assertEqual(settings.design_tokens["colors"]["primary"], "#123456")
         self.assertEqual(settings.design_tokens["typography"]["font_size_h1"], "3rem")
         # The token fields are legitimate targets when the AI names them.
-        self.ok("update_record", {**arguments, "values": {"token__colors__primary": "#abcdef"}})
+        preview, _ = self.approved("update_record", {**arguments, "values": {"token__colors__primary": "#abcdef"}})
+        self.assertEqual(preview["design_changes"]["token__colors__primary"], "#abcdef")
         settings.refresh_from_db()
         self.assertEqual(settings.design_tokens["colors"]["primary"], "#abcdef")
         self.assertEqual(settings.custom_css, "body { color: red; }")
@@ -64,7 +65,8 @@ class FullFormTests(AdminToolTestCase):
         article = NewsArticle.objects.create(
             source_guid="g", title="Old", source_url="https://e.com/a", published_at=when
         )
-        self.ok("update_record", {"model": "cms.NewsArticle", "pk": str(article.pk), "values": {"title": "New"}})
+        self.grant("full")
+        self.approved("update_record", {"model": "cms.NewsArticle", "pk": str(article.pk), "values": {"title": "New"}})
         article.refresh_from_db()
         self.assertEqual((article.title, article.published_at), ("New", when))
 
@@ -74,7 +76,10 @@ class FullFormTests(AdminToolTestCase):
             mock.patch.object(SemesterAdmin, "form", NoteForm),
             mock.patch.dict(form_only.ALLOWED_FORM_ONLY, {"projects.semester": {"note": ""}}),
         ):
-            self.ok("update_record", {"model": "projects.Semester", "pk": str(semester.pk), "values": {"year": 2026}})
+            self.grant("full")
+            self.approved(
+                "update_record", {"model": "projects.Semester", "pk": str(semester.pk), "values": {"year": 2026}}
+            )
             created = self.ok("create_record", {"model": "projects.Semester", "values": {"year": 2030, "season": 1}})
         semester.refresh_from_db()
         self.assertEqual((semester.year, semester.season, semester.is_published), (2026, 1, True))
@@ -86,7 +91,7 @@ class FullFormTests(AdminToolTestCase):
             mock.patch.object(SemesterAdmin, "form", NoteForm),
             mock.patch.dict(form_only.ALLOWED_FORM_ONLY, {"projects.semester": {"note": "Emails the note."}}),
         ):
-            values = {"note": "changed", "is_published": True}
+            values = {"note": "changed", "year": 2027}
             self.ok("update_record", {"model": "projects.Semester", "pk": str(semester.pk), "values": values})
         call = McpCallLog.objects.get(tool="update_record")
         self.assertEqual(call.reversibility, McpCallLog.Reversibility.PARTIAL)
@@ -97,8 +102,8 @@ class FullFormTests(AdminToolTestCase):
             "create_record", {"model": "event.EventRegistration", "values": {"send_ticket_email": True}}
         )
         self.assertIn("not a stored field", message)
-        # The tool that sends the ticket is named (D-3), and no unrelated action is offered (F-04).
-        self.assertIn("then use get_ticket_email_status and send_ticket_emails", message)
+        self.assertIn("tickets.create_and_send", message)
+        self.assertIn("in I2G Admin", message)
         self.assertNotIn("run_admin_action", message)
         self.assertNotIn("revoke_login_links_action", message)
         fields = {field["name"] for field in self.ok("describe_model", {"model": "event.EventRegistration"})["fields"]}
@@ -106,11 +111,3 @@ class FullFormTests(AdminToolTestCase):
         self.assertIn("ticket", fields)
         message = self.fails("create_record", {"model": "event.EventRegistration", "values": {"nope": 1}})
         self.assertNotIn("send_ticket_email", message.split("Fields you can set:")[1])
-
-    def test_a_form_only_field_no_tool_replaces_is_left_to_i2g_admin(self):
-        semester = make_semester(2025, 1)
-        with mock.patch.object(SemesterAdmin, "form", NoteForm):
-            arguments = {"model": "projects.Semester", "pk": str(semester.pk), "values": {"note": "changed"}}
-            message = self.fails("update_record", arguments)
-        self.assertIn("no MCP tool does what it does", message)
-        self.assertIn("save the record with it in I2G Admin", message)

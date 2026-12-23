@@ -1,52 +1,45 @@
-"""``run_admin_action``: an admin changelist action on selected records, previewed and approved in I2G Admin first.
+"""``run_admin_action``: an admin changelist action on selected records, using the changelist permissions.
 
 The action runs with the request the changelist would send (``action``, ``_selected_action``, ``post=yes``) so
 actions that read the POST behave as in the browser. Selected rows and their inline children are snapshotted
 before and after, but an action may do more than change those rows (send mail, queue jobs, write elsewhere), so the
 call is marked partly reversible with a note saying so.
-
-The tool is open at *Read and edit* for the actions in ``WRITE_LEVEL_ACTIONS`` only (D-5); every other action asks
-for full access and an Admin's approval of the exact call (``ctx.require_approval``), as every action did before.
 """
 
 from apps.core.services.db_tools.safe_orm import record_repr
 
 from ....limits.recipients import resume_preview, resume_refusal
-from ...core import WRITE, Tool, ToolError, register
-from ...core.admin_request import build_admin_request, collected_messages, require_permission
+from ...core import APPROVAL_NOTE, WRITE, Tool, ToolError, register
+from ...core.admin_request import require_permission
 from ...members import admin_accounts
 from ..bridge.exposure import split_actions
 from ..bridge.guard import guarded, list_arg, text_arg
 from ..bridge.lookup import MODEL_PARAM, open_admin
 from ..bridge.members import action_review, record_details
 from ..catalog.admin_parts import action_description
+from ..related.impact import bind_impact
+from ..related.selection import MAX_PKS, action_messages, deletion, selected_rows
 from . import snapshot
 from .action_response import created_rows, created_summary, interpret
 
-MAX_PKS = 100
-SIDE_EFFECT_NOTE = (
-    "Admin actions may have effects outside the database (emails, exports, jobs) that a rollback does not undo."
-)
-# D-5: actions that only add or publish inside this site, each undone at the same level (archive the duplicated draft,
-# unpublish the semester), so they run at 'Read and edit' without an approval, like the create_record and
-# update_record calls they match. Nothing they do leaves the system.
-WRITE_LEVEL_ACTIONS = frozenset(
-    {("mail.emailcampaign", "duplicate_campaigns_action"), ("projects.semester", "publish_selected")}
-)
 APPROVAL_REASON = "Runs an I2G Admin action on the listed records; it may change them all at once or send mail."
 
 
 def needs_approval(model, name: str) -> bool:
-    """Whether running ``name`` on ``model`` needs full access and an Admin's approval (every action but D-5's)."""
-    return (model._meta.label_lower, name) not in WRITE_LEVEL_ACTIONS
+    """Draft duplication is a plain write. Publishing to the public site always needs review."""
+    return (model._meta.label_lower, name) != ("mail.emailcampaign", "duplicate_campaigns_action")
+
+
+SIDE_EFFECT_NOTE = (
+    "Admin actions may have effects outside the database (emails, exports, jobs) that a rollback does not undo."
+)
 
 
 def _prepare(ctx, arguments: dict):
-    model, model_admin, request = open_admin(ctx, arguments, write=True)
-    require_permission(model_admin, request, "view")
     name = text_arg(arguments, "action")
-    if name == "delete_selected":
-        raise ToolError("Use delete_record to delete records (it previews everything that goes).")
+    data = {"action": name, "_selected_action": list_arg(arguments, "pks"), "post": "yes", "index": "0"}
+    model, model_admin, request = open_admin(ctx, arguments, write=True, data=data)
+    require_permission(model_admin, request, "view")
     available, withheld = split_actions(model_admin, request)
     if name in withheld:
         # Refused here, before an approval is requested: the reason says what to use or where to go instead.
@@ -54,28 +47,30 @@ def _prepare(ctx, arguments: dict):
     if name not in available:
         names = ", ".join(sorted(key for key in available if key != "delete_selected")) or "none"
         raise ToolError(f"No admin action '{name}' on {model._meta.label} for you. Available: {names}.")
-    pks = _pks(model, list_arg(arguments, "pks"))
-    queryset = model_admin.get_queryset(request).filter(pk__in=pks)
-    found = {str(pk) for pk in queryset.values_list("pk", flat=True)}
-    missing = [pk for pk in pks if pk not in found]
-    if missing:
-        raise ToolError(f"No {model._meta.verbose_name} with pk {', '.join(missing)} (or you cannot see it).")
+    permission = {"delete_selected": "delete", "restore_revision": "view", "duplicate_campaigns_action": "add"}.get(
+        name, "change"
+    )
+    pks, queryset = selected_rows(model_admin, request, list_arg(arguments, "pks"), permission=permission)
     admin_accounts.refuse_action(model, name, pks)
     if reason := resume_refusal(model, name, pks):
         raise ToolError(reason)
-    return model, model_admin, available[name], pks, queryset
-
-
-def _pks(model, values) -> list[str]:
-    if not values or len(values) > MAX_PKS or not all(isinstance(v, str | int) for v in values):
-        raise ToolError(f"'pks' must list 1 to {MAX_PKS} record pks.")
-    pk_field = model._meta.pk
-    return list(dict.fromkeys(str(pk_field.to_python(value)) for value in values))
+    selected = list(queryset)
+    if name == "delete_selected":
+        admin_accounts.refuse_admins(model, pks, deleting=True)
+        rows, counts = deletion(model_admin, request, selected)
+    else:
+        rows, counts = snapshot.with_children(selected, snapshot.inline_models(model_admin, request)), {}
+    impact = bind_impact(ctx, name, queryset, rows)
+    return model, model_admin, request, available[name], queryset, rows, counts, impact
 
 
 @guarded
 def preview_action(ctx, arguments: dict) -> dict:
-    model, _admin, (_func, name, description), pks, queryset = _prepare(ctx, arguments)
+    return _preview(_prepare(ctx, arguments))
+
+
+def _preview(prepared):
+    model, _admin, _request, (_func, name, description), queryset, _rows, counts, impact = prepared
     selected = list(queryset)
     return {
         "action": name,
@@ -83,27 +78,29 @@ def preview_action(ctx, arguments: dict) -> dict:
         "model": model._meta.label,
         "records": [{"pk": str(obj.pk), "repr": record_repr(obj), **record_details(model, obj)} for obj in selected],
         "note": SIDE_EFFECT_NOTE,
+        **({"model_count": counts} if counts else {}),
+        **({"impact": impact} if impact else {}),
         **action_review(model, name, selected),
-        **resume_preview(model, name, pks),
+        **resume_preview(model, name, (obj.pk for obj in selected)),
     }
 
 
 @guarded
 def run_admin_action(ctx, arguments: dict) -> dict:
-    model, model_admin, (func, name, _description), pks, queryset = _prepare(ctx, arguments)
+    prepared = _prepare(ctx, arguments)
+    model, model_admin, request, (func, name, _description), queryset, before, _counts, _impact = prepared
     if needs_approval(model, name):
-        ctx.require_approval([APPROVAL_REASON], preview_action(ctx, arguments))
+        ctx.require_approval([APPROVAL_REASON], _preview(prepared))
     selected = list(queryset)
-    data = {"action": name, "_selected_action": pks, "post": "yes", "index": "0"}
-    request = build_admin_request(ctx, data=data)
     children = snapshot.inline_models(model_admin, request)
-    pending = snapshot.begin(ctx, "action", model, snapshot.with_children(selected, children), object_repr=name)
+    pending = snapshot.begin(ctx, "action", model, before, object_repr=name)
     with created_rows() as rows:
-        note = interpret(func(model_admin, request, model_admin.get_queryset(request).filter(pk__in=pks)))
+        note = interpret(func(model_admin, request, queryset))
+    feedback = action_messages(request, name)
     snapshot.finish(ctx, pending, snapshot.fresh_rows(selected, children))
     ctx.mark_partial()
     ctx.note_side_effect(SIDE_EFFECT_NOTE)
-    result = {"action": name, "affected": len(selected), "messages": collected_messages(request)}
+    result = {"action": name, "affected": len(selected), **feedback}
     created, total = created_summary(model, rows)
     if created:
         # The ids of what the action made (a copied campaign), so the AI can read or change it next.
@@ -121,14 +118,12 @@ RUN_ADMIN_ACTION = Tool(
     description=(
         "Run one of a model's I2G Admin actions (describe_model lists them) on selected records, as the changelist "
         "does; the result lists the rows the action created (created). Actions that need their own page or only "
-        "download a file are not offered: describe_model's unavailable_actions says why. Resuming paused recipients "
-        "queues at most the recipient_limit get_campaign_status reports; resume more in I2G Admin. Two actions run at "
-        "'Read and edit' without an approval: duplicate_campaigns_action on mail.EmailCampaign and publish_selected "
-        "on projects.Semester. Every other action needs full access, and its first call changes nothing: it returns "
-        "status 'approval_required' with a preview and an approval_url; once an Admin has approved it in I2G Admin, "
-        "call again with exactly the same arguments."
+        "download a file are listed under unavailable_actions. A resume may queue at most the recipient_limit "
+        "reported by get_campaign_status. Use I2G Admin for more. Only campaign draft duplication runs immediately. "
+        "All other actions need full access." + APPROVAL_NOTE
     ),
     handler=run_admin_action,
+    preview=preview_action,
     input_schema={
         "properties": {
             "model": MODEL_PARAM,
@@ -147,4 +142,23 @@ RUN_ADMIN_ACTION = Tool(
     side_effects="Admin actions may send emails, queue jobs or write outside the database.",
 )
 
-register(RUN_ADMIN_ACTION)
+
+@guarded
+def standalone_preview(ctx, arguments):
+    from ...core.approvals import for_client
+
+    preview = preview_action(ctx, arguments)
+    ctx.count_rows(len(preview["records"]))
+    return for_client(preview)
+
+
+register(
+    RUN_ADMIN_ACTION,
+    Tool(
+        name="preview_admin_action",
+        title="Preview an admin action",
+        description="Check the selected objects, action permissions and deletion impact. Does not request approval.",
+        input_schema=RUN_ADMIN_ACTION.input_schema,
+        handler=standalone_preview,
+    ),
+)

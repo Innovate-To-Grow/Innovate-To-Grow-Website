@@ -69,8 +69,12 @@ def intake_view(request):
 
     A scan and a rescan need a mailbox the intake can read (the time a rescan sets is read by the next scan); the
     lookback, like pause and resume, needs only the mailbox."""
+    apply_intake_control(request, *active_reader())
+    return HttpResponseRedirect(f"{reverse('admin:helpdesk_helpdesksettings_changelist')}#helpdesk-intake")
+
+
+def apply_intake_control(request, reader, mailbox, problem):
     action = request.POST.get("action")
-    reader, mailbox, problem = active_reader()
     if action == "scan" and reader is not None:
         _scan_now(request, mailbox)
     elif action in ("pause", "resume") and mailbox:
@@ -81,7 +85,6 @@ def intake_view(request):
         _lookback(request, mailbox)
     else:
         messages.error(request, problem or "Unknown intake action.")
-    return HttpResponseRedirect(f"{reverse('admin:helpdesk_helpdesksettings_changelist')}#helpdesk-intake")
 
 
 def _scan_now(request, mailbox: str) -> None:

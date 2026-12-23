@@ -30,7 +30,9 @@ class CreatePageTests(CmsToolTestCase):
         self.assertEqual(self.models_in(change.after), ["cms.cmspage", "cms.cmsblock", "cms.cmsblock"])
 
     def test_creates_a_published_page_without_blocks(self):
-        self.call("cms_create_page", slug="faq", route="/faq", title="FAQ", status="published", meta_description="Q")
+        self.approved(
+            "cms_create_page", slug="faq", route="/faq", title="FAQ", status="published", meta_description="Q"
+        )
 
         page = CMSPage.objects.get(slug="faq")
         self.assertEqual((page.status, page.blocks.count()), ("published", 0))

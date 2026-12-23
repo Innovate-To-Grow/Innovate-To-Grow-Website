@@ -20,16 +20,26 @@ def _bounded(value, default: int, low: int, high: int) -> int:
     return max(low, min(high, number))
 
 
-def list_pages(ctx, arguments):
-    page_admin, request = page_admin_request(ctx, "view")
+STATUS_FILTER = {"type": "string", "enum": ["draft", "published", "archived"]}
+
+
+def matching_pages(page_admin, request, arguments):
     queryset = page_admin.get_queryset(request)
     if arguments.get("status"):
         queryset = queryset.filter(status=arguments["status"])
     if arguments.get("query"):
         queryset, _duplicates = page_admin.get_search_results(request, queryset, str(arguments["query"]))
-    queryset = queryset.order_by("sort_order", "title", "pk")
+    return queryset.order_by("sort_order", "title", "pk")
+
+
+def list_pages(ctx, arguments):
+    page_admin, request = page_admin_request(ctx, "view")
+    queryset = matching_pages(page_admin, request, arguments)
     limit = _bounded(arguments.get("limit"), 50, 1, MAX_LIMIT)
     offset = _bounded(arguments.get("offset"), 0, 0, 10**9)
+    selected = list(queryset[offset : offset + limit])
+    for page in selected:
+        page_admin_request(ctx, "view", page)
     pages = [
         {
             "id": str(page.pk),
@@ -40,7 +50,7 @@ def list_pages(ctx, arguments):
             "block_count": page._block_count,
             "updated_at": page.updated_at.isoformat(),
         }
-        for page in queryset[offset : offset + limit]
+        for page in selected
     ]
     return {"total": queryset.count(), "offset": offset, "limit": limit, "pages": pages}
 
@@ -65,6 +75,7 @@ def _block_chunk(ctx, page, arguments) -> dict:
 
 
 def block_types(ctx, arguments):
+    page_admin_request(ctx, "view")
     types = [
         {"block_type": key, "label": label, **BLOCK_SCHEMAS.get(key, {"required": [], "optional": []})}
         for key, label in BLOCK_TYPE_CHOICES
@@ -98,7 +109,7 @@ register(
         input_schema={
             "type": "object",
             "properties": {
-                "status": {"type": "string", "enum": ["draft", "published", "archived"]},
+                "status": STATUS_FILTER,
                 "query": {"type": "string"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "default": 50},
                 "offset": {"type": "integer", "minimum": 0, "default": 0},

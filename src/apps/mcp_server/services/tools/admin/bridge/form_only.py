@@ -30,15 +30,6 @@ ALLOWED_FORM_ONLY = {
     "mail.emailcampaign": {"ticket": "", "exclude_ticket": "", "body_format": ""},
     "mail.smscampaign": {"ticket": "", "exclude_ticket": ""},
 }
-# model label (lower case) → {refused form-only field: what does the same over MCP}, named in its refusal.
-DONE_OVER_MCP = {
-    "event.eventregistration": {
-        "send_ticket_email": (
-            "To email the ticket, save the registration without it, then use get_ticket_email_status and "
-            "send_ticket_emails (full access with ticket emails enabled)."
-        ),
-    },
-}
 
 
 def is_model_field(model, name: str) -> bool:
@@ -77,22 +68,15 @@ def is_settable(model, name: str, *, write: bool = True) -> bool:
 
 
 def check_form_only(model, name: str) -> None:
-    """ToolError for a refused form-only field. No admin action does what such a field does, so the refusal names no
-    action: it names the dedicated tool that does (``DONE_OVER_MCP``: a registration's send_ticket_email, D-3), or
-    else sends the user to the form in I2G Admin."""
+    """A side-effecting control needs explicit handling outside generic CRUD."""
     if not is_form_only_refused(model, name):
         return
-    refused = (
-        f"'{name}' is an option of the admin form, not a stored field: saving with it can do more than change the "
-        "record (send an email, for example), so it cannot be set over MCP"
+    hint = (
+        "Use get_ticket_email_status and send_ticket_emails for saved registrations, or tickets.create_and_send or tickets.save_and_send with approval in I2G Admin."
+        if (model._meta.label_lower == "event.eventregistration" and name == "send_ticket_email")
+        else "See list_admin_capabilities or open the form in I2G Admin."
     )
-    instead = DONE_OVER_MCP.get(model._meta.label_lower, {}).get(name)
-    if instead:
-        raise ToolError(f"{refused}. {instead}")
-    raise ToolError(
-        f"{refused}, and no MCP tool does what it does. Leave it out; if its effect is needed, ask the user to save the "
-        "record with it in I2G Admin."
-    )
+    raise ToolError(f"'{name}' is a form option, not a stored field. {hint}")
 
 
 def note_side_effects(ctx, model, names) -> None:

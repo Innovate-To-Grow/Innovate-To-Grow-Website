@@ -46,7 +46,12 @@ system_intelligence = ["core", "authn", "cms", "event", "projects"]
 cli_admin = []
 # The MCP server drives every app's registered admin (its generic tools reach models through admin.site, not imports),
 # so it imports only the apps whose models and services its tools and wiring name directly.
-mcp_server = ["core", "authn", "cms", "event", "projects", "mail"]
+mcp_server = [
+    "core", "authn", "cms", "event", "projects", "mail",
+    # Explicit workflow adapters reuse the helpdesk, form and provider permission and service layers.
+    "helpdesk.admin", "helpdesk.services", "dynamic_forms.admin", "dynamic_forms.services",
+    "system_intelligence.admin",
+]
 
 # Individually justified cross-app imports. `from` is an fnmatch pattern of the
 # importing module, `to` a module (prefix) it may import.

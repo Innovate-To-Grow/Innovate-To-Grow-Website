@@ -19,7 +19,7 @@ from apps.core.services.background_jobs import jobs_enabled
 from ...access import can_use_forms_admin
 from ...constants import ExportScope, ResponseStatus
 from ...models import DynamicForm, DynamicFormResponse
-from ...services.exports import available_formats, request_export
+from ...services.exports import available_formats
 from ...services.exports.requests import EXPORT_DENIED, can_export_any
 from ..common import responses_url
 from .forms import (
@@ -98,18 +98,6 @@ def _render(model_admin, request, export_form, *, form, scope, ids, status=200):
     return TemplateResponse(request, TEMPLATE, context, status=status)
 
 
-def _start(request, export_form, ids):
-    data = export_form.cleaned_data
-    return request_export(
-        form=data["form"],
-        actor=request.user,
-        fmt=data["format"],
-        scope=data["scope"],
-        response_ids=ids,
-        filter_summary=parse_filter_summary(data["filter_summary"]),
-    )
-
-
 def request_view(model_admin, request):
     if request.method not in ("GET", "POST"):
         return HttpResponseNotAllowed(["GET", "POST"])
@@ -125,7 +113,7 @@ def request_view(model_admin, request):
     export_form = ExportRequestForm(request.POST if submitting else None, user=request.user, initial=initial)
     if submitting and export_form.is_valid() and len(ids) <= MAX_RESPONSE_IDS:
         try:
-            export = _start(request, export_form, ids)
+            export = export_form.start(request.user, ids)
         except (PermissionDenied, ValueError) as exc:
             export_form.add_error(None, str(exc) or EXPORT_DENIED)
         else:

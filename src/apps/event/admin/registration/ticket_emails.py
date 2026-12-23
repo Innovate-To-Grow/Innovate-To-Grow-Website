@@ -78,8 +78,12 @@ class TicketEmailAdminMixin:
     def _send_ticket_email_batch(self, request, queryset):
         if not self._inline_batch_allowed(request, queryset.count()):
             return 0
+        return self._send_ticket_email_rows(request, queryset.select_related("event", "ticket", "member"))
+
+    def _send_ticket_email_rows(self, request, registrations):
+        """Dispatch the checked batch. Callers can hold the reviewed recipients across transaction commit."""
         sent = 0
-        for registration in queryset.select_related("event", "ticket", "member"):
+        for registration in registrations:
             if self._send_ticket_email_registration(request, registration, show_success=False):
                 sent += 1
         if sent:

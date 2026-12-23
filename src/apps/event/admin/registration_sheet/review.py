@@ -97,36 +97,41 @@ class SheetSyncReviewMixin:
         if operation in {"move", "reorder"} and review["target"][-1]:
             if request.POST.get("warnings_acknowledged") != "on":
                 raise ValidationError("Confirm that you accept the warnings before continuing.")
-        if operation == "reorder":
-            moved = sync_api.reorder_registration_columns(
-                event, order=review["target"][0], expected_fingerprint=review["fingerprint"]
-            )
-            messages.success(
-                request, f"Backup completed and the columns reordered: {moved}.", extra_tags=EDITOR_MESSAGE
-            )
-        elif operation == "move":
-            to_row, to_column, _ = review["target"]
-            moved_to = sync_api.move_registration_table(
-                event, to_row=to_row, to_column=to_column, expected_fingerprint=review["fingerprint"]
-            )
-            messages.success(
-                request,
-                f"Backup completed and the table moved to {moved_to}. The header row is now {to_row}.",
-                extra_tags=EDITOR_MESSAGE,
-            )
-        elif operation == "adoption":
-            count = sync_api.sync_registrations_to_sheet(
-                event, adopt_legacy=True, expected_fingerprint=review["fingerprint"]
-            )
-            messages.success(request, f"Legacy rows migrated after backup. {count} managed row changes applied.")
-        else:
-            sync_api.create_registration_worksheet(event, expected_fingerprint=review["fingerprint"])
-            messages.success(
-                request, "Backup completed and a new managed worksheet created. The previous worksheet was preserved."
-            )
-        self.log_change(
-            request, event, f"Completed registration sheet {operation} after preview and backup confirmation."
-        )
+        apply_reviewed_operation(self, request, event, operation, review)
         # A move or reorder was asked for in the table editor: come back to it, not to the top of the page.
         anchor = "#sheet-editor" if operation in {"move", "reorder"} else ""
         return redirect(reverse("admin:event_event_sheet_sync", args=[event.pk]) + anchor)
+
+
+def apply_reviewed_operation(model_admin, request, event, operation, review):
+    """After authenticated confirmation, apply the exact inspected table revision and log the change."""
+    if operation == "reorder":
+        moved = sync_api.reorder_registration_columns(
+            event, order=review["target"][0], expected_fingerprint=review["fingerprint"]
+        )
+        messages.success(request, f"Backup completed and the columns reordered: {moved}.", extra_tags=EDITOR_MESSAGE)
+    elif operation == "move":
+        to_row, to_column, _ = review["target"]
+        moved_to = sync_api.move_registration_table(
+            event, to_row=to_row, to_column=to_column, expected_fingerprint=review["fingerprint"]
+        )
+        messages.success(
+            request,
+            f"Backup completed and the table moved to {moved_to}. The header row is now {to_row}.",
+            extra_tags=EDITOR_MESSAGE,
+        )
+    elif operation == "adoption":
+        count = sync_api.sync_registrations_to_sheet(
+            event, adopt_legacy=True, expected_fingerprint=review["fingerprint"]
+        )
+        messages.success(request, f"Legacy rows migrated after backup. {count} managed row changes applied.")
+    elif operation in {"create", "rebuild"}:
+        sync_api.create_registration_worksheet(event, expected_fingerprint=review["fingerprint"])
+        messages.success(
+            request, "Backup completed and a new managed worksheet created. The previous worksheet was preserved."
+        )
+    else:
+        raise ValidationError("Unknown worksheet operation.")
+    model_admin.log_change(
+        request, event, f"Completed registration sheet {operation} after preview and backup confirmation."
+    )

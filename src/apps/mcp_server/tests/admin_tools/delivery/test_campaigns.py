@@ -74,6 +74,19 @@ class CampaignTests(DeliveryCase):
         self.assertFalse(RecipientLog.objects.exists())
         self.assertFalse(BackgroundJob.objects.exists())
 
+    def test_review_cannot_override_a_changed_audience_status_or_removed_campaign(self):
+        args = self.status()["send_arguments"]
+        decide(self.ok("send_email_campaign", args), self.admin)
+        rows = EmailCampaign.objects.filter(pk=self.draft.pk)
+        BouncedAddress.objects.create(address="first@example.org", suppressed_at=timezone.now())
+        self.assertIn("count", self.fails("send_email_campaign", args))
+        rows.update(status="sent")
+        self.assertIn("Only drafts", self.fails("send_email_campaign", args))
+        rows.delete()
+        self.assertIn("not found", self.fails("send_email_campaign", args))
+        self.assertFalse(RecipientLog.objects.exists())
+        self.assertFalse(BackgroundJob.objects.exists())
+
     def test_a_denied_send_is_refused_and_an_approval_is_used_once(self):
         args = self.status()["send_arguments"]
         decide(self.ok("send_email_campaign", args), self.admin, approve=False)

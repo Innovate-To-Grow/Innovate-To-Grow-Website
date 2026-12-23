@@ -25,7 +25,8 @@ class UpdateRecordTests(AdminToolTestCase):
         return {"model": "projects.Semester", "pk": str(self.semester.pk), "values": values, **extra}
 
     def test_partial_update_keeps_other_fields_and_snapshots_inlines(self):
-        data = self.ok("update_record", self.update({"is_published": True}))
+        self.grant("full")
+        _, data = self.approved("update_record", self.update({"is_published": True}))
         self.semester.refresh_from_db()
         self.assertEqual((self.semester.is_published, self.semester.year, self.semester.season), (True, 2025, 1))
         self.assertTrue(data["record"]["is_published"])
@@ -55,14 +56,16 @@ class UpdateRecordTests(AdminToolTestCase):
             source_guid="g1", title="Old", source_url="https://example.com/a", published_at=timezone.now()
         )
         arguments = {"model": "cms.NewsArticle", "pk": str(article.pk)}
-        self.ok("update_record", {**arguments, "values": {"published_at": "2026-05-01T18:30:00+00:00"}})
+        self.grant("full")
+        self.approved("update_record", {**arguments, "values": {"published_at": "2026-05-01T18:30:00+00:00"}})
         article.refresh_from_db()
         self.assertEqual(article.published_at, datetime(2026, 5, 1, 18, 30, tzinfo=ZoneInfo("UTC")))
         message = self.fails("update_record", {**arguments, "values": {"published_at": "next week"}})
         self.assertIn("ISO 8601", message)
 
     def test_expected_values_guard_against_concurrent_changes(self):
-        self.ok("update_record", self.update({"is_published": True}, expected={"year": 2025, "season": "1"}))
+        self.grant("full")
+        self.approved("update_record", self.update({"is_published": True}, expected={"year": 2025, "season": "1"}))
         message = self.fails("update_record", self.update({"year": 2027}, expected={"is_published": False}))
         self.assertIn("changed since you read it", message)
         self.assertIn("not a readable field", self.fails("update_record", self.update({"year": 1}, expected={"x": 1})))
@@ -80,7 +83,7 @@ class UpdateRecordTests(AdminToolTestCase):
             "apps.mcp_server.services.tools.core.context.ToolContext.begin_change",
             side_effect=snapshot.SnapshotTooLargeError("big"),
         ):
-            self.ok("update_record", self.update({"is_published": True}))
+            self.ok("update_record", self.update({"year": 2027}))
         call = McpCallLog.objects.get(tool="update_record")
         self.assertEqual(call.reversibility, McpCallLog.Reversibility.IRREVERSIBLE)
         self.assertIn("cannot be rolled back", call.side_effects)
@@ -91,7 +94,7 @@ class UpdateRecordTests(AdminToolTestCase):
             "apps.mcp_server.services.tools.core.context.ToolContext.finish_change",
             side_effect=snapshot.SnapshotTooLargeError("big"),
         ):
-            self.ok("update_record", self.update({"is_published": True}))
+            self.ok("update_record", self.update({"year": 2027}))
         self.assertIn("cannot be rolled back", McpCallLog.objects.get(tool="update_record").side_effects)
 
 
@@ -107,7 +110,10 @@ class FeedArticleNoteTests(AdminToolTestCase):
     def edit(self, **fields) -> dict:
         values = {"source_guid": "g1", "title": "Old", "source_url": "https://news.example.org/a", **fields}
         article = NewsArticle.objects.create(published_at=timezone.now(), **values)
-        return self.ok("update_record", {"model": "cms.NewsArticle", "pk": str(article.pk), "values": {"title": "New"}})
+        self.grant("full")
+        return self.approved(
+            "update_record", {"model": "cms.NewsArticle", "pk": str(article.pk), "values": {"title": "New"}}
+        )[1]
 
     def test_an_article_from_a_feed_says_its_next_sync_undoes_the_edit(self):
         note = self.edit(source="campus", raw_payload={"guid": "g1"})["note"]

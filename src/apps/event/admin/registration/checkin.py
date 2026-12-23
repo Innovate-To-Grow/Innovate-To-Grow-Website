@@ -124,14 +124,18 @@ class CheckInAdmin(BaseModelAdmin):
         except CheckIn.DoesNotExist:
             raise Http404
 
-        content = build_checkin_export(check_in)
-        filename = _checkin_export_filename(check_in)
-        response = HttpResponse(
-            content,
-            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
-        response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        return response
+        return checkin_export_response(check_in)
+
+
+def checkin_export_response(check_in):
+    content = build_checkin_export(check_in)
+    filename = _checkin_export_filename(check_in)
+    response = HttpResponse(
+        content,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 @admin.register(CheckInRecord)

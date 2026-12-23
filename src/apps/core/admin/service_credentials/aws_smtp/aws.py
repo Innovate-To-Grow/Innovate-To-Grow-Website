@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action, display
 
+from apps.core.admin.common.controls import activate_config
 from apps.core.admin.mixins.post_only import post_only_action
 from apps.core.models import AWSCredentialConfig
 from apps.core.services.aws.credentials import resolve_aws_credentials
@@ -85,8 +86,7 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
     )
     def activate_this_config(self, request, object_id):
         obj = AWSCredentialConfig.objects.get(pk=object_id)
-        obj.is_active = True
-        obj.save()
+        activate_config(obj)
         messages.success(request, f'"{obj.name}" is now the active AWS credential config.')
         return HttpResponseRedirect(reverse("admin:core_awscredentialconfig_change", args=[object_id]))
 
@@ -98,15 +98,17 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
     )
     def test_bedrock_api(self, request, object_id):
         """Send a minimal Converse call to verify credentials + model work."""
+        obj = AWSCredentialConfig.objects.get(pk=object_id)
+        self.run_bedrock_probe(request, obj)
+        return HttpResponseRedirect(reverse("admin:core_awscredentialconfig_change", args=[object_id]))
+
+    def run_bedrock_probe(self, request, obj):
         import boto3
         from botocore.exceptions import ClientError
 
-        obj = AWSCredentialConfig.objects.get(pk=object_id)
-        change_url = reverse("admin:core_awscredentialconfig_change", args=[object_id])
-
         if not obj.is_configured:
             messages.error(request, "Cannot test: AWS credentials are not configured.")
-            return HttpResponseRedirect(change_url)
+            return
 
         from apps.system_intelligence.models import DailyAIUsage, SystemIntelligenceConfig
 
@@ -114,13 +116,13 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
         model_id = si_config.model_id.strip().removeprefix("bedrock/")
         if not model_id:
             messages.error(request, "Cannot test: no AI model selected in System Intelligence → Assistant Settings.")
-            return HttpResponseRedirect(change_url)
+            return
         if not si_config.is_configured or not si_config.provider.is_bedrock:
             messages.info(
                 request,
                 "Enable Amazon Bedrock under AI Providers and select it in Assistant Settings before testing.",
             )
-            return HttpResponseRedirect(change_url)
+            return
 
         try:
             credentials = resolve_aws_credentials("bedrock", config=obj)
@@ -149,8 +151,6 @@ class AWSCredentialConfigAdmin(TestSendViewsMixin, BaseModelAdmin):
             messages.error(request, f"Bedrock API test failed: {exc.response['Error']['Message']}")
         except Exception as exc:
             messages.error(request, f"Bedrock API test failed: {exc}")
-
-        return HttpResponseRedirect(change_url)
 
     def has_delete_permission(self, request, obj=None):
         if obj is not None and obj.is_active:

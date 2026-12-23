@@ -8,6 +8,7 @@ after a delete in I2G Admin.
 
 import base64
 import binascii
+import hashlib
 import os
 import re
 
@@ -17,10 +18,12 @@ from django.core.files.base import ContentFile
 
 from apps.cms.models import CMSAsset
 from apps.cms.models.media import IMAGE_ASSET_EXTENSIONS, MAX_ASSET_UPLOAD_BYTES
+from apps.cms.services.pages.assets import prepare_asset
 
 from ..admin.bridge.serialize import admin_url
 from ..core import WRITE, Tool, ToolError, register
 from ..core.admin_request import build_admin_request, collected_messages, model_admin_for, require_permission
+from ..core.approvals import TOOL_NOTE
 
 UPLOAD_TOOL = "cms_upload_asset"
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024
@@ -39,19 +42,32 @@ def max_upload_body_bytes() -> int:
     return -(-max_upload_bytes() // 3) * 4 + 64 * 1024
 
 
-def upload_asset(ctx, arguments: dict) -> dict:
+def _prepare(ctx, arguments):
     model_admin = model_admin_for(CMSAsset)
     request = build_admin_request(ctx, method="POST")
     require_permission(model_admin, request, "add")
     filename = _filename(arguments.get("filename"))
     content = _decode(arguments.get("content_base64"))
-    stem = os.path.splitext(filename)[0]
-    name = str(arguments.get("name") or stem or filename).strip()[:200]
-    asset = CMSAsset(name=name, file=ContentFile(content, name=filename))
     try:
-        asset.full_clean()
+        asset = prepare_asset(ContentFile(content, name=filename), str(arguments.get("name") or ""))
     except ValidationError as exc:
         raise ToolError("I2G Admin refused the file: " + " ".join(exc.messages)) from exc
+    return model_admin, request, asset, content
+
+
+def preview_upload(ctx, arguments):
+    _, _, asset, content = _prepare(ctx, arguments)
+    return {
+        "filename": asset.file.name,
+        "name": asset.name,
+        "size": len(content),
+        "sha256": hashlib.sha256(content).hexdigest(),
+        "warning": "This file will be available at a public URL. " + STORED_FILE_NOTE,
+    }
+
+
+def upload_asset(ctx, arguments: dict) -> dict:
+    model_admin, request, asset, content = _prepare(ctx, arguments)
     asset.save()
     model_admin.log_addition(request, asset, "Uploaded over MCP.")
     pending = ctx.begin_change("create", CMSAsset._meta.label, [], object_pk=asset.pk, object_repr=asset)
@@ -109,6 +125,7 @@ register(
             "cap), for a page block or a sponsor logo. 'filename' needs the extension (png, jpg, jpeg, gif, webp, "
             "svg, pdf, doc, docx, xls, xlsx, ppt, pptx, csv or txt): the content must match it, and an SVG must be "
             "free of scripts and external references, as in I2G Admin. The result has the asset's id and public_url."
+            + TOOL_NOTE
         ),
         handler=upload_asset,
         input_schema={
@@ -121,6 +138,10 @@ register(
             "required": ["filename", "content_base64"],
         },
         access=WRITE,
+        always_review=True,
+        preview=preview_upload,
+        approval_reason="Places a publicly accessible file in media storage. A rollback cannot remove the file.",
+        side_effects=STORED_FILE_NOTE,
         destructive=False,
     )
 )

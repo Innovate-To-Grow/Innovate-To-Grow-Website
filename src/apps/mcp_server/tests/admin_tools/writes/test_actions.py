@@ -40,9 +40,15 @@ class RunAdminActionTests(AdminToolTestCase):
         self.assertEqual(call.reversibility, McpCallLog.Reversibility.PARTIAL)
         self.assertIn("outside the database", call.side_effects)
 
-    def test_refuses_delete_selected_unknown_actions_and_missing_rows(self):
-        message = self.fails("run_admin_action", {**self.arguments, "action": "delete_selected"})
-        self.assertIn("Use delete_record", message)
+    def test_delete_selected_requires_approval_and_previews_the_cascade(self):
+        args = {**self.arguments, "action": "delete_selected"}
+        preview = self.ok("preview_admin_action", args)
+        self.assertEqual(sum(preview["model_count"].values()), 3)
+        self.assertEqual(Semester.objects.count(), 2)
+        self.approved("run_admin_action", args)
+        self.assertFalse(Semester.objects.exists())
+
+    def test_refuses_unknown_actions_and_missing_rows(self):
         message = self.fails("run_admin_action", {**self.arguments, "action": "nope"})
         self.assertIn("Available: ", message)
         self.assertIn("publish_selected", message)
@@ -92,8 +98,7 @@ class RunAdminActionTests(AdminToolTestCase):
 
 
 class WriteLevelActionTests(AdminToolTestCase):
-    """D-5: duplicating a campaign and publishing semesters run at 'Read and edit' without an approval; every other
-    action still needs full access and an approval."""
+    """Only campaign draft duplication is immediate. Publishing is externally visible."""
 
     access_level = "write"
 
@@ -102,13 +107,15 @@ class WriteLevelActionTests(AdminToolTestCase):
         self.semester = make_semester(2025, 1)
         self.publish = {"model": "projects.Semester", "action": "publish_selected", "pks": [str(self.semester.pk)]}
 
-    def test_publishing_semesters_runs_at_once_and_can_be_rolled_back(self):
-        result = self.ok("run_admin_action", self.publish)
+    def test_publishing_semesters_needs_approval_and_can_be_rolled_back(self):
+        self.assertIn("Nothing was changed", self.fails("run_admin_action", self.publish))
+        self.assertFalse(Semester.objects.get().is_published)
+        self.grant("full")
+        _, result = self.approved("run_admin_action", self.publish)
 
         self.assertEqual(result["messages"], [{"level": "success", "message": "1 semester(s) published."}])
         self.assertTrue(Semester.objects.get().is_published)
-        self.assertFalse(McpApproval.objects.exists())
-        call = McpCallLog.objects.get(tool="run_admin_action")
+        call = McpCallLog.objects.get(tool="run_admin_action", status=McpCallLog.Status.SUCCESS)
         self.assertEqual((call.status, call.access), (McpCallLog.Status.SUCCESS, "write"))
         self.assertEqual(McpChange.objects.get(call=call).operation, "action")
 
@@ -136,9 +143,9 @@ class WriteLevelActionTests(AdminToolTestCase):
         self.assertEqual(self.ok("run_admin_action", unpublish)["status"], "approval_required")
         self.assertTrue(Semester.objects.get().is_published)
 
-    def test_full_access_publishes_without_an_approval_too_and_read_access_cannot_run_actions(self):
+    def test_full_access_prompts_before_publish_and_read_access_cannot_run_actions(self):
         self.grant("full")
-        self.ok("run_admin_action", self.publish)
-        self.assertFalse(McpApproval.objects.exists())
+        self.assertEqual(self.ok("run_admin_action", self.publish)["status"], "approval_required")
+        self.assertFalse(Semester.objects.get().is_published)
         self.grant("read")
         self.assertIn("does not cover run_admin_action", self.fails("run_admin_action", self.publish))

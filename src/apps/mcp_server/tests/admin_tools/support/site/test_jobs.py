@@ -1,0 +1,84 @@
+from unittest.mock import patch
+
+from django.test import override_settings
+
+from apps.authn.models import MemberSheetSyncConfig
+from apps.core.models import BackgroundJob
+from apps.mcp_server.models import McpJobLink
+from apps.mcp_server.services.operations.protected import jobs
+
+from ..workflows import EXECUTE, WorkflowTests, args
+
+Status = BackgroundJob.Status
+
+
+@override_settings(BACKGROUND_JOBS_ENABLED=True)
+class JobTests(WorkflowTests):
+    def job(self, kind="mail.inbox_poll", state=Status.FAILED, key=""):
+        job = BackgroundJob.objects.create(
+            kind=kind, status=state, attempts=1, dedupe_key=key, payload={"secret": "private"}
+        )
+        return str(job.pk)
+
+    def test_mixed_retry_matches_action_and_rechecks_initially_skipped_rows(self):
+        from django.db import transaction
+
+        from .. import decide
+        from ..actions.browser import post_selection
+
+        failed = self.job(key="failed")
+        waiting = self.job(key="waiting", state=Status.PENDING)
+        ids = [failed, waiting]
+        self.client.force_login(self.admin)
+        rows = BackgroundJob.objects.filter(pk__in=ids)
+
+        def read():
+            return sorted(rows.values_list("dedupe_key", "status"))
+
+        with transaction.atomic():
+            post_selection(self.client, "retry_selected_jobs", list(rows))
+            expected = read()
+            transaction.set_rollback(True)
+        call = args("jobs.retry", pks=ids)
+        decision = self.ok(EXECUTE, call)
+        self.assertEqual(decision["preview"]["skipped"], [waiting])
+        decide(decision, self.admin)
+        rows.filter(pk=waiting).update(status=Status.FAILED)
+        self.assertIn("changed", self.fails(EXECUTE, call))
+        self.assertEqual(rows.filter(status=Status.FAILED).count(), 2)
+        rows.filter(pk=waiting).update(status=Status.PENDING)
+        result = self.apply("jobs.retry", pks=ids)
+        self.assertEqual(result["queued"], [failed])
+        self.assertEqual(result["skipped"], [waiting])
+        self.assertEqual(read(), expected)
+
+    def test_retry_check_and_rejection_cases(self):
+        self.assertIn("Only failed", self.refused("jobs.retry", pks=[self.job(state=Status.PENDING)]))
+        self.assertIn("unrecognized", self.refused("jobs.retry", pks=[self.job(kind="other")]))
+        pk = self.job(key="same")
+        with override_settings(BACKGROUND_JOBS_ENABLED=False):
+            self.assertIn("not available", self.refused("jobs.retry", pks=[pk]))
+        BackgroundJob.objects.filter(pk=pk).update(status=Status.RETRY)
+        self.assertIn("Only failed", self.refused("jobs.retry", pks=[pk]))
+        with patch.object(jobs, "retry_job", return_value=False):
+            self.assertIn("changed", self.approved_fails(EXECUTE, args("jobs.retry", pks=[self.job(key="changed")])))
+
+    def test_delivery_opt_in_and_duplicate_risk(self):
+        pk = self.job(kind="mail.email_recipient", state=Status.UNCERTAIN)
+        self.assertNotIn("private", str(self.ok("get_background_job_status", {"job_id": pk})))
+        self.assertIn("delivery opt-in", self.refused("jobs.retry", pks=[pk]))
+        self.opt_in()
+        data = args("jobs.retry", pks=[pk])
+        review, result = self.approved(EXECUTE, data)
+        self.assertTrue(review["duplicate_risk"])
+        self.assertEqual(result["queued"], [pk])
+        self.assertEqual(BackgroundJob.objects.get(pk=pk).status, Status.RETRY)
+        self.assertTrue(McpJobLink.objects.filter(job_id=pk).exists())
+
+    def test_sheet_job_rechecks_destination_and_opt_in(self):
+        MemberSheetSyncConfig.objects.create(is_enabled=True, google_sheet_id="a" * 40)
+        BackgroundJob.objects.all().delete()
+        pk = self.job(kind="authn.member_sheet_sync")
+        self.assertTrue(self.refused("jobs.retry", pks=[pk]))
+        self.opt_in()
+        self.assertEqual(self.apply("jobs.retry", pks=[pk])["queued"], [pk])

@@ -9,6 +9,7 @@ from django.http import JsonResponse
 
 from apps.cms.models import CMSAsset
 from apps.cms.models.media import IMAGE_ASSET_EXTENSIONS
+from apps.cms.services.pages.assets import prepare_asset
 
 # The editor package's logger, so its records keep the name they always had.
 logger = logging.getLogger("apps.cms.admin.cms.page_admin.editor")
@@ -97,11 +98,8 @@ def assets_upload_response(request):
     if uploaded is None:
         return JsonResponse({"detail": "Select a file to upload."}, status=400)
 
-    default_name = os.path.splitext(uploaded.name or "")[0] or uploaded.name or "CMS Asset"
-    name = (request.POST.get("name") or default_name).strip()[:200] or "CMS Asset"
-    asset = CMSAsset(name=name, file=uploaded)
     try:
-        asset.full_clean()
+        asset = prepare_asset(uploaded, request.POST.get("name"))
     except ValidationError as exc:
         if hasattr(exc, "message_dict"):
             errors = exc.message_dict

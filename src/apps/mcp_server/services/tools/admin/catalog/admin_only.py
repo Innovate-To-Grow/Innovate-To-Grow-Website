@@ -1,4 +1,4 @@
-"""Buttons and pages that only I2G Admin has, so ``describe_model`` can say where to go instead of leaving an AI to
+"""Admin buttons and pages and their corresponding operations, so ``describe_model`` can say where to go instead of leaving an AI to
 guess. Each entry is ``(name, what it does, the MCP tool that does the same or the part named, or None)``.
 
 tests/admin_tools/catalog/test_admin_only.py pins every custom admin URL of a model MCP reaches, so a new button or
@@ -7,25 +7,44 @@ page fails it until someone lists it here (or, for a JSON or file endpoint the a
 
 SEND_OVER_MCP = "get_campaign_status, then send_{channel}_campaign (full access with campaign sends enabled)"
 ADMIN_ONLY = {
+    "mail.smsconfig": [
+        ("Short /register link and QR code", "Downloads the registration QR code as SVG or PNG.", "sms.register_qr"),
+    ],
+    "projects.pastprojectssheetconfig": [
+        (
+            "Pull Project Resources",
+            "Imports the past projects sheet.",
+            "preview_past_projects_sync, then sync_past_projects",
+        ),
+        ("Auto-sync settings", "Sets how often to import project resources.", "past_projects.auto_sync"),
+    ],
     "authn.contactphone": [
-        ("Normalize Phones", "Previews and rewrites stored phone numbers into one format.", None),
+        ("Normalize Phones", "Previews and rewrites stored phone numbers into one format.", "member.normalize_phones"),
         ("Verify by SMS code", "Texts the number a code and marks it verified once the code is entered.", None),
     ],
     "authn.member": [
-        ("Import Excel", "Creates members, with their emails and phones, from an Excel file after a review.", None),
-        ("Export Excel", "Downloads members as an Excel file.", "search_records or find_members (to read them)"),
+        (
+            "Import Excel",
+            "Creates members, with their emails and phones, from an Excel file after a review.",
+            "members.stage, members.review and members.apply",
+        ),
+        ("Export Excel", "Downloads members as an Excel file.", "members.excel or find_members for individual records"),
         ("Login as Member", "Signs the admin in as the member.", None),
-        ("Switch primary email", "Makes another of the member's emails the one they sign in and get mail with.", None),
+        (
+            "Switch primary email",
+            "Makes another of the member's emails the one they sign in and get mail with.",
+            "member.switch_primary",
+        ),
     ],
     "cms.newsfeedsource": [
         (
             "Sync all active feeds / Sync this feed",
             "Fetches the news feeds now and updates their articles.",
-            "cms_sync_news_feeds (with source_id for one feed)",
+            "cms_sync_news_feeds",
         ),
     ],
     "cms.pageview": [
-        ("IP lookup (page view dashboard)", "Looks up where a visitor's IP address is.", None),
+        ("IP lookup (page view dashboard)", "Looks up where a visitor's IP address is.", "analytics.geolocate"),
     ],
     "cms.sponsor": [
         (
@@ -35,64 +54,68 @@ ADMIN_ONLY = {
         ),
     ],
     "event.checkin": [
-        ("Scanner (Open Console)", "The check-in console that scans attendees' tickets.", None),
-        ("Export", "Downloads the check-in's records as an Excel file.", None),
+        ("Scanner (Open Console)", "The check-in console that scans attendees' tickets.", "checkin.scan"),
+        ("Export", "Downloads the check-in's records as an Excel file.", "checkin.export"),
     ],
     "event.currentprojectschedule": [
         (
             "Winners display",
             "Designs, previews and opens the winners display.",
-            "get_winners_display and update_winners_display (its settings and Show winners, not the preview)",
+            "get_winners_display, update_winners_display and schedule.winners_preview",
         ),
         (
             "Sync from Google Sheets / Pull",
             "Rebuilds the schedule from its Google Sheet now.",
             "preview_schedule_sync, then sync_project_schedule (full access with sheet syncs enabled)",
         ),
-        ("Auto-sync settings", "Turns the schedule's automatic sync on or off and sets its interval.", None),
+        (
+            "Auto-sync settings",
+            "Turns the schedule's automatic sync on or off and sets its interval.",
+            "schedule.auto_sync",
+        ),
     ],
     "event.event": [
         (
             "Registration Google Sheet > Manage sync",
             "Connects a registration Google Sheet to the event, and previews or runs its sync.",
-            "sync_registration_sheet and get_registration_sheet_status, once a sheet is connected",
+            "registration.sheet_preview, registration.sheet_settings, registration.sheet_layout and sync_registration_sheet",
         ),
-        ("Copy from existing Event", "Fills a new event's form from an existing event.", "get_record + create_record"),
+        (
+            "Copy from existing Event",
+            "Fills a new event's form from an existing event.",
+            "event.copy_template and create_record",
+        ),
     ],
     "event.eventregistration": [
-        ("Send All Tickets", "Emails every registrant of one event their ticket.", None),
+        ("Send All Tickets", "Emails every registrant of one event their ticket.", "tickets.send"),
     ],
     "mail.emailcampaign": [
         ("Send Campaign", "Previews, confirms and sends the campaign.", SEND_OVER_MCP.format(channel="email")),
-        ("Preview Email / Preview Recipients", "Shows the rendered email and who it goes to.", None),
-        ("Import Gmail HTML", "Replaces the campaign body with a Gmail draft's HTML.", None),
-        ("Duplicate campaign", "Copies the campaign as a new draft.", "run_admin_action duplicate_campaigns_action"),
+        (
+            "Preview Email / Preview Recipients",
+            "Shows the rendered email and who it goes to.",
+            "campaign.email_preview",
+        ),
+        (
+            "Import Gmail HTML",
+            "Replaces the campaign body with a Gmail draft's HTML.",
+            "campaign.gmail and campaign.gmail_import",
+        ),
+        ("Duplicate campaign", "Copies the campaign as a new draft.", "campaign.duplicate"),
         ("Delivery monitoring", "Opens Email Monitoring for the sent campaign.", "get_campaign_status"),
     ],
     "mail.smscampaign": [
         ("Send SMS Campaign", "Previews, confirms and sends the campaign.", SEND_OVER_MCP.format(channel="sms")),
-        ("Preview SMS / Preview Recipients", "Shows the rendered text and who it goes to.", None),
-    ],
-    # The settings models D-6 opens for reading (bridge.exposure.READ_ONLY_CONFIG_LABELS); their own pages stay here.
-    "mail.smsconfig": [
-        ("Short /register link and QR code", "Shows the /register QR code and downloads it as an SVG or PNG.", None),
-    ],
-    "projects.pastprojectssheetconfig": [
-        (
-            "Pull Project Resources",
-            "Syncs the past projects from the Project Resources sheet now.",
-            "preview_past_projects_sync, then sync_past_projects (full access with sheet syncs enabled)",
-        ),
-        ("Auto Sync", "Turns the past projects' automatic sync on or off and sets its interval.", None),
+        ("Preview SMS / Preview Recipients", "Shows the rendered text and who it goes to.", "campaign.sms_preview"),
     ],
     "projects.semester": [
-        ("Import CSV", "Imports a semester's projects from a CSV file.", None),
-        ("Publish All", "Publishes every unpublished semester.", "run_admin_action publish_selected"),
+        ("Import CSV", "Imports a semester's projects from a CSV file.", "projects.import"),
+        ("Publish All", "Publishes every unpublished semester.", "projects.publish_all"),
     ],
 }
 ADMIN_ONLY_NOTE = (
-    "These buttons and pages exist only in I2G Admin. Where over_mcp names a tool, it does the same (or the part it "
-    "names); the others have no MCP equivalent, so ask the user to do it in I2G Admin."
+    "Use over_mcp to find the matching tool or named workflow. Interactive sign-in and verification "
+    "are available only in I2G Admin. See list_admin_capabilities for required authorizations."
 )
 
 

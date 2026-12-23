@@ -79,12 +79,19 @@ class SheetTests(DeliveryCase):
         self.assertIn("Connect", self.fails("sync_registration_sheet", args))
         self.assertFalse(BackgroundJob.objects.exists())
 
+    def test_sync_cannot_start_when_a_conflict_arises_after_review(self):
+        args = self.status()["sync_arguments"]
+        decide(self.ok("sync_registration_sheet", args), self.admin)
+        RegistrationSheetSyncConfig.objects.create(event=self.event, state="blocked")
+        self.assertIn("Resolve the sheet conflict", self.fails("sync_registration_sheet", args))
+        self.assertFalse(BackgroundJob.objects.exists())
+
     def test_a_disconnected_event_says_where_to_connect_a_sheet(self):
         self.assertNotIn("connect_url", self.status())
         Event.objects.filter(pk=self.event.pk).update(registration_sheet_id="")
         status = self.status()
         self.assertIn("Registration Google Sheet > Manage sync", status["blocked"])
-        self.assertIn("No MCP tool can connect one", status["blocked"])
+        self.assertIn("registration.sheet_settings", status["blocked"])
         self.assertTrue(status["connect_url"].endswith(f"/admin/event/event/{self.event.pk}/sheet-sync/"))
         self.assertNotIn("sync_arguments", status)
 

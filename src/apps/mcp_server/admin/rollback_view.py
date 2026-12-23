@@ -9,7 +9,6 @@ from django.http import Http404, HttpResponseNotAllowed, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 
-from apps.mcp_server.models import McpCallLog
 from apps.mcp_server.services.audit.conflicts import find_conflicts
 from apps.mcp_server.services.audit.display import rollback_plan
 from apps.mcp_server.services.audit.rollback import RollbackError, open_changes, rollback_call
@@ -46,7 +45,7 @@ def _perform(request, call, change_url):
 
 
 def rollback_page(model_admin, request, object_id):
-    call = McpCallLog.objects.filter(pk=object_id).first()
+    call = model_admin.get_queryset(request).filter(pk=object_id).first()
     if call is None:
         raise Http404("No such MCP call.")
     change_url = reverse("admin:mcp_server_mcpcalllog_change", args=[call.pk])

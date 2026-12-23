@@ -7,6 +7,7 @@ from django import forms
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 
 from ...constants import ExportFormat, ExportScope
+from ...services.exports import request_export
 from ...services.exports.requests import exportable_forms
 
 MAX_RESPONSE_IDS = 50_000
@@ -37,6 +38,19 @@ class ExportRequestForm(forms.Form):
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["form"].queryset = exportable_forms(user).order_by("title")
+
+    def start(self, actor, response_ids, *, reviewed_ids=None):
+        """Submit the validated UI or API selection through the same quota, audit and dispatch path."""
+        data = self.cleaned_data
+        return request_export(
+            form=data["form"],
+            actor=actor,
+            fmt=data["format"],
+            scope=data["scope"],
+            response_ids=response_ids,
+            filter_summary=parse_filter_summary(data["filter_summary"]),
+            reviewed_ids=reviewed_ids,
+        )
 
     def clean_scope(self):
         """No scope (a link from the form's Responses tab) means every submitted response."""

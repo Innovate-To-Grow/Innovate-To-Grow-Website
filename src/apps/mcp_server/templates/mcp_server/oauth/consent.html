@@ -90,19 +90,19 @@
                             <strong id="title-{{ value }}">{% if value == "full" %}Full access{% else %}{{ label }}{% endif %}</strong>
                             <span id="description-{{ value }}">
                                 {% if value == "read" %}
-                                    View records, including member contact details. No changes.
+                                    View permitted records, including contacts, form responses and message metadata.
                                 {% elif value == "write" %}
-                                    Also create and update records.
+                                    Also create and edit ordinary records and draft content. Admin confirmation rules still apply.
                                 {% elif value == "full" %}
-                                    Also request destructive actions, such as deleting records or deactivating accounts.
-                                    Each needs separate approval from an admin.
+                                    Also request publication, imports, exports, file and inline changes, deletions, account
+                                    access changes, job retries and administrative workflows. An admin must approve each request.
                                 {% endif %}
                             </span>
                         </span>
                     </label>
                 {% endfor %}
                 <div class="extras">
-                    <p>Review destructive requests in MCP Connections → Approvals. The app cannot approve its own requests.</p>
+                    <p>Review requests for approval in MCP Connections → Approvals. The app cannot approve its own requests.</p>
                     {% for field in form %}
                         {% if field.field.widget.input_type == "checkbox" %}
                             <label>{{ field }}<span>{{ field.label }}</span></label>
@@ -119,11 +119,11 @@
                             <li data-access="read">Look up members, registrations and check-ins. View CMS pages,
                                 check campaign status and preview sheet updates.</li>
                             <li data-access="write">Create and edit records, pages and content blocks.</li>
-                            <li data-access="full">Request deletions and admin actions.</li>
-                            <li data-access="full" data-delivery>Request email and SMS sends and registration sheet syncs.</li>
-                            <li data-access="full" data-sheets>Request Google Sheets updates and retries for failed syncs.</li>
+                            <li data-access="full">Request publication, account and settings changes, uploads, exports, deletions and admin actions.</li>
+                            <li data-access="full" data-delivery>Request email and SMS sends, replies, retries, provider changes and registration sheet syncs.</li>
+                            <li data-access="full" data-sheets>Request Google Sheets configuration, updates and retries for failed syncs.</li>
                         </ul>
-                        <p data-access="full"><strong>An admin must approve each deletion, admin action, send, sync or retry.</strong></p>
+                        <p data-access="full"><strong>An admin must approve each high-impact operation. The app cannot grant itself access.</strong></p>
                     </div>
                     <details>
                         <summary>View individual tools</summary>

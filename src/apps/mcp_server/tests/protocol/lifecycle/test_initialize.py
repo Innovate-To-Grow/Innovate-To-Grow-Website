@@ -32,12 +32,10 @@ class InitializeTests(TestCase):
     def test_the_server_describes_itself(self):
         result = self.initialize(protocolVersion="2025-06-18")
 
-        # 1.2.0: the release docs/operations/mcp-server.md describes (the sheet sync and job tools).
-        self.assertEqual(result["serverInfo"], {"name": "i2g-admin", "title": "I2G Admin", "version": "1.2.0"})
+        self.assertEqual(result["serverInfo"], {"name": "i2g-admin", "title": "I2G Admin", "version": "1.3.0"})
         self.assertEqual(result["capabilities"], {"tools": {"listChanged": False}})
         self.assertEqual(result["instructions"], INSTRUCTIONS)
-        # Custom admin pages are out of reach, and describe_model says where to go instead (F-20).
-        self.assertIn("No tool reaches I2G Admin's custom pages", result["instructions"])
+        self.assertIn("list_admin_capabilities", result["instructions"])
         self.assertIn("unavailable_actions", result["instructions"])
         self.assertNotIn("resultType", result)
 

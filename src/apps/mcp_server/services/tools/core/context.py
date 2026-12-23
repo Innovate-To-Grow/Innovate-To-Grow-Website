@@ -10,8 +10,9 @@ from django.db import transaction
 from apps.mcp_server.models import McpCallLog, McpChange
 
 from ...audit.policies import WITHHELD_NOTE, rollback_notes
+from ...audit.revisions import review_rows
 from ...audit.snapshots import lost_on_rollback, serialize_rows, withheld
-from .base import ApprovalRequired
+from .base import FULL, WRITE, ApprovalRequired, ToolError
 
 logger = logging.getLogger(__name__)
 
@@ -40,20 +41,68 @@ class ToolContext:
     side_effects: list[str] = field(default_factory=list)
     partial: bool = False
     approved: bool = False
+    checking_download: bool = False
     rows_read: int = 0
+    revision: str = ""
+    approved_revision: str = ""
+    approval_id: object = None
+    approved_preview: dict = field(default_factory=dict, repr=False)
     _changes: int = 0
     _after_failure: list[Callable[[], None]] = field(default_factory=list)
+
+    def claim(self, approval):
+        from .approvals import claim
+
+        claim(approval, self.call)
+        self.approved = True
+        self.approval_id = approval.pk
+        self.approved_preview = approval.preview
+        self.approved_revision = approval.preview.get("review_revision", "")
+
+    def bind_state(self, state) -> None:
+        """Tie approval to the reviewed state, without storing raw values in the preview."""
+        from django.utils.crypto import salted_hmac
+
+        from .approvals import arguments_hash
+
+        self.revision = salted_hmac(
+            "mcp.admin.state", f"{self.connection.pk}:{self.revision}:{arguments_hash(state)}", algorithm="sha256"
+        ).hexdigest()
+        if self.approved and self.call.tool != "execute_admin_operation":
+            self.verify_review()
+
+    def verify_review(self):
+        """Release a stale decision after rollback so an identical request can get a fresh review immediately."""
+        if self.approved_revision != self.revision:
+            from .approvals import lapse
+
+            self.after_failure(lambda: lapse(self.approval_id))
+            raise ToolError("The reviewed data changed. Request a fresh preview and approval in I2G Admin.")
+
+    def bind_rows(self, rows, **extra) -> None:
+        self.bind_state({"rows": review_rows(rows, lock=self.approved or self.checking_download), **extra})
 
     @property
     def client_ip(self) -> str | None:
         return getattr(self.call, "request_ip", None)
 
-    def require_approval(self, reasons, preview, *, guidance: str = "") -> None:
+    def require_approval(self, reasons, preview, *, guidance: str = "", access=FULL) -> None:
         """Stop a destructive write here, before it changes anything, unless an Admin approved exactly this call:
         the runner turns it into an approval request (and refuses it below full access, adding ``guidance``: what
         the AI can do at that level instead)."""
+        if (
+            reasons
+            and self.approved
+            and (not self.connection.allows(access) or access == FULL and self.approved_preview.get("ordinary_save"))
+        ):
+            from .approvals import lapse
+
+            self.after_failure(lambda: lapse(self.approval_id))
+            raise ToolError("The required access changed. Request a fresh preview in I2G Admin.")
         if reasons and not self.approved:
-            raise ApprovalRequired(reasons, preview, guidance)
+            if access == WRITE:
+                preview = {**preview, "ordinary_save": True}
+            raise ApprovalRequired(reasons, preview, guidance, access=access)
 
     def count_rows(self, rows: int) -> None:
         """Count records a read tool returns against the Admin's hourly budget (``view-mcp-rows``)."""

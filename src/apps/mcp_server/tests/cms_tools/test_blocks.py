@@ -3,6 +3,7 @@
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.utils import timezone
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
 from apps.cms.models import Sponsor, SponsorYear
@@ -14,7 +15,7 @@ from .base import CmsToolTestCase, make_blocks_widget, make_page, rich_text
 class BlockToolTests(CmsToolTestCase):
     def setUp(self):
         super().setUp()
-        self.page = make_page("about")
+        self.page = make_page("about", status="draft", published_at=timezone.now())
         self.ids = self.block_ids(self.page)
 
     def test_replace_keeps_posted_ids_and_records_the_change(self):
@@ -172,7 +173,7 @@ class BlockToolTests(CmsToolTestCase):
         prefix = "Block #4 (sponsor_custom_wall) will not show sponsor"
         self.assertEqual(len(warnings), 4, warnings)
         self.assertIn(f"{prefix} {yearless.pk}: 'Yearless Co' has no visible sponsor year.", warnings[0])
-        self.assertIn("sponsor years are read-only over MCP", warnings[0])
+        self.assertIn("update_record with inlines", warnings[0])
         self.assertIn(f"{prefix} {hidden.pk}: 'Hidden Co' is hidden. Unhide it with update_record", warnings[1])
         self.assertIn(f"{prefix} {hidden_year.pk}: 'Hidden Year Co' has no visible sponsor year.", warnings[2])
         self.assertIn(f"{prefix} {unknown}: no sponsor has this id", warnings[3])

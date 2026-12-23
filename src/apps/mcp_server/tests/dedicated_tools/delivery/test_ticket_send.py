@@ -6,7 +6,9 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps.core.models import BackgroundJob
+from apps.core.services.background_jobs import PermanentJobError
 from apps.event.models import EventRegistration
+from apps.event.services.ticket.jobs import send_ticket_email_job
 from apps.mcp_server.models import McpCallLog, McpJobLink
 from apps.mcp_server.tests.helpers import McpTestClient, decide, make_connection, make_token
 
@@ -88,6 +90,41 @@ class TicketSendTests(TicketCase):
         decide(self.ok(SEND, arguments), self.admin)
         with override_settings(BACKGROUND_JOBS_ENABLED=False):
             self.assertIn("Background jobs", self.fails(SEND, arguments))
+        self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_recipient_sign_in_rights_are_bound_even_when_the_addresses_do_not_change(self):
+        reg = self.register("A", "a@example.org", attendee_secondary_email="b@example.org")
+        arguments = self.send_arguments(reg)
+        decide(self.ok(SEND, arguments), self.admin)
+        EventRegistration.objects.filter(pk=reg.pk).update(secondary_email_verified=True)
+        self.assertIn("changed", self.fails(SEND, arguments))
+        self.assertFalse(BackgroundJob.objects.exists())
+
+    @patch("apps.event.services.ticket.mail.send_ticket_email")
+    def test_worker_fails_closed_after_an_address_or_public_message_changes(self, send):
+        reg = self.register("A", "a@example.org")
+        self.assert_queued(SEND, self.send_arguments(reg))
+        job = BackgroundJob.objects.get()
+        self.assertNotIn("a@example.org", str(job.payload))
+        send_ticket_email_job(job)
+        send.assert_called_once()
+        send.reset_mock()
+        EventRegistration.objects.filter(pk=reg.pk).update(attendee_email="other@example.org")
+        with self.assertRaisesMessage(PermanentJobError, "details changed"):
+            send_ticket_email_job(job)
+        EventRegistration.objects.filter(pk=reg.pk).update(attendee_email="a@example.org")
+        self.event.name = "Another event"
+        self.event.save(update_fields=["name"])
+        with self.assertRaisesMessage(PermanentJobError, "details changed"):
+            send_ticket_email_job(job)
+        send.assert_not_called()
+
+    def test_removing_the_admin_action_withholds_both_send_arguments_and_execution(self):
+        reg = self.register("A", "a@example.org")
+        arguments = self.send_arguments(reg)
+        with patch.object(admin.site._registry[EventRegistration], "get_actions", return_value={}):
+            self.assertIn("not available", self.status(reg)["blocked"])
+            self.assertIn("not available", self.fails(SEND, arguments))
         self.assertFalse(BackgroundJob.objects.exists())
 
     def test_only_full_opted_in_connections_see_it_and_the_admins_rights_hold(self):

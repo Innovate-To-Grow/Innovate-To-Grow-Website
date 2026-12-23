@@ -3,6 +3,7 @@ against the extension, SVG hazards), at write access, under MCP's cap. Nothing i
 removes the record; the stored file stays in media storage."""
 
 import base64
+import hashlib
 from unittest.mock import patch
 
 from django.contrib.admin.models import ADDITION, LogEntry
@@ -15,6 +16,7 @@ from apps.mcp_server.models import McpCallLog, McpChange
 from apps.mcp_server.services.tools.content.assets import DEFAULT_MAX_BYTES, max_upload_bytes
 
 from ...admin_tools.support import AdminToolTestCase
+from ...helpers import decide
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 UNSAFE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
@@ -24,6 +26,7 @@ def encoded(content: bytes) -> str:
     return base64.b64encode(content).decode()
 
 
+@override_settings(STORAGES={"default": {"BACKEND": "django.core.files.storage.InMemoryStorage"}})
 class UploadAssetTests(AdminToolTestCase):
     access_level = "write"
 
@@ -36,7 +39,8 @@ class UploadAssetTests(AdminToolTestCase):
         return message
 
     def test_an_image_is_stored_as_a_cms_asset_and_logged(self):
-        data = self.ok("cms_upload_asset", self.upload(name="Sponsor logo"))
+        preview, data = self.approved("cms_upload_asset", self.upload(name="Sponsor logo"))
+        self.assertEqual(preview["sha256"], hashlib.sha256(PNG).hexdigest())
 
         asset = CMSAsset.objects.get()
         self.assertEqual((data["id"], data["name"], data["size"]), (str(asset.pk), "Sponsor logo", len(PNG)))
@@ -55,9 +59,27 @@ class UploadAssetTests(AdminToolTestCase):
         lines = "\n".join(text[index : index + 8] for index in range(0, len(text), 8))
         arguments = {"filename": "Schedule 2026.csv", "content_base64": "data:text/csv;base64," + lines}
 
-        data = self.ok("cms_upload_asset", arguments)
+        _, data = self.approved("cms_upload_asset", arguments)
 
         self.assertEqual((data["name"], data["extension"], data["is_image"]), ("Schedule 2026", "csv", False))
+
+    def test_public_upload_requires_review_of_the_exact_bytes_before_storage(self):
+        info = self.ok("describe_admin_capability", {"operation": "cms_upload_asset"})
+        self.assertTrue(info["requires_approval"])
+        self.assertFalse(info["conditional_approval"])
+        with patch("django.core.files.storage.default_storage.save") as store:
+            arguments = self.upload()
+            pending = self.ok("cms_upload_asset", arguments)
+            self.assertIn("public URL", pending["preview"]["warning"])
+            self.assertNotIn(encoded(PNG), str(pending))
+            reviewed = decide(pending, self.admin)
+            self.assertEqual(reviewed.arguments["content_base64"], "***")
+            other = self.ok("cms_upload_asset", self.upload(content=PNG + b"changed"))
+            self.assertNotEqual(other["approval_id"], pending["approval_id"])
+            with patch.object(CMSAssetAdmin, "has_add_permission", return_value=False):
+                self.refused(arguments)
+            store.assert_not_called()
+        self.assertFalse(CMSAsset.objects.exists())
 
     def test_files_the_admin_would_refuse_are_refused(self):
         self.assertIn("File type not allowed", self.refused(self.upload(b"plain text", "logo.png")))

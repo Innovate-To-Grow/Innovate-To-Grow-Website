@@ -17,9 +17,9 @@ PAST_PROJECTS_NOTE = (
     "by the sync."
 )
 MEMBER_NOTE = (
-    "A member created here has no email address or phone number (contact emails and phones are read-only over MCP), "
-    "so they cannot sign in or receive mail. Add a verified primary email on the member's page in I2G Admin, or "
-    "create members there with Members > Import Excel."
+    "A member created here has no email address or phone number (unless you supply inlines), "
+    "so they cannot sign in or receive mail. Add a verified primary email via update_record inlines or I2G Admin, or "
+    "use the staged members import or Members > Import Excel."
 )
 SCHEDULE_LABELS = frozenset(
     {"event.currentproject", "event.eventschedulesection", "event.eventscheduletrack", "event.eventscheduleslot"}

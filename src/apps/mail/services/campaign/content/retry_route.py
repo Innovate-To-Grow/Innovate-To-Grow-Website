@@ -2,6 +2,8 @@
 
 from apps.core.models import EmailBounce, EmailServiceConfig, OutboundEmail
 
+from .retry_reasons import RetryReason, RetryRefused
+
 SENDER_REJECTIONS = {EmailBounce.Category.SPAM_REJECTED, EmailBounce.Category.RELAY_DENIED}
 
 
@@ -30,11 +32,9 @@ def rejected_sender_provider(campaign, address, source_log, *, graph_categories,
 
 def assert_alternate_retry_route(original_provider: str | None, reviewed_provider: str) -> None:
     """Compare recorded transport identities at draft creation and again immediately before dispatch."""
-    from .retry import RetryRefused
-
     if original_provider is None:
         return
     if not original_provider:
-        raise RetryRefused("The original sending provider cannot be verified for this sender-side rejection.")
+        raise RetryRefused(RetryReason.UNKNOWN_PROVIDER)
     if reviewed_provider == original_provider or reviewed_provider not in EmailServiceConfig.Provider.values:
-        raise RetryRefused("This sender-side rejection requires a different configured sending provider.")
+        raise RetryRefused(RetryReason.SAME_PROVIDER)

@@ -13,7 +13,7 @@ from ..inlines.describe import READ_ONLY, inline_note
 from ..records.search_fields import safe_search_fields
 
 MAX_FILTER_CHOICES = 50
-READ_ONLY_ACTION = "This model is read-only over MCP; run its actions in I2G Admin."
+READ_ONLY_ACTION = "This model is read-only over MCP generic tools. See list_admin_actions for dedicated operations."
 
 
 def list_display(model, model_admin, request) -> list[str]:
@@ -53,21 +53,44 @@ def list_filters(model, model_admin, request) -> list[dict]:
     return filters
 
 
-def inlines(model_admin, request) -> list[dict]:
+def inlines(model_admin, request, obj=None, *, reviewed=()) -> list[dict]:
     """The change page's inlines: their model, their fields, and how to edit their rows over MCP."""
     described = []
-    for inline in model_admin.get_inline_instances(request, None):
+    from ..related.formsets import editable_fields, inline_fields, inline_permissions
+    from .form_fields import describe_form_field
+
+    for inline in model_admin.get_inline_instances(request, obj):
         child = inline.model
-        if not is_exposed_target(child):
+        if not is_exposed_target(child) and child._meta.label not in reviewed:
             continue
-        fields = [name for name in _inline_fields(inline, request) if not is_name_denied(child, name)]
-        described.append({"model": child._meta.label, "fields": fields, "note": _inline_note(inline, request)})
+        fields = [name for name in _inline_fields(inline, request, obj) if not is_name_denied(child, name)]
+        cls = inline.get_formset(request, obj)
+        perms = inline_permissions(inline, cls, request, obj)
+        described.append(
+            {
+                "model": child._meta.label,
+                "fields": fields,
+                "form_fields": [
+                    describe_form_field(name, field) for name, field in inline_fields(cls, reviewed=reviewed).items()
+                ],
+                "permissions": perms,
+                **(
+                    {"operations": ["member.add_with_contacts", "member.contacts"]}
+                    if model_admin.model._meta.label == "authn.Member"
+                    else {}
+                ),
+                "create_fields": editable_fields(cls, reviewed=reviewed) if perms["add"] else [],
+                "note": "Use inlines on this approved parent operation."
+                if reviewed
+                else _inline_note(inline, request, obj),
+            }
+        )
     return described
 
 
-def _inline_note(inline, request) -> str:
+def _inline_note(inline, request, obj) -> str:
     """``inline_note``, plus the child's own admin form when the generic tools write the child on its own too."""
-    note, label = inline_note(inline, request), inline.model._meta.label
+    note, label = inline_note(inline, request, obj), inline.model._meta.label
     if not is_exposed(inline.model, write=True):
         return note
     if note == READ_ONLY:
@@ -75,17 +98,15 @@ def _inline_note(inline, request) -> str:
     return f"{note} Each row is also a {label} record: create_record/update_record on {label} use its own form."
 
 
-def _inline_fields(inline, request) -> list[str]:
-    return [name for name in inline.get_fields(request) if isinstance(name, str)]
+def _inline_fields(inline, request, obj) -> list[str]:
+    return [name for name in inline.get_fields(request, obj) if isinstance(name, str)]
 
 
 def actions(model_admin, request) -> tuple[list[dict], list[dict]]:
     """The admin actions ``run_admin_action`` runs for this connection, and the others with the reason they are not
-    offered. ``delete_selected`` is in neither: ``delete_record`` replaces it."""
+    offered."""
     model = model_admin.model
     offered, withheld = split_actions(model_admin, request)
-    offered.pop("delete_selected", None)
-    withheld.pop("delete_selected", None)
     if offered and not is_exposed(model, write=True):
         # run_admin_action opens the model for writing, so it refuses every action of a model it may only read.
         withheld = {name: (action, READ_ONLY_ACTION) for name, action in offered.items()} | withheld

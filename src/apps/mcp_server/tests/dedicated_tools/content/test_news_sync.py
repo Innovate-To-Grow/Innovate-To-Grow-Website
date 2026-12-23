@@ -1,4 +1,4 @@
-"""D-9: cms_sync_news_feeds runs I2G Admin's news sync now (every active feed, or one) at write access. It reads the
+"""D-9: cms_sync_news_feeds runs I2G Admin's news sync now (every active feed, or one) after approval. It reads the
 outside feeds only, and the call log says a rollback cannot undo it."""
 
 from unittest.mock import patch
@@ -18,7 +18,7 @@ def feed(name: str, key: str, **extra) -> NewsFeedSource:
 
 
 class SyncNewsFeedsTests(AdminToolTestCase):
-    access_level = "write"
+    access_level = "full"
 
     def setUp(self):
         super().setUp()
@@ -27,7 +27,7 @@ class SyncNewsFeedsTests(AdminToolTestCase):
 
     def test_every_active_feed_syncs_and_the_call_says_it_cannot_be_undone(self):
         with patch(FEED_SYNC, return_value=RESULT) as sync:
-            data = self.ok("cms_sync_news_feeds")
+            _, data = self.approved("cms_sync_news_feeds", {})
 
         self.assertEqual(sorted(call.kwargs["source_key"] for call in sync.call_args_list), ["campus", "lab"])
         self.assertEqual((data["feed_count"], data["created"], data["updated"]), (2, 4, 2))
@@ -41,7 +41,7 @@ class SyncNewsFeedsTests(AdminToolTestCase):
     def test_one_feed_syncs_by_id_and_its_errors_come_back(self):
         failed = {"created": 0, "updated": 0, "errors": ["The feed could not be read"], "warnings": []}
         with patch(FEED_SYNC, return_value=failed) as sync:
-            data = self.ok("cms_sync_news_feeds", {"source_id": str(self.lab.pk)})
+            _, data = self.approved("cms_sync_news_feeds", {"source_id": str(self.lab.pk)})
 
         self.assertEqual(sync.call_count, 1)
         self.assertEqual(data["feeds"][0]["errors"], ["The feed could not be read"])
@@ -65,8 +65,8 @@ class SyncNewsFeedsTests(AdminToolTestCase):
         sync.assert_not_called()
         self.assertFalse(NewsSyncLog.objects.exists())
 
-    def test_read_access_cannot_sync(self):
-        self.grant("read")
+    def test_edit_grant_cannot_publish(self):
+        self.grant("write")
 
         with patch(FEED_SYNC, return_value=RESULT) as sync:
             self.fails("cms_sync_news_feeds")

@@ -46,11 +46,14 @@ def lock_requester_quota(actor) -> None:
         raise ValueError(TOO_MANY_ACTIVE)
 
 
-def request_export(*, form, actor, fmt, scope, response_ids=None, filter_summary=None) -> DynamicFormExport:
+def request_export(
+    *, form, actor, fmt, scope, response_ids=None, filter_summary=None, reviewed_ids=None
+) -> DynamicFormExport:
     """Create and start an export of ``form``'s submitted responses.
 
     ``scope`` "all" takes every submitted response at this moment; "selected" and "filtered" take ``response_ids``
     intersected with the form's submitted responses (``filter_summary`` describes the filters, without answers).
+    If an administrator reviewed the rows in advance, require the frozen selection to match that review.
     Raises ``PermissionDenied`` (missing ``export_responses``, or ``download_files`` for a ZIP) or ``ValueError``
     with a message safe to show.
     """
@@ -58,6 +61,8 @@ def request_export(*, form, actor, fmt, scope, response_ids=None, filter_summary
     with transaction.atomic():
         lock_requester_quota(actor)
         frozen = freeze_response_ids(form, scope, response_ids)
+        if reviewed_ids is not None and frozen != reviewed_ids:
+            raise ValueError("The reviewed selection changed. Review the responses again before exporting.")
         export = DynamicFormExport.objects.create(
             form=form,
             requested_by=actor,

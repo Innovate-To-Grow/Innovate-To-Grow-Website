@@ -6,25 +6,31 @@ exception and refuse instead (see ``delete``): an unrecoverable delete is worse 
 """
 
 from ....audit.snapshots import SnapshotTooLargeError, children_of, reload_rows
+from ..related.formsets import inline_permissions
 
 TOO_LARGE = "Too many related rows to snapshot; this change cannot be rolled back."
 
 
-def inline_models(model_admin, request, obj=None) -> list:
-    return [inline.model for inline in model_admin.get_inline_instances(request, obj)]
+def inline_models(model_admin, request, obj=None) -> dict:
+    """Include every editable dependency in the decision. Keep read-only log lists bounded."""
+    return {
+        inline.model: any(inline_permissions(inline, formset, request, obj).values())
+        for formset, inline in model_admin.get_formsets_with_inlines(request, obj)
+    }
 
 
-def with_children(objs, child_models) -> list:
+def with_children(objs, child_models, *, reviewing=True) -> list:
     """``objs`` followed by the rows of ``child_models`` that point at each of them."""
     rows = list(objs)
+    complete = {model for model, editable in child_models.items() if editable} if reviewing else ()
     for obj in objs:
-        rows.extend(children_of(obj, child_models))
+        rows.extend(children_of(obj, child_models, complete=complete))
     return rows
 
 
 def fresh_rows(objs, child_models) -> list:
     """What the write left: ``objs`` reloaded from the database, with their children."""
-    return with_children(reload_rows(objs), child_models)
+    return with_children(reload_rows(objs), child_models, reviewing=False)
 
 
 def begin(ctx, operation: str, model, rows, *, object_pk="", object_repr=""):

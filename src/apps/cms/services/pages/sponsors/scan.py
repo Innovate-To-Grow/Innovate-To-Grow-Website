@@ -31,12 +31,12 @@ def collect_project_organizations() -> dict[str, tuple[str, set[int]]]:
     return found
 
 
-def scan_project_sponsors() -> ScanResult:
+def scan_project_sponsors(*, organizations=None) -> ScanResult:
     """Create a sponsor for each organization no spelling matches yet, and list every sponsor under its years.
 
     A scan only adds: it never deletes, renames, un-hides or changes a logo, so staff edits survive every scan.
     """
-    found = collect_project_organizations()
+    found = collect_project_organizations() if organizations is None else organizations
     created = added = 0
     with transaction.atomic():
         owners = dict(

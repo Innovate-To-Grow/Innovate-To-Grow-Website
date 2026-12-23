@@ -82,18 +82,11 @@ class CampaignPreviewMixin:
         if request.method != "POST":
             return HttpResponseRedirect(reverse("admin:mail_emailcampaign_changelist"))
 
-        # As in the form's save(): the radio decides the format, a pasted marker does not.
-        body = split_html_marker(request.POST.get("body", ""))[1]
-        body_format = request.POST.get("body_format", "plain")
-        include_unsubscribe = request.POST.get("include_unsubscribe_header") == "on"
-        if body_format == "html":
-            body = HTML_MARKER + body
-        body_html = personalize(body, SAMPLE_CONTEXT)
-        unsubscribe_url = "#unsubscribe-preview" if include_unsubscribe else ""
+        content = inline_preview_context(request.POST)
         response = TemplateResponse(
             request,
             "mail/email/campaign_wrapper.html",
-            build_email_render_context(body_html, unsubscribe_url=unsubscribe_url),
+            content,
         )
         # HTML campaigns intentionally support rich markup. Render the preview
         # in a unique-origin sandbox so author-provided scripts, forms, and
@@ -101,3 +94,12 @@ class CampaignPreviewMixin:
         response["Content-Security-Policy"] = _PREVIEW_CSP
         response["Referrer-Policy"] = "no-referrer"
         return response
+
+
+def inline_preview_context(data):
+    """Render the submitted radio choice, even when pasted text contains a format marker."""
+    body = split_html_marker(data.get("body", ""))[1]
+    if data.get("body_format", "plain") == "html":
+        body = HTML_MARKER + body
+    unsubscribe_url = "#unsubscribe-preview" if data.get("include_unsubscribe_header") == "on" else ""
+    return build_email_render_context(personalize(body, SAMPLE_CONTEXT), unsubscribe_url=unsubscribe_url)

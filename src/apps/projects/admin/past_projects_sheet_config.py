@@ -4,6 +4,7 @@ from django.shortcuts import redirect
 from django.urls import path, reverse
 
 from apps.core.admin import BaseModelAdmin
+from apps.core.admin.common.controls import save_sync_settings
 from apps.core.models import GoogleCredentialConfig
 
 from ..models import PastProjectsSheetConfig
@@ -114,13 +115,9 @@ class PastProjectsSheetConfigAdmin(BaseModelAdmin):
         if not config:
             messages.error(request, "No active configuration to update.")
             return redirect(changelist_url)
-        config.auto_sync_enabled = request.POST.get("auto_sync_enabled") == "1"
-        try:
-            interval = int(request.POST.get("sync_interval_minutes", 1440))
-            config.sync_interval_minutes = max(1, min(10080, interval))  # cap at 1 week
-        except (ValueError, TypeError):
-            pass
-        config.save(update_fields=["auto_sync_enabled", "sync_interval_minutes", "updated_at"])
+        save_sync_settings(
+            config, request.POST.get("auto_sync_enabled") == "1", request.POST.get("sync_interval_minutes", 1440), 10080
+        )
         messages.success(request, "Auto-sync settings saved.")
         return redirect(changelist_url)
 

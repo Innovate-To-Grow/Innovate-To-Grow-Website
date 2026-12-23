@@ -10,7 +10,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage, RouteRedirect, Sponsor
-from apps.cms.services.pages.blocks import replace_page_blocks
+from apps.cms.services.pages.blocks import replace_page_blocks, validate_block_entries
 from apps.cms.services.pages.sponsors.wall import build_sponsor_wall
 
 from ..core import ToolError
@@ -80,7 +80,7 @@ def _not_shown(sponsor) -> str:
         return f"'{sponsor.name}' is hidden. Unhide it with update_record on cms.Sponsor, or in I2G Admin."
     return (
         f"'{sponsor.name}' has no visible sponsor year. Add one (or unhide one) under Sponsor years on the sponsor's "
-        "page in I2G Admin: sponsor years are read-only over MCP."
+        "page in I2G Admin or use update_record with inlines."
     )
 
 
@@ -95,6 +95,10 @@ def edit_blocks(ctx, arguments: dict, edit) -> dict:
     check_expected_updated_at(page, arguments.get("expected_updated_at"))
     page_admin, request = page_admin_request(ctx, "change", page)
     entries, summary = edit(block_entries(page))
+    if page.status == "published" and not validate_block_entries(entries) and entries != block_entries(page):
+        ctx.require_approval(
+            ["Publishes changed blocks on the public website."], {"route": page.route, "changes": summary}
+        )
     pending = ctx.begin_change("update", PAGE_LABEL, snapshot_rows(page.pk), object_pk=page.pk, object_repr=page)
     warnings = store_blocks(page, entries)
     CMSPage.objects.filter(pk=page.pk).update(updated_at=timezone.now())

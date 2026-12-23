@@ -7,6 +7,7 @@ from django.shortcuts import redirect
 from django.urls import path, reverse
 from unfold.decorators import action
 
+from apps.core.admin.common.controls import save_sync_settings
 from apps.core.admin.mixins.post_only import post_only_action
 
 from ...models import CurrentProjectSchedule
@@ -110,12 +111,8 @@ class ScheduleSheetPullMixin:
         if not config:
             messages.error(request, "No active configuration to update.")
             return redirect(changelist_url)
-        config.auto_sync_enabled = request.POST.get("auto_sync_enabled") == "1"
-        try:
-            interval = int(request.POST.get("sync_interval_minutes", 60))
-            config.sync_interval_minutes = max(1, min(1440, interval))
-        except (ValueError, TypeError):
-            pass
-        config.save(update_fields=["auto_sync_enabled", "sync_interval_minutes", "updated_at"])
+        save_sync_settings(
+            config, request.POST.get("auto_sync_enabled") == "1", request.POST.get("sync_interval_minutes", 60), 1440
+        )
         messages.success(request, "Auto-sync settings saved.")
         return redirect(changelist_url)

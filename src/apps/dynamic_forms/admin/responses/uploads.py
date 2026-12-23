@@ -4,16 +4,11 @@ confirmed on their own page and audited (no file name in the event). There is no
 released file goes back to "not scanned"."""
 
 from django.contrib import messages
-from django.db import transaction
 from django.http import Http404, HttpResponseNotAllowed, HttpResponseRedirect
 
-from ...constants import AuditAction, ScanStatus
 from ...models import DynamicFormUpload
-from ...services.lifecycle import record
+from ...services.uploads.access.moderation import REASON_LIMIT, moderate_upload
 from ..common import confirm_page, require, require_admin, response_change_url
-
-REASON_LIMIT = 200
-DEFAULT_REASON = "Quarantined by an admin."
 
 PAGES = {
     "quarantine": {
@@ -31,30 +26,6 @@ PAGES = {
 }
 
 
-def _apply(upload_id, name, reason, actor) -> bool:
-    with transaction.atomic():
-        # ``response`` is nullable (an outer join): PostgreSQL refuses FOR UPDATE on it, so lock only the upload row.
-        upload = (
-            DynamicFormUpload.objects.select_for_update(of=("self",))
-            .select_related("form", "response")
-            .get(pk=upload_id)
-        )
-        quarantined = upload.scan_status == ScanStatus.QUARANTINED
-        if (name == "quarantine") == quarantined:
-            return False
-        upload.scan_status = ScanStatus.QUARANTINED if name == "quarantine" else ScanStatus.NOT_SCANNED
-        upload.quarantine_reason = reason if name == "quarantine" else ""
-        upload.save(update_fields=["scan_status", "quarantine_reason", "updated_at"])
-        record(
-            AuditAction.UPLOAD_QUARANTINED if name == "quarantine" else AuditAction.UPLOAD_RELEASED,
-            actor=actor,
-            form=upload.form,
-            target_ref=upload.pk,
-            details={"response": upload.response.number, "field": upload.field_id},
-        )
-    return True
-
-
 def upload_action_view(model_admin, request, upload_id, name: str):
     require_admin(request)
     if request.method not in ("GET", "HEAD", "POST"):
@@ -66,8 +37,7 @@ def upload_action_view(model_admin, request, upload_id, name: str):
     require(request, upload.form, "review_responses")
     back = response_change_url(upload.response_id)
     if request.method == "POST":
-        reason = " ".join(request.POST.get("reason", "").split())[:REASON_LIMIT] or DEFAULT_REASON
-        changed = _apply(upload.pk, name, reason, request.user)
+        changed = moderate_upload(upload.pk, name, request.POST.get("reason", ""), request.user)
         done = "quarantined" if name == "quarantine" else "released"
         messages.success(request, f"The file was {done}." if changed else f"The file was already {done}.")
         return HttpResponseRedirect(back)

@@ -66,6 +66,12 @@ class TestEmailTests(DeliveryCase):
         self.assertIn("no primary email address", self.fails(TOOL, {}))
         self.assertFalse(BackgroundJob.objects.exists())
 
+    def test_approved_test_email_cannot_follow_a_replaced_address(self):
+        decide(self.ok(TOOL, {}), self.admin)
+        ContactEmail.objects.filter(member=self.admin).update(email_address="another@example.com")
+        self.assertIn("reviewed data changed", self.fails(TOOL, {}))
+        self.assertFalse(BackgroundJob.objects.exists())
+
     def test_only_full_opted_in_connections_see_it(self):
         for grant in ({"access_level": "write", "allow_delivery": True}, {"allow_delivery": False}):
             client = McpTestClient(make_token(make_connection(self.admin, **grant)))

@@ -6,8 +6,8 @@ operations for each: ``{"values": {...}}`` adds a row, ``{"pk": ..., "values": {
 row the page shows, the rows the call does not name with the values the page shows (so they stay as they are), the
 named ones with the call's values over them, and each new row on top of what an empty row shows. The admin's own
 formset then validates and saves them (``formsets``), so the inline's form, its formset's ``clean`` (one spelling per
-sponsor, the agenda's ordering) and its permissions decide, as for a person. Inlines the call does not name are not
-submitted and stay untouched.
+sponsor, the agenda's ordering) and its permissions decide, as for a person. Editable tables omitted from the call are still
+validated against the saved rows, including cross-row checks.
 
 Per-child write rules stay: rows are written only for a child model the generic tools could write if it had an admin
 of its own (``is_writable_target``: sign-in contacts, credentials, logs and settings stay refused), and only through
@@ -19,7 +19,6 @@ from django.core.exceptions import ValidationError
 from django.forms.formsets import DELETION_FIELD_NAME
 
 from ...core import PermissionDeniedError, ToolError
-from ...core.admin_request import build_admin_request
 from ..bridge.exposure import is_writable_target
 from .formsets import InlinePlan, InlineWrite
 from .rows import admin_formsets, checked_values, operation, row_data
@@ -30,36 +29,57 @@ SHAPE = (
 )
 
 
-def plan_inlines(ctx, model_admin, obj, argument) -> InlinePlan:
-    """The POST data and the per-inline plan for ``argument`` on ``obj`` (``None`` when the parent is new);
-    ToolError (nothing saved yet) for anything the page would not let the owner do."""
-    if not isinstance(argument, dict) or not argument:
-        raise ToolError(SHAPE)
-    request = build_admin_request(ctx, method="GET")
+def plan_inlines(request, model_admin, instance, change, argument, *, reviewed=()) -> InlinePlan:
+    """Prepare only actual parent formsets. Derive the parent, row ids and management fields on the server."""
+    obj = instance if change else None
     tables = {}
-    for formset_class, inline, prefix in admin_formsets(model_admin, request, obj):
-        tables.setdefault(inline.model._meta.label_lower, []).append((formset_class, inline, prefix))
-    plan = InlinePlan()
-    for label, items in argument.items():
+    for cls, inline, prefix in admin_formsets(model_admin, request, obj):
+        tables.setdefault(inline.model._meta.label_lower, []).append((cls, inline, prefix))
+    groups = {str(label).strip().lower(): items for label, items in argument.items()}
+    if len(groups) != len(argument):
+        raise ToolError("Name each inline table only once.")
+    for label in argument:
         found = tables.get(str(label).strip().lower())
         if not found:
             names = ", ".join(sorted(table[0][1].model._meta.label for table in tables.values())) or "none"
             raise ToolError(f"{model_admin.model._meta.label} has no inline '{label}' for you. Its inlines: {names}.")
         if len(found) > 1:
             raise ToolError(f"{label} rows are in more than one table of this page; edit them in I2G Admin.")
-        write = _plan_inline(request, obj, *found[0], items, plan.data)
-        plan.writes.append(write)
+    plan = InlinePlan()
+    for name, entries in tables.items():
+        for cls, inline, prefix in entries:
+            if not _include_formset(cls, inline, groups, reviewed):
+                continue
+            kwargs = model_admin.get_formset_kwargs(request, instance, inline, prefix)
+            kwargs.pop("data", None)
+            kwargs.pop("files", None)
+            unbound = cls(**kwargs)
+            if change:
+                pks = unbound.get_queryset().values("pk")
+                list(inline.model._base_manager.select_for_update().filter(pk__in=pks).order_by("pk"))
+            write = _plan_inline(request, obj, unbound, inline, groups.get(name, []), plan.data, reviewed)
+            plan.writes.append(write)
     return plan
 
 
-def _plan_inline(request, obj, formset_class, inline, prefix, items, data) -> InlineWrite:
+def _include_formset(cls, inline, groups, reviewed):
+    label = inline.model._meta.label
+    name = inline.model._meta.label_lower
+    allowed = label in reviewed if reviewed else is_writable_target(inline.model)
+    if name not in groups:
+        # Include unmentioned editable tables so the Admin's cross-row checks still run.
+        return allowed and bool(cls.form.base_fields)
+    if not allowed:
+        raise ToolError(f"{label} rows are read-only over MCP; change them in I2G Admin.")
+    if not isinstance(groups[name], list) or not groups[name]:
+        raise ToolError(f"'inlines' → {label} must be a non-empty list of row operations. {SHAPE}")
+    return True
+
+
+def _plan_inline(request, obj, unbound, inline, items, data, reviewed) -> InlineWrite:
+    prefix = unbound.prefix
     child = inline.model
     label, plural = child._meta.label, child._meta.verbose_name_plural
-    if not is_writable_target(child):
-        raise ToolError(f"{label} rows are read-only over MCP; change them in I2G Admin.")
-    if not isinstance(items, list) or not items:
-        raise ToolError(f"'inlines' → {label} must be a non-empty list of row operations. {SHAPE}")
-    unbound = formset_class(instance=obj, prefix=prefix, queryset=inline.get_queryset(request))
     forms = {str(form.instance.pk): form for form in unbound.initial_forms}
     write = InlineWrite(inline, prefix, shown={pk: form.instance for pk, form in forms.items()})
     write.before = {pk: _stored(row) for pk, row in write.shown.items()}
@@ -72,6 +92,8 @@ def _plan_inline(request, obj, formset_class, inline, prefix, items, data) -> In
         form = unbound.empty_form if pk is None else forms.get(_pk_text(child, pk))
         if form is None:
             raise ToolError(f"{where}: no {child._meta.verbose_name} with pk {pk} here (get_record lists the rows).")
+        if reviewed and set(values) - set(reviewed[label]):
+            raise PermissionDeniedError("This field is not approved for inline editing.")
         values = checked_values(child, form, values, readonly, managed, where)
         if pk is None:
             adds.append(values)
@@ -106,9 +128,13 @@ def _check_permissions(request, obj, inline, unbound, write, plural) -> None:
         raise PermissionDeniedError(f"I2G Admin does not allow you to change {plural} here.")
     if write.deletes and not (unbound.can_delete and inline.has_delete_permission(request, obj)):
         raise PermissionDeniedError(f"I2G Admin does not allow you to delete {plural} here.")
+    if len(write.shown) + write.adds > unbound.absolute_max:
+        raise ToolError("Too many inline rows for this formset.")
     rows = len(write.shown) - len(write.deletes) + write.adds
     if write.adds and rows > unbound.max_num:
-        raise ToolError(f"This page holds at most {unbound.max_num} {plural}; the call would leave {rows}.")
+        raise ToolError(
+            f"Too many rows. This page holds at most {unbound.max_num} {plural}; the call would leave {rows}."
+        )
 
 
 def _management(prefix: str, total: int, initial: int, unbound) -> dict:

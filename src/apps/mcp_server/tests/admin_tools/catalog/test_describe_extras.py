@@ -53,12 +53,13 @@ class DescribeExtrasTests(AdminToolTestCase):
         self.assertIn("only in I2G Admin", member["note"])
         features = {feature["name"]: feature for feature in member["features"]}
         self.assertIn("Import Excel", features)
-        self.assertNotIn("over_mcp", features["Import Excel"])
+        self.assertIn("members.stage", features["Import Excel"]["over_mcp"])
+        self.assertNotIn("over_mcp", features["Login as Member"])
         self.assertIn("find_members", features["Export Excel"]["over_mcp"])
         semester = {
             feature["name"]: feature for feature in self.describe("projects.Semester")["admin_only"]["features"]
         }
-        self.assertEqual(semester["Publish All"]["over_mcp"], "run_admin_action publish_selected")
+        self.assertEqual(semester["Publish All"]["over_mcp"], "projects.publish_all")
         campaign = {f["name"]: f for f in self.describe("mail.EmailCampaign")["admin_only"]["features"]}
         self.assertIn("send_email_campaign", campaign["Send Campaign"]["over_mcp"])
         self.assertNotIn("admin_only", self.describe("cms.Menu"))

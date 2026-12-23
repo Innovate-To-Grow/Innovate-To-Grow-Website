@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action, display
 from unfold.widgets import UnfoldAdminFileFieldWidget, UnfoldAdminTextareaWidget
 
+from apps.core.admin.common.controls import activate_config
 from apps.core.admin.mixins.post_only import post_only_action
 from apps.core.models import GoogleCredentialConfig
 
@@ -96,8 +97,7 @@ class GoogleCredentialConfigAdmin(BaseModelAdmin):
     )
     def activate_this_config(self, request, object_id):
         obj = GoogleCredentialConfig.objects.get(pk=object_id)
-        obj.is_active = True
-        obj.save()
+        activate_config(obj)
         messages.success(request, f'"{obj.name}" is now the active Google credential config.')
         return HttpResponseRedirect(reverse("admin:core_googlecredentialconfig_change", args=[object_id]))
 
