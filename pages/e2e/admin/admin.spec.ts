@@ -24,6 +24,36 @@ test.describe.serial('Django admin browser flows', {tag: '@admin'}, () => {
     await expect(page.getByLabel('Email')).toBeVisible();
   });
 
+  test('keeps the new email when switching admin sign-in methods', async ({page}) => {
+    await adminLogin(page);
+    await expectLoggedInAdmin(page);
+    await page.context().clearCookies({name: 'sessionid'});
+    await page.goto(`${apiBaseUrl}/admin/login/?mode=password`);
+    await page.getByRole('link', {name: 'Use a different email'}).click();
+
+    const email = page.getByLabel('Email', {exact: true});
+    const password = page.getByLabel('Password', {exact: true});
+    const switchToPassword = page.getByRole('link', {name: 'Sign in with password instead'});
+    await email.fill('another+admin@example.com');
+    await switchToPassword.click();
+    await expect(password).toBeVisible();
+    await expect(email).toHaveValue('another+admin@example.com');
+    await expect(password).toBeFocused();
+    expect(decodeURIComponent(page.url())).not.toContain('another+admin@example.com');
+
+    await email.fill(adminEmail);
+    await password.fill('discard-on-switch');
+    await page.getByRole('link', {name: 'Sign in with email code instead'}).click();
+    await expect(switchToPassword).toBeVisible();
+    await expect(email).toHaveValue(adminEmail);
+    await switchToPassword.click();
+    await expect(password).toHaveValue('');
+    await expect(email).toHaveValue(adminEmail);
+    await password.fill(adminPassword);
+    await page.getByRole('button', {name: 'Sign In', exact: true}).click();
+    await expectLoggedInAdmin(page);
+  });
+
   test('rejects invalid admin credentials without entering the dashboard', async ({page}) => {
     await adminLogin(page, adminEmail, 'definitely-not-the-admin-password');
 

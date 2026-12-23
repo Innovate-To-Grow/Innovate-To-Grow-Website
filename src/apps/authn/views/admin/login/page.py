@@ -1,6 +1,7 @@
 """The admin sign-in page: rendering it, with any earlier code send that is still unresolved."""
 
 import uuid
+from urllib.parse import quote
 
 from django.contrib import admin
 from django.shortcuts import render
@@ -52,8 +53,9 @@ def render_admin_login(request, *, form, step: str, email: str = "", **extra):
         extra["send_verification_unresolved_request_id"] = str(unresolved.request_id)
         extra["send_verification_unresolved_challenge_id"] = unresolved.otp_challenge_id
     next_param = request.GET.get("next", "")
-    next_qs = f"&next={next_param}" if next_param else ""
+    next_qs = f"&next={quote(next_param)}" if next_param else ""
     use_different_account = request.GET.get("different") == "1"
+    different_qs = "&different=1" if use_different_account else ""
     hide_email = request.session.get(_SESSION_HIDE_EMAIL, False)
     code_recipient_name = ""
     if step == "code" and hide_email:
@@ -67,8 +69,8 @@ def render_admin_login(request, *, form, step: str, email: str = "", **extra):
             "site_title": admin.site.site_title,
             "site_header": admin.site.site_header,
             "title": "Log in",
-            "password_mode_url": f"?mode=password{next_qs}",
-            "email_code_mode_url": f"?step=email{next_qs}",
+            "password_mode_url": f"?mode=password{different_qs}{next_qs}",
+            "email_code_mode_url": f"?step=email{different_qs}{next_qs}",
             "different_email_url": f"?step=email&different=1{next_qs}",
             "step": step,
             "form": form,
