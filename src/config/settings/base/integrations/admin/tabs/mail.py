@@ -31,9 +31,11 @@ MAIL_TABS = [
             {"title": "SMS Log", "link": "/admin/mail/smsrecipientlog/"},
             {"title": "SMS Opt-outs", "link": "/admin/mail/smsoptout/"},
             {"title": "SMS Links", "link": "/admin/mail/smslinktoken/"},
-            {"title": "Link Revocations", "link": "/admin/mail/smslinkrevocation/"},
             {"title": "Ticket SMS", "link": "/admin/mail/ticketsms/"},
             {"title": "SMS Settings", "link": "/admin/mail/smsconfig/"},
+            # Last on purpose: Unfold moves the last tabs of a full row behind "···" (at 1440 px that is one), and
+            # an audit trail is the one to tuck away, not SMS Settings.
+            {"title": "Link Revocations", "link": "/admin/mail/smslinkrevocation/"},
         ],
     },
     {

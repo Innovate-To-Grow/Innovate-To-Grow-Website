@@ -45,7 +45,7 @@ The admin sidebar is organized into nine sections. Every Admin sees every sectio
 
 ### Tab groups
 
-Related models are grouped into tabs in the admin interface; a few pages sit in a row that belongs to a sibling page (Check-in Records beside Check-ins, Link Revocations beside SMS Links, CSS History beside Footer under Page Content). Tab configuration is in `src/config/settings/base/integrations/admin/tabs/` (one module per app); the groups of Helpdesk, Dynamic Forms, MCP Connections, System Intelligence and Developer Tools are in `src/config/settings/base/integrations/admin/sections/`. For example, event-related models appear as tabs when viewing an event.
+Related models are grouped into tabs in the admin interface; a few pages sit in a row that belongs to a sibling page (Check-in Records beside Check-ins, Link Revocations at the end of the Broadcast Campaigns row, CSS History beside Footer under Page Content). Unfold moves the last tabs of a row that does not fit the window behind **···**, so the order of a row decides which ones those are; Link Revocations is last so that SMS Settings stays in view. Tab configuration is in `src/config/settings/base/integrations/admin/tabs/` (one module per app); the groups of Helpdesk, Dynamic Forms, MCP Connections, System Intelligence and Developer Tools are in `src/config/settings/base/integrations/admin/sections/`. For example, event-related models appear as tabs when viewing an event.
 
 ## Custom admin views
 

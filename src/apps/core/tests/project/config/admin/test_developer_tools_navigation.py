@@ -21,7 +21,7 @@ ENTRIES = [
 # The model, the tab's title and link, and the title of the tab it follows in its row.
 ADDED_TABS = [
     ("event.checkinrecord", "Check-in Records", "/admin/event/checkinrecord/", "Check-ins"),
-    ("mail.smslinkrevocation", "Link Revocations", "/admin/mail/smslinkrevocation/", "SMS Links"),
+    ("mail.smslinkrevocation", "Link Revocations", "/admin/mail/smslinkrevocation/", "SMS Settings"),
     ("cms.customcssrevision", "CSS History", "/admin/cms/customcssrevision/", "Footer"),
 ]
 _ID = uuid.UUID(int=1)
@@ -86,7 +86,9 @@ class DeveloperToolsConfigTest(SimpleTestCase):
             titles = [item["title"] for item in group["items"]]
             with self.subTest(tab=title):
                 self.assertEqual(group["items"][titles.index(after) + 1], {"title": title, "link": link})
+        # Unfold moves the last tabs of a full row behind "···": the audit trail goes there, not SMS Settings.
         self.assertEqual(_tab_group("cms.customcssrevision")["items"][-1]["title"], "CSS History")
+        self.assertEqual(_tab_group("mail.smslinkrevocation")["items"][-1]["title"], "Link Revocations")
 
 
 class DeveloperToolsActivationTest(SimpleTestCase):
