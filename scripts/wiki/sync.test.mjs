@@ -90,8 +90,9 @@ test('refreshes the English index and removes only previously generated pages', 
   writeFileSync(join(wiki, 'Admin-Video-Tutorials.md'), 'All videos');
   sync();
   const landing = read('Home.md');
-  assert.ok(landing.includes(player));
-  assert.ok(landing.indexOf(player) < landing.indexOf('## Staff Handbook'));
+  assert.deepEqual(landing.split('\n').slice(1, 6), [
+    '# Admin video tutorials', '', player, '', '## Staff Handbook',
+  ]);
   assert.match(landing, /docs--staff--readme[\s\S]+<details>[\s\S]+docs--deployment--backend[\s\S]+<\/details>/);
   assert.ok(landing.includes(url + '/wiki/docs--admin-tutorials--readme'));
   assert.doesNotMatch(landing, /Recording files|\.mp4/);
