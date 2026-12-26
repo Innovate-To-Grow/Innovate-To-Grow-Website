@@ -78,4 +78,26 @@ test('refreshes the English index and removes only previously generated pages', 
   assert.doesNotMatch(read('Home.md'), /## Architecture/);
   assert.equal(read('Manual.md'), 'Hand-written page');
   assert.deepEqual(readdirSync(wiki).sort(), ['Home.md', 'Manual.md', 'docs--deployment--backend.md']);
+
+  const player = 'https://github.com/user-attachments/assets/example';
+  add('docs/admin-tutorials/README.md', [
+    '# Admin video tutorials', '', player, '', '<!-- End of Wiki home introduction -->',
+    '', '## Recording files', '', '[Source](01-start/tour.mp4)',
+  ].join('\n'));
+  add('docs/admin-tutorials/01-start/tour.mp4', 'video');
+  add('docs/staff/README.md', '# Staff handbook');
+  writeFileSync(join(wiki, '_Sidebar.md'), 'Topics');
+  writeFileSync(join(wiki, 'Admin-Video-Tutorials.md'), 'All videos');
+  sync();
+  const landing = read('Home.md');
+  assert.ok(landing.includes(player));
+  assert.ok(landing.indexOf(player) < landing.indexOf('## Staff Handbook'));
+  assert.match(landing, /docs--staff--readme[\s\S]+<details>[\s\S]+docs--deployment--backend[\s\S]+<\/details>/);
+  assert.ok(landing.includes(url + '/wiki/docs--admin-tutorials--readme'));
+  assert.doesNotMatch(landing, /Recording files|\.mp4/);
+  assert.ok(read('docs--admin-tutorials--readme.md').includes(url + '/blob/main/docs/admin-tutorials/01-start/tour.mp4'));
+  sync();
+  assert.equal(read('Home.md'), landing);
+  assert.equal(read('_Sidebar.md'), 'Topics');
+  assert.equal(read('Admin-Video-Tutorials.md'), 'All videos');
 });
