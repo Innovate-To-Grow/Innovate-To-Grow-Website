@@ -243,8 +243,21 @@ reason = "Django admin loads admin/base_site.html, admin/index.html, admin/login
 # `{ paths = ["..."], reason = "..." }`) only when the owners explicitly approved it.
 [[exceptions]]
 paths = ["docs/admin-tutorials"]
+rules = ["R003-mixed", "R003-width"]
+reason = "The video catalog README sits beside the nine topic folders used by the Admin Wiki."
+
+[[exceptions]]
+paths = [
+    "docs/admin-tutorials/02-members",
+    "docs/admin-tutorials/03-campaigns-and-email",
+    "docs/admin-tutorials/04-email-monitoring",
+    "docs/admin-tutorials/05-website-content",
+    "docs/admin-tutorials/06-events-and-schedule",
+    "docs/admin-tutorials/07-dynamic-forms",
+    "docs/admin-tutorials/09-site-settings",
+]
 rules = ["R002"]
-reason = "Recorded admin video tutorials, one MP4 per task, kept in one flat folder so each file is addressed as docs/admin-tutorials/<slug>.mp4 from the README, the wiki and the release."
+reason = "Each topic keeps its original MP4 recordings together so staff can find them by task."
 
 [[exceptions]]
 paths = ["docs"]

@@ -55,8 +55,17 @@ function docTitle(source, markdown) {
   return heading.replaceAll(/[[\]]/g, '\\$&');
 }
 
-function homePage(url, groups) {
-  const lines = [
+function homePage(url, groups, intro) {
+  const lines = intro ? [
+    intro, '',
+    '## Staff Handbook', '', ...(groups.get('staff') ?? []), '',
+    '## Admin Tutorials', '',
+    '[All video tutorials](' + url + '/wiki/Admin-Video-Tutorials) · ' +
+      '[Recording catalog](' + url + '/wiki/docs--admin-tutorials--readme)', '',
+    ...groups.get('admin-tutorials').filter(link => !link.includes('/wiki/docs--admin-tutorials--readme)')),
+    '## Technical reference', '',
+    '<details>', '<summary>Architecture, deployment, operations and API documentation</summary>', '',
+  ] : [
     'Documentation for the Innovate To Grow website at the UC Merced School of Engineering.',
     '',
     'These pages are published from [the repository documentation](' + url + '/tree/main/docs).',
@@ -66,18 +75,26 @@ function homePage(url, groups) {
   const sections = new Set([...categories.keys(), ...groups.keys()]);
   for (const category of sections) {
     if (!groups.has(category)) continue;
+    if (intro && (category === 'staff' || category === 'admin-tutorials')) continue;
     lines.push('## ' + (categories.get(category) ?? displayName(category)), '', ...groups.get(category), '');
   }
   lines.push('[Project README](' + url + '/blob/main/README.md)', '');
+  if (intro) lines.push('</details>', '');
   return generated + lines.join('\n');
 }
 
 function renderPages(repository) {
   const results = new Map();
   const groups = new Map();
+  let intro;
   for (const [source, page] of repository.pages) {
     const markdown = readFileSync(source, 'utf8');
-    results.set(page + '.md', generated + rewriteLinks(markdown, source, repository));
+    const rendered = rewriteLinks(markdown, source, repository);
+    results.set(page + '.md', generated + rendered);
+    if (source === 'docs/admin-tutorials/README.md') {
+      const boundary = rendered.indexOf('<!-- End of Wiki home introduction -->');
+      if (boundary > 0) intro = rendered.slice(0, boundary).trim();
+    }
 
     const category = source.split('/')[2] ? source.split('/')[1] : 'General';
     const links = groups.get(category) ?? [];
@@ -89,7 +106,7 @@ function renderPages(repository) {
     }
     groups.set(category, links);
   }
-  results.set('Home.md', homePage(repository.url, groups));
+  results.set('Home.md', homePage(repository.url, groups, intro));
   return results;
 }
 
