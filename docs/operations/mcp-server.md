@@ -220,10 +220,21 @@ Use `get_record` with `field` or `cms_get_page` with `block_id` to read a long v
 follow `next_offset` until it is null. Each chunk holds at most 50,000 characters, fewer when escaping would
 exceed the result budget. Concatenate the chunks before decoding JSON. Each field still needs read permission.
 
-**What some calls need or say.** `cms_replace_blocks` requires `expected_updated_at`: the page's `updated_at` from
-`cms_get_page`, or from the last CMS write's result. A whole block list built from an older read would put back the
-old text of every block edited since, so a replace against a page that changed since is refused (the other block tools
-and `cms_update_page` take it too, optionally). A page looked up by a slug holding "/" is answered with a hint that a
+**Replacing page blocks.** Check `block_count` and `truncated_fields` before using a `cms_get_page` result. A page
+can have 245 blocks even when the response shows only 50. A large write result omits the blocks if they do not fit.
+For a targeted edit use `cms_update_block` with `data_patch`. For a whole-page edit follow these steps.
+
+1. If the page was cut, call `cms_get_page` with the page reference, `blocks_as_json=true` and `offset=0`. Follow
+   `next_offset` until null. Check that all chunks have the same `updated_at`, join their `chunk` strings, then decode
+   the JSON array. Start again if the version changed. Check the number of blocks against `block_count`.
+2. Keep the ID of each block you retain. For a page too large for one normal read, `cms_replace_blocks` requires
+   `remove_block_ids` to list exactly the existing IDs the replacement would discard, even on a new draft. Omit it
+   when keeping all IDs. This check runs before any required approval.
+3. Supply `expected_updated_at` from the version you edited. A sponsor merge also advances this timestamp on each
+   page whose custom wall changes. If a write is stale, read again and reapply the intended change to the latest
+   blocks. Other block tools and `cms_update_page` also accept `expected_updated_at`.
+
+**Other calls.** A page looked up by a slug holding "/" is answered with a hint that a
 path such as /about goes in `route`. `update_record` on a news article a news feed sync rewrites says so: the feed's
 next sync (*Sync this feed* or *Sync all active feeds*) puts back its title, link, summary, image, author and date, and
 the article page's text and hero image, so the edit belongs at the source.
@@ -487,10 +498,10 @@ Use I2G Admin for larger audiences.
 An unknown argument still counts toward the rate limit. A misspelled `filters` or invented `dry_run` fails
 instead of silently changing the requested operation.
 `tests/protocol/foundation/test_handler_keys.py` checks that every key a handler reads is declared and every declared
-one is read. An answer over 60,000 characters stays valid JSON: its long texts are cut first, then its long lists;
-each cut value ends with `[cut by MCP: … more characters]` and is named in `truncated_fields`, and
-`truncation_hint` says what to do instead (narrower filters, fewer fields, the page in I2G Admin). A write whose
-arguments hold that mark is refused, so a cut copy is never stored over the whole value.
+one is read. An answer over 60,000 characters stays valid JSON. The server shortens long texts first and then long
+lists. Check `truncated_fields` and `truncation_hint` before using the result. Shortened text ends with
+`[cut by MCP: … more characters]` and a write containing that mark is refused. Shortened lists can contain valid,
+unmarked entries. Recover the entire list before using it in a replacement.
 
 **Revoking.** Revoke a connection in Site Settings → MCP Connections (or the client revokes it); every token it holds
 stops working at once. Deleting a member deletes their connections and tokens; their call log rows stay, with the

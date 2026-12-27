@@ -2,22 +2,25 @@
 another URL, and removing blocks (the review's A-S4 list; ``cms_delete_page`` and ``cms_delete_block`` always need
 one). Each stops before anything is stored (``ToolContext.require_approval``); below full access it is refused.
 
-Editing, adding and reordering blocks, publishing a page and changing a draft stay plain writes: they never take
-content off the public site. So a block list counts as removing blocks only when content leaves the page, counted the
-way the save keeps blocks (``removal``), and a draft that was never published may lose blocks without an approval.
+The removal check uses the same block identities as the save. A never-published draft may lose blocks without
+approval, but an oversized page still requires an explicit list of discarded IDs. Live edits also need approval.
 """
 
 from apps.cms.services.pages.blocks import validate_block_entries
 
+from ..core import ToolError
+from ..core.results import MAX_RESULT_CHARS, to_json
 from .lookup import (
     block_entries,
     block_index,
+    canonical_block_id,
     check_expected_updated_at,
     find_page,
     page_admin_request,
+    page_data,
     serialize_page,
 )
-from .removal import describe_block, removal
+from .removal import Removal, describe_block, removal
 
 DRAFT = "draft"
 PUBLISHED = "published"
@@ -58,6 +61,28 @@ def never_published_draft(page) -> bool:
     return page.status == DRAFT and page.published_at is None
 
 
+def _check_removals(arguments: dict, removed: Removal, page, current: list[dict]) -> None:
+    """A clipped block array has no cut marker in the surviving entries. Check actual lost IDs under the page lock."""
+    expected = {entry["id"] for entry in removed.not_kept}
+    if "remove_block_ids" in arguments:
+        given = arguments["remove_block_ids"]
+        if (
+            isinstance(given, list)
+            and len(given) == len(expected)
+            and all(isinstance(item, str) for item in given)
+            and {canonical_block_id(item) for item in given} == expected
+        ):
+            return
+    elif not expected or len(to_json(page_data(page, current))) <= MAX_RESULT_CHARS:
+        return
+    raise ToolError(
+        f"Nothing was changed. The page has {removed.before} blocks and the replacement has {removed.after}. "
+        f"It would discard {len(expected)} existing block IDs. Read the complete list with cms_get_page "
+        "and blocks_as_json=true, keep the IDs you want, and give exactly the IDs you intend to discard in "
+        "remove_block_ids. To edit one block, use cms_update_block."
+    )
+
+
 def block_removal(ctx, arguments: dict, current: list[dict], blocks: list) -> None:
     """Approval for a replacement that removes blocks (``removal``): a list shorter than the page, or one that stores
     a block an embed widget shows under a new id. Blocks are matched as the save keeps them, so an edit sent without
@@ -67,9 +92,10 @@ def block_removal(ctx, arguments: dict, current: list[dict], blocks: list) -> No
     if validate_block_entries(blocks):
         return
     page = find_page(arguments)
+    removed = removal(page, current, blocks)
+    _check_removals(arguments, removed, page, current)
     if never_published_draft(page):
         return
-    removed = removal(page, current, blocks)
     reasons = removed.reasons()
     if not reasons:
         return

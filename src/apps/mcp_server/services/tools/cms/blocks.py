@@ -1,9 +1,7 @@
 """Block tools: replace, edit, insert, move and delete a page's blocks.
 
-Each one edits the page's current block list in memory, ids included, and stores the whole list through
-``replace_page_blocks``, exactly as the page editor does. Kept ids keep embed widgets that show a block pointing at
-it; a widget that loses a block is reported in ``warnings``. Removing blocks needs an Admin's approval (``gates``):
-``cms_delete_block`` is a full-access tool, and a replacement that removes blocks (``removal``) asks for one.
+All use the editor's ``replace_page_blocks`` and keep block IDs for embeds. ``gates`` checks intentional removals
+when a page is too large to read in one reply, then applies the publication and approval rules.
 """
 
 from apps.cms.models import BLOCK_TYPE_CHOICES
@@ -113,13 +111,17 @@ REPLACE_NEEDS_VERSION = (
     "write's result): replacing the whole list must know which version of the page you edited, so that an edit made "
     "since is never reverted."
 )
-_REPLACE_CONCURRENCY = {
+_REPLACE_OPTIONS = {
     "expected_updated_at": {
         "type": "string",
-        "description": "Required: the page's updated_at from the cms_get_page read (or the last CMS write's result) "
-        "the list is based on. The call is refused if the page changed since, so another person's edit is never "
-        "reverted.",
-    }
+        "description": "Required. Use updated_at from the read or write this list is based on.",
+    },
+    "remove_block_ids": {
+        "type": "array",
+        "items": BLOCK_ID,
+        "uniqueItems": True,
+        "description": "Exactly the existing IDs to discard. Required for removals if the full page exceeds one reply.",
+    },
 }
 _STORED_LIKE_THE_EDITOR = (
     " The whole block list is validated and stored like the page editor saves it; one invalid block refuses the "
@@ -130,16 +132,14 @@ register(
     Tool(
         name="cms_replace_blocks",
         title="Replace a CMS page's blocks",
-        description="Replace all blocks of a CMS page with the given list, in order. Send the id (from "
-        "cms_get_page) of every block you keep or edit, so embed widgets showing it keep working; in a list without "
-        "any ids, a block whose type and data are unchanged keeps its id. Removing blocks (a list with fewer blocks "
-        "than the page has, or one that stores a block an embed widget shows under a new id) needs full access and "
-        "an Admin's approval, except on a draft page that was never published: that call first returns a preview and "
-        "an approval_url, and runs when called again with the same arguments after the approval."
-        + _STORED_LIKE_THE_EDITOR,
+        description="Replace all CMS page blocks in order. Keep each existing id to preserve embeds. Without any "
+        "ids, unchanged blocks keep theirs. If the page is too large for one reply, first read cms_get_page with "
+        "blocks_as_json=true and name every discarded id in remove_block_ids. Shortening the list or breaking a "
+        "widget reference needs Full access and approved replay except on never-published drafts. All live edits "
+        "require approved replay." + _STORED_LIKE_THE_EDITOR,
         handler=replace_blocks,
         input_schema=page_schema(
-            {"blocks": {"type": "array", "items": BLOCK_ENTRY}, **_REPLACE_CONCURRENCY},
+            {"blocks": {"type": "array", "items": BLOCK_ENTRY}, **_REPLACE_OPTIONS},
             required=["blocks", "expected_updated_at"],
         ),
         access=WRITE,

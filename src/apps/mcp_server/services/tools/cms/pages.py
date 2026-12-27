@@ -19,7 +19,7 @@ from .lookup import (
     page_schema,
     serialize_page,
 )
-from .writes import PAGE_LABEL, form_error_text, snapshot_rows, store_blocks
+from .writes import PAGE_LABEL, form_error_text, page_write_result, snapshot_rows, store_blocks
 
 PAGE_FIELDS = ("slug", "route", "title", "meta_description", "page_css_class", "status", "sort_order")
 KEEP_REDIRECT = "keep_previous_url_as_redirect"
@@ -105,7 +105,7 @@ def create_page(ctx, arguments):
     page_admin.log_addition(request, page, page_admin.construct_change_message(request, form, [], add=True))
     pending = ctx.begin_change("create", PAGE_LABEL, [], object_pk=page.pk, object_repr=page)
     ctx.finish_change(pending, snapshot_rows(page.pk))
-    return {"warnings": warnings, "messages": collected_messages(request), "page": serialize_page(page)}
+    return page_write_result(page, warnings=warnings, messages=collected_messages(request))
 
 
 register(

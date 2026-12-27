@@ -58,20 +58,31 @@ def list_pages(ctx, arguments):
 def get_page(ctx, arguments):
     page = find_page(arguments)
     page_admin_request(ctx, "view", page)
-    if "block_id" in arguments or "offset" in arguments:
-        return _block_chunk(ctx, page, arguments)
+    whole_list = arguments.get("blocks_as_json", False)
+    if not isinstance(whole_list, bool):
+        raise ToolError("'blocks_as_json' must be true or false.")
+    if whole_list and "block_id" in arguments:
+        raise ToolError("Use blocks_as_json for all blocks or block_id for one block, not both.")
+    if whole_list or "block_id" in arguments or "offset" in arguments:
+        return _block_chunk(ctx, page, arguments, whole_list)
     return serialize_page(page)
 
 
-def _block_chunk(ctx, page, arguments) -> dict:
-    """D-17: one block's data as JSON text, one chunk from ``offset`` (``admin.records.chunks``)."""
-    if not arguments.get("block_id"):
-        raise ToolError("Give 'block_id' (a block id from cms_get_page) to read its data in chunks with 'offset'.")
+def _block_chunk(ctx, page, arguments, whole_list) -> dict:
+    """D-17: one block's data or the complete ordered array, including IDs omitted by the normal read."""
+    if not whole_list and not arguments.get("block_id"):
+        raise ToolError("Give 'block_id' or blocks_as_json=true to read in chunks with 'offset'.")
     entries = block_entries(page)
-    entry = entries[block_index(entries, arguments["block_id"])]
+    head = {"page_id": str(page.pk), "updated_at": page.updated_at.isoformat(), "format": "json"}
+    if whole_list:
+        head["block_count"] = len(entries)
+        value = entries
+    else:
+        entry = entries[block_index(entries, arguments["block_id"])]
+        head.update(block_id=entry["id"], block_type=entry["block_type"])
+        value = entry["data"]
     ctx.count_rows(1)
-    head = {"page_id": str(page.pk), "block_id": entry["id"], "block_type": entry["block_type"], "format": "json"}
-    return {**head, **chunk(to_json(entry["data"]), offset_arg(arguments))}
+    return {**head, **chunk(to_json(value), offset_arg(arguments))}
 
 
 def block_types(ctx, arguments):
@@ -120,16 +131,20 @@ register(
         name="cms_get_page",
         title="Read a CMS page",
         description=(
-            "Read a CMS page with all its blocks (id, block_type, sort_order, admin_label, data), its public URL and "
-            "its I2G Admin URL. Pass updated_at back as expected_updated_at on a write to refuse it if the page "
-            "changed meanwhile. When a page is cut for length, read one block's data whole with 'block_id' and "
-            "'offset': its JSON text comes in chunks of up to 50,000 characters, each naming the next_offset to ask "
-            "for (null after the last)."
+            "Read a CMS page, its URLs, block_count and blocks (id, block_type, sort_order, admin_label, data). "
+            "If truncated_fields is present, never replace from this partial read. Use blocks_as_json=true for "
+            "the complete array or block_id for one block's data. Start at offset 0, follow next_offset until "
+            "null and join the chunks before parsing JSON. Restart if updated_at changes between chunks. Pass "
+            "that version as expected_updated_at when writing."
         ),
         handler=get_page,
         input_schema=page_schema(
             {
                 "block_id": {"type": "string", "description": "One block of the page, its data read alone in chunks."},
+                "blocks_as_json": {
+                    "type": "boolean",
+                    "description": "Read the entire ordered block list as JSON in chunks, including all IDs.",
+                },
                 "offset": OFFSET_PARAM,
             }
         ),
