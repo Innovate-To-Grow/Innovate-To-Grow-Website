@@ -4,14 +4,18 @@ from base64 import b64encode
 from uuid import UUID
 
 from django.db import transaction
-from django.http import Http404, HttpResponseNotAllowed
+from django.http import Http404, HttpResponseNotAllowed, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 
+from apps.core.utils.client_ip import client_ip
 from apps.mcp_server.models import McpApproval, McpCallLog
 
+from ...oauth.bearer import authenticate, challenge
+from ...oauth.origins import origin_allowed
 from ...oauth.urls import issuer
-from ...tools.core import ToolError
+from ...tools.core import READ, ToolError
 from ...tools.core.approvals import APPROVAL_TTL, arguments_hash
 from ...tools.core.context import ToolContext
 from ..framework.registry import OPERATIONS, PK, Plan, register_operation
@@ -30,16 +34,13 @@ def download_view(request, call_id):
 
 def authorized_call(request, call_id, *, connection=None):
     owner_id = connection.owner_id if connection is not None else request.user.pk
-    candidates = (
-        McpApproval.objects.select_related("connection", "execution_call")
-        .filter(
-            connection__owner_id=owner_id,
-            status=McpApproval.Status.USED,
-            tool="execute_admin_operation",
-            execution_call_id=call_id,
-            execution_call__status=McpCallLog.Status.SUCCESS,
-            used_at__gt=timezone.now() - APPROVAL_TTL,
-        )
+    candidates = McpApproval.objects.select_related("connection", "execution_call").filter(
+        connection__owner_id=owner_id,
+        status=McpApproval.Status.USED,
+        tool="execute_admin_operation",
+        execution_call_id=call_id,
+        execution_call__status=McpCallLog.Status.SUCCESS,
+        used_at__gt=timezone.now() - APPROVAL_TTL,
     )
     if connection is not None:
         candidates = candidates.filter(connection=connection)
@@ -55,7 +56,10 @@ def render_approved(request, approval, *, user=None):
     if name not in DOWNLOADS or arguments_hash(arguments) != approval.arguments_hash:
         raise Http404
     ctx = ToolContext(
-        approval.connection, user if user is not None else request.user, request, approval.execution_call,
+        approval.connection,
+        user if user is not None else request.user,
+        request,
+        approval.execution_call,
         checking_download=True,
     )
     try:
@@ -98,3 +102,34 @@ def read_export(inv):
     finally:
         response.close()
     return Plan(result)
+
+
+@require_GET
+@transaction.atomic
+def download_export(request, call_id):
+    if not origin_allowed(request.headers.get("Origin")):
+        return JsonResponse({"error": "origin_not_allowed"}, status=403)
+    auth = authenticate(request)
+    if auth is None:
+        response = JsonResponse({"error": "invalid_token"}, status=401)
+        response["WWW-Authenticate"] = challenge("invalid_token")
+        return response
+    connection, user = auth
+    approval = authorized_call(request, call_id, connection=connection)
+    response = render_approved(request, approval, user=user)
+    if response.status_code != 200 or not response.get("Content-Disposition", "").startswith("attachment"):
+        raise Http404
+    McpCallLog.objects.create(
+        connection=connection,
+        actor=user,
+        tool="download_admin_export",
+        access=READ,
+        arguments={"execution_call_id": str(call_id), "operation": approval.arguments["operation"]},
+        status=McpCallLog.Status.SUCCESS,
+        client_name=connection.client_name,
+        request_ip=client_ip(request),
+    )
+    return response
+
+
+download_export.rate_limit_scope = "mcp"
