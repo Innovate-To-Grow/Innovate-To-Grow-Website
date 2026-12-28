@@ -13,6 +13,7 @@ from ...tools.admin.catalog.form_fields import describe_form_field
 from ...tools.core import PermissionDeniedError, ToolError
 from ..framework.dispatch import messages
 from ..framework.registry import PK, TEXT, VALUES, Plan, register_operation
+from ..site.registration_preview import preview_details
 from .forms import DELIVERY
 
 EVENT = "event.Event"
@@ -50,40 +51,11 @@ def inspect_sheet(event, config, *, tabs=False, detail=False):
         raise ToolError(
             "Cannot inspect this registration sheet. Check the saved connection and sheet permissions in Admin."
         ) from exc
-    return data if detail else {k: v for k, v in data.items() if k not in ("canvas", "legacy_matches", "stale_rows", "layout")}
-
-
-def preview_details(inv, data, detail):
-    offset = inv.params.get("offset", 0)
-    if detail == "canvas":
-        canvas = data["canvas"]
-        column = inv.params.get("column_offset", 0)
-        rows = canvas["rows"][offset : offset + 10]
-        inv.ctx.count_rows(len(rows))
-        sections = {
-            "canvas": {**canvas, "rows": [row[column : column + 25] for row in rows]},
-            "next_offset": offset + 10 if offset + 10 < len(canvas["rows"]) else None,
-            "next_column_offset": column + 25 if column + 25 < canvas["columns"] else None,
-        }
-    elif detail == "layout":
-        layout = data["layout"]
-        segments = layout["segments"]
-        sections = {
-            "layout": {**layout, "segments": segments[offset : offset + 10]},
-            "next_offset": offset + 10 if offset + 10 < len(segments) else None,
-        }
-    else:
-        matches, stale = data["legacy_matches"], data["stale_rows"]
-        sections = {
-            "legacy_matches": [
-                {key: row[key] for key in ("row", "ticket_code", "registration_id")}
-                for row in matches[offset : offset + 10]
-            ],
-            "stale_rows": stale[offset : offset + 10],
-            "next_offset": offset + 10 if offset + 10 < max(len(matches), len(stale)) else None,
-        }
-        inv.ctx.count_rows(len(sections["legacy_matches"]) + len(sections["stale_rows"]))
-    return {"connection": data["connection"], "fingerprint": data["fingerprint"], **sections}
+    return (
+        data
+        if detail
+        else {k: v for k, v in data.items() if k not in ("canvas", "legacy_matches", "stale_rows", "layout")}
+    )
 
 
 @register_operation(
@@ -91,8 +63,11 @@ def preview_details(inv, data, detail):
     "Inspect connection, column mappings and sync timing without saving. Reuse settings as values for registration.sheet_settings.",
     EVENT,
     fields={
-        "pk": PK, "values": VALUES, "details": {"enum": ["canvas", "layout", "migration"]},
-        "offset": OFFSET, "column_offset": OFFSET,
+        "pk": PK,
+        "values": VALUES,
+        "details": {"enum": ["canvas", "layout", "migration"]},
+        "offset": OFFSET,
+        "column_offset": OFFSET,
     },
     optional=("values", "details", "offset", "column_offset"),
     read=True,
