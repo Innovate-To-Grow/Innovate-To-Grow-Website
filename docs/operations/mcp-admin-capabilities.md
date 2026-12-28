@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1124 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 309 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1123 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 311 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1061 map to MCP tools or named workflows and 63 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 4 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1066 map to MCP tools or named workflows and 57 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 0 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -23,14 +23,12 @@ Of these entries, 1061 map to MCP tools or named workflows and 63 require a sign
 ## Human continuations
 
 * **Admin/assets** — This is a browser asset. Open the Admin page in the browser to render or download it.
-* **Admin/assistant-logs** — Open the log list in System Intelligence to complete the current export workflow.
 * **Admin/attachment** — Private or quarantined bytes need the authenticated download checks. Open the selected record and choose its file in Admin.
 * **Admin/control** — Use the protected records view for status metadata. Only a signed-in Admin can review private arguments and decide approvals.
 * **Admin/credentials** — Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.
 * **Admin/identity** — Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.
 * **Admin/oauth** — Requires browser OAuth consent. Open MCP Connections → Connect an AI client and select the scope of the new connection.
 * **Admin/private-search** — The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.
-* **Admin/roles** — Use the Account type filter in Admin → Members. To grant or remove Admin access, use member.access with the selected member ID, have the connection owner approve it in Admin, and repeat the MCP call. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.
 * **Admin/session** — Requires an interactive browser session. Sign in and follow this Admin link. No session is shared with MCP.
 * **Admin/workbook** — A password-bearing workbook must be staged in Admin. Choose Members → Import Excel. Resume a saved batch with its ID.
 
@@ -42,10 +40,10 @@ For this server version, compare the authenticated `tools/list` response with `w
 | --- | --- | --- | --- | --- |
 | read | no | no | 28 | 70 |
 | write | no | no | 40 | 70 |
-| full | no | no | 46 | 261 |
-| full | yes | no | 51 | 298 |
-| full | no | yes | 50 | 272 |
-| full | yes | yes | 55 | 309 |
+| full | no | no | 46 | 263 |
+| full | yes | no | 51 | 300 |
+| full | no | yes | 50 | 274 |
+| full | yes | yes | 55 | 311 |
 
 ## Admin implementation index
 
@@ -321,8 +319,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | action | projects.Semester | `export_data` | `projects.Semester.export` |
 | action | projects.Semester | `publish_selected` | `run_admin_action` |
 | action | projects.Semester | `unpublish_selected` | `run_admin_action` |
-| action | system_intelligence.AssistantConversationLog | `export_data` | `Admin/assistant-logs` |
-| action | system_intelligence.AssistantMessageLog | `export_data` | `Admin/assistant-logs` |
+| action | system_intelligence.AssistantConversationLog | `export_data` | `system_intelligence.AssistantConversationLog.export` |
+| action | system_intelligence.AssistantMessageLog | `export_data` | `system_intelligence.AssistantMessageLog.export` |
 | action | system_intelligence.LLMProviderConfig | `delete_selected` | `system_intelligence.LLMProviderConfig.delete_selected` |
 | action | system_intelligence.LLMProviderConfig | `export_data` | `system_intelligence.LLMProviderConfig.export` |
 | action | system_intelligence.SystemIntelligenceConfig | `export_data` | `system_intelligence.SystemIntelligenceConfig.export` |
@@ -1000,7 +998,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | AdminSite | `mail_settings_test_sms` | `delivery.test_sms` |
 | page | AdminSite | `mail_settings_use_provider` | `delivery.switch` |
 | page | AdminSite | `mcp_server_connect` | `Admin/oauth` |
-| page | AdminSite | `mcp_server_download` | `Admin/attachment` |
+| page | AdminSite | `mcp_server_download` | `files.read_export` |
 | page | AdminSite | `mcp_server_preview` | `cms.preview` |
 | page | AdminSite | `password_change` | `Admin/identity` |
 | page | AdminSite | `password_change_done` | `Admin/identity` |
@@ -1125,13 +1123,13 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | system_intelligence.LLMProviderConfig | `system_intelligence_llmproviderconfig_remove_key_action` | `Admin/credentials` |
 | page | system_intelligence.LLMProviderConfig | `system_intelligence_llmproviderconfig_test_connection_action` | `providers.test_ai` |
 | page | system_intelligence.SystemIntelligenceConfig | `system_intelligence_systemintelligenceconfig_activate_this_config` | `system_intelligence.SystemIntelligenceConfig.activate` |
-| search | admin.LogEntry | `change_message, object_repr` | `Admin/private-search` |
+| search | admin.LogEntry | `change_message` | `Admin/private-search` |
+| search | admin.LogEntry | `object_repr` | `admin.LogEntry.records` |
 | search | authn.AdminInvitation | `email` | `search_records` |
 | search | authn.ContactEmail | `email_address, member__first_name, member__last_name` | `search_records` |
 | search | authn.ContactPhone | `member__first_name, member__last_name, phone_number` | `search_records` |
 | search | authn.Member | `contact_emails__email_address, first_name, id, last_name, middle_name, organization, title` | `search_records` |
-| search | authn.MemberImportBatch | `file_name` | `authn.MemberImportBatch.records` |
-| search | authn.MemberImportBatch | `file_sha256` | `Admin/private-search` |
+| search | authn.MemberImportBatch | `file_name, file_sha256` | `authn.MemberImportBatch.records` |
 | search | authn.RSAKeypair | `key_id, name` | `search_records` |
 | search | cms.CMSAsset | `file, name` | `search_records` |
 | search | cms.CMSEmbedAllowedHost | `description, hostname` | `search_records` |
@@ -1149,8 +1147,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | search | cms.Sponsor | `aliases__spelling, name` | `search_records` |
 | search | core.AWSCredentialConfig | `credentials_secret_arn` | `Admin/private-search` |
 | search | core.AWSCredentialConfig | `name` | `core.AWSCredentialConfig.records` |
-| search | core.BackgroundJob | `dedupe_key, last_error` | `Admin/private-search` |
-| search | core.BackgroundJob | `kind` | `core.BackgroundJob.records` |
+| search | core.BackgroundJob | `dedupe_key, kind` | `core.BackgroundJob.records` |
+| search | core.BackgroundJob | `last_error` | `Admin/private-search` |
 | search | core.GmailAccessAccount | `gmail_username, imap_host` | `Admin/private-search` |
 | search | core.GmailAccessAccount | `name` | `core.GmailAccessAccount.records` |
 | search | core.GoogleCredentialConfig | `name` | `core.GoogleCredentialConfig.records` |
@@ -1191,9 +1189,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | search | system_intelligence.AssistantMessageLog | `prompt, reply` | `system_intelligence.AssistantMessageLog.records` |
 | search | system_intelligence.LLMProviderConfig | `name` | `system_intelligence.LLMProviderConfig.records` |
 | search | system_intelligence.SystemIntelligenceConfig | `name` | `system_intelligence.SystemIntelligenceConfig.records` |
-| search | token_blacklist.BlacklistedToken | `token__jti, token__user__id` | `Admin/private-search` |
-| search | token_blacklist.OutstandingToken | `jti` | `Admin/private-search` |
-| search | token_blacklist.OutstandingToken | `user__id` | `token_blacklist.OutstandingToken.records` |
+| search | token_blacklist.BlacklistedToken | `token__jti, token__user__id` | `token_blacklist.BlacklistedToken.records` |
+| search | token_blacklist.OutstandingToken | `jti, user__id` | `token_blacklist.OutstandingToken.records` |
 | sidebar filter | authn.ContactEmail | `account` | `search_records` |
 | sidebar filter | authn.ContactEmail | `subscribed` | `search_records` |
 | sidebar filter | authn.ContactEmail | `verified_status` | `search_records` |
@@ -1415,10 +1412,10 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `core.SMTPProviderConfig.delete` | core.SMTPProviderConfig | delete | full | allow_delivery | Approved MCP call |
 | `core.SMTPProviderConfig.export` | core.SMTPProviderConfig | view | full | — | Approved MCP call |
 | `core.SMTPProviderConfig.records` | core.SMTPProviderConfig | view | read | — | Read |
-| `core.SendVerificationConfig.add` | core.SendVerificationConfig | add | full | — | Apply in I2G Admin |
-| `core.SendVerificationConfig.change` | core.SendVerificationConfig | change | full | — | Apply in I2G Admin |
-| `core.SendVerificationConfig.delete` | core.SendVerificationConfig | delete | full | — | Apply in I2G Admin |
-| `core.SendVerificationConfig.delete_selected` | core.SendVerificationConfig | delete | full | — | Apply in I2G Admin |
+| `core.SendVerificationConfig.add` | core.SendVerificationConfig | add | full | — | Approved MCP call |
+| `core.SendVerificationConfig.change` | core.SendVerificationConfig | change | full | — | Approved MCP call |
+| `core.SendVerificationConfig.delete` | core.SendVerificationConfig | delete | full | — | Approved MCP call |
+| `core.SendVerificationConfig.delete_selected` | core.SendVerificationConfig | delete | full | — | Approved MCP call |
 | `core.SendVerificationConfig.export` | core.SendVerificationConfig | view | full | — | Approved MCP call |
 | `core.SendVerificationConfig.records` | core.SendVerificationConfig | view | read | — | Read |
 | `core.SiteMaintenanceControl.export` | core.SiteMaintenanceControl | view | full | — | Approved MCP call |
@@ -1601,7 +1598,9 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `sms.register_qr` | mail.SmsConfig | view | read | — | Read |
 | `sms.sync_opt_outs` | mail.SmsOptOut | view | full | allow_delivery | Approved MCP call |
 | `sponsor.merge` | cms.Sponsor | change | full | — | Approved MCP call |
+| `system_intelligence.AssistantConversationLog.export` | system_intelligence.AssistantConversationLog | view | full | — | Approved MCP call |
 | `system_intelligence.AssistantConversationLog.records` | system_intelligence.AssistantConversationLog | view | read | — | Read |
+| `system_intelligence.AssistantMessageLog.export` | system_intelligence.AssistantMessageLog | view | full | — | Approved MCP call |
 | `system_intelligence.AssistantMessageLog.records` | system_intelligence.AssistantMessageLog | view | read | — | Read |
 | `system_intelligence.LLMProviderConfig.add` | system_intelligence.LLMProviderConfig | add | full | — | Approved MCP call |
 | `system_intelligence.LLMProviderConfig.change` | system_intelligence.LLMProviderConfig | change | full | — | Approved MCP call |
