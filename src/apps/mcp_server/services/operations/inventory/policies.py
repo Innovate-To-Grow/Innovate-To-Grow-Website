@@ -39,7 +39,6 @@ ACTIONS = {
 
 # A continuation never asks the client to POST a URL or provide a secret.
 HANDOFFS = {
-    "uncertain-ticket": "Review uncertain ticket delivery in Admin → Background jobs before deciding on a retry. A lost claim may already have delivered the message.",
     "assistant-logs": "Conversation and message logs are private to the signed-in Admin. Open the corresponding log list in System Intelligence. Do not copy prompts or replies into MCP.",
     "private-search": "The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.",
     "roles": "The AI access policy hides staff flags. Use the Account type filter in Admin → Members. Use member.access with the selected member ID. Apply in Admin. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.",

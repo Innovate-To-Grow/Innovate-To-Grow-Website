@@ -1,10 +1,11 @@
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from django.test import override_settings
 
 from apps.authn.models import MemberSheetSyncConfig
 from apps.core.models import BackgroundJob
-from apps.mcp_server.models import McpJobLink
+from apps.mcp_server.models import McpApproval, McpJobLink
 from apps.mcp_server.services.operations.protected import jobs
 
 from ..workflows import EXECUTE, WorkflowTests, args
@@ -82,3 +83,28 @@ class JobTests(WorkflowTests):
         self.assertTrue(self.refused("jobs.retry", pks=[pk]))
         self.opt_in()
         self.assertEqual(self.apply("jobs.retry", pks=[pk])["queued"], [pk])
+
+    @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
+    def test_failed_and_uncertain_ticket_jobs_require_duplicate_risk_confirmation(self):
+        for initial in (Status.FAILED, Status.UNCERTAIN):
+            with self.subTest(initial=initial):
+                pk = self.job(kind="event.ticket_email", state=initial, key=initial)
+                self.connection.allow_delivery = False
+                self.connection.save(update_fields=["allow_delivery"])
+                self.assertIn("delivery opt-in", self.refused("jobs.retry", pks=[pk]))
+                self.opt_in()
+                request = args("jobs.retry", pks=[pk])
+                response = self.ok(EXECUTE, request)
+                self.assertTrue(response["preview"]["duplicate_risk"])
+                url = urlsplit(response["approval_url"]).path
+                self.client.force_login(self.admin)
+                self.assertContains(self.client.get(url), "retry with duplicate risk")
+                for word in ("", "approve"):
+                    self.client.post(url, {"decision": "approve", "confirmation_word": word})
+                    self.assertEqual(McpApproval.objects.get(pk=response["approval_id"]).status, "pending")
+                    self.assertEqual(BackgroundJob.objects.get(pk=pk).status, initial)
+                self.client.post(url, {"decision": "approve", "confirmation_word": "retry with duplicate risk"})
+                self.assertEqual(BackgroundJob.objects.get(pk=pk).status, initial)
+                self.assertEqual(self.ok(EXECUTE, request)["queued"], [pk])
+                job = BackgroundJob.objects.get(pk=pk)
+                self.assertEqual((job.status, job.attempts, job.payload), (Status.RETRY, 1, {"secret": "private"}))

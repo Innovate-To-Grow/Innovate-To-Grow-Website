@@ -32,7 +32,6 @@ Of these entries, 1040 map to MCP tools or named workflows and 89 require a sign
 * **Admin/private-search** — The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.
 * **Admin/roles** — The AI access policy hides staff flags. Use the Account type filter in Admin → Members. Use member.access with the selected member ID. Apply in Admin. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.
 * **Admin/session** — Requires an interactive browser session. Sign in and follow this Admin link. No session is shared with MCP.
-* **Admin/uncertain-ticket** — Review uncertain ticket delivery in Admin → Background jobs before deciding on a retry. A lost claim may already have delivered the message.
 * **Admin/workbook** — A password-bearing workbook must be staged in Admin. Choose Members → Import Excel. Resume a saved batch with its ID.
 
 ## Server discovery by grant
@@ -729,7 +728,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | job retry | core.BackgroundJob | `core.email_delivery_trace` | `jobs.retry` |
 | job retry | core.BackgroundJob | `dynamic_forms.export_responses` | `forms.retry_export` |
 | job retry | core.BackgroundJob | `event.registration_sheet_sync` | `retry_background_job, jobs.retry` |
-| job retry | core.BackgroundJob | `event.ticket_email` | `send_ticket_emails, Admin/uncertain-ticket` |
+| job retry | core.BackgroundJob | `event.ticket_email` | `jobs.retry` |
 | job retry | core.BackgroundJob | `helpdesk.ingest_inbound` | `jobs.retry` |
 | job retry | core.BackgroundJob | `helpdesk.intake_scan` | `jobs.retry` |
 | job retry | core.BackgroundJob | `helpdesk.notify_staff` | `jobs.retry` |

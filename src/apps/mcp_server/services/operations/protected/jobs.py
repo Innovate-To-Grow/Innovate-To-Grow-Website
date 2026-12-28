@@ -44,10 +44,6 @@ def check_job(inv, job):
         raise ToolError("Use forms.retry_export for a private response export. Review any unrecognized kind in Admin.")
     if job.kind in DELIVERY and not inv.ctx.connection.allow_delivery:
         raise PermissionDeniedError("A retry may send a real message. Reconnect with the delivery opt-in.")
-    if job.kind == "event.ticket_email":
-        raise ToolError(
-            "Review uncertain delivery in I2G Admin. For a failed ticket, use get_ticket_email_status and send_ticket_emails."
-        )
     # (kind, dedupe_key) is globally unique. retry_job updates the locked row in place.
 
 
