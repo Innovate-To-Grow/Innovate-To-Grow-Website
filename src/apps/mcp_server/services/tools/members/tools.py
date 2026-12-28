@@ -11,7 +11,7 @@ from apps.authn.models import Member
 
 from ..core import READ, Tool, ToolError, register
 from ..core.admin_request import build_admin_request, model_admin_for, require_permission
-from .lookup import serialize_member
+from .lookup import admin_role, serialize_member
 
 MAX_RESULTS = 50
 # Columns a lookup never needs: the multi-megabyte base64 image and the password hash.
@@ -69,6 +69,7 @@ def get_member(ctx, arguments):
     require_permission(member_admin, request, "view", member)
     ctx.count_rows(1)
     data = serialize_member(member)
+    data["admin_role"] = admin_role(member)
     data["last_login"] = member.last_login
     data["event_registrations"] = member.event_registrations.count()
     return data
@@ -100,7 +101,7 @@ register(
         name="get_member",
         title="Read a member",
         description=(
-            "One member's details by id: what find_members returns plus the last sign-in and how many event "
+            "One member's details by id: what find_members returns plus the effective Admin role, last sign-in and how many event "
             "registrations they have."
         ),
         handler=get_member,

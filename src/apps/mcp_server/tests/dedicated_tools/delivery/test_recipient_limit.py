@@ -1,6 +1,6 @@
-"""The most recipients one campaign send over MCP may queue: the status blocks a larger audience, the send is refused
-before an Admin is asked to approve it, and again when the approved call queues, against the audience as it is then.
-Nothing is cut to fit, and the limit is one setting."""
+"""The resume cap remains configurable, while initial campaigns queue the entire reviewed audience."""
+
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
@@ -11,7 +11,6 @@ from apps.mail.models import BouncedAddress, EmailCampaign, RecipientLog, SmsCam
 from apps.mcp_server.models import McpApproval
 from apps.mcp_server.services.limits.recipients import DEFAULT_MAX_CAMPAIGN_RECIPIENTS, max_campaign_recipients
 from apps.mcp_server.tests.admin_tools.delivery.support import DeliveryCase
-from apps.mcp_server.tests.helpers import decide
 
 STATUS = "get_campaign_status"
 
@@ -46,124 +45,49 @@ class RecipientLimitSettingTests(SimpleTestCase):
                 self.assertEqual(max_campaign_recipients(), DEFAULT_MAX_CAMPAIGN_RECIPIENTS)
 
 
-class EmailRecipientLimitTests(DeliveryCase):
-    def setUp(self):
-        super().setUp()
-        self.draft = EmailCampaign.objects.create(
-            subject="Event", body="Register today", audience_type="manual", manual_emails=emails(3)
+@override_settings(MCP_MAX_CAMPAIGN_RECIPIENTS=2, ADMIN_REQUIRE_CONFIRMATION=True)
+class LargeBroadcastTests(DeliveryCase):
+    def test_email_queues_all_501_eligible_recipients_after_one_typed_approval(self):
+        draft = EmailCampaign.objects.create(
+            name="Fixture email",
+            subject="Event",
+            body="Register today",
+            audience_type="manual",
+            manual_emails=emails(502),
         )
-        self.target = {"channel": "email", "campaign_id": str(self.draft.pk)}
-
-    def send_arguments(self, allowed: int) -> dict:
-        """The arguments the status gives while the limit still allows ``allowed`` recipients."""
-        with limit(allowed):
-            return self.ok(STATUS, self.target)["send_arguments"]
-
-    def assert_nothing_queued(self):
-        self.draft.refresh_from_db()
-        self.assertEqual(self.draft.status, "draft")
-        self.assertFalse(RecipientLog.objects.exists())
-        self.assertFalse(BackgroundJob.objects.exists())
-
-    def test_a_larger_audience_is_blocked_in_the_status_with_the_limit_and_no_send_arguments(self):
-        with limit(2):
-            status = self.ok(STATUS, self.target)
-
-        self.assertEqual((status["total"], status["recipient_limit"]), (3, 2))
-        self.assertNotIn("send_arguments", status)
-        self.assertIn("3 eligible recipients, more than one send over MCP may queue (2)", status["blocked"])
-        self.assertIn("Send the campaign in I2G Admin", status["blocked"])
-        self.assertNotIn("example.org", str(status))
-
-    def test_a_send_over_the_limit_is_refused_before_an_approval_is_requested(self):
-        args = self.send_arguments(3)
-
-        with limit(2):
-            message = self.fails("send_email_campaign", args)
-
-        self.assertIn("3 eligible recipients, more than one send over MCP may queue (2)", message)
-        self.assertFalse(McpApproval.objects.exists())
-        self.assert_nothing_queued()
-
-    def test_an_approved_send_is_refused_when_the_limit_fell_and_keeps_its_approval(self):
-        args = self.send_arguments(3)
-        with limit(3):
-            decide(self.ok("send_email_campaign", args), self.admin)
-
-        with limit(2):
-            message = self.fails("send_email_campaign", args)
-
-        self.assertIn("(2)", message)
-        self.assertEqual(McpApproval.objects.get().status, McpApproval.Status.APPROVED)
-        self.assert_nothing_queued()
-        with limit(3):
-            self.assertEqual(self.ok("send_email_campaign", args)["status"], "queued")
-        self.assertEqual(RecipientLog.objects.count(), 3)
-
-    def test_an_audience_that_grew_past_the_limit_after_the_approval_is_refused_for_the_limit(self):
-        EmailCampaign.objects.filter(pk=self.draft.pk).update(manual_emails=emails(2))
-        with limit(2):
-            args = self.ok(STATUS, self.target)["send_arguments"]
-            decide(self.ok("send_email_campaign", args), self.admin)
-            EmailCampaign.objects.filter(pk=self.draft.pk).update(manual_emails=emails(3))
-
-            message = self.fails("send_email_campaign", args)
-
-        self.assertIn("3 eligible recipients", message)
-        self.assert_nothing_queued()
-
-    def test_an_audience_exactly_at_the_limit_is_sent_whole(self):
-        EmailCampaign.objects.filter(pk=self.draft.pk).update(manual_emails=emails(2))
-
-        with limit(2):
-            status = self.ok(STATUS, self.target)
-            self.assertNotIn("blocked", status)
-            self.assert_queued("send_email_campaign", status["send_arguments"])
-
-        self.assertEqual(RecipientLog.objects.count(), 2)
-        self.assertEqual(BackgroundJob.objects.filter(kind="mail.email_recipient").count(), 2)
-
-    def test_only_eligible_recipients_count_against_the_limit(self):
         BouncedAddress.objects.create(address="person0@example.org", suppressed_at=timezone.now())
-
-        with limit(2):
-            status = self.ok(STATUS, self.target)
-
-        self.assertEqual((status["total"], status["skipped"]), (2, 1))
-        self.assertNotIn("blocked", status)
-        self.assertIn("send_arguments", status)
-
-
-class SmsRecipientLimitTests(DeliveryCase):
-    def setUp(self):
-        super().setUp()
-        self.draft = SmsCampaign.objects.create(
-            name="Reminder", message="Reminder", audience_type="manual", manual_phones=phones(3)
+        target = {"channel": "email", "campaign_id": str(draft.pk)}
+        status = self.ok(STATUS, target)
+        self.assertEqual((status["audience_total"], status["total"], status["skipped"]), (502, 501, 1))
+        arguments = status["send_arguments"]
+        proposal = self.ok("send_email_campaign", arguments)
+        row = McpApproval.objects.get(pk=proposal["approval_id"])
+        self.assertEqual(
+            tuple(proposal["preview"][key] for key in ("audience_total", "recipient_count", "skipped")),
+            (502, 501, 1),
         )
-        self.target = {"channel": "sms", "campaign_id": str(self.draft.pk)}
-
-    def test_a_larger_audience_is_blocked_and_a_send_over_the_limit_is_refused_before_any_approval(self):
-        with limit(3):
-            args = self.ok(STATUS, self.target)["send_arguments"]
-
-        with limit(2):
-            status = self.ok(STATUS, self.target)
-            message = self.fails("send_sms_campaign", args)
-
-        self.assertEqual((status["total"], status["recipient_limit"]), (3, 2))
-        self.assertNotIn("send_arguments", status)
-        self.assertIn("3 eligible recipients, more than one send over MCP may queue (2)", status["blocked"])
-        self.assertEqual(message, status["blocked"])
-        self.assertNotIn("+1202", message)
-        self.assertFalse(McpApproval.objects.exists())
         self.assertFalse(BackgroundJob.objects.exists())
+        self.client.force_login(self.admin)
+        path = urlsplit(proposal["approval_url"]).path
+        review = self.client.get(path)
+        self.assertContains(review, "Audience total")
+        self.assertContains(review, "502")
+        self.client.post(path, {"decision": "approve", "confirmation_word": "approve"})
+        row.refresh_from_db()
+        self.assertEqual(row.status, McpApproval.Status.PENDING)
+        self.client.post(path, {"decision": "approve", "confirmation_word": draft.name})
+        self.assertEqual(self.ok("send_email_campaign", arguments)["total"], 501)
+        self.assertEqual(RecipientLog.objects.filter(campaign=draft).count(), 501)
+        self.assertEqual(BackgroundJob.objects.filter(kind="mail.email_recipient").count(), 501)
+        self.assertEqual(self.ok(STATUS, target)["total"], 501)
+        self.assertIn("Only drafts", self.fails("send_email_campaign", arguments))
+        self.assertEqual(McpApproval.objects.count(), 1)
 
-    def test_an_audience_exactly_at_the_limit_is_sent_whole(self):
-        SmsCampaign.objects.filter(pk=self.draft.pk).update(manual_phones=phones(2))
-
-        with limit(2):
-            status = self.ok(STATUS, self.target)
-            self.assert_queued("send_sms_campaign", status["send_arguments"])
-
-        self.assertEqual(SmsRecipientLog.objects.count(), 2)
-        self.assertEqual(BackgroundJob.objects.filter(kind="mail.sms_recipient").count(), 2)
+    def test_sms_queues_the_whole_audience_through_the_same_outbox(self):
+        draft = SmsCampaign.objects.create(
+            name="Reminder", message="Reminder", audience_type="manual", manual_phones=phones(501)
+        )
+        status = self.ok(STATUS, {"channel": "sms", "campaign_id": str(draft.pk)})
+        self.assertEqual(self.assert_queued("send_sms_campaign", status["send_arguments"])["total"], 501)
+        self.assertEqual(SmsRecipientLog.objects.filter(campaign=draft).count(), 501)
+        self.assertEqual(BackgroundJob.objects.filter(kind="mail.sms_recipient").count(), 501)
