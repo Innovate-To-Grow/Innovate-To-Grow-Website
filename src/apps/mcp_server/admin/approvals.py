@@ -1,20 +1,20 @@
-"""Site Settings → MCP Connections → Approvals: destructive calls an AI client asked to make, and what became of them.
-
-A client never approves its own call: a destructive call stores a request here and changes nothing. Only a signed-in
-Admin can approve or deny it, on its "Approve or deny" page (``approval_view``), while it is open (ten minutes) and
-its connection is live; the client then repeats exactly the same call, which uses the approval once. Each row keeps
-the whole trail: the call that asked, who decided and when, and the call that ran.
-"""
+"""MCP approvals inbox and history. The signed-in decision happens only on the review page."""
 
 from django.contrib import admin
+from django.db.models import Q
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from unfold.decorators import action, display
 
 from apps.core.admin import ReadOnlyModelAdmin
 from apps.mcp_server.models import McpApproval
+from apps.mcp_server.services.tools.core.approvals import DECISION_URL
 
+from ..views.approval_review import action_title, can_decide, impact, review_context, state_label, target_label
 from .approval_view import decision_page
-from .display import APPROVAL_COLORS, WorkflowAuditMixin, admin_link, pretty_json_html
+from .display import APPROVAL_COLORS, WorkflowAuditMixin, admin_link
 
 Status = McpApproval.Status
 
@@ -30,38 +30,38 @@ class ApprovalStateFilter(admin.SimpleListFilter):
             ("used", "Approved and run"),
             ("denied", "Denied"),
             ("lapsed", "Lapsed"),
+            ("ended", "Connection ended"),
         ]
 
     def queryset(self, request, queryset):
         now = timezone.now()
-        live = {"status__in": [Status.PENDING, Status.APPROVED]}
+        live = Q(status__in=[Status.PENDING, Status.APPROVED])
+        connected = Q(connection__revoked_at__isnull=True, connection__expires_at__gt=now)
         filters = {
-            "open": {"status": Status.PENDING, "expires_at__gt": now},
-            "approved": {"status": Status.APPROVED, "expires_at__gt": now},
-            "used": {"status": Status.USED},
-            "denied": {"status": Status.DENIED},
-            "lapsed": {**live, "expires_at__lte": now},
+            "open": connected & Q(status=Status.PENDING, expires_at__gt=now),
+            "approved": connected & Q(status=Status.APPROVED, expires_at__gt=now),
+            "used": Q(status=Status.USED),
+            "denied": Q(status=Status.DENIED),
+            "lapsed": live & Q(expires_at__lte=now),
+            "ended": live & Q(expires_at__gt=now) & ~connected,
         }
-        return queryset.filter(**filters[self.value()]) if self.value() in filters else queryset
+        return queryset.filter(filters[self.value()]) if self.value() in filters else queryset
 
 
 @admin.register(McpApproval)
 class McpApprovalAdmin(WorkflowAuditMixin, ReadOnlyModelAdmin):
-    list_display = ("created_at", "tool", "state_badge", "reason", "connection", "decided_by", "expires_at")
+    list_display = ("request_link", "state_badge", "effect", "connection", "expires_at", "created_at")
+    list_display_links = ("created_at",)
     list_filter = (ApprovalStateFilter, "tool", "connection")
-    list_select_related = ("connection", "decided_by")
+    list_select_related = ("connection", "decided_by", "execution_call")
     search_fields = ("tool", "reason")
     ordering = ("-created_at",)
     actions_detail = ["decide"]
     # The detail page uses plain displays: Unfold renders a label=True display tuple literally there.
     fields = (
-        "tool",
-        "state",
-        "reason",
+        "preview_display",
         "connection",
         "request_call_link",
-        "preview_display",
-        "arguments_display",
         "decided_by",
         "decided_at",
         "expires_at",
@@ -71,13 +71,31 @@ class McpApprovalAdmin(WorkflowAuditMixin, ReadOnlyModelAdmin):
     )
     readonly_fields = fields
 
-    @display(description="State", label=True)
-    def state_badge(self, obj):
-        return obj.state_label(), APPROVAL_COLORS.get("lapsed" if obj.is_lapsed else obj.status, "info")
+    class Media:
+        css = {"all": ("mcp_server/approval.css",)}
 
-    @display(description="State")
-    def state(self, obj):
-        return obj.state_label()
+    @display(description="Request", ordering="tool")
+    def request_link(self, obj):
+        pending = can_decide(obj)
+        url = reverse(DECISION_URL if pending else "admin:mcp_server_mcpapproval_change", args=[obj.pk])
+        return format_html(
+            '<a href="{}" class="mcp-request"><strong>{}</strong><bdi>{}</bdi><span>{} →</span></a>',
+            url,
+            action_title(obj),
+            target_label(obj) or "",
+            "Review" if pending else "History",
+        )
+
+    @display(description="Impact")
+    def effect(self, obj):
+        return impact(obj)
+
+    @display(description="State", label=APPROVAL_COLORS)
+    def state_badge(self, obj):
+        state = state_label(obj)
+        if state == "Execution failed":
+            return "denied", state
+        return ("lapsed" if state in {"Lapsed", "Connection ended"} else obj.status), state
 
     @display(description="Asked in call")
     def request_call_link(self, obj):
@@ -87,21 +105,19 @@ class McpApprovalAdmin(WorkflowAuditMixin, ReadOnlyModelAdmin):
     def execution_call_link(self, obj):
         return admin_link(obj.execution_call, "Open the call that ran")
 
-    @display(description="What it would do")
+    @display(description="Request")
     def preview_display(self, obj):
-        return pretty_json_html(obj.preview)
-
-    @display(description="Arguments")
-    def arguments_display(self, obj):
-        return pretty_json_html(obj.arguments)
+        return render_to_string(
+            "admin/mcp_server/approval_summary.html", {"approval": obj, "review": review_context(obj), "history": True}
+        )
 
     def get_actions_detail(self, request, object_id=None):
         actions = super().get_actions_detail(request, object_id)
         approval = self.get_queryset(request).filter(pk=object_id).first() if object_id else None
-        if approval is None or not approval.is_open:
+        if approval is None or not can_decide(approval):
             return [item for item in actions if not item.action_name.endswith("decide")]
         return actions
 
-    @action(description="Approve or deny", url_path="decide", icon="gavel")
+    @action(description="Review request", url_path="decide", icon="gavel")
     def decide(self, request, object_id):
         return decision_page(self, request, object_id)

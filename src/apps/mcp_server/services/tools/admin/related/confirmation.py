@@ -1,8 +1,31 @@
-"""Keep the Admin's typed confirmation for ordinary saves alongside the stronger full-access gates."""
+"""Ordinary form reviews and the display-only values a signed-in reviewer can compare."""
+
+from django import forms
+
+from apps.core.admin.confirmation.post_data import is_sensitive_field
+from apps.mcp_server.services.audit.display import is_secret
 
 from ...core import WRITE
+from ...core.results import redact
 
 REVIEW = "I2G Admin requires confirmation before saving this form."
+
+
+def review_edits(ctx, form, submitted):
+    """Snapshot only simple, submitted edits. Never fetch a later version to populate the 'before' column."""
+    changes = {}
+    for name in form.changed_data:
+        if name not in submitted or name not in form.initial or name not in form.cleaned_data:
+            continue
+        if is_secret(name) or is_sensitive_field(name, form) or isinstance(form.fields[name], forms.JSONField):
+            continue
+        old, new = form.initial[name], form.cleaned_data[name]
+        if not all(isinstance(value, str | int | float | type(None)) for value in (old, new)):
+            continue
+        if old != new:
+            changes[name] = {"label": str(form.fields[name].label or name), "from": old, "to": new}
+    if changes:
+        ctx.admin_review["edits"] = redact(changes)
 
 
 def confirmation(ma, request, form, formsets, *, created):

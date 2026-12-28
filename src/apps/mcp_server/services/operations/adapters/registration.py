@@ -54,7 +54,7 @@ def inspect_sheet(event, config, *, tabs=False):
 
 @register_operation(
     "registration.sheet_preview",
-    "Inspect connection, column mappings and sync timing without saving.",
+    "Inspect connection, column mappings and sync timing without saving. Reuse settings as values for registration.sheet_settings.",
     EVENT,
     fields={"pk": PK, "values": VALUES},
     optional=("values",),
@@ -67,11 +67,11 @@ def preview(inv):
     event = copy(inv.obj)
     form = validated(inv, config)
     form.apply(event, config)
-    fields = [describe_form_field(name, field) for name, field in form.fields.items() if not field.disabled]
+    editable = {name: field for name, field in form.fields.items() if not field.disabled}
     return Plan(
         {
-            "fields": fields,
-            "settings": current_data(form, skip=()),
+            "fields": [describe_form_field(name, field) for name, field in editable.items()],
+            "settings": {name: form.cleaned_data[name] for name in editable},
             "sheet": inspect_sheet(event, config, tabs=True) if event.registration_sheet_id else None,
         }
     )

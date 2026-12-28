@@ -52,6 +52,8 @@ class MemberTests(WorkflowTests):
         note = McpApproval.objects.get().preview["approver_note"]
         self.assertIn(self.email.email_address, note)
         self.assertIn("without Admin access", note)
+        self.assertIn("full access to I2G Admin", note)
+        self.assertNotIn("Removing access", note)
         ContactEmail.objects.filter(pk=self.email.pk).update(email_address="new@example.com")
         self.assertIn("changed", self.submit(pending, fail=True))
         self.member.refresh_from_db()
@@ -68,6 +70,8 @@ class MemberTests(WorkflowTests):
         self.assertTrue(self.member.is_superuser)
         target = make_connection(self.member)
         self.apply("member.access", pk=pk, admin=False)
+        latest = McpApproval.objects.latest("created_at")
+        self.assertIn("ends this member's MCP connections", latest.preview["approver_note"])
         target.refresh_from_db()
         self.assertIsNotNone(target.revoked_at)
         self.assertIn(

@@ -61,7 +61,12 @@ def access(inv):
     current = "an Admin" if member.is_staff else "a member without Admin access"
     grant = inv.params["admin"]
     target = f"{details['name'] or 'No name'} ({details['email'] or 'no primary email'})"
-    note = f"{target} is currently {current}. Removing access also ends this member's MCP grants."
+    effect = (
+        "This gives the member full access to I2G Admin."
+        if grant
+        else "Removing access also ends this member's MCP connections."
+    )
+    note = f"{target} is currently {current}. {effect}"
     plan = form_plan(inv, {"is_staff": grant}, allow={"is_staff"})
     # A form diff or the absence of a confirmation could disclose the current staff flag.
     review = {

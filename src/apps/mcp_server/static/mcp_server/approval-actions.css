@@ -1,0 +1,95 @@
+.mcp-aside #approval-connection {
+    background: var(--mcp-tint);
+}
+
+.mcp-aside .mcp-grant {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--mcp-muted);
+}
+
+.mcp-aside .mcp-deadline {
+    color: var(--mcp-muted);
+    font-size: 13px;
+    margin-top: 10px;
+}
+
+.mcp-aside .mcp-history-link {
+    display: block;
+    padding: 0 var(--mcp-pad) var(--mcp-pad);
+    text-align: center;
+}
+
+.mcp-aside section + .mcp-history-link {
+    padding-top: var(--mcp-pad);
+}
+
+#mcp-decision label {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin: 18px 0 6px;
+}
+
+#mcp-decision label[for] {
+    display: block;
+}
+
+#mcp-decision label bdi {
+    white-space: pre-wrap;
+    user-select: all;
+}
+
+#mcp-decision input[type="text"] {
+    width: 100%;
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: 8px;
+    background: var(--mcp-fill);
+    padding: 10px 12px;
+    font-size: 16px;
+    color: var(--mcp-ink);
+}
+
+#mcp-decision input[type="checkbox"] {
+    accent-color: var(--mcp-accent);
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+}
+
+.mcp-buttons {
+    margin-top: 22px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+#mcp-decision button[type="submit"] {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 24px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* The shared Admin theme sets important colors on every submit button. */
+#mcp-decision button[type="submit"].mcp-destructive {
+    background-color: var(--md-sys-color-error) !important;
+    color: var(--mcp-fill) !important;
+}
+
+#mcp-decision button[type="submit"][value="deny"] {
+    border: 1px solid var(--md-sys-color-outline-variant);
+    color: var(--mcp-ink) !important;
+    background-color: var(--mcp-fill) !important;
+    flex-grow: 0;
+}
+
+#mcp-decision button[type="submit"][value="deny"]:hover {
+    background-color: var(--md-sys-color-surface-container) !important;
+}
+
+#mcp-decision button.mcp-destructive:hover {
+    filter: brightness(0.92);
+}

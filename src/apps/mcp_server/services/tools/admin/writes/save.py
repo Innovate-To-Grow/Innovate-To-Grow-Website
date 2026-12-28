@@ -23,7 +23,7 @@ from ...sheets import write_syncs
 from ..bridge.fields import is_name_denied
 from ..bridge.form_data import current_data, form_errors, form_name, to_form_data
 from ..bridge.form_only import check_form_only, is_hidden, is_settable, note_side_effects
-from ..related.confirmation import confirmation
+from ..related.confirmation import confirmation, review_edits
 from ..related.formsets import validate_inlines
 from ..related.publication import affects_public
 from ..related.uploads import is_upload, split_uploads
@@ -109,6 +109,8 @@ def save_through_admin(ctx, model_admin, obj, values: dict, blank, *, inlines=No
             "clear": list(clear),
         }
     review = confirmation(model_admin, request, form, formsets, created=not change)
+    if change:
+        review_edits(ctx, form, values)
     gates.require_approval(
         ctx, model_admin.model, before, form, created=not change, related=related, confirmation=review
     )

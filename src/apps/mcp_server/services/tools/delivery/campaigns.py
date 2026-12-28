@@ -1,12 +1,9 @@
-"""Read campaign progress and enqueue reviewed drafts through the normal per-recipient outbox (``campaign_read``
-finds the campaign, versions the draft and counts progress)."""
+"""Read campaign progress and enqueue reviewed drafts through the normal per-recipient outbox."""
 
 from functools import partial
 
 from django.core.exceptions import ValidationError
 from django.urls import reverse
-from django.utils.html import strip_tags
-from django.utils.text import Truncator
 
 from apps.mail.models import SmsConfig
 from apps.mail.services.campaign.content.retry import (
@@ -22,7 +19,7 @@ from apps.mail.services.sms.policy.errors import SmsSendRefused
 
 from ...limits.recipients import max_campaign_recipients, send_refusal
 from ..core import APPROVAL_NOTE, FULL, Tool, ToolError, register
-from .campaign_read import campaign_revision, delivery_counts, find_campaign
+from .campaign_read import campaign_revision, delivery_counts, find_campaign, review_message
 from .common import (
     CAMPAIGN_JOBS_OFF,
     IDENTIFIER,
@@ -45,6 +42,10 @@ def campaign_status(ctx, arguments):
         raise ToolError("Choose email or sms.")
     channel = CHANNELS[name]
     campaign, _, _ = find_campaign(ctx, arguments, channel, extra=("channel",))
+    return _status(ctx, name, channel, campaign)
+
+
+def _status(ctx, name, channel, campaign):
     result = {
         "campaign_id": str(campaign.pk),
         # The admin label only: subjects and message text stay out of status results.
@@ -94,12 +95,13 @@ def campaign_status(ctx, arguments):
 
 
 def preview_send(ctx, arguments, *, channel):
-    """The approval preview: what will be sent and to how many, checked against the current state. The Admin who
-    approves sees the content, so a draft rewritten just before the request cannot pass as the one they know."""
+    """Check the current audience and content before asking an Admin to approve delivery."""
     check_fields(arguments, SEND_FIELDS)
     require_jobs(CAMPAIGN_JOBS_OFF)
     name = next(key for key, value in CHANNELS.items() if value is channel)
-    status = campaign_status(ctx, {"channel": name, "campaign_id": arguments["campaign_id"]})
+    # The message snapshot and the checked revision must describe the same draft.
+    campaign, _, _ = find_campaign(ctx, {"campaign_id": arguments["campaign_id"]}, channel)
+    status = _status(ctx, name, channel, campaign)
     if status["status"] != "draft":
         raise ToolError("Only drafts can be sent. Check get_campaign_status for progress.")
     expected = status.get("send_arguments")
@@ -111,8 +113,6 @@ def preview_send(ctx, arguments, *, channel):
     check_revision(arguments["revision"], expected["revision"], "get_campaign_status")
     model = channel.campaign_model
     require_change(ctx, model, status["campaign_id"])
-    campaign = model.objects.get(pk=status["campaign_id"])
-    content = campaign.message if channel is SMS else f"{campaign.subject}\n{strip_tags(campaign.body)}"
     preview = {
         "action": f"Send this {name} campaign to {expected['recipient_count']} recipients. Delivery cannot be undone.",
         "campaign_id": status["campaign_id"],
@@ -121,7 +121,7 @@ def preview_send(ctx, arguments, *, channel):
         "audience": status["audience"],
         "recipient_count": expected["recipient_count"],
         "skipped": status["skipped"],
-        "content": Truncator(content.strip()).chars(400),
+        **review_message(ctx, channel, campaign),
         "last_changed": str(campaign.updated_at),
         "review_in_admin": reverse(
             f"admin:{model._meta.app_label}_{model._meta.model_name}_change", args=[campaign.pk]

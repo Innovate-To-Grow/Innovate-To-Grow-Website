@@ -40,8 +40,8 @@ APPROVER_GONE = (
     "An earlier approval of this exact call no longer counts: the Admin who gave it is no longer an active Admin. "
     "This is a new request: ask the user to have an Admin approve it again. "
 )
-# Private note shown only on the decision page.
 APPROVER_NOTE = "approver_note"
+ADMIN_REVIEW = "_admin_review"
 APPROVER_IS_ADMIN = Q(decided_by__is_active=True, decided_by__is_staff=True)
 
 
@@ -85,8 +85,8 @@ def _earlier_approval(connection, tool_name: str, digest: str) -> str:
 
 
 def for_client(preview):
-    if isinstance(preview, dict) and APPROVER_NOTE in preview:
-        return {key: value for key, value in preview.items() if key != APPROVER_NOTE}
+    if isinstance(preview, dict):
+        return {k: v for k, v in preview.items() if k not in (APPROVER_NOTE, ADMIN_REVIEW)}
     return preview
 
 
@@ -96,8 +96,7 @@ def approver_note(preview) -> str:
 
 @transaction.atomic
 def request(ctx, tool_name: str, arguments: dict, *, reasons, preview, existing=None) -> dict:
-    """Persist the redacted request and return its browser review link."""
-    # Serialize concurrent first calls. One human decision can authorize only one execution.
+    """Serialize concurrent first calls so one human decision authorizes only one execution."""
     McpConnection.objects.select_for_update().get(pk=ctx.connection.pk)
     existing = find(ctx.connection, tool_name, arguments) or existing
     if ctx.revision:
@@ -110,6 +109,8 @@ def request(ctx, tool_name: str, arguments: dict, *, reasons, preview, existing=
     earlier = ""
     if approval is None:
         earlier = _earlier_approval(ctx.connection, tool_name, arguments_hash(arguments))
+        if ctx.admin_review:
+            preview = {**preview, ADMIN_REVIEW: ctx.admin_review}
         approval = McpApproval.objects.create(
             connection=ctx.connection,
             tool=tool_name,
@@ -140,7 +141,6 @@ def request(ctx, tool_name: str, arguments: dict, *, reasons, preview, existing=
 
 
 def _lock(approval):
-    # Lock the base row before querying the joined approval and current grant.
     McpApproval.objects.select_for_update().filter(pk=approval.pk).values_list("pk", flat=True).first()
 
 

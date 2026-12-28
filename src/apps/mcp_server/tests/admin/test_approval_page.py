@@ -50,7 +50,7 @@ class DecisionPageTests(ApprovalAdminTestCase):
         response = self.client.get(decide_url(self.approval))
 
         self.assertContains(response, 'id="approval-approver-note"')
-        self.assertContains(response, note, count=1)  # not repeated in the preview's JSON
+        self.assertContains(response, note, count=1)
         self.assertContains(response, "the AI client is not told this")
         self.assertNotContains(response, APPROVER_NOTE)
 
@@ -72,6 +72,57 @@ class DecisionPageTests(ApprovalAdminTestCase):
         entry = LogEntry.objects.get(object_id=str(self.approval.pk))
         self.assertEqual((entry.action_flag, entry.user), (CHANGE, self.approver))
         self.assertEqual(entry.change_message, "Approved the MCP call delete_record.")
+
+    def test_an_unrecognized_tool_or_misplaced_marker_never_bypasses_confirmation(self):
+        for tool in ("delete_record", "new_operation", "execute_admin_operation", "update_record"):
+            row = self.make_approval(tool=tool)
+            row.arguments = {"ordinary_save": True}
+            row.preview = {"ordinary_save": "true" if tool == "update_record" else True}
+            row.save()
+            if tool == "execute_admin_operation":
+                self.client.force_login(self.owner)
+            response = self.client.get(decide_url(row))
+            self.assertContains(response, 'name="confirmation_word"')
+            self.client.post(decide_url(row), {"decision": "approve", "ordinary_save": "true"})
+            row.refresh_from_db()
+            self.assertTrue(row.is_open)
+
+    def test_unfamiliar_preview_is_readable_without_leaking_or_executing_submitted_data(self):
+        self.approval.tool = "sample_action"
+        self.approval.preview = {
+            "changes": [{"field": "api_key", "from": "never-show-old", "to": "never-show-new"}],
+            "warnings": ["Check the venue"],
+            "locations": [{"name": f"Hall {i}"} for i in range(15)],
+        }
+        self.approval.arguments = {
+            "parameters": {
+                "title": '<script>alert("untrusted")</script>',
+                "nested": [{"otp": "never-show-code", "is_staff": "never-show-flag"}],
+                "content_base64": "never-show-file",
+                "password": "never-show-password",
+            }
+        }
+        self.approval.save()
+        for url in (decide_url(self.approval), change_url(self.approval)):
+            response = self.client.get(url)
+            self.assertNotContains(response, "never-show")
+            self.assertNotContains(response, '<script>alert("untrusted")')
+            for text in ("Sample action", "Check the venue", "Review all 15 items", "Hall 14", "&lt;script&gt;"):
+                self.assertContains(response, text)
+
+    def test_revoked_connection_and_lapsed_approval_hide_the_decision_form(self):
+        expired = self.make_approval(minutes=-1)
+        page = self.client.get(decide_url(expired))
+        self.assertContains(page, "This review is no longer valid")
+        self.assertNotContains(page, 'name="decision"')
+        self.connection.revoke(by=self.owner)
+        for url in (decide_url(self.approval), change_url(self.approval)):
+            page = self.client.get(url)
+            self.assertContains(page, "The connection has ended")
+            self.assertNotContains(page, 'name="decision"')
+            self.assertNotContains(page, decide_url(self.approval))
+        self.post(decision="approve", confirmation_word="approve")
+        self.assert_status(Status.PENDING)
 
     def test_denying_needs_no_word(self):
         response = self.post(decision="deny")
@@ -97,6 +148,19 @@ class DecisionPageTests(ApprovalAdminTestCase):
         self.assertIn(TOO_LATE, self.messages(response))
         self.assert_status(Status.DENIED)
         self.assertFalse(LogEntry.objects.exists())
+
+    def test_repeat_click_reports_the_existing_decision_without_extending_or_logging_it_twice(self):
+        self.post(decision="approve", confirmation_word="approve")
+        self.approval.refresh_from_db()
+        expiry = self.approval.expires_at
+        repeated = self.post(decision="approve", confirmation_word="approve")
+        self.assertIn("Already approved.", " ".join(self.messages(repeated)))
+        self.approval.refresh_from_db()
+        self.assertEqual(self.approval.expires_at, expiry)
+        self.assertEqual(LogEntry.objects.filter(object_id=str(self.approval.pk)).count(), 1)
+        denied = self.make_approval(status=Status.DENIED)
+        reply = self.client.post(decide_url(denied), {"decision": "deny"})
+        self.assertIn("Already denied.", " ".join(self.messages(reply)))
 
     def test_a_lapsed_request_cannot_be_approved(self):
         McpApproval.objects.filter(pk=self.approval.pk).update(expires_at=timezone.now() - timedelta(seconds=1))

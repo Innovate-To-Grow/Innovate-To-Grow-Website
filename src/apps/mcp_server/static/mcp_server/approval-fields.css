@@ -1,0 +1,129 @@
+.mcp-review .mcp-fields {
+    margin: 0;
+}
+
+.mcp-review ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.mcp-review ol li {
+    padding: 4px 0;
+}
+
+.mcp-fields > div {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: minmax(100px, 30%) minmax(0, 1fr);
+    gap: 6px 18px;
+    padding: 8px 0;
+}
+
+.mcp-fields > div:first-child {
+    padding-top: 0;
+}
+
+.mcp-fields > div:last-child {
+    padding-bottom: 0;
+}
+
+.mcp-review dt, .mcp-subtitle {
+    color: var(--mcp-muted);
+    font-weight: 500;
+    font-size: 13px;
+}
+
+.mcp-review dd {
+    margin: 0;
+    min-width: 0;
+}
+
+.mcp-fields > .mcp-group {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.mcp-group > dt {
+    color: var(--mcp-ink);
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.mcp-review .mcp-count {
+    margin-inline-start: 3px;
+    font-size: 12px;
+    padding: 2px 8px;
+}
+
+.mcp-fields .mcp-fields {
+    padding: 10px 14px;
+    border-inline-start: 2px solid var(--mcp-line);
+}
+
+.mcp-fields .mcp-fields .mcp-fields {
+    padding: 4px 0 4px 12px;
+}
+
+.mcp-review .mcp-value {
+    white-space: pre-wrap;
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.mcp-review .mcp-destinations {
+    font-size: 13px;
+    margin: 12px 0 2px;
+}
+
+.mcp-review .mcp-compare + .mcp-compare {
+    margin-top: 16px;
+}
+
+.mcp-compare h4 {
+    margin-bottom: 6px;
+    font-weight: 500;
+}
+
+.mcp-diff {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+}
+
+.mcp-diff > div {
+    border-radius: 10px;
+    padding: 12px;
+    background: var(--md-sys-color-surface-container);
+    min-width: 0;
+}
+
+.mcp-diff .mcp-after {
+    background: var(--mcp-tint);
+}
+
+.mcp-after .mcp-subtitle, .mcp-arrow {
+    color: var(--mcp-accent);
+}
+
+.mcp-arrow {
+    align-self: center;
+    font-size: 18px;
+}
+
+@container (max-width: 560px) {
+    .mcp-diff, .mcp-fields > div {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3px;
+    }
+
+    .mcp-arrow {
+        transform: rotate(90deg);
+        justify-self: center;
+        line-height: 1;
+    }
+
+    .mcp-fields .mcp-fields {
+        padding-inline: 8px 0;
+    }
+}

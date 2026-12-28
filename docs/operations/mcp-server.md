@@ -314,6 +314,11 @@ skipped counts, SMS quiet-hours hold, the start of the message, when the draft l
 I2G Admin (or the event, sheet suffix, worksheet and mode), and answers with that preview
 and the request's `approval_url`. Only the same call repeated after an Admin approves it queues the work.
 
+The campaign excerpt in MCP is limited to 400 characters. New requests also keep a copy of the full draft in
+the approval record for signed-in Admin review. For HTML drafts the review shows text and link destinations.
+Open **View HTML source** for the markup. The preview does not fetch images or expand each recipient's personal
+fields. For older requests with only an excerpt, check the full draft in Admin before approving.
+
 1. Identify the draft with `get_record` or the event with `search_records`, and read its status.
 2. Call the write tool with the returned `send_arguments` or `sync_arguments`. Show the preview and the approval link
    to the user; once an Admin has approved, call again with exactly the same arguments. The opaque revision is specific to
@@ -590,11 +595,18 @@ when a change crosses a protected boundary, including the following.
   consent flags. `cms_upload_asset` uses the same file checks as the Admin uploader and always requires review.
 
 See `services/tools/admin/writes/gates.py`, `admin/related/publication.py` and `cms/gates.py` for the complete
-conditions. The first execution request returns `approval_url` and a preview. An active Admin opens that URL in
-I2G Admin, reviews the exact operation and redacted arguments, and approves or denies with a CSRF-protected POST.
-Enter the phrase shown on the page and complete any required acknowledgement. Some workflows require a specific
-event name, address, confirmation word, duplicate-risk acknowledgement or backup confirmation. A statement in chat
-cannot satisfy any of these checks. Admin history records the decision.
+conditions. The first execution request returns `approval_url` and a preview. Open that URL or choose **Review**
+in **Site Settings → MCP Connections → Approvals**. Check the client, account, target, changes and warnings.
+Where both values are available, **When requested** shows the value at review time and **Proposed** shows the
+requested change. The decision and history pages show labelled fields, including nested values, without a raw
+request or preview dump. The separate MCP call log retains its existing audit records.
+
+An ordinary page or record save marked by the server needs one click on **Approve draft** or **Approve save**.
+High-impact requests such as publication, deletion, access changes and campaign sends keep their confirmation
+checks. Type the phrase on the page and complete any required acknowledgements. For a campaign, type its name.
+**Deny** needs no phrase. Opening the link or leaving the page makes no decision. The server accepts decisions
+only from a signed-in Admin through a CSRF-protected POST and records the decision in Admin history.
+
 After a standard approval the client repeats exactly the same call with the same connection and arguments.
 If the response says `finish_in_admin`, the owner applies the form in the browser instead. Each decision
 authorizes one submission. Each step lasts **ten minutes**. Undecided requests and unused approvals lapse.
