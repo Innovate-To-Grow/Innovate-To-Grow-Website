@@ -6,7 +6,7 @@ from apps.cms.models import CMSPage
 from apps.mcp_server.models import McpApproval, McpCallLog
 from apps.mcp_server.tests.helpers import make_admin, make_connection
 
-from ..workflows import EXECUTE, PREVIEW, WorkflowTests, args
+from ..workflows import EXECUTE, WorkflowTests, args
 
 
 @override_settings(ADMIN_REQUIRE_CONFIRMATION=True)

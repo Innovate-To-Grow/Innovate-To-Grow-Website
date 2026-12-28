@@ -1,9 +1,11 @@
 from base64 import b64decode
+from io import BytesIO
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
+from django.http import FileResponse
 from django.urls import reverse
 
 from apps.cms.models import CMSPage, HeaderLink
@@ -85,6 +87,20 @@ class ExportTests(WorkflowTests):
         self.row.save()
         self.assertEqual(self.client.get(path, **auth).status_code, 404)
         self.assertIn("unavailable", self.fails(PREVIEW, args_))
+
+    def test_streaming_export_closes_only_its_file_during_tool_read(self):
+        result = self.apply(self.operation, **self.fields)
+        handle = BytesIO(b"export fixture")
+        response = FileResponse(handle, as_attachment=True, filename="fixture.json")
+        with (
+            patch("apps.mcp_server.services.operations.files.download.render_approved", return_value=response),
+            patch.object(response, "close", wraps=response.close) as finish_response,
+        ):
+            contents = self.ok(PREVIEW, args("files.read_export", execution_call_id=result["execution_call_id"]))
+        self.assertEqual(contents["download_url"], result["download_url"])
+        self.assertNotIn("content_base64", contents)
+        self.assertTrue(handle.closed)
+        finish_response.assert_not_called()
 
     def test_non_generic_and_checkin_downloads(self):
         self.client.force_login(self.admin)
