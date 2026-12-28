@@ -4,7 +4,7 @@ from base64 import b64encode
 from uuid import UUID
 
 from django.db import transaction
-from django.http import Http404, HttpResponseNotAllowed, JsonResponse
+from django.http import FileResponse, Http404, HttpResponseNotAllowed, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
@@ -100,7 +100,10 @@ def read_export(inv):
         if not response.streaming and len(response.content) <= INLINE_BYTES:
             result["content_base64"] = b64encode(response.content).decode("ascii")
     finally:
-        response.close()
+        # This response is internal to MCP. HttpResponse.close() would also
+        # signal the end of the outer request and close its database connection.
+        if isinstance(response, FileResponse) and response.file_to_stream is not None:
+            response.file_to_stream.close()
     return Plan(result)
 
 
