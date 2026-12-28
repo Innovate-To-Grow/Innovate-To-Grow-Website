@@ -41,7 +41,7 @@ def preview(ctx, arguments):
 @guarded
 def execute(ctx, arguments):
     operation, plan = prepare(ctx, arguments, write=True)
-    if operation.finish_in_admin:
+    if operation.finish_in_admin or ctx.approved_preview.get("finish_in_admin"):
         from .browser import require_submission
 
         require_submission(ctx)

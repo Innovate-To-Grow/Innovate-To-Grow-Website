@@ -1,5 +1,7 @@
 """Member access, the primary-address switch, phone cleanup and event templates."""
 
+from django.utils import timezone
+
 from apps.authn.admin.members.contact.normalization import apply_phone_changes, compute_phone_changes
 from apps.authn.services.contacts.primary_switch import (
     StaleSwitch,
@@ -9,6 +11,7 @@ from apps.authn.services.contacts.primary_switch import (
     switch_primary_email,
 )
 from apps.event.models import Event, EventRegistration
+from apps.mcp_server.models import McpApproval
 
 from ...tools.admin.bridge.lookup import load_object
 from ...tools.admin.bridge.members import member_details
@@ -24,6 +27,16 @@ CONTACTS = {
     "authn.ContactEmail": ("email_address", "email_type", "subscribe", "verified"),
     "authn.ContactPhone": ("phone_number", "region", "subscribe", "verified"),
 }
+
+
+def _with_receipt(ctx, result):
+    if not ctx.approved_preview.get("finish_in_admin"):
+        receipt = {key: result[key] for key in ("pk", "admin_role") if key in result}
+        McpApproval.objects.filter(pk=ctx.approval_id, execution_call=ctx.call).update(
+            preview={**ctx.approved_preview, "receipt": receipt},
+            updated_at=timezone.now(),
+        )
+    return result
 
 
 @register_operation(
@@ -44,8 +57,8 @@ def contacts(inv):
     if inv.obj:
         inv.ctx.bind_rows([*inv.obj.contact_emails.all(), *inv.obj.contact_phones.all()])
     plan = form_plan(inv, inv.params.get("values", {}), inlines=edits(inv.params), reviewed=CONTACTS)
-    plan.preview["contact_changes"] = inv.params["inlines"]
-    return plan
+    preview = {**plan.preview, "contact_changes": inv.params["inlines"]}
+    return Plan(preview, lambda: _with_receipt(inv.ctx, plan.commit()))
 
 
 @register_operation(
@@ -82,7 +95,7 @@ def access(inv):
         role = admin_role(member)
         if (role == "admin") != grant:
             raise ToolError("The saved member did not reach the requested role. Check the account in I2G Admin.")
-        return {"pk": saved["pk"], "admin_role": role}
+        return _with_receipt(inv.ctx, {"pk": saved["pk"], "admin_role": role})
 
     return Plan(review, commit)
 
