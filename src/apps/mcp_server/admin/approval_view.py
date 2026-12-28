@@ -45,6 +45,8 @@ def confirmation_word(approval):
     if approval.tool == "execute_admin_operation":
         preview = approval.preview
         operation = preview.get("operation")
+        if operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in preview:
+            return "revoke personal links"
         if operation == "monitor.address_action":
             return preview.get("typed") or CONFIRMATION_WORD
         if operation == "tickets.send" and preview.get("event"):
@@ -77,14 +79,16 @@ def typing_required(approval) -> bool:
         return False
     if browser_step(approval) or overwrite_requested(approval):
         return True
-    if approval.tool == "execute_admin_operation" and approval.preview.get(
-        "operation"
-    ) in REPLAYABLE_MEMBER_WRITES | TICKET_REPLAY_OPERATIONS | {
-        "forms.delete_responses",
-        "monitor.address_action",
-        "jobs.retry",
-    }:
-        return True
+    if approval.tool == "execute_admin_operation":
+        operation = approval.preview.get("operation")
+        if operation in REPLAYABLE_MEMBER_WRITES | TICKET_REPLAY_OPERATIONS | {
+            "forms.delete_responses",
+            "monitor.address_action",
+            "jobs.retry",
+        }:
+            return True
+        if operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in approval.preview:
+            return True
     return getattr(settings, "ADMIN_REQUIRE_CONFIRMATION", True)
 
 

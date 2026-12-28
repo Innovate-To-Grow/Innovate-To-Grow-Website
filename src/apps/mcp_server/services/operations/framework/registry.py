@@ -61,7 +61,7 @@ class Operation:
         """These signed-in actions can be proposed over MCP but only submitted in the owner's browser."""
         from ...tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
 
-        if self.access == READ or self.name.endswith(".export"):
+        if self.access == READ or self.name.endswith(".export") or self.name == "mail.SmsConfig.change":
             return False
         return (
             self.model.lower() in READ_ONLY_CONFIG_LABELS
