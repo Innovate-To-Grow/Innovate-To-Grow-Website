@@ -29,6 +29,7 @@ class Plan:
     preview: dict
     commit: Callable[[], dict] | None = None
     download: Callable | None = None
+    finish_in_admin: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,7 @@ class Operation:
     routes: tuple
     actions: tuple
     authorize: Callable | None
+    conditional_finish_in_admin: bool
 
     @property
     def finish_in_admin(self):
@@ -67,11 +69,10 @@ class Operation:
             or self.name in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES
         ):
             return False
-        return (
-            self.model.lower() in READ_ONLY_CONFIG_LABELS
-            or self.model in {"authn.ContactEmail", "authn.ContactPhone"}
-            or self.name == "members.apply"
-        )
+        return self.model.lower() in READ_ONLY_CONFIG_LABELS or self.model in {
+            "authn.ContactEmail",
+            "authn.ContactPhone",
+        }
 
     def allowed(self, connection):
         return connection.allows(FULL if self.opt_ins else self.access) and all(
@@ -119,6 +120,8 @@ class Operation:
         plan = self.prepare(Invocation(ctx, ma, request, obj, params, self.name))
         if (plan.commit is None) != (self.access == READ):
             raise ToolError("Incorrect operation access declaration.")
+        if plan.finish_in_admin and not (self.conditional_finish_in_admin and self.access == FULL):
+            raise ToolError("Incorrect operation submission declaration.")
         return plan
 
 
@@ -138,6 +141,7 @@ def register_operation(
     routes=(),
     actions=(),
     authorize=None,
+    conditional_finish_in_admin=False,
 ):
     """Register a named operation, supplying Django URL names and changelist action names for the coverage check."""
     fields = fields or {}
@@ -164,6 +168,7 @@ def register_operation(
             tuple(routes),
             tuple(actions),
             authorize,
+            conditional_finish_in_admin,
         )
         return handler
 

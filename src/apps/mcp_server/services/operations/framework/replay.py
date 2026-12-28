@@ -21,6 +21,7 @@ REPLAYABLE_MEMBER_WRITES = frozenset(
         "member.contacts",
         "member.normalize_phones",
         "member.switch_primary",
+        "members.apply",
     }
 )
 

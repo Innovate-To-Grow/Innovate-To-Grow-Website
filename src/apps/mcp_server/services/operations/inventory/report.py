@@ -159,6 +159,8 @@ def render(rows):
     ]
     for name, op in sorted(OPERATIONS.items()):
         finish = "Apply in I2G Admin" if op.finish_in_admin else ("Read" if op.access == READ else "Approved MCP call")
+        if op.conditional_finish_in_admin:
+            finish = "Depends on preview"
         lines.append(
             f"| `{name}` | {op.model} | {op.permission} | {op.access} | {', '.join(op.opt_ins) or '—'} | {finish} |"
         )
