@@ -45,7 +45,7 @@ HANDOFFS = {
     "roles": "Use the Account type filter in Admin → Members. To grant or remove Admin access, use member.access with the selected member ID, have the connection owner approve it in Admin, and repeat the MCP call. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.",
     "identity": "Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.",
     "credentials": "Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.",
-    "control": "Use the protected records view for status metadata. Only a signed-in person can review private arguments, decide approvals or revoke grants in MCP Connections.",
+    "control": "Use the protected records view for status metadata. Only a signed-in Admin can review private arguments and decide approvals.",
     "session": "Requires an interactive browser session. Sign in and follow this Admin link. No session is shared with MCP.",
     "attachment": "Private or quarantined bytes need the authenticated download checks. Open the selected record and choose its file in Admin.",
     "assets": "This is a browser asset. Open the Admin page in the browser to render or download it.",
@@ -96,9 +96,7 @@ HUMAN_ROUTES = {
     },
     **{f"system_intelligence_llmproviderconfig_{name}_key_action": "credentials" for name in ("install", "remove")},
 }
-HUMAN_ACTIONS = {
-    ("mcp_server.McpConnection", "revoke_selected"): "control",
-}
+HUMAN_ACTIONS = {}
 BUTTONS = {
     ("helpdesk.Ticket", "move_to_queue_here"): "helpdesk.Ticket.move_to_queue",
     ("event.EventRegistration", "_send_ticket_email"): "tickets.save_and_send",

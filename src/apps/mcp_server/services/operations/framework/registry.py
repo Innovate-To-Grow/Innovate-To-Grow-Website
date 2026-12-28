@@ -9,12 +9,12 @@ from jsonschema import Draft202012Validator
 from ...tools.admin.bridge.lookup import load_object
 from ...tools.core import FULL, READ, PermissionDeniedError, ToolError
 from ...tools.core.admin_request import build_admin_request, model_admin_for, require_permission
+from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES
 
 TEXT = {"type": "string", "minLength": 1}
 PK = {"type": "string", "minLength": 1, "maxLength": 255}
 PKS = {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": True, "items": PK}
 FLAG = {"type": "boolean"}
-TICKET_REPLAY_OPERATIONS = frozenset({"tickets.send", "tickets.create_and_send", "tickets.save_and_send"})
 VALUES = {"type": "object", "minProperties": 1}
 FILE = {
     "type": "object",
@@ -22,40 +22,6 @@ FILE = {
     "required": ["filename", "content_base64"],
     "additionalProperties": False,
 }
-REPLAYABLE_MEMBER_WRITES = frozenset(
-    {
-        "authn.ContactEmail.add",
-        "authn.ContactEmail.change",
-        "authn.ContactEmail.delete_selected",
-        "authn.ContactEmail.list_edit",
-        "authn.ContactEmail.make_primary",
-        "authn.ContactEmail.mark_unverified",
-        "authn.ContactEmail.mark_verified",
-        "authn.ContactEmail.toggle_subscribe",
-        "authn.ContactPhone.add",
-        "authn.ContactPhone.change",
-        "authn.ContactPhone.delete_selected",
-        "authn.ContactPhone.list_edit",
-        "authn.ContactPhone.mark_unverified",
-        "member.access",
-        "member.add_with_contacts",
-        "member.contacts",
-        "member.normalize_phones",
-        "member.switch_primary",
-    }
-)
-
-
-REPLAYABLE_SHEET_WRITES = frozenset(
-    {
-        "authn.MemberSheetSyncConfig.add",
-        "authn.MemberSheetSyncConfig.change",
-        "authn.MemberSheetSyncConfig.delete_selected",
-        "projects.PastProjectsSheetConfig.add",
-        "projects.PastProjectsSheetConfig.change",
-        "past_projects.auto_sync",
-    }
-)
 
 
 @dataclass(frozen=True)

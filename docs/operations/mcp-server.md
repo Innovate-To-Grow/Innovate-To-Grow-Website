@@ -503,10 +503,11 @@ Individual member reads (`get_member` and `get_record` with `authn.Member`) incl
 `approval.status`
 returns a receipt with the member ID and resulting role on the requesting connection.
 
-Find your named grant with `mcp_server.McpConnection.records`, then propose `connection.revoke` with
-its `connection_id`. Approve in I2G Admin and repeat the same request once. Revoking a connection ends
-both access and refresh for that grant. If you revoke the grant carrying the request, reconnect before
-making another MCP call.
+Find a named grant with `mcp_server.McpConnection.records`. It uses the Admin connection list and includes
+the displayed owner and client hostname. Propose `connection.revoke` with its `connection_id` or
+`connection.revoke_selected` with a list of `connection_ids`. Review in I2G Admin, type the requested
+confirmation and repeat the same request once. Revoking a connection ends both access and refresh for
+that grant. If you revoke the grant carrying the request, reconnect before making another MCP call.
 
 Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
 invoke code. The owner types the role-change confirmation in I2G Admin. The signed-in review identifies the
@@ -516,12 +517,9 @@ The self-lockout and last-Admin protections still apply. Standalone contact writ
 and phone normalization use typed approval by the signed-in connection owner. The client then repeats the
 original MCP call on the requesting connection. Verifying a phone still requires the SMS challenge in Admin.
 
-Four settings models are readable with secret fields suppressed. Changes to `mail.SmsConfig`,
-`authn.MemberSheetSyncConfig`, `projects.PastProjectsSheetConfig` and `core.SendVerificationConfig` finish
-in the browser, including their applicable bulk and scheduling controls. Site assistant conversations and
-messages remain private to Admin, including exports, inline details and history.
-Credentials, verification codes, access tokens, and private keys stay outside the tool
-interface. Selections, account restrictions and confirmation requirements are checked again when the operation runs.
+Provider and site settings retain their reviewed field projections. SMS settings and member and past-project
+sheet settings use typed review and original-grant replay. Send verification settings use Apply in I2G Admin.
+Credentials and verification secrets stay in their Admin controls.
 
 A partial form patch carries the current values for all omitted fields through validation. The approved ticket
 mail workflows explicitly enable the extra send control. Ordinary registration and event edits retain any

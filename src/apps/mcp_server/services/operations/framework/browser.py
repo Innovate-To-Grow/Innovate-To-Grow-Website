@@ -7,15 +7,8 @@ from apps.mcp_server.models import McpApproval
 
 from ...tools.core import PermissionDeniedError, ToolError, approvals
 from ...tools.core.runner import run_tool
-from .registry import (
-    OPERATIONS,
-    PK,
-    REPLAYABLE_MEMBER_WRITES,
-    REPLAYABLE_SHEET_WRITES,
-    TICKET_REPLAY_OPERATIONS,
-    Plan,
-    register_operation,
-)
+from .registry import OPERATIONS, PK, Plan, register_operation
+from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES, TICKET_REPLAY_OPERATIONS
 
 EXECUTE = "execute_admin_operation"
 REPLAYABLE_OWNER_WRITES = REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES | TICKET_REPLAY_OPERATIONS
@@ -42,6 +35,8 @@ def replay_requires_typing(approval):
         "forms.delete_responses",
         "monitor.address_action",
         "rollback.selected",
+        "connection.revoke",
+        "connection.revoke_selected",
         "jobs.retry",
     } or (operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in approval.preview)
 

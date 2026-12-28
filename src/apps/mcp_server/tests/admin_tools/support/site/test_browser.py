@@ -11,7 +11,8 @@ from django.utils import timezone
 from apps.authn.models import Member
 from apps.event.tests.helpers import make_member
 from apps.mcp_server.models import McpApproval, McpCallLog
-from apps.mcp_server.services.operations.framework.registry import OPERATIONS, REPLAYABLE_SHEET_WRITES
+from apps.mcp_server.services.operations.framework.registry import OPERATIONS
+from apps.mcp_server.services.operations.framework.replay import REPLAYABLE_SHEET_WRITES
 from apps.mcp_server.services.tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
 from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, make_connection, make_token
 

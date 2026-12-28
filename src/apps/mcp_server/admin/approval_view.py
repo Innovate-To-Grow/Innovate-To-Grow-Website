@@ -26,6 +26,7 @@ from ..views.approval_review import can_decide, ordinary_save, requested_by, rev
 TEMPLATE = "admin/mcp_server/approval.html"
 CONFIRMATION_WORD = "approve"
 WORKFLOW_WORDS = {
+    "connection.revoke_selected": "revoke connections",
     "forms.delete_responses": "DELETE",
     "helpdesk.Ticket.merge_tickets": "MERGE",
     "helpdesk.Ticket.mark_spam": "SPAM",
