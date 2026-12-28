@@ -86,9 +86,9 @@ def typing_required(approval) -> bool:
             "jobs.retry",
         }:
             return True
-        if operation == "mail.SmsConfig.change":
-            return "personal_links_to_revoke" in approval.preview or settings.ADMIN_REQUIRE_CONFIRMATION
-    return settings.ADMIN_REQUIRE_CONFIRMATION
+        if operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in approval.preview:
+            return True
+    return getattr(settings, "ADMIN_REQUIRE_CONFIRMATION", True)
 
 
 def decision_page(model_admin, request, object_id):
