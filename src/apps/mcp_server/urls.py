@@ -9,6 +9,7 @@ from django.urls import path
 from .views.authorize import AuthorizeView
 from .views.consent import ConsentView
 from .views.endpoint import McpEndpointView
+from .views.export_download import download_export
 from .views.metadata import AuthorizationServerMetadataView, ProtectedResourceMetadataView
 from .views.token import RevokeView, TokenView
 
@@ -16,6 +17,7 @@ app_name = "mcp_server"
 
 urlpatterns = [
     path("mcp", McpEndpointView.as_view(), name="endpoint"),
+    path("mcp/download/<uuid:call_id>", download_export, name="download"),
     path("mcp/oauth/authorize", AuthorizeView.as_view(), name="authorize"),
     path("mcp/oauth/consent/<uuid:pk>", ConsentView.as_view(), name="consent"),
     path("mcp/oauth/token", TokenView.as_view(), name="token"),

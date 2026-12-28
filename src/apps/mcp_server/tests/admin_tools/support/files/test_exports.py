@@ -1,3 +1,4 @@
+from base64 import b64decode
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -8,9 +9,9 @@ from django.urls import reverse
 from apps.cms.models import CMSPage, HeaderLink
 from apps.event.models import CheckIn
 from apps.event.tests.helpers import make_event
-from apps.mcp_server.models import McpApproval
+from apps.mcp_server.models import McpApproval, McpCallLog
 from apps.mcp_server.services.operations.files import exports
-from apps.mcp_server.tests.helpers import make_admin
+from apps.mcp_server.tests.helpers import McpTestClient, make_admin, make_connection, make_token
 from apps.projects.models import Semester
 
 from .. import make_semester
@@ -63,6 +64,27 @@ class ExportTests(WorkflowTests):
         ):
             schema = self.ok(DESCRIBE, {"operation": label + ".export"})["parameters"]
             self.assertNotIn(banned, schema["properties"]["columns"]["items"]["enum"])
+
+    def test_approved_export_bytes_are_available_only_on_the_originating_connection(self):
+        result = self.apply(self.operation, **self.fields)
+        path = urlsplit(result["download_url"]).path
+        call_id = result["execution_call_id"]
+        args_ = {"operation": "files.read_export", "parameters": {"execution_call_id": call_id}}
+        self.assertEqual(self.client.get(path).status_code, 401)
+        other_token = make_token(make_connection(self.admin))
+        self.assertEqual(self.client.get(path, HTTP_AUTHORIZATION=f"Bearer {other_token}").status_code, 404)
+        self.assertTrue(McpTestClient(other_token).call_json(PREVIEW, args_)[1])
+        auth = {"HTTP_AUTHORIZATION": f"Bearer {self.mcp.token}"}
+        response = self.client.get(path, **auth)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        contents = self.ok(PREVIEW, args_)
+        self.assertEqual(b64decode(contents["content_base64"]), response.content)
+        self.assertEqual(McpCallLog.objects.get(tool="download_admin_export").arguments["execution_call_id"], call_id)
+        self.row.year = 2027
+        self.row.save()
+        self.assertEqual(self.client.get(path, **auth).status_code, 404)
+        self.assertIn("unavailable", self.fails(PREVIEW, args_))
 
     def test_non_generic_and_checkin_downloads(self):
         self.client.force_login(self.admin)
