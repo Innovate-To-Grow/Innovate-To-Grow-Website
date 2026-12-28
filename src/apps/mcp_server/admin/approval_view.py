@@ -13,7 +13,7 @@ from apps.core.utils.access import user_is_admin
 from apps.mail.admin.campaign.views.lookup import confirmation_matches
 from apps.mcp_server.services.operations.framework.browser import browser_step, expire_proposal, submit
 from apps.mcp_server.services.operations.framework.registry import REPLAYABLE_MEMBER_WRITES, TICKET_REPLAY_OPERATIONS
-from apps.mcp_server.services.operations.protected.rollback import OVERWRITE_PHRASE, overwrite_requested
+from apps.mcp_server.services.operations.site.rollback import OVERWRITE_PHRASE, overwrite_requested
 from apps.mcp_server.services.tools.core import ToolError, approvals
 
 from ..views.approval_changes import CAMPAIGNS
@@ -30,7 +30,6 @@ WORKFLOW_WORDS = {
     "members.apply": "import",
     "member.switch_primary": "switch",
 }
-# The default confirmation word ignores letter case and surrounding spaces.
 TYPE_TO_APPROVE = f'To approve, type "{CONFIRMATION_WORD}" in the box (any letter case).'
 TOO_LATE = "This request is no longer open for a decision. Check the current status below."
 
@@ -87,9 +86,9 @@ def typing_required(approval) -> bool:
             "jobs.retry",
         }:
             return True
-        if operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in approval.preview:
-            return True
-    return getattr(settings, "ADMIN_REQUIRE_CONFIRMATION", True)
+        if operation == "mail.SmsConfig.change":
+            return "personal_links_to_revoke" in approval.preview or settings.ADMIN_REQUIRE_CONFIRMATION
+    return settings.ADMIN_REQUIRE_CONFIRMATION
 
 
 def decision_page(model_admin, request, object_id):

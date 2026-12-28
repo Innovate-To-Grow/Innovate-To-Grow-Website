@@ -3,8 +3,8 @@
 from apps.mail.models import SmsLinkToken
 
 from ...tools.core import ToolError
+from ..adapters.forms import form_plan
 from ..framework.registry import PK, VALUES, Plan, register_operation
-from .forms import form_plan
 
 
 @register_operation(

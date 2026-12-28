@@ -8,6 +8,5 @@ from . import (  # noqa: F401
     members,
     registration,
     selected,
-    sms_config,  # noqa: F401
     tickets,
 )
