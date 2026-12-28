@@ -32,12 +32,13 @@ class OwnerSubmissionTests(WorkflowTests):
         self.assertFalse(Member.objects.get(pk=self.target.pk).is_staff)
         self.assertFalse(McpCallLog.objects.filter(tool=EXECUTE, status="success").exists())
 
-    def test_every_protected_write_is_marked_for_owner_submission(self):
+    def test_protected_writes_match_their_owner_submission_policy(self):
         for operation in OPERATIONS.values():
             if operation.model.lower() in READ_ONLY_CONFIG_LABELS and operation.permission != "view":
                 with self.subTest(name=operation.name):
-                    self.assertTrue(operation.finish_in_admin)
-                    self.assertTrue(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"])
+                    owner_submission = operation.name != "mail.SmsConfig.change"
+                    self.assertIs(operation.finish_in_admin, owner_submission)
+                    self.assertIs(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"], owner_submission)
         self.assertIn("Do not repeat", self.proposal["next_step"])
         self.assertEqual(self.inspect("approval.status", approval_id=self.pk)["status"], "pending")
         self.assertEqual(self.ok(EXECUTE, self.action)["approval_id"], self.pk)

@@ -9,6 +9,7 @@ from ...tools.core.runner import run_tool
 from .registry import OPERATIONS, PK, Plan, register_operation
 
 EXECUTE = "execute_admin_operation"
+LEGACY_SMS_SETTINGS = "mail.SmsConfig.change"
 
 
 def expire_proposal(approval):
@@ -21,7 +22,16 @@ def browser_step(approval):
     if approval.tool != EXECUTE:
         return False
     op = OPERATIONS.get(approval.arguments.get("operation"))
-    return bool(op and op.finish_in_admin and approval.preview.get("finish_in_admin"))
+    return bool(
+        op
+        and approval.preview.get("finish_in_admin")
+        and (op.finish_in_admin or legacy_sms_submission(op.name, approval.preview))
+    )
+
+
+def legacy_sms_submission(operation, preview):
+    """SMS settings proposals created before replay was supported still use the owner submission route."""
+    return operation == LEGACY_SMS_SETTINGS and preview.get("finish_in_admin")
 
 
 def require_submission(ctx):

@@ -40,10 +40,10 @@ def preview(ctx, arguments):
 
 @guarded
 def execute(ctx, arguments):
-    operation, plan = prepare(ctx, arguments, write=True)
-    if operation.finish_in_admin:
-        from .browser import require_submission
+    from .browser import legacy_sms_submission, require_submission
 
+    operation, plan = prepare(ctx, arguments, write=True)
+    if operation.finish_in_admin or legacy_sms_submission(operation.name, ctx.approved_preview):
         require_submission(ctx)
     ctx.verify_review()
     if not ctx.approved:

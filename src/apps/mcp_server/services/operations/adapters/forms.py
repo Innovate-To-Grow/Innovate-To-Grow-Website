@@ -26,7 +26,6 @@ FORMS = {
     "authn.MemberSheetSyncConfig": "ac",
     "projects.PastProjectsSheetConfig": "ac",
     "mail.SmsOptOut": "a",
-    "mail.SmsConfig": "c",
     "helpdesk.HelpdeskSettings": "ac",
     "helpdesk.ResponseTemplate": "ac",
     "helpdesk.SLATarget": "ac",
