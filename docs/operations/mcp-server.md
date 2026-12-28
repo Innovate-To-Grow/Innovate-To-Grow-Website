@@ -252,7 +252,7 @@ the article page's text and hero image, so the edit belongs at the source.
 
 | Minimum grant | Tool | How to use it |
 |---|---|---|
-| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). A draft's `recipient_limit` is the most recipients one send may queue; a larger audience is `blocked` (see [Recipient limit](#recipient-limit)). |
+| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). Draft status reports the full audience (`audience_total`), eligible recipients (`total`) and skipped recipients (`skipped`). |
 | Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations, conflicts and the latest sync job (`latest_job`) locally. |
 | Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. An audience over the [recipient limit](#recipient-limit) is refused. |
 | Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply, and so does the recipient limit. |
@@ -350,30 +350,16 @@ omit the token and JTI. Neither model offers a write or export operation.
 
 ### Recipient limit
 
-One call may queue at most **500 recipients**. A campaign send (`send_email_campaign`, `send_sms_campaign`) counts the
-campaign's eligible recipients: the audience as `get_campaign_status` reports it (`total`), without the addresses left
-out (`skipped`, for example bounced addresses and SMS opt-outs). The campaigns' *resume paused recipients* action, which queues again the recipients the delivery limits held back,
-counts the paused recipients it would queue; a campaign that is still sending is left alone by the action, so its
-paused recipients do not count. `send_ticket_emails` keeps its own bound (at most 100 registrations, and the email
-channel's current batch limit).
+An approved email or SMS send queues the entire eligible audience in the same per-recipient outbox used by Admin.
+The review shows the full audience total, the eligible recipient count and the skipped count, including suppressed
+addresses or opted-out numbers. The signed-in Admin types the campaign name. Recipient previews stay paginated,
+and delivery status reports aggregate progress. If the draft or any part of the audience changes, get a fresh
+status and approval before retrying.
 
-- `get_campaign_status` reports the limit as `recipient_limit`. For a draft over it, the status leaves out
-  `send_arguments` and answers `blocked`, so there is nothing to ask an Admin to approve.
-- A send or resume that still reaches the server over the limit (arguments from before the limit fell, a resume of
-  many campaigns) is refused with the count and the limit **before any approval is requested**.
-- An approved call is checked again when it queues, against the audience or the paused recipients as they are then. An
-  audience that grew past the limit after the approval, or a lowered limit, refuses the call; the campaign stays a
-  draft and the approval is not used up.
-- The approval preview of a resume shows `paused_recipients` and `recipient_limit`.
-- Nothing is cut to fit, so no send ever reaches a part of an audience that no Admin saw. A larger audience is sent
-  from I2G Admin, whose send asks for the campaign's name; a person may also split it into several campaigns, each
-  approved on its own. The AI is told not to split one itself unless the user asks.
-
-The limit is the `MCP_MAX_CAMPAIGN_RECIPIENTS` setting (a whole number above 0; anything else is ignored, so a typo
-cannot lift the limit) and 500 when it is not set. 500 is the figure the delivery-rate seeds already use for Microsoft
-Graph's recipients per message and external recipients per hour. It is a ceiling for one call, not a rate: the
-[delivery limits](../integrations/limits/delivery-rates.md) still pace and budget what is queued, per channel and per
-day. The ceiling is the same for email and SMS (`services/limits/recipients.py`).
+The *resume paused recipients* action retains its `recipient_limit`. Its preview reports the number of paused
+recipients it would resume and the limit. Set `MCP_MAX_CAMPAIGN_RECIPIENTS` to a positive integer to override
+the default of 500 for that action. Ticket email sends keep their own batch limit. The
+[delivery rates](../integrations/limits/delivery-rates.md) pace queued deliveries per channel and per day.
 
 ## Google Sheet syncs and background jobs
 
@@ -510,7 +496,7 @@ registration Sheet, member Sheet and Amplify redirect syncs. Restoring a row can
 Member lookups return at most 50. Other workflows indicate their own page boundaries with `next_offset`.
 Use an approved export for bulk data. File responses go to the authorized browser.
 
-**Campaign sends and resumes** share a [recipient limit](#recipient-limit) of 500 per call by default.
+**Resuming paused campaign recipients** has a [recipient limit](#recipient-limit) of 500 per call by default.
 The server checks the limit before requesting approval and again before queuing the approved call.
 Use I2G Admin for larger audiences.
 

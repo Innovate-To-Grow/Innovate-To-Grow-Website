@@ -171,7 +171,7 @@ def organize(tool, preview, arguments, private):
                 proposed.pop(name, None)
     if tool in CAMPAIGNS:
         message = _campaign(details, private, notices)
-        keys = ("name", "audience", "recipient_count", "skipped")
+        keys = ("name", "audience", "audience_total", "recipient_count", "skipped")
         details = {key: details[key] for key in keys if key in details} | details
         sections.append(_section("Delivery", details))
         sections.append(_section("Draft message", message))
