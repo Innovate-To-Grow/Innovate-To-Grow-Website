@@ -1,8 +1,11 @@
+from unittest.mock import patch
+
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
 from apps.cms.models import Sponsor, SponsorAlias, SponsorYear
+from apps.cms.services.pages.sponsors.wall_locks import SponsorWallConflict
 from apps.event.tests.helpers import make_admin
 
 from .helpers import past_project
@@ -55,6 +58,26 @@ class SponsorAdminTests(TestCase):
             self.changelist, {"action": "merge_selected", "_selected_action": [str(only.pk)]}, follow=True
         )
         self.assertContains(response, "Select at least two sponsors to merge.")
+
+    def test_concurrent_wall_save_leaves_the_admin_merge_unapplied(self):
+        keep, other = [Sponsor.objects.create(name=name) for name in ("A", "B")]
+        alias = SponsorAlias.objects.create(sponsor=other, spelling="B")
+        selection = {
+            "action": "merge_selected",
+            "_selected_action": [str(keep.pk), str(other.pk)],
+            "confirm_merge": "1",
+            "target": str(keep.pk),
+        }
+        with patch(
+            "apps.cms.services.pages.sponsors.merge.guard_wall_merge",
+            side_effect=SponsorWallConflict("Sponsor walls are being edited."),
+        ):
+            response = self.client.post(self.changelist, selection, follow=True)
+
+        self.assertContains(response, "Nothing was merged.")
+        alias.refresh_from_db()
+        self.assertEqual(alias.sponsor_id, other.pk)
+        self.assertTrue(Sponsor.objects.filter(pk=other.pk).exists())
 
     def test_a_sponsor_is_edited_with_its_years_and_spellings_inline(self):
         sponsor = Sponsor.objects.create(name="Foo")

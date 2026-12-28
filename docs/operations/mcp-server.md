@@ -220,10 +220,30 @@ Use `get_record` with `field` or `cms_get_page` with `block_id` to read a long v
 follow `next_offset` until it is null. Each chunk holds at most 50,000 characters, fewer when escaping would
 exceed the result budget. Concatenate the chunks before decoding JSON. Each field still needs read permission.
 
-**What some calls need or say.** `cms_replace_blocks` requires `expected_updated_at`: the page's `updated_at` from
-`cms_get_page`, or from the last CMS write's result. A whole block list built from an older read would put back the
-old text of every block edited since, so a replace against a page that changed since is refused (the other block tools
-and `cms_update_page` take it too, optionally). A page looked up by a slug holding "/" is answered with a hint that a
+**Replacing page blocks.** Check `block_count` and `truncated_fields` before using a `cms_get_page` result. A page
+can have 245 blocks even when the response shows only 50. A single block can also hold a long list of FAQ items
+or sponsor IDs. If the server needs to shorten a list inside a block, it returns a `[cut by MCP: …]` marker in
+its place. Writes containing that marker are refused. Discard partial lists from earlier reads too.
+
+For a targeted edit use `cms_update_block` with only the changed top-level keys in `data_patch`. To edit an item
+in a list, first read the complete block with `cms_get_page` and `block_id`. A large write receipt lists
+`page.blocks` in `truncated_fields` whenever it omits the blocks, even if metadata or warnings were cut as well.
+For a whole-page edit follow these steps.
+
+1. If the page was cut, call `cms_get_page` with the page reference, `blocks_as_json=true` and `offset=0`. Follow
+   `next_offset` until null. Check that all chunks have the same `updated_at` and `length`. Join their `chunk`
+   strings and check the character count against `length` before decoding the JSON array. If either value changes
+   or the server reports a change during a read, discard all chunks and start again at offset 0. Check the number
+   of blocks against `block_count`.
+2. Keep the ID of each block you retain. For a page too large for one normal read, `cms_replace_blocks` requires
+   `remove_block_ids` to list exactly the existing IDs the replacement would discard, even on a new draft. Omit it
+   when keeping all IDs. This check runs before any required approval.
+3. Supply `expected_updated_at` from the version you edited. A sponsor merge that changes a custom wall and
+   a schedule deletion that removes a block's schedule pin both advance the affected pages' timestamps. If a write
+   is stale, read again and reapply the intended change to the latest blocks. Other block tools and `cms_update_page`
+   also accept `expected_updated_at`.
+
+**Other calls.** A page looked up by a slug holding "/" is answered with a hint that a
 path such as /about goes in `route`. `update_record` on a news article a news feed sync rewrites says so: the feed's
 next sync (*Sync this feed* or *Sync all active feeds*) puts back its title, link, summary, image, author and date, and
 the article page's text and hero image, so the edit belongs at the source.
@@ -271,7 +291,13 @@ about data overwritten by syncs and members created without contacts. `run_admin
 `get_record` and `search_records` show a CMS asset's `public_url`, `extension` and `is_image` (`get_record` also its
 `size`) and the Site Settings `design_tokens`. A search offers no `next_offset` past offset 1,000. The CMS block tools
 take block ids in any case, and a block write warns about sponsors a `sponsor_custom_wall` block picks that the
-sponsor wall will not show (hidden, or with no visible sponsor year).
+sponsor wall will not show (hidden, or with no visible sponsor year). When a page adds a sponsor during an
+approved `sponsor.merge`, the server can stop the merge and request a fresh preview and approval. If the merge
+has already locked that sponsor, reload the page after the merge and check the sponsor IDs before saving again.
+In the Admin editor a conflict cancels the entire save, including publication and route changes. A duplicate
+or rollback that would reintroduce a missing sponsor ID is refused. Undoing a label, order or content change
+keeps an already-stored missing selection. Check the current wall and select a live sponsor before copying or
+making a corrective edit. Forcing a rollback cannot reintroduce a deleted sponsor selection.
 
 ## Admin approval and delivery
 
@@ -487,10 +513,11 @@ Use I2G Admin for larger audiences.
 An unknown argument still counts toward the rate limit. A misspelled `filters` or invented `dry_run` fails
 instead of silently changing the requested operation.
 `tests/protocol/foundation/test_handler_keys.py` checks that every key a handler reads is declared and every declared
-one is read. An answer over 60,000 characters stays valid JSON: its long texts are cut first, then its long lists;
-each cut value ends with `[cut by MCP: … more characters]` and is named in `truncated_fields`, and
-`truncation_hint` says what to do instead (narrower filters, fewer fields, the page in I2G Admin). A write whose
-arguments hold that mark is refused, so a cut copy is never stored over the whole value.
+one is read. An answer over 60,000 characters stays valid JSON. The server shortens long texts first and then long
+lists. Check `truncated_fields` and `truncation_hint` before using the result. Shortened text ends with
+`[cut by MCP: … more characters]` and a write containing that mark is refused. The outer `blocks` array can
+contain a prefix of valid entries even when every visible block is complete. Recover the entire list before
+using it in a replacement.
 
 **Revoking.** Revoke a connection in Site Settings → MCP Connections (or the client revokes it); every token it holds
 stops working at once. Deleting a member deletes their connections and tokens; their call log rows stay, with the
@@ -535,7 +562,9 @@ unlink rows added later, the rollback lists the conflicts and asks before overwr
 left as they were (a block write snapshots the whole page, yet changes one block) are neither checked nor written
 back, so a later edit to them stays (unless it linked one to a record the call created: removing that record would
 take it along, so that is a conflict too); a rollback that wrote rows also moves the main object's `updated_at` (a
-page's), so a read taken before it no longer passes `expected_updated_at`. A redirect the call created
+page's), so a read taken before it no longer passes `expected_updated_at`. CMS rollbacks lock the affected pages
+before their blocks, in the same order as sponsor merges and schedule cleanup. Undoing page creation or a redirect
+may ask you to reload and retry if another edit holds an affected page. A redirect the call created
 by moving a CMS page is deactivated, not deleted. A rollback never writes those rows or fields back, forced or not:
 an existing row keeps its current password, status, flags and permissions, and a row it recreates gets them closed
 (no usable password, inactive, unverified, no permissions), so a recreated account is reactivated in the Members

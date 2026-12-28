@@ -53,7 +53,14 @@ class EmbedAppRouteWidgetViewTest(TestCase):
             sort_order=1,
             data={"slug": "schedule-embed", "schedule_id": str(other.pk)},
         )
+        also_pinned = CMSPage.objects.create(slug="also-pinned", route="/also-pinned", title="Second")
+        unrelated = CMSPage.objects.create(slug="other", route="/other", title="Other")
+        for index in range(2):
+            CMSBlock.objects.create(page=also_pinned, block_type="embed_widget", sort_order=index, data=pinned.data)
+        CMSBlock.objects.create(page=unrelated, block_type="embed_widget", data=untouched.data)
         cache.set("cms:page:/pinned", {"stale": True}, timeout=300)
+        cache.set("cms:page:/other", {"fresh": True}, timeout=300)
+        self.addCleanup(cache.delete, "cms:page:/other")
 
         # Cache invalidation is deferred to transaction.on_commit.
         with self.captureOnCommitCallbacks(execute=True):
@@ -67,6 +74,11 @@ class EmbedAppRouteWidgetViewTest(TestCase):
         self.assertEqual(untouched.data["schedule_id"], str(other.pk))
         self.assertIsNone(self.widget.schedule_id)
         self.assertIsNone(cache.get("cms:page:/pinned"))
+        self.assertEqual(cache.get("cms:page:/other"), {"fresh": True})
+        self.assertEqual(CMSPage.objects.get(pk=unrelated.pk).updated_at, unrelated.updated_at)
+        for changed in (page, also_pinned):
+            self.assertGreater(CMSPage.objects.get(pk=changed.pk).updated_at, changed.updated_at)
+        self.assertEqual([b.data for b in also_pinned.blocks.all()], [pinned.data, pinned.data])
 
     def test_returns_schedule_id_for_configured_schedule_widget(self):
         self.widget.schedule = self.schedule

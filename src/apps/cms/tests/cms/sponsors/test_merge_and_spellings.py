@@ -58,9 +58,12 @@ class MergeRepointsCustomWallsTests(TestCase):
 
     def test_a_block_picking_a_merged_sponsor_picks_the_kept_one_in_place(self):
         block = self._block({"heading": "Picked", "sponsor_ids": [str(self.third.pk), str(self.other.pk)]})
+        version = self.page.updated_at
 
         merge_sponsors(self.keep, [self.other])
 
+        self.page.refresh_from_db()
+        self.assertGreater(self.page.updated_at, version)
         block.refresh_from_db()
         self.assertEqual(block.data["sponsor_ids"], [str(self.third.pk), str(self.keep.pk)])
         self.assertEqual(block.data["heading"], "Picked")
@@ -81,9 +84,12 @@ class MergeRepointsCustomWallsTests(TestCase):
         no_ids = self._block({"years": [2024]}, sort_order=1)
         other_type = self._block({"heading": "All"}, block_type="sponsor_wall", sort_order=2)
         before = {block.pk: (block.data, block.updated_at) for block in (untouched, no_ids, other_type)}
+        version = self.page.updated_at
 
         merge_sponsors(self.keep, [self.other])
 
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.updated_at, version)
         for block in (untouched, no_ids, other_type):
             block.refresh_from_db()
             self.assertEqual((block.data, block.updated_at), before[block.pk])

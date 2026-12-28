@@ -17,6 +17,9 @@ from django.db.models import ProtectedError
 from django.http import HttpRequest
 from django.utils import timezone
 
+from apps.cms.models import CMSBlock
+from apps.cms.services.pages.sponsors.wall_locks import guard_wall_restore
+
 from .conflicts import RollbackError, changed_fields, current_row, record_key, unchanged_keys
 from .policies import DEACTIVATE_ON_REMOVE, closed_value, deactivate, is_restorable, security_fields
 
@@ -118,6 +121,9 @@ class Restorer:
             self._require(type(obj), "add")
         else:
             self._require(type(obj), "change", existing)
+        if isinstance(obj, CMSBlock):
+            # JSON sponsor picks are invisible to the foreign key checks at the end of rollback.
+            guard_wall_restore(obj, existing)
         write_back(deserialized, record, existing=existing is not None, save_m2m=save_m2m)
         self._log(obj, ADDITION if existing is None else CHANGE)
         self._note("recreated" if existing is None else "restored", obj)
@@ -137,6 +143,8 @@ class Restorer:
             for deserialized, record in zip(records, change.before, strict=True):
                 if record_key(record) not in unchanged:
                     self.restore(deserialized, record, save_m2m=save_m2m)
+        except ValidationError as exc:
+            raise RollbackError(" ".join(exc.messages)) from exc
         except (DeserializationError, IntegrityError) as exc:
             raise RollbackError(f"A saved row no longer fits the database: {exc}") from exc
         if len(self.restored) > written:

@@ -1,12 +1,15 @@
 """A page save never deletes stored blocks that fail validation: it is refused with the block errors shown."""
 
 import json
+from unittest.mock import patch
 
 from django.contrib.messages import get_messages
 from django.test import RequestFactory
+from django.urls import reverse
 
 from apps.cms.admin.cms.page_admin.editor import save_blocks_from_json
-from apps.cms.models import CMSBlock, CMSEmbedAllowedHost, CMSPage
+from apps.cms.models import CMSBlock, CMSEmbedAllowedHost, CMSPage, Sponsor
+from apps.cms.services.pages.sponsors.wall_locks import SponsorWallConflict
 from apps.cms.services.sanitization.embed_hosts import invalidate_cache
 
 from .helpers import PageSaveTestCase, page_form_data, stored_blocks_payload
@@ -62,6 +65,19 @@ class InvalidStoredBlockRefusesSaveTests(PageSaveTestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual([row[0] for row in self.stored()], ["rich_text"])
+
+    def test_late_block_conflict_does_not_leave_an_empty_published_page_on_add(self):
+        page = CMSPage(slug="new-release", route="/new-release", title="Release", status="published")
+        sponsor = Sponsor.objects.create(name="Selected")
+        blocks = [{"block_type": "sponsor_custom_wall", "data": {"sponsor_ids": [str(sponsor.pk)]}}]
+        url = reverse("admin:cms_cmspage_add")
+        conflict = SponsorWallConflict("Sponsors are being merged. Reload the page.")
+        with patch("apps.cms.services.pages.blocks.replace.guard_wall_write", side_effect=conflict):
+            response = self.client.post(url, page_form_data(page, blocks))
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        messages = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(messages, ["The page was not saved. Sponsors are being merged. Reload the page."])
+        self.assertFalse(CMSPage.objects.filter(slug=page.slug).exists())
 
     def test_save_blocks_from_json_keeps_stored_rows_when_a_block_is_invalid(self):
         before = self.stored()

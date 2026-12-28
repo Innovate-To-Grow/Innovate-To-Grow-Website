@@ -2,7 +2,8 @@
 
 from apps.cms.admin.cms.page_admin.import_export import process_page_data
 from apps.cms.models import CMSBlock
-from apps.cms.services.pages.sponsors.merge import merge_sponsors
+from apps.cms.services.pages.sponsors.merge import custom_walls_for_merge, merge_sponsors
+from apps.cms.services.pages.sponsors.wall_locks import SponsorWallConflict
 from apps.projects.admin.semester import import_catalog
 from apps.projects.models import Project
 
@@ -95,12 +96,22 @@ def merge(inv):
     target = next((s for s in qs if str(s.pk) == inv.params["target"]), None)
     if "merge_selected" not in inv.ma.get_actions(inv.request) or not target or len(pks) < 2:
         raise ToolError("Select at least two sponsors and choose one of them as target.")
+    # bind_rows locks blocks during replay. Acquire the parent page locks first, in editor order.
+    try:
+        walls = custom_walls_for_merge(set(pks) - {str(target.pk)}, lock=inv.ctx.approved)
+    except SponsorWallConflict as exc:
+        raise ToolError(
+            f"{exc.messages[0]} Nothing was merged. Request a fresh preview and approval in I2G Admin."
+        ) from exc
     inv.ctx.bind_rows(
         [
             *qs,
             *(year for s in qs for year in s.years.all()),
             *(a for s in qs for a in s.aliases.all()),
-            *CMSBlock.objects.filter(block_type="sponsor_custom_wall"),
+            *walls,
         ]
     )
-    return Plan({"keep": target.name, "sponsors": [s.name for s in qs]}, lambda: {"merged": merge_sponsors(target, qs)})
+    return Plan(
+        {"keep": target.name, "sponsors": [s.name for s in qs]},
+        lambda: {"merged": merge_sponsors(target, qs, locked_walls=walls)},
+    )

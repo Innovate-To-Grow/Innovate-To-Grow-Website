@@ -14,9 +14,13 @@ call …"), so a rollback is audited like any other admin edit.
 """
 
 from django.apps import apps
-from django.db import IntegrityError, connection, transaction
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.utils import timezone
 
+from apps.cms.models import CMSBlock, CMSPage, RouteRedirect
+from apps.cms.services.pages.blocks.references import lock_block_pages
+from apps.cms.services.routing.route_write_locks import lock_page_routes
 from apps.core.utils.access import user_is_admin
 from apps.mcp_server.models import McpCallLog
 
@@ -51,6 +55,70 @@ def open_changes(call) -> list:
     return list(reversed(list(call.changes.filter(rolled_back_at__isnull=True).order_by("created_at"))))
 
 
+def _lock_removed_routes(page_ids, redirect_ids):
+    routes = set(CMSPage.objects.filter(pk__in=page_ids).values_list("route", flat=True))
+    redirects = RouteRedirect.objects.filter(pk__in=redirect_ids).values_list("source_path", "destination_path")
+    destinations = set()
+    for source, destination in redirects:
+        routes.update((source, destination))
+        destinations.add(destination)
+    try:
+        locked = lock_page_routes(routes) if routes else ()
+    except ValidationError as exc:
+        raise RollbackError(" ".join(exc.messages)) from exc
+    return locked, CMSPage.objects.filter(route__in=destinations).values_list("pk", flat=True)
+
+
+def _cms_rollback_scope(changes):
+    """The historical page/block IDs and the rows rollback removes through their model methods."""
+    page_ids, block_ids, removing_pages, redirects = set(), set(), set(), set()
+    for change in changes:
+        before = {(record["model"], str(record["pk"])) for record in change.before}
+        for record in change.after:
+            if (record["model"], str(record["pk"])) not in before:
+                if record["model"] == "cms.cmspage":
+                    removing_pages.add(str(record["pk"]))
+                elif record["model"] == "cms.routeredirect":
+                    redirects.add(record["pk"])
+        if change.model_label.lower() == "cms.cmspage" and change.object_pk:
+            page_ids.add(str(change.object_pk))
+        for record in [*change.before, *change.after]:
+            if record["model"] == "cms.cmspage":
+                page_ids.add(str(record["pk"]))
+            elif record["model"] == "cms.cmsblock":
+                block_ids.add(record["pk"])
+                if page_id := record.get("fields", {}).get("page"):
+                    page_ids.add(str(page_id))
+    return page_ids, block_ids, removing_pages, redirects
+
+
+def _lock_cms_rows(changes) -> None:
+    """Hold every affected page before its blocks, including rows removed or moved by forced rollback."""
+    page_ids, block_ids, removing_pages, redirects = _cms_rollback_scope(changes)
+    page_ids.update(str(pk) for pk in CMSBlock.objects.filter(pk__in=block_ids).values_list("page_id", flat=True))
+    # Page deletion and redirect deactivation use model methods taking route locks first.
+    # Ordinary block edits and raw restores never need those advisory locks.
+    routes, destinations = _lock_removed_routes(removing_pages, redirects)
+    page_ids.update(destinations)
+    try:
+        pages = lock_block_pages(page_ids, nowait=bool(routes))
+    except OperationalError as exc:
+        if getattr(exc.__cause__, "pgcode", None) == "55P03":
+            raise RollbackError("A CMS page is being edited. Reload the call and try again.") from exc
+        raise
+    if CMSPage.objects.filter(pk__in=removing_pages).exclude(route__in=routes).exists():
+        raise RollbackError("A page moved while preparing rollback. Reload the call and try again.")
+    current = RouteRedirect.objects.select_for_update().filter(pk__in=redirects)
+    if any(
+        source not in routes or dest not in routes
+        for source, dest in current.values_list("source_path", "destination_path")
+    ):
+        raise RollbackError("A redirect moved while preparing rollback. Reload the call and try again.")
+    list(CMSBlock.objects.select_for_update().filter(pk__in=block_ids, page_id__in=pages).order_by("pk"))
+    if CMSBlock.objects.filter(pk__in=block_ids).exclude(page_id__in=pages).exists():
+        raise RollbackError("A block moved while preparing rollback. Reload the call and try again.")
+
+
 def rollback_call(call, *, actor, force: bool = False) -> dict:
     """Roll back ``call`` as ``actor``.
 
@@ -65,6 +133,7 @@ def rollback_call(call, *, actor, force: bool = False) -> dict:
         if not locked.can_roll_back:
             raise RollbackError(_refusal(locked))
         changes = open_changes(locked)
+        _lock_cms_rows(changes)
         conflicts = find_conflicts(changes)
         if conflicts and not force:
             return {"restored": [], "conflicts": conflicts, "rolled_back": False}

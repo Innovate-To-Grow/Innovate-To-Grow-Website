@@ -101,7 +101,7 @@ def serialize_block(block) -> dict:
 
 def block_entries(page: CMSPage) -> list[dict]:
     """The page's blocks as the entries ``replace_page_blocks`` takes, ids included (so they are kept)."""
-    return [serialize_block(block) for block in page.blocks.order_by("sort_order", "created_at")]
+    return [serialize_block(block) for block in page.blocks.order_by("sort_order", "created_at", "pk")]
 
 
 def canonical_block_id(value) -> str:
@@ -121,6 +121,11 @@ def block_index(entries: list[dict], block_id) -> int:
 
 
 def serialize_page(page: CMSPage, *, blocks: bool = True) -> dict:
+    return page_data(page, block_entries(page) if blocks else None)
+
+
+def page_data(page: CMSPage, entries: list[dict] | None) -> dict:
+    """The same representation for reads, receipts and checking whether the locked page fits in one reply."""
     data = {
         "id": str(page.pk),
         "slug": page.slug,
@@ -135,6 +140,6 @@ def serialize_page(page: CMSPage, *, blocks: bool = True) -> dict:
         "public_url": public_url(page),
         "admin_url": admin_url(page),
     }
-    if blocks:
-        data["blocks"] = block_entries(page)
+    if entries is not None:
+        data.update(block_count=len(entries), blocks=entries)
     return data

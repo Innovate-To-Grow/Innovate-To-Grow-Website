@@ -3,13 +3,38 @@
 from django.db import transaction
 
 from apps.cms.models import CMSBlock, Sponsor, SponsorAlias, SponsorYear
+from apps.cms.services.pages.blocks.references import lock_block_pages, save_reference_changes
+
+from .wall_locks import SponsorWallConflict, guard_wall_merge
 
 
-def merge_sponsors(target: Sponsor, others) -> int:
+def _picks_source(block, merged_ids: set[str]) -> bool:
+    ids = block.data.get("sponsor_ids") if isinstance(block.data, dict) else None
+    return isinstance(ids, list) and any(isinstance(item, str) and item in merged_ids for item in ids)
+
+
+def custom_walls_for_merge(merged_ids: set[str], *, lock: bool) -> list[CMSBlock]:
+    """Lock affected parents before blocks, as the editor does. Reread after waiting for any page save."""
+    walls = CMSBlock.objects.filter(block_type="sponsor_custom_wall")
+    if not lock:
+        return [block for block in walls if _picks_source(block, merged_ids)]
+    candidates = {b.page_id for b in walls.only("page_id", "data") if _picks_source(b, merged_ids)}
+    page_ids = lock_block_pages(candidates)
+    # Another page may have added a pick while we waited. Under the merge guard, scan
+    # *all* walls again. Never take an extra parent lock out of order or skip a new pick.
+    guard_wall_merge(merged_ids)
+    if any(_picks_source(b, merged_ids) for b in walls.exclude(page_id__in=page_ids).only("data")):
+        raise SponsorWallConflict("The reviewed data changed. Another page now selects a sponsor in this merge.")
+    locked = walls.filter(page_id__in=page_ids).select_for_update().order_by("pk")
+    return [block for block in locked if _picks_source(block, merged_ids)]
+
+
+def merge_sponsors(target: Sponsor, others, *, locked_walls=None) -> int:
     """Move the spellings and years of ``others`` to ``target`` and delete them; returns how many were merged.
 
     ``target`` keeps its own name, logo, website and settings, and takes a logo or website only where it has none.
     A year both list keeps ``target``'s row. Customized sponsor walls that picked a merged sponsor pick ``target``.
+    MCP already locked the walls for approval verification in the same transaction.
     """
     merged = 0
     merged_ids = set()
@@ -31,23 +56,19 @@ def merge_sponsors(target: Sponsor, others) -> int:
             other.delete()
             merged += 1
         target.save()
-        _repoint_custom_walls(merged_ids, str(target.pk))
+        if merged_ids:
+            walls = custom_walls_for_merge(merged_ids, lock=True) if locked_walls is None else locked_walls
+            _repoint_custom_walls(walls, merged_ids, str(target.pk))
     return merged
 
 
-def _repoint_custom_walls(merged_ids: set, target_id: str) -> None:
+def _repoint_custom_walls(walls: list[CMSBlock], merged_ids: set, target_id: str) -> None:
     """Swap merged sponsors for ``target`` in every sponsor_custom_wall block, keeping each block's order."""
-    if not merged_ids:
-        return
-    for block in CMSBlock.objects.filter(block_type="sponsor_custom_wall"):
-        ids = block.data.get("sponsor_ids") if isinstance(block.data, dict) else None
-        if not isinstance(ids, list) or not any(isinstance(item, str) and item in merged_ids for item in ids):
-            continue
+    for block in walls:
         repointed = []
-        for sponsor_id in ids:
+        for sponsor_id in block.data["sponsor_ids"]:
             sponsor_id = target_id if sponsor_id in merged_ids else sponsor_id
             if sponsor_id not in repointed:
                 repointed.append(sponsor_id)
         block.data["sponsor_ids"] = repointed
-        # Saving (not a queryset update) clears the page's cache through the CMSBlock signals.
-        block.save(update_fields=["data", "updated_at"])
+    save_reference_changes(walls)

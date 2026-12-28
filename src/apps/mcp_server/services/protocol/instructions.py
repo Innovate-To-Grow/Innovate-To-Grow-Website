@@ -15,7 +15,8 @@ describe_model for generic forms, inlines, fields and filters. Supply a pk for t
 2. Find the record with search_records, get_record, find_members or the model's protected records operation. \
 Use the cms_* tools for pages and blocks. Never guess ids. Use create_record and update_record for form edits, \
 including inline rows grouped by model. Read long content using get_record field or cms_get_page block_id and \
-next_offset. Use list_admin_actions and describe_admin_action to resolve unavailable_actions.
+next_offset. Never replace a page from a cut list. For the whole list use cms_get_page with blocks_as_json=true \
+and join chunks from the same updated_at. Use list_admin_actions and describe_admin_action to resolve unavailable_actions.
 3. For named workflows, use preview_admin_operation for reads and to check a proposed change. Use \
 execute_admin_operation only for writes. Generic actions use preview_admin_action and run_admin_action. \
 Open download links in a signed-in browser. Never request passwords, private keys, verification codes or tokens.

@@ -137,6 +137,25 @@ def lock_route_redirect_write(redirect) -> Iterator[None]:
         yield
 
 
+def lock_page_routes(routes: Iterable[str | None]) -> tuple[str, ...]:
+    """Take all route and redirect advisory locks before a batch acquires its page rows."""
+    page_routes = ordered_route_lock_names(routes)
+    initial_redirects = _related_redirect_route_values(page_routes)
+    related_route_names = {
+        route for _pk, source_path, destination_path in initial_redirects for route in (source_path, destination_path)
+    }
+    locked_routes = _acquire_route_advisory_locks((*page_routes, *related_route_names))
+
+    current_redirects = _related_redirect_route_values(page_routes)
+    current_route_names = {
+        route for _pk, source_path, destination_path in current_redirects for route in (source_path, destination_path)
+    }
+    if not current_route_names.issubset(set(locked_routes)):
+        raise ValidationError("Route mappings changed concurrently; reload the page and retry.")
+
+    return locked_routes
+
+
 @contextmanager
 def lock_cms_page_write(page, *, candidate_route: str | None = None) -> Iterator[CMSPageWriteSnapshot]:
     """Lock a CMS page plus redirects that own or target its old/new route."""
@@ -147,22 +166,7 @@ def lock_cms_page_write(page, *, candidate_route: str | None = None) -> Iterator
             initial_persisted_route = type(page).objects.filter(pk=page.pk).values_list("route", flat=True).first()
 
         page_routes = ordered_route_lock_names((initial_persisted_route, candidate_route or page.route))
-        initial_redirects = _related_redirect_route_values(page_routes)
-        related_route_names = {
-            route
-            for _pk, source_path, destination_path in initial_redirects
-            for route in (source_path, destination_path)
-        }
-        locked_routes = _acquire_route_advisory_locks((*page_routes, *related_route_names))
-
-        current_redirects = _related_redirect_route_values(page_routes)
-        current_route_names = {
-            route
-            for _pk, source_path, destination_path in current_redirects
-            for route in (source_path, destination_path)
-        }
-        if not current_route_names.issubset(set(locked_routes)):
-            raise ValidationError("Route mappings changed concurrently; reload the page and retry.")
+        locked_routes = lock_page_routes(page_routes)
 
         locked_page = _lock_cms_page_instance(page)
         if page.pk and not page._state.adding:
