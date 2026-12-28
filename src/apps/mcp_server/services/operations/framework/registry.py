@@ -22,6 +22,16 @@ FILE = {
     "additionalProperties": False,
 }
 REPLAYABLE_MEMBER_WRITES = frozenset({"member.access", "member.add_with_contacts", "member.contacts"})
+REPLAYABLE_SHEET_WRITES = frozenset(
+    {
+        "authn.MemberSheetSyncConfig.add",
+        "authn.MemberSheetSyncConfig.change",
+        "authn.MemberSheetSyncConfig.delete_selected",
+        "projects.PastProjectsSheetConfig.add",
+        "projects.PastProjectsSheetConfig.change",
+        "past_projects.auto_sync",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -63,7 +73,7 @@ class Operation:
         if self.access == READ or self.name.endswith(".export"):
             return False
         return (
-            self.model.lower() in READ_ONLY_CONFIG_LABELS
+            (self.model.lower() in READ_ONLY_CONFIG_LABELS and self.name not in REPLAYABLE_SHEET_WRITES)
             or self.model in {"authn.ContactEmail", "authn.ContactPhone"}
             or self.name
             in {

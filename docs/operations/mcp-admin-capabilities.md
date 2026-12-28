@@ -8,7 +8,7 @@ Model rows show the staff baseline. Object permissions, singleton state, per-for
 
 The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 299 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1040 map to MCP tools or named workflows and 89 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 30 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1040 map to MCP tools or named workflows and 89 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 24 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -1340,9 +1340,9 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `authn.ContactPhone.mark_unverified` | authn.ContactPhone | change | full | — | Apply in I2G Admin |
 | `authn.Member.export` | authn.Member | view | full | — | Approved MCP call |
 | `authn.MemberImportBatch.records` | authn.MemberImportBatch | view | read | — | Read |
-| `authn.MemberSheetSyncConfig.add` | authn.MemberSheetSyncConfig | add | full | allow_sheet_sync | Apply in I2G Admin |
-| `authn.MemberSheetSyncConfig.change` | authn.MemberSheetSyncConfig | change | full | allow_sheet_sync | Apply in I2G Admin |
-| `authn.MemberSheetSyncConfig.delete_selected` | authn.MemberSheetSyncConfig | delete | full | — | Apply in I2G Admin |
+| `authn.MemberSheetSyncConfig.add` | authn.MemberSheetSyncConfig | add | full | allow_sheet_sync | Approved MCP call |
+| `authn.MemberSheetSyncConfig.change` | authn.MemberSheetSyncConfig | change | full | allow_sheet_sync | Approved MCP call |
+| `authn.MemberSheetSyncConfig.delete_selected` | authn.MemberSheetSyncConfig | delete | full | — | Approved MCP call |
 | `authn.MemberSheetSyncConfig.export` | authn.MemberSheetSyncConfig | view | full | — | Approved MCP call |
 | `authn.MemberSheetSyncConfig.records` | authn.MemberSheetSyncConfig | view | read | — | Read |
 | `authn.MemberSheetSyncLog.export` | authn.MemberSheetSyncLog | view | full | — | Approved MCP call |
@@ -1568,11 +1568,11 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `monitor.rebuild` | mail.EmailCampaign | view | full | — | Approved MCP call |
 | `monitor.refresh` | mail.EmailCampaign | view | full | — | Approved MCP call |
 | `monitor.report` | mail.EmailCampaign | view | read | — | Read |
-| `past_projects.auto_sync` | projects.PastProjectsSheetConfig | change | full | allow_sheet_sync | Apply in I2G Admin |
+| `past_projects.auto_sync` | projects.PastProjectsSheetConfig | change | full | allow_sheet_sync | Approved MCP call |
 | `projects.PastProjectShare.export` | projects.PastProjectShare | view | full | — | Approved MCP call |
 | `projects.PastProjectSyncLog.export` | projects.PastProjectSyncLog | view | full | — | Approved MCP call |
-| `projects.PastProjectsSheetConfig.add` | projects.PastProjectsSheetConfig | add | full | allow_sheet_sync | Apply in I2G Admin |
-| `projects.PastProjectsSheetConfig.change` | projects.PastProjectsSheetConfig | change | full | allow_sheet_sync | Apply in I2G Admin |
+| `projects.PastProjectsSheetConfig.add` | projects.PastProjectsSheetConfig | add | full | allow_sheet_sync | Approved MCP call |
+| `projects.PastProjectsSheetConfig.change` | projects.PastProjectsSheetConfig | change | full | allow_sheet_sync | Approved MCP call |
 | `projects.PastProjectsSheetConfig.export` | projects.PastProjectsSheetConfig | view | full | — | Approved MCP call |
 | `projects.PastProjectsSheetConfig.records` | projects.PastProjectsSheetConfig | view | read | — | Read |
 | `projects.Project.export` | projects.Project | view | full | — | Approved MCP call |

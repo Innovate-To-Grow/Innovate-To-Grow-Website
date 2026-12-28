@@ -382,6 +382,12 @@ They use the saved destination. Generic `update_record` cannot change a schedule
 `projects_gid`. Use the approved `schedule.source`, `schedule.add` or model configuration operation to edit the
 source. Job retries never accept a raw worker name, payload or handler.
 
+Use `authn.MemberSheetSyncConfig.add` and `.change` to choose the member export destination, and
+`projects.PastProjectsSheetConfig.add`, `.change` and `past_projects.auto_sync` to configure the past-project
+import source and cadence. `authn.MemberSheetSyncConfig.delete_selected` removes selected configurations.
+Approve these operations by typing the confirmation in Admin, then replay on the original connection. An existing
+request labeled **Apply in I2G Admin** still finishes in the browser.
+
 Choose full access and the Google Sheets opt-in (`McpConnection.allow_sheet_sync`) for sheet sync and retry tools.
 Without it the four writes are hidden and refused. A registration sheet job retry also needs the campaign sends and
 registration sheet sync opt-in. Sheet writes run on the background worker, so `BACKGROUND_JOBS_ENABLED` must be on

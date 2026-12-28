@@ -87,7 +87,10 @@ def sync_settings(inv):
         save_sync_settings(obj, enabled, minutes, maximum)
         return {"pk": str(obj.pk), "interval": obj.sync_interval_minutes, "enabled": obj.auto_sync_enabled}
 
-    return Plan({"pk": str(obj.pk), "enabled": enabled, "interval": max(1, min(minutes, maximum))}, commit)
+    preview = {"pk": str(obj.pk), "enabled": enabled, "interval": max(1, min(minutes, maximum))}
+    if not schedule:
+        preview.update(sheet_id=obj.sheet_id, worksheet_name=obj.worksheet_name)
+    return Plan(preview, commit)
 
 
 for key, model, route in (
