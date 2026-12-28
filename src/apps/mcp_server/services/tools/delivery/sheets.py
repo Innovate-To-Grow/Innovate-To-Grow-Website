@@ -27,6 +27,10 @@ from .common import (
 )
 
 State = RegistrationSheetSyncConfig.State
+CONFLICT_NOTICE = (
+    "The previous sync was blocked. Review the worksheet with registration.sheet_preview and resolve conflicts "
+    "before retrying. The worker will check the managed table again."
+)
 
 
 def _config(event, *, lock=False):
@@ -37,20 +41,18 @@ def _config(event, *, lock=False):
 
 
 def _revision(ctx, event, config):
-    # The destination and mapping only. The generation and state move with every registration save, so binding them
-    # would refuse every sync of an event that is taking registrations; a running or blocked sync is refused
-    # separately, and an Admin approval is claimed once by the call it approved (core.approvals.claim), so it cannot
-    # be replayed.
-    return revision(
-        ctx,
-        {
-            "event": event.pk,
-            "name": event.name,
-            "settings": configuration_fingerprint(event, config),
-            "sheet": event.registration_sheet_id,
-            "gid": event.registration_sheet_gid,
-        },
-    )
+    # Bind a new conflict to a fresh review. Ordinary registration saves can change the generation and scheduling
+    # state while approval is pending, so those changes do not invalidate it.
+    state = {
+        "event": event.pk,
+        "name": event.name,
+        "settings": configuration_fingerprint(event, config),
+        "sheet": event.registration_sheet_id,
+        "gid": event.registration_sheet_gid,
+    }
+    if config.state == State.BLOCKED:
+        state["conflict"] = True
+    return revision(ctx, state)
 
 
 def _connect_url(event) -> str:
@@ -63,8 +65,6 @@ def _blocked(event, config):
             "Connect a registration sheet first. Use registration.sheet_settings or open Registration Google Sheet "
             "> Manage sync in I2G Admin."
         )
-    if config.state == State.BLOCKED:
-        return "Resolve the sheet conflict in I2G Admin first."
     if config.state == State.RUNNING:
         return "A sync is already running. Check status again later."
     if reason := jobs_off(SHEET_JOBS_OFF):
@@ -94,6 +94,8 @@ def sheet_status(ctx, arguments):
         result["blocked"] = reason
     else:
         result["sync_arguments"] = {"event_id": str(event.pk), "revision": _revision(ctx, event, config)}
+    if config.state == State.BLOCKED:
+        result["conflict_notice"] = CONFLICT_NOTICE
     if not event.registration_sheet_id:
         result["connect_url"] = _connect_url(event)
     return result
@@ -108,7 +110,7 @@ def preview_sync(ctx, arguments):
         raise ToolError(reason)
     check_revision(arguments["revision"], status["sync_arguments"]["revision"], "get_registration_sheet_status")
     require_change(ctx, Event, status["event_id"])
-    return {
+    preview = {
         "action": "Update the managed registration rows in this event's Google Sheet, including removing obsolete "
         "rows. External changes cannot be undone.",
         "event_id": status["event_id"],
@@ -118,6 +120,9 @@ def preview_sync(ctx, arguments):
         "mode": status["mode"],
         "last_conflicts": status["last_conflicts"],
     }
+    if "conflict_notice" in status:
+        preview["conflict_notice"] = status["conflict_notice"]
+    return preview
 
 
 def sync_sheet(ctx, arguments):

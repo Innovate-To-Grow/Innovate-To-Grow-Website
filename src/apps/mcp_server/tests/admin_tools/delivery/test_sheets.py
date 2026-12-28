@@ -65,15 +65,12 @@ class SheetTests(DeliveryCase):
         self.assertIn("changed", self.fails("sync_registration_sheet", args))
         self.assertFalse(BackgroundJob.objects.exists())
 
-    def test_disconnected_running_and_blocked_states_are_not_overridden(self):
+    def test_disconnected_and_running_states_are_not_overridden(self):
         args = self.status()["sync_arguments"]
-        config = RegistrationSheetSyncConfig.objects.create(event=self.event, last_error="private detail")
-        for state in ("running", "blocked"):
-            config.state = state
-            config.save()
-            status = self.status()
-            self.assertNotIn("private detail", str(status))
-            self.assertIn(status["blocked"], self.fails("sync_registration_sheet", args))
+        RegistrationSheetSyncConfig.objects.create(event=self.event, state="running", last_error="private detail")
+        status = self.status()
+        self.assertNotIn("private detail", str(status))
+        self.assertIn(status["blocked"], self.fails("sync_registration_sheet", args))
         Event.objects.filter(pk=self.event.pk).update(registration_sheet_id="")
         self.assertFalse(self.status()["connected"])
         self.assertIn("Connect", self.fails("sync_registration_sheet", args))
@@ -83,8 +80,23 @@ class SheetTests(DeliveryCase):
         args = self.status()["sync_arguments"]
         decide(self.ok("sync_registration_sheet", args), self.admin)
         RegistrationSheetSyncConfig.objects.create(event=self.event, state="blocked")
-        self.assertIn("Resolve the sheet conflict", self.fails("sync_registration_sheet", args))
+        self.assertIn("data changed", self.fails("sync_registration_sheet", args))
         self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_blocked_sync_can_be_manually_retried_with_fresh_review(self):
+        config = RegistrationSheetSyncConfig.objects.create(
+            event=self.event, state="blocked", last_conflict_count=2, last_error="private detail"
+        )
+        status = self.status()
+        self.assertEqual(status["state"], "blocked")
+        self.assertNotIn("private detail", str(status))
+        self.assertNotIn("blocked", status)
+        queued = self.assert_queued("sync_registration_sheet", status["sync_arguments"])
+        self.assertEqual(self.preview["last_conflicts"], 2)
+        self.assertEqual(self.preview["conflict_notice"], status["conflict_notice"])
+        config.refresh_from_db()
+        self.assertEqual(config.state, "scheduled")
+        self.assertEqual(str(config.pending_job_id), queued["job_id"])
 
     def test_a_disconnected_event_says_where_to_connect_a_sheet(self):
         self.assertNotIn("connect_url", self.status())

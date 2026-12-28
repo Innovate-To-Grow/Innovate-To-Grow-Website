@@ -262,6 +262,10 @@ the article page's text and hero image, so the edit belongs at the source.
 | Full with delivery | `send_ticket_emails` | Use unchanged `send_arguments` from ticket status. Each accepted registration gets a separate job. |
 | Full with delivery | `send_test_email` | Queue one notification to the calling administrator's current primary address. |
 
+After a worksheet conflict, use `registration.sheet_preview` to review the current sheet. Once the conflict is
+resolved, use fresh `sync_arguments` to request approval for a manual sync. The worker checks the sheet again.
+You can also request a fresh approval to retry an existing failed manual sync job once its conflict is resolved.
+
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
 or uncertain tickets are held. Phone-only registrations without a destination are skipped. Check uncertain
@@ -348,7 +352,7 @@ requests approval. The matrix and `tests/admin_tools/bridge/test_action_review.p
 Outstanding and blacklisted refresh tokens are read-only in Admin and MCP. The protected records tools
 omit the token and JTI. Neither model offers a write or export operation.
 
-### Recipient limit
+### Broadcast audience
 
 An approved email or SMS send queues the entire eligible audience in the same per-recipient outbox used by Admin.
 The review shows the full audience total, the eligible recipient count and the skipped count, including suppressed
@@ -356,9 +360,9 @@ addresses or opted-out numbers. The signed-in Admin types the campaign name. Rec
 and delivery status reports aggregate progress. If the draft or any part of the audience changes, get a fresh
 status and approval before retrying.
 
-The *resume paused recipients* action retains its `recipient_limit`. Its preview reports the number of paused
-recipients it would resume and the limit. Set `MCP_MAX_CAMPAIGN_RECIPIENTS` to a positive integer to override
-the default of 500 for that action. Ticket email sends keep their own batch limit. The
+The *resume paused recipients* action reports the count of paused recipients it would resume. After approval, it
+queues those recipients through the same outbox. A change in the reviewed paused recipients requires a new approval.
+Ticket email sends keep their own batch limit. The
 [delivery rates](../integrations/limits/delivery-rates.md) pace queued deliveries per channel and per day.
 
 ## Roll back an MCP call
