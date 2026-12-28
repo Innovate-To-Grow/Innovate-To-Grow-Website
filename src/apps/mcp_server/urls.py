@@ -6,10 +6,10 @@ exact strings (the PRM ``resource`` must equal the URL the user pasted), and RFC
 
 from django.urls import path
 
+from .services.operations.files.download import download_export
 from .views.authorize import AuthorizeView
 from .views.consent import ConsentView
 from .views.endpoint import McpEndpointView
-from .views.export_download import download_export
 from .views.metadata import AuthorizationServerMetadataView, ProtectedResourceMetadataView
 from .views.token import RevokeView, TokenView
 
