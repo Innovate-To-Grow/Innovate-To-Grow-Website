@@ -27,6 +27,18 @@ def browser_step(approval):
     )
 
 
+def replay_requires_typing(approval):
+    if approval.tool != EXECUTE:
+        return False
+    operation = approval.preview.get("operation")
+    return operation in REPLAYABLE_MEMBER_WRITES | TICKET_REPLAY_OPERATIONS | {
+        "forms.delete_responses",
+        "monitor.address_action",
+        "rollback.selected",
+        "jobs.retry",
+    } or (operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in approval.preview)
+
+
 def require_submission(ctx):
     # Only submit() attaches a real approval instance to a CSRF-checked Admin request.
     decision = getattr(ctx.request, "_i2g_admin_submission", None)

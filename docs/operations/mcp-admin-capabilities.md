@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 302 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 303 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1044 map to MCP tools or named workflows and 85 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 11 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1045 map to MCP tools or named workflows and 84 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 11 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -25,7 +25,7 @@ Of these entries, 1044 map to MCP tools or named workflows and 85 require a sign
 * **Admin/assets** — This is a browser asset. Open the Admin page in the browser to render or download it.
 * **Admin/assistant-logs** — Conversation and message logs are private to the signed-in Admin. Open the corresponding log list in System Intelligence. Do not copy prompts or replies into MCP.
 * **Admin/attachment** — Private or quarantined bytes need the authenticated download checks. Open the selected record and choose its file in Admin.
-* **Admin/control** — Use the protected records view for status metadata. Only a signed-in person can review private arguments, decide approvals, roll back calls or revoke grants in MCP Connections.
+* **Admin/control** — Use the protected records view for status metadata. Only a signed-in person can review private arguments, decide approvals or revoke grants in MCP Connections.
 * **Admin/credentials** — Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.
 * **Admin/identity** — Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.
 * **Admin/oauth** — Requires browser OAuth consent. Open MCP Connections → Connect an AI client and select the scope of the new connection.
@@ -43,10 +43,10 @@ For this server version, compare the authenticated `tools/list` response with `w
 | --- | --- | --- | --- | --- |
 | read | no | no | 27 | 66 |
 | write | no | no | 39 | 66 |
-| full | no | no | 45 | 254 |
-| full | yes | no | 50 | 291 |
-| full | no | yes | 49 | 265 |
-| full | yes | yes | 54 | 302 |
+| full | no | no | 45 | 255 |
+| full | yes | no | 50 | 292 |
+| full | no | yes | 49 | 266 |
+| full | yes | yes | 54 | 303 |
 
 ## Admin implementation index
 
@@ -308,7 +308,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | action | mail.SmsOptOut | `lift_staff_opt_outs` | `mail.SmsOptOut.lift_staff_opt_outs` |
 | action | mail.SmsRecipientLog | `export_data` | `mail.SmsRecipientLog.export` |
 | action | mail.TicketSms | `export_data` | `mail.TicketSms.export` |
-| action | mcp_server.McpCallLog | `roll_back_selected` | `Admin/control` |
+| action | mcp_server.McpCallLog | `roll_back_selected` | `rollback.selected` |
 | action | mcp_server.McpConnection | `revoke_selected` | `Admin/control` |
 | action | projects.PastProjectShare | `delete_selected` | `run_admin_action` |
 | action | projects.PastProjectShare | `export_data` | `projects.PastProjectShare.export` |
@@ -1590,6 +1590,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `registration.sheet_settings` | event.Event | change | full | allow_delivery | Approved MCP call |
 | `rollback.apply` | mcp_server.McpCallLog | view | full | — | Approved MCP call |
 | `rollback.calls` | mcp_server.McpCallLog | view | read | — | Read |
+| `rollback.selected` | mcp_server.McpCallLog | view | full | — | Approved MCP call |
 | `schedule.add` | event.CurrentProjectSchedule | add | full | allow_sheet_sync | Approved MCP call |
 | `schedule.auto_sync` | event.CurrentProjectSchedule | change | full | allow_sheet_sync | Approved MCP call |
 | `schedule.source` | event.CurrentProjectSchedule | change | full | allow_sheet_sync | Approved MCP call |

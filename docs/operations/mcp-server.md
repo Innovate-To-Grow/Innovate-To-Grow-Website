@@ -368,10 +368,13 @@ Ticket email sends keep their own batch limit. The
 
 ## Roll back an MCP call
 
-Use `rollback.calls` through `preview_admin_operation` to find reversible calls executed by the connection owner.
+Use `rollback.calls` through `preview_admin_operation` to find reversible calls visible in your Admin call log.
 Pass a `call_id` to see the affected rows and any conflicts. A full connection can propose `rollback.apply` with
 that ID through `execute_admin_operation`. After approval, repeat the exact request and read the affected record
 again. A partly reversible call restores only the recorded database changes.
+
+Use `rollback.selected` with up to 100 visible call IDs to review and roll them back together, newest first.
+The result reports the calls skipped due to conflicts or lack of reversible effects.
 
 If newer edits conflict, inspect them first. A separate proposal with `overwrite_later_changes: true` requires
 the owner to type **overwrite later changes**. Any further change to the reviewed state requires fresh approval.
