@@ -8,7 +8,7 @@ Model rows show the staff baseline. Object permissions, singleton state, per-for
 
 The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 299 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1040 map to MCP tools or named workflows and 89 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 15 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1040 map to MCP tools or named workflows and 89 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 14 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -1549,7 +1549,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `member.contacts` | authn.Member | change | full | — | Approved MCP call |
 | `member.normalize_phones` | authn.ContactPhone | change | full | — | Approved MCP call |
 | `member.switch_primary` | authn.Member | change | full | — | Approved MCP call |
-| `members.apply` | authn.MemberImportBatch | view | full | — | Apply in I2G Admin |
+| `members.apply` | authn.MemberImportBatch | view | full | — | Depends on preview |
 | `members.choices` | authn.MemberImportBatch | view | full | — | Approved MCP call |
 | `members.discard` | authn.MemberImportBatch | view | full | — | Approved MCP call |
 | `members.excel` | authn.Member | view | full | — | Approved MCP call |
