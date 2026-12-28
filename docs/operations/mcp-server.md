@@ -488,10 +488,11 @@ defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 **Permissions** follow the owner at the time of each call. Generic record tools enforce the shared `safe_orm`
 policy and the registered Admin's queryset, permission, field and form hooks. Permission-specific adapters handle
 protected apps such as Helpdesk and Dynamic Forms. They use explicit output columns and application grants.
-Find your named grant with `mcp_server.McpConnection.records`, then propose `connection.revoke` with
-its `connection_id`. Approve in I2G Admin and repeat the same request once. Revoking a connection ends
-both access and refresh for that grant. If you revoke the grant carrying the request, reconnect before
-making another MCP call.
+Find a named grant with `mcp_server.McpConnection.records`. It uses the Admin connection list and includes
+the displayed owner and client hostname. Propose `connection.revoke` with its `connection_id` or
+`connection.revoke_selected` with a list of `connection_ids`. Review in I2G Admin, type the requested
+confirmation and repeat the same request once. Revoking a connection ends both access and refresh for
+that grant. If you revoke the grant carrying the request, reconnect before making another MCP call.
 
 Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
 invoke code. The owner submits role changes through `member.access` in I2G Admin. The current role appears

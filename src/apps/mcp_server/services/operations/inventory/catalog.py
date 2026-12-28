@@ -12,7 +12,7 @@ from apps.mcp_server.models import McpConnection
 
 from ...tools.core import all_tools
 from ..framework.registry import OPERATIONS
-from ..protected.records import COLUMNS, columns
+from ..protected.records import COLUMNS, EXTRA_COLUMNS, columns
 from .registry import sample_request
 
 
@@ -104,5 +104,5 @@ def index():
     yield "| Workflow | Returned columns in addition to pk |"
     yield "| --- | --- |"
     for label in sorted(COLUMNS):
-        yield f"| `{label}.records` | {names(columns(apps.get_model(label)))} |"
+        yield f"| `{label}.records` | {names((*columns(apps.get_model(label)), *EXTRA_COLUMNS.get(label, ())))} |"
     yield ""

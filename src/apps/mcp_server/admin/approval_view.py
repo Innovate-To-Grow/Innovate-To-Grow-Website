@@ -20,6 +20,7 @@ from ..views.approval_review import can_decide, ordinary_save, requested_by, rev
 TEMPLATE = "admin/mcp_server/approval.html"
 CONFIRMATION_WORD = "approve"
 WORKFLOW_WORDS = {
+    "connection.revoke_selected": "revoke connections",
     "forms.delete_responses": "DELETE",
     "helpdesk.Ticket.merge_tickets": "MERGE",
     "helpdesk.Ticket.mark_spam": "SPAM",
@@ -74,6 +75,8 @@ def typing_required(approval) -> bool:
     if browser_step(approval):
         return True
     if approval.tool == "execute_admin_operation" and approval.preview.get("operation") in {
+        "connection.revoke",
+        "connection.revoke_selected",
         "forms.delete_responses",
         "monitor.address_action",
         "jobs.retry",
