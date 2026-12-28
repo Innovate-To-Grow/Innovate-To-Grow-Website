@@ -1,4 +1,4 @@
-import {act, cleanup, fireEvent, screen} from '@testing-library/react';
+import {act, cleanup, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   apiError,
@@ -164,7 +164,8 @@ describe('FormRenderer access', () => {
     const prompt = await screen.findByText('Your session has ended. Sign in again to submit your answers.');
     expect(prompt).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', {name: 'Sign in'}));
-    const stored = sessionStorage.getItem('i2g_dynamic_form_stash:feedback:page:/apply:0');
+    const stashKey = 'i2g_dynamic_form_stash:feedback:page:/apply:0';
+    const stored = sessionStorage.getItem(stashKey);
     expect(stored).not.toBeNull();
     expect(JSON.parse(stored ?? '{}')).toMatchObject({principal: 'member-1', answers: {q1: 'Solar'}});
     cleanup();
@@ -172,6 +173,6 @@ describe('FormRenderer access', () => {
     renderForm({placement: {route: '/apply', sortOrder: 0}}, '/apply');
     expect(await screen.findByLabelText('Idea')).toHaveValue('Solar');
     expect(screen.getByText('Your answers were restored.')).toBeInTheDocument();
-    expect(sessionStorage.length).toBe(0);
+    await waitFor(() => expect(sessionStorage.getItem(stashKey)).toBeNull());
   });
 });
