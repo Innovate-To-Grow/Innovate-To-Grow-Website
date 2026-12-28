@@ -53,6 +53,16 @@ class RegistrationTests(WorkflowTests):
         self.assertIn(4, config.column_mappings.values())
         self.schedule.assert_called_once()
 
+    def test_preview_settings_can_be_submitted_as_values(self):
+        preview = self.inspect(INSPECT, pk=self.pk, values={"field_0_enabled": False, "field_1_column": "D"})
+        values = preview["settings"]
+        self.assertEqual(values.keys(), {field["name"] for field in preview["fields"]})
+        self.assertIs(values["field_0_enabled"], False)
+        self.assertIs(values["field_1_enabled"], True)
+        self.assertEqual(values["field_1_column"], 4)
+        self.assertTrue(self.apply(SETTINGS, pk=self.pk, values=values)["saved"])
+        self.assertEqual(self.inspect(INSPECT, pk=self.pk)["settings"], values)
+
     def test_same_connection_and_field_validation(self):
         self.assertIn("disabled", self.refused(SETTINGS, pk=self.pk, values={"unknown": 1}))
         self.assertIn(
