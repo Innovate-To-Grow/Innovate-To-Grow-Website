@@ -262,6 +262,9 @@ the article page's text and hero image, so the edit belongs at the source.
 | Full with delivery | `send_ticket_emails` | Use unchanged `send_arguments` from ticket status. Each accepted registration gets a separate job. |
 | Full with delivery | `send_test_email` | Queue one notification to the calling administrator's current primary address. |
 
+After a worksheet conflict, use `registration.sheet_preview` to review the current sheet. Once the conflict is
+resolved, use fresh `sync_arguments` to request approval for a manual sync. The worker checks the sheet again.
+
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
 or uncertain tickets are held. Phone-only registrations without a destination are skipped. Check uncertain
