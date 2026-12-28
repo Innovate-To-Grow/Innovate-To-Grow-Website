@@ -69,7 +69,7 @@ def run_tool(*, connection, user, request, name: str, arguments: dict, client_na
             )
         return tool_result("The tool failed with an internal error. The change was not made.", is_error=True)
     _finish(call, started, status=status, summary=_summary(tool, status, payload), ctx=ctx)
-    return tool_result(payload, hint=cut_hint(tool))
+    return tool_result(payload, hint=cut_hint(tool), protect_nested_lists=tool.name == "cms_get_page")
 
 
 class _RateLimited(Exception):

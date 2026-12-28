@@ -9,7 +9,7 @@ value with the cut copy.
 """
 
 from .base import READ, ToolError
-from .results import CUT_MARK
+from .results import CUT_HINTS, CUT_MARK
 
 
 def check_arguments(tool, arguments: dict) -> None:
@@ -31,6 +31,8 @@ def check_arguments(tool, arguments: dict) -> None:
     if tool.access != READ:
         where = cut_value_path(arguments)
         if where is not None:
+            if tool.name in {"cms_replace_blocks", "cms_update_block", "cms_insert_block", "cms_create_page"}:
+                raise ToolError(f"Nothing was changed. {where} contains a cut value. {CUT_HINTS['cms_get_page']}")
             raise ToolError(
                 f"Nothing was changed: {where} holds text an MCP answer cut (it contains '{CUT_MARK}'), so the write "
                 "would store the cut copy instead of the whole value. Send the whole value, or leave that field out "

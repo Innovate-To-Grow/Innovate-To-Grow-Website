@@ -137,6 +137,8 @@ class Restorer:
             for deserialized, record in zip(records, change.before, strict=True):
                 if record_key(record) not in unchanged:
                     self.restore(deserialized, record, save_m2m=save_m2m)
+        except ValidationError as exc:
+            raise RollbackError(" ".join(exc.messages)) from exc
         except (DeserializationError, IntegrityError) as exc:
             raise RollbackError(f"A saved row no longer fits the database: {exc}") from exc
         if len(self.restored) > written:

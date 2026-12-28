@@ -1,10 +1,4 @@
-"""
-Signal handlers for cache invalidation when layout or CMS content is updated.
-
-All cache deletions are deferred via ``transaction.on_commit`` so they execute
-only after the database transaction commits.  This prevents a race where a
-concurrent request re-caches stale data that hasn't been committed yet.
-"""
+"""CMS and layout signals. Defer cache invalidation until commit to avoid re-caching stale data."""
 
 import logging
 
@@ -27,6 +21,7 @@ from .models import (
     SiteSettings,
 )
 from .models.content.layout.footer_content import FOOTER_CACHE_KEY
+from .services.pages.sponsors.wall_locks import guard_wall_write
 from .services.sanitization.embed_hosts import invalidate_cache as invalidate_embed_host_cache
 from .views.layout import LAYOUT_CACHE_KEY
 from .views.theme import THEME_CACHE_KEY
@@ -123,6 +118,11 @@ def detach_deleted_schedule_from_embed_blocks(sender, instance, **kwargs):
     for block in CMSBlock.objects.filter(block_type="embed_widget", data__schedule_id=schedule_id):
         block.data.pop("schedule_id", None)
         block.save(update_fields=["data", "updated_at"])
+
+
+@receiver(pre_save, sender=CMSBlock)
+def guard_sponsor_picks(sender, instance, **kwargs):
+    guard_wall_write([instance])
 
 
 @receiver([post_save, post_delete], sender=CMSBlock)

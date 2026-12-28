@@ -14,7 +14,7 @@ from apps.cms.services.pages.blocks import replace_page_blocks, validate_block_e
 from apps.cms.services.pages.sponsors.wall import build_sponsor_wall
 
 from ..core import ToolError
-from ..core.results import MAX_RESULT_CHARS, to_json
+from ..core.results import MAX_RESULT_CHARS, fit, to_json
 from .lookup import block_entries, check_expected_updated_at, find_page, page_admin_request, serialize_page
 
 PAGE_LABEL = "cms.cmspage"
@@ -24,14 +24,15 @@ BLOCKS_CHANGED = [{"changed": {"fields": ["blocks"]}}]
 def page_write_result(page, **details) -> dict:
     """Never offer a partial block list from a write, even if the page alone fits and only the receipt overflows."""
     result = {**details, "page": serialize_page(page)}
-    if len(to_json(result)) > MAX_RESULT_CHARS:
-        del result["page"]["blocks"]
-        result["truncated_fields"] = ["page.blocks"]
-        result["truncation_hint"] = (
-            "The page was saved. Its blocks did not fit in this reply. Read them with cms_get_page, "
-            "using blocks_as_json=true for the complete list in chunks."
-        )
-    return result
+    if len(to_json(result)) <= MAX_RESULT_CHARS:
+        return result
+    del result["page"]["blocks"]
+    return fit(
+        result,
+        "The page was saved. Its blocks did not fit in this reply. Read them with cms_get_page, "
+        "using blocks_as_json=true for the complete list in chunks.",
+        omitted=("page.blocks",),
+    )
 
 
 def snapshot_rows(page_pk, routes=()) -> list:

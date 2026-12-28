@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from apps.cms.services.pages.sponsors.merge import merge_sponsors
 from apps.cms.services.pages.sponsors.scan import scan_project_sponsors
+from apps.cms.services.pages.sponsors.wall_locks import SponsorWallConflict
 
 CHANGELIST = "admin:cms_sponsor_changelist"
 
@@ -38,7 +39,11 @@ def merge_action(model_admin, request, queryset):
         if target is None:
             messages.error(request, "Choose the sponsor to keep.")
         else:
-            merged = merge_sponsors(target, sponsors)
+            try:
+                merged = merge_sponsors(target, sponsors)
+            except SponsorWallConflict as exc:
+                messages.warning(request, f"{exc.messages[0]} Nothing was merged. Review the sponsors and try again.")
+                return None
             messages.success(request, f'Merged {merged} sponsor(s) into "{target}".')
             return None
     context = {

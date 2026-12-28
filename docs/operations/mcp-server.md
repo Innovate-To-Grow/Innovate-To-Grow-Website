@@ -221,12 +221,19 @@ follow `next_offset` until it is null. Each chunk holds at most 50,000 character
 exceed the result budget. Concatenate the chunks before decoding JSON. Each field still needs read permission.
 
 **Replacing page blocks.** Check `block_count` and `truncated_fields` before using a `cms_get_page` result. A page
-can have 245 blocks even when the response shows only 50. A large write result omits the blocks if they do not fit.
-For a targeted edit use `cms_update_block` with `data_patch`. For a whole-page edit follow these steps.
+can have 245 blocks even when the response shows only 50. A single block can also hold a long list of FAQ items
+or sponsor IDs. If the server needs to shorten a list inside a block, it returns a `[cut by MCP: …]` marker in
+its place. Writes containing that marker are refused. Discard partial lists from earlier reads too.
+
+For a targeted edit use `cms_update_block` with only the changed top-level keys in `data_patch`. To edit an item
+in a list, first read the complete block with `cms_get_page` and `block_id`. A large write receipt lists
+`page.blocks` in `truncated_fields` whenever it omits the blocks, even if metadata or warnings were cut as well.
+For a whole-page edit follow these steps.
 
 1. If the page was cut, call `cms_get_page` with the page reference, `blocks_as_json=true` and `offset=0`. Follow
    `next_offset` until null. Check that all chunks have the same `updated_at`, join their `chunk` strings, then decode
-   the JSON array. Start again if the version changed. Check the number of blocks against `block_count`.
+   the JSON array. If the version changes between chunks or the server reports a change during a read, discard
+   all chunks and start again at offset 0. Check the number of blocks against `block_count`.
 2. Keep the ID of each block you retain. For a page too large for one normal read, `cms_replace_blocks` requires
    `remove_block_ids` to list exactly the existing IDs the replacement would discard, even on a new draft. Omit it
    when keeping all IDs. This check runs before any required approval.
@@ -282,7 +289,9 @@ about data overwritten by syncs and members created without contacts. `run_admin
 `get_record` and `search_records` show a CMS asset's `public_url`, `extension` and `is_image` (`get_record` also its
 `size`) and the Site Settings `design_tokens`. A search offers no `next_offset` past offset 1,000. The CMS block tools
 take block ids in any case, and a block write warns about sponsors a `sponsor_custom_wall` block picks that the
-sponsor wall will not show (hidden, or with no visible sponsor year).
+sponsor wall will not show (hidden, or with no visible sponsor year). When a page adds a sponsor during an
+approved `sponsor.merge`, the server can stop the merge and request a fresh preview and approval. If the merge
+has already locked that sponsor, reload the page after the merge and check the sponsor IDs before saving again.
 
 ## Admin approval and delivery
 
@@ -500,8 +509,9 @@ instead of silently changing the requested operation.
 `tests/protocol/foundation/test_handler_keys.py` checks that every key a handler reads is declared and every declared
 one is read. An answer over 60,000 characters stays valid JSON. The server shortens long texts first and then long
 lists. Check `truncated_fields` and `truncation_hint` before using the result. Shortened text ends with
-`[cut by MCP: … more characters]` and a write containing that mark is refused. Shortened lists can contain valid,
-unmarked entries. Recover the entire list before using it in a replacement.
+`[cut by MCP: … more characters]` and a write containing that mark is refused. The outer `blocks` array can
+contain a prefix of valid entries even when every visible block is complete. Recover the entire list before
+using it in a replacement.
 
 **Revoking.** Revoke a connection in Site Settings → MCP Connections (or the client revokes it); every token it holds
 stops working at once. Deleting a member deletes their connections and tokens; their call log rows stay, with the

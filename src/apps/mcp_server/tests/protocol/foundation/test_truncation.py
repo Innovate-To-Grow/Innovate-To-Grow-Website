@@ -74,6 +74,19 @@ class FitTests(SimpleTestCase):
         self.assertEqual(data["truncation_hint"], "Hint.")
         self.assertNotIn("structuredContent", result)
 
+    def test_earlier_omissions_survive_even_when_no_shortened_result_fits(self):
+        data = fit({f"key{index}": index for index in range(10_000)}, "Read it again.", omitted=("page.blocks",))
+
+        self.assertEqual(data["truncated_fields"], ["page.blocks", "(the whole result)"])
+        self.assertIn("Read it again.", data["truncation_hint"])
+
+    def test_non_cms_results_can_still_show_a_nested_list_prefix(self):
+        items = list(range(30000))
+        data = fit({"rows": [{"items": items}]})
+
+        self.assertEqual(data["rows"][0]["items"], items[:50])
+        self.assertEqual(data["truncated_fields"], ["rows[0].items (the first 50 of 30000 items)"])
+
 
 class CutHintTests(SimpleTestCase):
     def test_a_read_says_what_was_cut_what_to_do_instead_and_never_to_write_it_back(self):

@@ -8,6 +8,7 @@ from apps.cms.models import CMSBlock, CMSPage
 from apps.cms.models.content.cms.block_types import normalize_block_data_for_storage
 from apps.cms.services.embed.block_refs import plan_block_ids
 from apps.cms.services.embed.widget_refs import pin_widget_refs, sync_widget_sort_orders
+from apps.cms.services.pages.sponsors.wall_locks import guard_wall_write
 
 from .validate import validate_block_entries
 
@@ -27,6 +28,7 @@ def replace_page_blocks(page, entries) -> list[str]:
     pending = [_unsaved_block(index, entry) for index, entry in enumerate(entries)]
     with transaction.atomic():
         locked_page = CMSPage.objects.select_for_update().get(pk=page.pk)
+        guard_wall_write(pending)  # bulk_create skips the CMSBlock pre_save signal.
         list(CMSBlock.objects.select_for_update().filter(page=locked_page))
         pin_widget_refs(locked_page.pk)
         block_ids, warnings = plan_block_ids(locked_page, entries)

@@ -5,6 +5,8 @@ from django.utils import timezone
 
 from apps.cms.models import CMSBlock, CMSPage, Sponsor, SponsorAlias, SponsorYear
 
+from .wall_locks import SponsorWallConflict, guard_wall_merge
+
 
 def _picks_source(block, merged_ids: set[str]) -> bool:
     ids = block.data.get("sponsor_ids") if isinstance(block.data, dict) else None
@@ -14,15 +16,20 @@ def _picks_source(block, merged_ids: set[str]) -> bool:
 def custom_walls_for_merge(merged_ids: set[str], *, lock: bool) -> list[CMSBlock]:
     """Lock affected parents before blocks, as the editor does. Reread after waiting for any page save."""
     walls = CMSBlock.objects.filter(block_type="sponsor_custom_wall")
-    affected = [block for block in walls if _picks_source(block, merged_ids)]
-    if not lock or not affected:
-        return affected
-    page_ids = list(
+    if not lock:
+        return [block for block in walls if _picks_source(block, merged_ids)]
+    candidates = {b.page_id for b in walls.only("page_id", "data") if _picks_source(b, merged_ids)}
+    page_ids = set(
         CMSPage.objects.select_for_update()
-        .filter(pk__in={block.page_id for block in affected})
+        .filter(pk__in=candidates)
         .order_by("route", "pk")
         .values_list("pk", flat=True)
     )
+    # Another page may have added a pick while we waited. Under the merge guard, scan
+    # *all* walls again. Never take an extra parent lock out of order or skip a new pick.
+    guard_wall_merge(merged_ids)
+    if any(_picks_source(b, merged_ids) for b in walls.exclude(page_id__in=page_ids).only("data")):
+        raise SponsorWallConflict("The reviewed data changed. Another page now selects a sponsor in this merge.")
     locked = walls.filter(page_id__in=page_ids).select_for_update().order_by("pk")
     return [block for block in locked if _picks_source(block, merged_ids)]
 
