@@ -1,6 +1,7 @@
-"""Owner-only final submissions. MCP can propose one but can never submit it or issue an execution credential."""
+"""Owner-only final submissions and scoped receipts for reviewed member and contact writes."""
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.mcp_server.models import McpApproval
 
@@ -12,8 +13,6 @@ EXECUTE = "execute_admin_operation"
 
 
 def expire_proposal(approval):
-    from django.utils import timezone
-
     McpApproval.objects.filter(pk=approval.pk, status=McpApproval.Status.PENDING).update(expires_at=timezone.now())
 
 
@@ -70,6 +69,19 @@ def submit(approval, request):
     approval.refresh_from_db()
     if approval.status != McpApproval.Status.USED or data.get("operation") != approval.arguments["operation"]:
         raise ToolError("The proposal could not be applied. Check its status in I2G Admin.")
+    approval.preview = {**approval.preview, "receipt": _receipt(data)}
+    approval.save(update_fields=["preview", "updated_at"])
+
+
+def record_replay_receipt(ctx, data):
+    if receipt := _receipt(data):
+        McpApproval.objects.filter(pk=ctx.approval_id, execution_call=ctx.call).update(
+            preview={**ctx.approved_preview, "receipt": receipt},
+            updated_at=timezone.now(),
+        )
+
+
+def _receipt(data):
     # Only operation-specific, reviewed fields enter the receipt.
     receipt = {
         key: data[key]
@@ -90,8 +102,7 @@ def submit(approval, request):
         receipt["admin_role"] = data["admin_role"]
     if data["operation"] == "members.apply":
         receipt.update(status=data["status"], outcomes=data["outcomes"])
-    approval.preview = {**approval.preview, "receipt": receipt}
-    approval.save(update_fields=["preview", "updated_at"])
+    return receipt
 
 
 @register_operation(

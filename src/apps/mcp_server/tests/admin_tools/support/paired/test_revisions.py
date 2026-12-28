@@ -68,5 +68,5 @@ class RelatedRevisionTests(WorkflowTests):
         data = args("authn.ContactEmail.delete_selected", pks=[str(contact.pk)])
         pending = self.ok(EXECUTE, data)
         ContactEmail.objects.filter(pk=contact.pk).update(verified=True)
-        self.assertIn("reviewed data changed", self.submit(pending, fail=True))
+        self.assertIn("reviewed data changed", self.finish(pending, EXECUTE, data, fail=True))
         self.assertTrue(ContactEmail.objects.filter(pk=contact.pk).exists())
