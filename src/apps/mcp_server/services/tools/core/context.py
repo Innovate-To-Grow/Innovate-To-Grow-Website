@@ -47,6 +47,8 @@ class ToolContext:
     approved_revision: str = ""
     approval_id: object = None
     approved_preview: dict = field(default_factory=dict, repr=False)
+    # Extra display data for the signed-in reviewer. Excluded from MCP responses and call summaries.
+    admin_review: dict = field(default_factory=dict, repr=False)
     _changes: int = 0
     _after_failure: list[Callable[[], None]] = field(default_factory=list)
 

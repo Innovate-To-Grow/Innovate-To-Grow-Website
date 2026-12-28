@@ -9,12 +9,13 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage, RouteRedirect, Sponsor
+from apps.cms.models import BLOCK_TYPE_CHOICES, CMSBlock, CMSEmbedWidget, CMSPage, RouteRedirect, Sponsor
 from apps.cms.services.pages.blocks import replace_page_blocks, validate_block_entries
 from apps.cms.services.pages.sponsors.wall import build_sponsor_wall
 
 from ..core import ToolError
-from ..core.results import MAX_RESULT_CHARS, fit, to_json
+from ..core.results import MAX_RESULT_CHARS, fit, redact, to_json
+from .gates import page_state
 from .lookup import block_entries, check_expected_updated_at, find_page, page_admin_request, serialize_page
 
 PAGE_LABEL = "cms.cmspage"
@@ -99,6 +100,29 @@ def _not_shown(sponsor) -> str:
     )
 
 
+def review_block(ctx, arguments, block, index):
+    """A patch reviews just the keys it can change. Replacing data can also remove omitted keys."""
+    ctx.admin_review["block"] = {
+        "position": index + 1,
+        "block_type": block["block_type"],
+        "admin_label": block["admin_label"],
+    }
+    previous = block["data"]
+    if "data" in arguments:
+        ctx.admin_review["previous"] = redact(previous)
+    elif "data_patch" in arguments:
+        ctx.admin_review["previous"] = redact({k: previous[k] for k in arguments["data_patch"] if k in previous})
+
+
+def review_order(ctx, entries, order):
+    types = dict(BLOCK_TYPE_CHOICES)
+    names = {}
+    for index, row in enumerate(entries, 1):
+        name = row["admin_label"] or types.get(row["block_type"], row["block_type"])
+        names[row["id"]] = f"#{index} · {name}"
+    ctx.admin_review["edits"] = {"order": {"from": list(names.values()), "to": [names[key] for key in order]}}
+
+
 def edit_blocks(ctx, arguments: dict, edit) -> dict:
     """Run a block operation: ``edit(entries)`` returns the new entry list (ids kept) and a one-line summary.
 
@@ -111,6 +135,7 @@ def edit_blocks(ctx, arguments: dict, edit) -> dict:
     page_admin, request = page_admin_request(ctx, "change", page)
     entries, summary = edit(block_entries(page))
     if page.status == "published" and not validate_block_entries(entries) and entries != block_entries(page):
+        ctx.admin_review["page"] = page_state(page)
         ctx.require_approval(
             ["Publishes changed blocks on the public website."], {"route": page.route, "changes": summary}
         )

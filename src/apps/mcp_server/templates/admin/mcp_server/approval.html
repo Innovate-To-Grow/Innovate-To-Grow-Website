@@ -1,77 +1,75 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
 
-{% block title %}{{ title }}{% endblock %}
-{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+{% block extrahead %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'mcp_server/approval.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl">
-    <p class="mb-2 text-sm">
-        <strong>{{ approval.tool }}</strong> · asked {{ approval.created_at }} · <span id="approval-state">{{ approval.state_label }}</span>
-    </p>
-    <p id="approval-reason" class="mb-4 text-sm font-semibold">{{ approval.reason }}</p>
-    {% if approver_note %}
-    <p id="approval-approver-note" class="mb-4 text-sm font-semibold text-red-600 dark:text-red-400">
-        {{ approver_note }} <span class="font-normal">(Shown only to you: the AI client is not told this.)</span>
-    </p>
-    {% endif %}
-
-    <h2 class="mb-2 text-sm font-semibold">Who asks</h2>
-    <p id="approval-connection" class="mb-4 text-sm">
-        {% if connection %}
-        {{ connection.name }} · owner {{ connection.owner }} · {{ connection.client_name|default:"unnamed client" }} · {{ connection.get_access_level_display }}
-        {% else %}
-        A connection that no longer exists.
-        {% endif %}
-    </p>
-
-    <h2 class="mb-2 text-sm font-semibold">What it would do</h2>
-    <div id="approval-preview" class="mb-4">{{ preview_html }}</div>
-
-    <h2 class="mb-2 text-sm font-semibold">Requested arguments (sensitive values hidden)</h2>
-    <div id="approval-arguments" class="mb-6">{{ arguments_html }}</div>
-
-    {% if approval.is_open %}
-    <p class="mb-4 text-sm">
-        {% if finish_in_admin %}
-        Apply these changes here only after checking all the details. This will save them immediately in I2G Admin.
-        The AI client can check the outcome but cannot apply these changes.
-        {% else %}
-        Approve only if you, or someone you trust, asked the AI client for exactly this. Your approval lets the client run
-        this call once with these arguments within ten minutes.
-        {% endif %}
-    </p>
-    <form method="post">
-        {% csrf_token %}
-        {% if approval.preview.attest_address %}
-        <label class="block mb-3"><input type="checkbox" name="address_acknowledged"> The member confirmed the address {{ approval.preview.attest_address }}.</label>
-        {% endif %}
-        {% if approval.preview.includes_original %}
-        <label class="block mb-3"><input type="checkbox" name="quote_acknowledged"> I reviewed the original message. Every To and Cc recipient may receive its contents.</label>
-        {% endif %}
-        {% if backup_ack %}
-        <label class="block mb-3"><input type="checkbox" name="backup_acknowledged"> I understand that a backup will be created before this change.</label>
-        {% if approval.preview.warnings %}
-        <label class="block mb-3"><input type="checkbox" name="warnings_acknowledged"> I accept the warnings in the sheet review.</label>
-        {% endif %}
-        {% endif %}
-        {% if typing_required %}
-        <label for="id_confirmation_word" class="mb-1 block text-sm">To approve, type <strong>{{ confirmation_word }}</strong>:</label>
-        <input type="text" name="confirmation_word" id="id_confirmation_word" autocomplete="off"
-               class="mb-4 w-64 border border-base-300 dark:border-base-600 rounded-md px-3 py-2 text-sm">
-        {% endif %}
-        <div class="flex gap-3">
-            {% if finish_in_admin %}
-            <button type="submit" name="decision" value="apply" class="bg-primary-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-700">Apply in I2G Admin</button>
-            {% else %}
-            <button type="submit" name="decision" value="approve" class="bg-primary-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-700">Approve</button>
-            {% endif %}
-            <button type="submit" name="decision" value="deny" class="bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700">Deny</button>
-            <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Cancel</a>
+<div class="mcp-review mcp-decision">
+    <a class="mcp-back" href="{% url 'admin:mcp_server_mcpapproval_changelist' %}">
+        <span aria-hidden="true">←</span> All MCP approvals
+    </a>
+    <div class="mcp-layout">
+        <div class="mcp-main">
+            {% include "admin/mcp_server/approval_summary.html" %}
         </div>
-    </form>
-    {% else %}
-    <p id="approval-closed" class="mb-6 text-sm">There is nothing to decide: this request is {{ approval.state_label|lower }}.</p>
-    <a href="{{ change_url }}" class="border border-base-300 dark:border-base-600 px-4 py-2 rounded-md text-sm font-medium">Back to the request</a>
-    {% endif %}
+        <aside class="mcp-panel mcp-aside" aria-label="Request and decision">
+            <section id="approval-connection">
+                <h3>Requested by</h3>
+                {% if connection %}
+                    <strong><bdi>{{ connection.client_name|default:"Unnamed client" }}</bdi></strong>
+                    <p>Acting for <bdi>{{ requested_by }}</bdi></p>
+                    <p class="mcp-grant"><bdi>{{ connection.name }}</bdi> · {% if connection.access_level == "full" %}Full access{% else %}{{ connection.get_access_level_display }}{% endif %}</p>
+                {% else %}
+                    <p>This connection no longer exists.</p>
+                {% endif %}
+            </section>
+            {% if can_decide %}
+                <form id="mcp-decision" method="post" aria-labelledby="mcp-decision-title">
+                    {% csrf_token %}
+                    <h3 id="mcp-decision-title">Your decision</h3>
+                    {% if finish_in_admin %}
+                        <p><strong>Applies immediately.</strong> I2G Admin will save the changes now. The client can check the result.</p>
+                    {% else %}
+                        <p>After approval, return to the AI client. It can run this exact request <strong>once within 10 minutes</strong>.</p>
+                    {% endif %}
+                    <p class="mcp-deadline">Decide by <time datetime="{{ approval.expires_at|date:'c' }}">{{ approval.expires_at|date:"M j, g:i:s a T" }}</time></p>
+                    {% if approval.preview.attest_address %}
+                        <label><input type="checkbox" name="address_acknowledged" required>
+                            <span>The member confirmed the address <bdi>{{ approval.preview.attest_address }}</bdi>.</span></label>
+                    {% endif %}
+                    {% if approval.preview.includes_original %}
+                        <label><input type="checkbox" name="quote_acknowledged" required>
+                            <span>I reviewed the original message. Every To and Cc recipient may receive its contents.</span></label>
+                    {% endif %}
+                    {% if backup_ack %}
+                        <label><input type="checkbox" name="backup_acknowledged" required>
+                            <span>I understand that a backup will be created before this change.</span></label>
+                        {% if approval.preview.warnings %}
+                            <label><input type="checkbox" name="warnings_acknowledged" required>
+                                <span>I accept the warnings in the sheet review.</span></label>
+                        {% endif %}
+                    {% endif %}
+                    {% if typing_required %}
+                        <label for="id_confirmation_word">Type <strong><bdi>{{ confirmation_word }}</bdi></strong> to confirm</label>
+                        <input type="text" name="confirmation_word" id="id_confirmation_word" required
+                               autocomplete="off" spellcheck="false" autocapitalize="off">
+                    {% endif %}
+                    <div class="mcp-buttons">
+                        {% if finish_in_admin %}
+                            <button type="submit" name="decision" value="apply">Apply in I2G Admin</button>
+                        {% else %}
+                            <button type="submit" name="decision" value="approve"{% if review.deleting %} class="mcp-destructive"{% endif %}>{{ review.button }}</button>
+                        {% endif %}
+                        <button type="submit" name="decision" value="deny" formnovalidate>Deny</button>
+                    </div>
+                </form>
+            {% endif %}
+            <a class="mcp-history-link" href="{{ change_url }}">View request history <span aria-hidden="true">→</span></a>
+        </aside>
+    </div>
+    {% include "admin/mcp_server/approval_technical.html" %}
 </div>
 {% endblock %}

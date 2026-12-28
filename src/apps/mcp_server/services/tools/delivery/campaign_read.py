@@ -7,6 +7,11 @@ progress reports it apart, with a note. A skipped recipient (an SMS opt-out) was
 """
 
 from django.db.models import Count
+from django.utils.html import strip_tags
+from django.utils.text import Truncator
+
+from apps.mail.services.campaign.content.preview import split_html_marker
+from apps.mail.services.campaign.dispatch.channels import SMS
 
 from .common import CAMPAIGN_JOBS_OFF, revision, target
 
@@ -45,6 +50,20 @@ def campaign_revision(ctx, campaign, recipients, channel):
             "audience": audience,
         },
     )
+
+
+def review_message(ctx, channel, campaign):
+    """Keep the requested draft for Admin review. Only the bounded excerpt goes to the AI client."""
+    if channel is SMS:
+        excerpt = campaign.message
+        ctx.admin_review["message"] = excerpt
+    else:
+        is_html, body = split_html_marker(campaign.body)
+        ctx.admin_review["subject"] = campaign.subject
+        ctx.admin_review["body_html" if is_html else "message"] = body
+        excerpt = f"{campaign.subject}\n{strip_tags(campaign.body)}"
+    text = excerpt.strip()
+    return {"content": Truncator(text).chars(400), **({"content_truncated": True} if len(text) > 400 else {})}
 
 
 def delivery_counts(channel, campaign) -> dict:

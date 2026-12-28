@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from django.contrib import admin
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import BackgroundJob
@@ -14,7 +15,9 @@ from apps.mail.models import (
     SmsOptOut,
     SmsRecipientLog,
 )
+from apps.mail.services.campaign.content.preview import HTML_MARKER
 from apps.mcp_server.models import McpApproval, McpCallLog
+from apps.mcp_server.services.tools.core.approvals import ADMIN_REVIEW, DECISION_URL
 from apps.mcp_server.tests.helpers import decide
 
 from .support import DeliveryCase
@@ -33,6 +36,32 @@ class CampaignTests(DeliveryCase):
 
     def status(self):
         return self.ok("get_campaign_status", self.target)
+
+    @override_settings(ADMIN_REQUIRE_CONFIRMATION=True)
+    def test_complete_review_is_frozen_and_only_the_excerpt_leaves_admin(self):
+        body = HTML_MARKER + "<p>" + ("Long message " * 50) + "Only the reviewer sees this tail.</p>"
+        body += '<img src="https://example.org/tracker" onerror="alert(1)">'
+        EmailCampaign.objects.filter(pk=self.draft.pk).update(name="Fall Gala", body=body)
+        args = self.status()["send_arguments"]
+        request = self.ok("send_email_campaign", args)
+        preview = request["preview"]
+        self.assertTrue(preview["content_truncated"])
+        self.assertLessEqual(len(preview["content"]), 400)
+        self.assertNotIn(ADMIN_REVIEW, preview)
+        self.assertNotIn("this tail", str(self.ok("send_email_campaign", args)))
+        self.assertNotIn("this tail", str(list(McpCallLog.objects.values_list("result_summary"))))
+        EmailCampaign.objects.filter(pk=self.draft.pk).update(body="Later draft")
+        self.client.force_login(self.admin)
+        url = reverse(DECISION_URL, args=[request["approval_id"]])
+        page = self.client.get(url)
+        self.assertContains(page, f'href="{preview["review_in_admin"]}"')
+        for text in ("Send email campaign", "2 recipients", "Fall Gala", "this tail", "View HTML source"):
+            self.assertContains(page, text)
+        for text in ("Later draft", ADMIN_REVIEW, '<img src="https://example.org/tracker"', "first@example.org"):
+            self.assertNotContains(page, text)
+        self.client.post(url, {"decision": "approve", "confirmation_word": "approve"})
+        self.assertTrue(McpApproval.objects.get().is_open)
+        self.assertFalse(BackgroundJob.objects.exists())
 
     def test_read_then_send_once_with_bulk_holds(self):
         BouncedAddress.objects.create(address="second@example.org", suppressed_at=timezone.now())

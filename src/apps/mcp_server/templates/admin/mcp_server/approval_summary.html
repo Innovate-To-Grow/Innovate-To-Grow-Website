@@ -1,0 +1,61 @@
+{% if history %}<div class="mcp-review mcp-history">{% endif %}
+<article id="approval-preview" class="mcp-panel" aria-labelledby="mcp-title">
+    <header class="mcp-heading">
+        <div class="mcp-meta">
+            <span id="approval-state">{{ review.state }}</span>
+            <span>Requested {{ approval.created_at|date:"M j, Y, g:i a T" }}</span>
+        </div>
+        <h2 id="mcp-title">{{ review.title }}</h2>
+        {% if review.target %}<p class="mcp-target"><bdi>{{ review.target }}</bdi></p>{% endif %}
+        {% if review.impact %}<p id="approval-reason"{% if review.deleting %} class="mcp-danger"{% endif %}>{{ review.impact }}</p>{% endif %}
+        {% if campaign_url %}
+            <p class="mcp-target"><a href="{{ campaign_url }}" target="_blank" rel="noopener noreferrer">Open current campaign in Admin <span aria-hidden="true">↗</span></a></p>
+        {% endif %}
+    </header>
+    {% if review.outcome %}
+        <p id="approval-closed" class="mcp-outcome">{{ review.outcome }}
+            {% if approval.status == "approved" and not approval.is_lapsed and approval.connection.is_active %}
+                Use by {{ approval.expires_at|date:"M j, g:i:s a T" }}.
+            {% endif %}
+        </p>
+    {% endif %}
+    {% if approver_note %}
+        <p id="approval-approver-note" class="mcp-notice">
+            <strong>{{ approver_note }}</strong> For your review only — the AI client is not told this.
+        </p>
+    {% endif %}
+    {% for warning in review.notices %}
+        <p class="mcp-notice"><strong>Check before approving</strong> {{ warning }}</p>
+    {% endfor %}
+    {% if review.comparisons %}
+        <section class="mcp-section">
+            <h3>Changes</h3>
+            {% for row in review.comparisons %}
+                <div class="mcp-compare">
+                    <h4>{{ row.name }}</h4>
+                    <div class="mcp-diff">
+                        <div>
+                            <span class="mcp-subtitle">When requested</span>
+                            {% include "admin/mcp_server/approval_fields.html" with value=row.before only %}
+                        </div>
+                        <span class="mcp-arrow" aria-hidden="true">→</span>
+                        <div class="mcp-after">
+                            <span class="mcp-subtitle">Proposed</span>
+                            {% include "admin/mcp_server/approval_fields.html" with value=row.after only %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </section>
+    {% endif %}
+    {% for section in review.sections %}
+        <section class="mcp-section">
+            <h3>{{ section.title }}</h3>
+            {% include "admin/mcp_server/approval_fields.html" with value=section only %}
+        </section>
+    {% endfor %}
+</article>
+{% if history %}
+    {% include "admin/mcp_server/approval_technical.html" %}
+</div>
+{% endif %}

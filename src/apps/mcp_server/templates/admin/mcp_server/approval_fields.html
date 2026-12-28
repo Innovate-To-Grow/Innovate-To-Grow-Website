@@ -1,0 +1,27 @@
+{% if value.ordered %}
+    <ol role="list">
+        {% for row in value.rows %}<li><bdi class="mcp-value">{{ row.text }}</bdi></li>{% endfor %}
+    </ol>
+{% elif value.rows %}
+    <dl class="mcp-fields">
+        {% for row in value.rows %}
+            <div{% if row.rows %} class="mcp-group"{% endif %}>
+                <dt>{{ row.label }}{% if row.count %} <span class="mcp-count">{{ row.count }}</span>{% endif %}</dt>
+                <dd>
+                    {% if row.fold %}<details><summary>Review all {{ row.count }} items</summary>{% endif %}
+                    {% include "admin/mcp_server/approval_fields.html" with value=row only %}
+                    {% if row.fold %}</details>{% endif %}
+                </dd>
+            </div>
+        {% endfor %}
+    </dl>
+{% else %}
+    <bdi class="mcp-value">{{ value.text }}</bdi>
+    {% if value.links %}
+        <div class="mcp-destinations">
+            <strong>Links and embedded resources</strong>
+            {% for url in value.links %}<bdi class="mcp-value">{{ url }}</bdi>{% endfor %}
+        </div>
+    {% endif %}
+    {% if value.source %}<details><summary>View HTML source</summary><pre>{{ value.source }}</pre></details>{% endif %}
+{% endif %}

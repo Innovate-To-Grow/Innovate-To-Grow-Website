@@ -1,0 +1,181 @@
+@import url("approval-fields.css");
+@import url("approval-actions.css");
+
+.mcp-review {
+    --mcp-ink: var(--md-sys-color-on-surface);
+    --mcp-muted: var(--md-sys-color-on-surface-variant);
+    --mcp-accent: var(--md-sys-color-primary);
+    --mcp-fill: var(--md-sys-color-surface-container-lowest);
+    --mcp-tint: color-mix(in srgb, var(--mcp-accent) 7%, var(--mcp-fill));
+    --mcp-line: color-mix(in srgb, var(--md-sys-color-outline-variant) 60%, var(--mcp-fill));
+    --mcp-pad: clamp(16px, 2vw, 26px);
+    color: var(--mcp-ink);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    width: 100%;
+    min-width: 0;
+    max-width: 1120px;
+    container-type: inline-size;
+}
+
+.mcp-layout {
+    display: grid;
+    gap: 20px;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 800px) {
+    .mcp-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(314px, 34%);
+    }
+}
+
+.mcp-review .mcp-panel {
+    background: var(--mcp-fill);
+    border: 1px solid var(--mcp-line);
+    border-radius: 16px;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.mcp-review .mcp-heading,
+.mcp-review .mcp-section,
+.mcp-review .mcp-aside > section,
+.mcp-review .mcp-aside > form {
+    padding: var(--mcp-pad);
+}
+
+.mcp-section, .mcp-aside > form {
+    border-top: 1px solid var(--mcp-line);
+}
+
+.mcp-review .mcp-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    color: var(--mcp-muted);
+    font-size: 13px;
+}
+
+.mcp-review #approval-state,
+.mcp-review .mcp-count {
+    border-radius: 99px;
+    background: var(--mcp-tint);
+    color: var(--mcp-accent);
+    padding: 4px 11px;
+    font-weight: 600;
+}
+
+.mcp-review #mcp-title {
+    font-weight: 600;
+    font-size: clamp(22px, 3cqw, 28px);
+    line-height: 1.24;
+    letter-spacing: -0.02em;
+    margin: 14px 0 8px;
+    color: var(--mcp-ink);
+}
+
+.mcp-review h3 {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.mcp-review .mcp-target {
+    margin-bottom: 6px;
+    font-weight: 500;
+}
+
+.mcp-review #approval-reason {
+    color: var(--mcp-muted);
+    margin: 0;
+}
+
+.mcp-review #approval-reason.mcp-danger {
+    color: var(--md-sys-color-error);
+}
+
+.mcp-review .mcp-outcome, .mcp-review .mcp-notice {
+    border-radius: 10px;
+    background: var(--mcp-tint);
+    padding: 12px 16px;
+    margin: 0 var(--mcp-pad) var(--mcp-pad);
+}
+
+.mcp-review .mcp-notice {
+    background: color-mix(in srgb, var(--md-sys-color-error-container) 45%, var(--mcp-fill));
+    border-inline-start: 3px solid var(--md-sys-color-error);
+}
+
+.mcp-review .mcp-notice strong {
+    display: block;
+}
+
+.mcp-review details > summary {
+    cursor: pointer;
+    display: list-item;
+    list-style-position: inside;
+    color: var(--mcp-accent);
+    font-weight: 500;
+    padding: 6px 0;
+}
+
+.mcp-review .mcp-technical {
+    margin-top: 18px;
+    padding-bottom: 12px;
+}
+
+.mcp-review .mcp-technical > summary {
+    color: var(--mcp-muted);
+}
+
+.mcp-review .mcp-technical h3 {
+    margin: 14px 0 6px;
+    font-size: 14px;
+}
+
+.mcp-review pre {
+    background: var(--md-sys-color-surface-container);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 24rem;
+    overflow: auto;
+    padding: 14px;
+    border-radius: 10px;
+    font: 13px/1.5 ui-monospace, monospace;
+}
+
+.mcp-review :is(a, button, input, summary):focus-visible {
+    outline: 3px solid var(--mcp-accent);
+    outline-offset: 3px;
+}
+
+.mcp-review a, .mcp-request > span {
+    color: var(--md-sys-color-primary);
+    font-weight: 500;
+}
+
+.mcp-review a:hover, .mcp-request:hover span {
+    text-decoration: underline;
+}
+
+.mcp-review .mcp-back {
+    display: inline-block;
+    margin-bottom: 18px;
+}
+
+.mcp-request {
+    display: grid;
+    gap: 3px;
+    white-space: normal;
+    width: clamp(185px, 22vw, 300px);
+    overflow-wrap: anywhere;
+}
+
+.mcp-request bdi:empty {
+    display: none;
+}

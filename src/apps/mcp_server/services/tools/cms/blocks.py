@@ -1,15 +1,11 @@
-"""Block tools: replace, edit, insert, move and delete a page's blocks.
-
-All use the editor's ``replace_page_blocks`` and keep block IDs for embeds. ``gates`` checks intentional removals
-when a page is too large to read in one reply, then applies the publication and approval rules.
-"""
+"""Block tools use the CMS editor's save path and keep block IDs for embeds. See gates for approval rules."""
 
 from apps.cms.models import BLOCK_TYPE_CHOICES
 
 from ..core import APPROVAL_NOTE, FULL, WRITE, Tool, ToolError, register
 from . import gates
 from .lookup import EXPECTED_UPDATED_AT, block_index, canonical_block_id, page_schema
-from .writes import edit_blocks
+from .writes import edit_blocks, review_block, review_order
 
 BLOCK_ENTRY = {
     "type": "object",
@@ -56,6 +52,7 @@ def update_block(ctx, arguments):
     def edit(entries):
         index = block_index(entries, arguments.get("block_id"))
         entry = dict(entries[index])
+        review_block(ctx, arguments, entry, index)
         if "data" in arguments:
             entry["data"] = arguments["data"]
         if "data_patch" in arguments:
@@ -91,6 +88,7 @@ def move_blocks(ctx, arguments):
         by_id = {entry["id"]: entry for entry in entries}
         if len(order) != len(entries) or set(order) != set(by_id):
             raise ToolError("order must list every block id of the page exactly once (see cms_get_page).")
+        review_order(ctx, entries, order)
         return [by_id[block_id] for block_id in order], "Reordered the page's blocks."
 
     return edit_blocks(ctx, arguments, edit)

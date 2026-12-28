@@ -6,7 +6,7 @@ redirect guard on unpublishing, ``keep_previous_url_as_redirect`` on a route cha
 Taking a published page off the site or moving it to another URL needs an Admin's approval first (``gates``).
 """
 
-from ..admin.related.confirmation import confirm_page
+from ..admin.related.confirmation import confirm_page, review_edits
 from ..core import WRITE, Tool, ToolError, register
 from ..core.admin_request import collected_messages
 from . import gates
@@ -65,6 +65,8 @@ def update_page(ctx, arguments):
     form = form_class(data=_form_data({**current, **fields}, bool(keep)), instance=page)
     if not form.is_valid():
         raise ToolError(form_error_text(form))
+    ctx.admin_review["page"] = was
+    review_edits(ctx, form, fields)
     gates.page_change(ctx, page, was, keep)
     if page.status == "published":
         ctx.require_approval(

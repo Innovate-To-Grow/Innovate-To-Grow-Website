@@ -7,7 +7,7 @@ from django import forms
 from ...tools.admin.bridge.form_data import current_data, form_errors, to_form_data
 from ...tools.admin.bridge.form_only import is_settable
 from ...tools.admin.catalog.form_fields import describe_form_field
-from ...tools.admin.related.confirmation import confirmation
+from ...tools.admin.related.confirmation import confirmation, review_edits
 from ...tools.admin.related.formsets import INLINE_PARAM, edits, validate_inlines
 from ...tools.admin.writes import gates
 from ...tools.admin.writes.save import blank_form, commit_form
@@ -104,6 +104,8 @@ def form_plan(inv, values, *, extra=None, allow=(), inlines=None, reviewed=(), p
     written, formsets = validate_inlines(ma, request, form.instance, inlines, change, reviewed=reviewed)
 
     form_review = confirmation(ma, request, form, formsets, created=not change)
+    if change:
+        review_edits(inv.ctx, form, inv.params.get("values") or {})
 
     def commit():
         saved = commit_form(ma, request, form, formsets, change)
