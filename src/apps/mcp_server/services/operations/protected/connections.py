@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 
 from ...tools.admin.related.selection import selected_rows
 from ...tools.core import ToolError
-from ..framework.registry import PK, PKS, Plan, register_operation
+from ..framework.registry import ADMIN_SELECTION, PK, Plan, register_operation
 
 CONNECTION_MODEL = "mcp_server.McpConnection"
 REVOKE_REASON = "Revoked through MCP after I2G Admin approval"
@@ -18,7 +18,7 @@ def owner_and_client(connection):
 
 def targets(inv, ids):
     try:
-        _, queryset = selected_rows(inv.ma, inv.request, ids, permission="view")
+        _, queryset = selected_rows(inv.ma, inv.request, ids, permission="view", limit=None)
     except ValidationError as exc:
         raise ToolError("Choose a valid MCP connection ID.") from exc
     return list(queryset.select_related("owner").order_by("pk"))
@@ -85,7 +85,7 @@ def revoke(inv):
     "Revoke a list of MCP connections visible to you in Admin.",
     CONNECTION_MODEL,
     permission="view",
-    fields={"connection_ids": PKS},
+    fields={"connection_ids": ADMIN_SELECTION},
     actions=("revoke_selected",),
 )
 def revoke_selected(inv):

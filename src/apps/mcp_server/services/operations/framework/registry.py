@@ -13,7 +13,8 @@ from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES
 
 TEXT = {"type": "string", "minLength": 1}
 PK = {"type": "string", "minLength": 1, "maxLength": 255}
-PKS = {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": True, "items": PK}
+ADMIN_SELECTION = {"type": "array", "minItems": 1, "uniqueItems": True, "items": PK}
+PKS = {**ADMIN_SELECTION, "maxItems": 100}
 FLAG = {"type": "boolean"}
 VALUES = {"type": "object", "minProperties": 1}
 FILE = {
