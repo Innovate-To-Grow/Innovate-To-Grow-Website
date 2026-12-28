@@ -180,7 +180,7 @@ class PairedFormTests(WorkflowTests):
         self.enterContext(patch.object(timezone, "now", return_value=timezone.now()))
         self.assertSetEqual(
             {obj._meta.label for obj, _ in rows},
-            {label for label, modes in FORMS.items() if modes == "c"} | INSTALL_IN_ADMIN,
+            {label for label, modes in FORMS.items() if modes == "c"} | INSTALL_IN_ADMIN | {"mail.SmsConfig"},
         )
         for obj, values in rows:
             with self.subTest(model=obj._meta.label), transaction.atomic():

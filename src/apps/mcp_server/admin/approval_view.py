@@ -41,6 +41,8 @@ def confirmation_word(approval):
     if approval.tool == "execute_admin_operation":
         preview = approval.preview
         operation = preview.get("operation")
+        if operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in preview:
+            return "revoke personal links"
         if operation == "monitor.address_action":
             return preview.get("typed") or CONFIRMATION_WORD
         if operation == "tickets.send" and preview.get("event"):
@@ -72,6 +74,12 @@ def typing_required(approval) -> bool:
     if ordinary_save(approval):
         return False
     if browser_step(approval):
+        return True
+    if (
+        approval.tool == "execute_admin_operation"
+        and approval.preview.get("operation") == "mail.SmsConfig.change"
+        and "personal_links_to_revoke" in approval.preview
+    ):
         return True
     if approval.tool == "execute_admin_operation" and approval.preview.get("operation") in {
         "forms.delete_responses",
