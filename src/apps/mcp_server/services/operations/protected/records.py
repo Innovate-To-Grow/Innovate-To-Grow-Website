@@ -9,12 +9,12 @@ from ...tools.admin.records.search_fields import safe_search_admin
 from ...tools.core import ToolError
 from ...tools.core.admin_request import require_permission
 from ..framework.registry import PK, Plan, register_operation
-from .connections import CONNECTION_MODEL
+from .connections import CONNECTION_MODEL, owner_and_client
 
 # Column names are model attributes, never ORM lookups. Only row identifiers of relations are emitted.
 COLUMNS = {
-    # Never expose bearer material, approval bodies, arguments, results, IPs or sign-in identities.
-    CONNECTION_MODEL: "name client_name access_level allow_delivery allow_sheet_sync expires_at revoked_at last_used_at",
+    # Never expose bearer material, approval bodies, arguments, results or IPs.
+    CONNECTION_MODEL: "name owner client_name access_level allow_delivery allow_sheet_sync expires_at revoked_at last_used_at",
     "mcp_server.McpApproval": "connection tool status expires_at decided_at used_at request_call execution_call",
     "mcp_server.McpCallLog": "connection tool access status reversibility duration_ms rolled_back_at",
     "admin.LogEntry": "action_time user content_type object_id action_flag",
@@ -62,6 +62,8 @@ COLUMNS = {
     "token_blacklist.OutstandingToken": "user created_at expires_at",
 }
 
+EXTRA_COLUMNS = {CONNECTION_MODEL: ("owner_label", "client_host")}
+
 
 def columns(model):
     names = COLUMNS[model._meta.label].split()
@@ -73,8 +75,14 @@ def columns(model):
                 raise
 
 
+def projection_columns(model):
+    """Describe returned fields, including display values that cannot be queried."""
+    return [*columns(model), *EXTRA_COLUMNS.get(model._meta.label, ())]
+
+
 # Relationship search is explicit. The admin already scopes these rows and offers these search fields.
 RELATED_SEARCH = {
+    CONNECTION_MODEL: {"owner__contact_emails__email_address"},
     "mail.LoginLinkToken": {"member__contact_emails__email_address"},
     "mail.TicketSms": {"registration__ticket_code"},
     "token_blacklist.OutstandingToken": {"user__id"},
@@ -109,15 +117,19 @@ def records(inv):
     keys = list(columns(inv.ma.model))
     offset = inv.params.get("offset", 0)
     query = search(inv, keys)
-    if inv.ma.model._meta.label == CONNECTION_MODEL:
-        query = query.filter(owner=inv.ctx.user)
+    connection_records = inv.ma.model._meta.label == CONNECTION_MODEL
+    if connection_records:
+        query = query.select_related("owner")
     if inv.obj:
         query = query.filter(pk=inv.obj.pk)
     rows = list(query[offset : offset + 51])
     results = []
     for row in rows[:50]:
         require_permission(inv.ma, inv.request, "view", row)
-        results.append({"pk": str(row.pk), **{key: getattr(row, key) for key in keys}})
+        data = {"pk": str(row.pk), **{key: getattr(row, key) for key in keys}}
+        if connection_records:
+            data.update(owner_and_client(row))
+        results.append(data)
     from ..site.configuration import SCOPES, scope_rows
 
     if results and inv.obj:
@@ -127,7 +139,13 @@ def records(inv):
         results[0]["inlines"] = scopes
         inv.ctx.count_rows(len(scopes))
     inv.ctx.count_rows(len(results))
-    return Plan({"columns": keys, "records": results, "next_offset": offset + 50 if len(rows) > 50 else None})
+    return Plan(
+        {
+            "columns": projection_columns(inv.ma.model),
+            "records": results,
+            "next_offset": offset + 50 if len(rows) > 50 else None,
+        }
+    )
 
 
 for label in COLUMNS:
