@@ -6,7 +6,7 @@ from apps.mcp_server.models import McpApproval
 
 from ...tools.core import PermissionDeniedError, ToolError, approvals
 from ...tools.core.runner import run_tool
-from .registry import OPERATIONS, PK, REPLAYABLE_MEMBER_WRITES, Plan, register_operation
+from .registry import OPERATIONS, PK, REPLAYABLE_MEMBER_WRITES, TICKET_REPLAY_OPERATIONS, Plan, register_operation
 
 EXECUTE = "execute_admin_operation"
 
@@ -22,7 +22,9 @@ def browser_step(approval):
         return False
     op = OPERATIONS.get(approval.arguments.get("operation"))
     return bool(
-        op and (op.finish_in_admin or op.name in REPLAYABLE_MEMBER_WRITES) and approval.preview.get("finish_in_admin")
+        op
+        and (op.finish_in_admin or op.name in REPLAYABLE_MEMBER_WRITES | TICKET_REPLAY_OPERATIONS)
+        and approval.preview.get("finish_in_admin")
     )
 
 

@@ -75,6 +75,17 @@ class BrowserDecisionTests(WorkflowTests):
             approval.refresh_from_db()
             self.assertEqual(approval.status, approval.Status.APPROVED)
 
+    @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
+    def test_ticket_resend_all_requires_the_event_name(self):
+        approval = self.pending("tickets.send", event="Fall Showcase")
+        url = reverse(approvals.DECISION_URL, args=[approval.pk])
+        self.client.post(url, {"decision": "approve", "confirmation_word": "fall showcase"})
+        approval.refresh_from_db()
+        self.assertTrue(approval.is_open)
+        self.client.post(url, {"decision": "approve", "confirmation_word": "Fall Showcase"})
+        approval.refresh_from_db()
+        self.assertEqual(approval.status, approval.Status.APPROVED)
+
     def test_stale_approval_cannot_authorize_new_state_or_be_replayed(self):
         semester = make_semester()
         data = args("projects.publish_all")

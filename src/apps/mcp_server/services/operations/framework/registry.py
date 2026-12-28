@@ -14,6 +14,7 @@ TEXT = {"type": "string", "minLength": 1}
 PK = {"type": "string", "minLength": 1, "maxLength": 255}
 PKS = {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": True, "items": PK}
 FLAG = {"type": "boolean"}
+TICKET_REPLAY_OPERATIONS = frozenset({"tickets.send", "tickets.create_and_send", "tickets.save_and_send"})
 VALUES = {"type": "object", "minProperties": 1}
 FILE = {
     "type": "object",
@@ -67,9 +68,6 @@ class Operation:
             or self.model in {"authn.ContactEmail", "authn.ContactPhone"}
             or self.name
             in {
-                "tickets.send",
-                "tickets.create_and_send",
-                "tickets.save_and_send",
                 "members.apply",
                 "member.switch_primary",
                 "member.normalize_phones",

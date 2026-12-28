@@ -8,7 +8,7 @@ Model rows show the staff baseline. Object permissions, singleton state, per-for
 
 The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 302 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1044 map to MCP tools or named workflows and 85 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 30 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1044 map to MCP tools or named workflows and 85 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 27 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -1611,8 +1611,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `system_intelligence.SystemIntelligenceConfig.change` | system_intelligence.SystemIntelligenceConfig | change | full | — | Approved MCP call |
 | `system_intelligence.SystemIntelligenceConfig.export` | system_intelligence.SystemIntelligenceConfig | view | full | — | Approved MCP call |
 | `system_intelligence.SystemIntelligenceConfig.records` | system_intelligence.SystemIntelligenceConfig | view | read | — | Read |
-| `tickets.create_and_send` | event.EventRegistration | add | full | allow_delivery | Apply in I2G Admin |
-| `tickets.save_and_send` | event.EventRegistration | change | full | allow_delivery | Apply in I2G Admin |
-| `tickets.send` | event.EventRegistration | change | full | allow_delivery | Apply in I2G Admin |
+| `tickets.create_and_send` | event.EventRegistration | add | full | allow_delivery | Approved MCP call |
+| `tickets.save_and_send` | event.EventRegistration | change | full | allow_delivery | Approved MCP call |
+| `tickets.send` | event.EventRegistration | change | full | allow_delivery | Approved MCP call |
 | `token_blacklist.BlacklistedToken.records` | token_blacklist.BlacklistedToken | view | read | — | Read |
 | `token_blacklist.OutstandingToken.records` | token_blacklist.OutstandingToken | view | read | — | Read |

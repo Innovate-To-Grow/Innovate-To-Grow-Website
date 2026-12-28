@@ -271,8 +271,9 @@ a sign-in link. A later change stops the worker before issuing links or contacti
 or uncertain tickets are held. Phone-only registrations without a destination are skipped. Check uncertain
 delivery in Admin before deciding on a resend. Use the ticket status and send tools for a failed ticket, never
 a generic job retry. The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the
-registration form's `tickets.create_and_send` and `tickets.save_and_send` controls finish in the owner's browser.
-Sending all requires the event name. These forms also check pending or uncertain delivery.
+registration form's `tickets.create_and_send` and `tickets.save_and_send` controls require the owner's typed
+review in Admin. Repeat the same MCP request to send after commit. Sending all requires the event name.
+These forms also check pending or uncertain delivery.
 
 ### Sheets and worker tools
 

@@ -12,7 +12,7 @@ from django.urls import reverse
 from apps.core.utils.access import user_is_admin
 from apps.mail.admin.campaign.views.lookup import confirmation_matches
 from apps.mcp_server.services.operations.framework.browser import browser_step, expire_proposal, submit
-from apps.mcp_server.services.operations.framework.registry import REPLAYABLE_MEMBER_WRITES
+from apps.mcp_server.services.operations.framework.registry import REPLAYABLE_MEMBER_WRITES, TICKET_REPLAY_OPERATIONS
 from apps.mcp_server.services.operations.protected.rollback import OVERWRITE_PHRASE, overwrite_requested
 from apps.mcp_server.services.tools.core import ToolError, approvals
 
@@ -77,7 +77,9 @@ def typing_required(approval) -> bool:
         return False
     if browser_step(approval) or overwrite_requested(approval):
         return True
-    if approval.tool == "execute_admin_operation" and approval.preview.get("operation") in REPLAYABLE_MEMBER_WRITES | {
+    if approval.tool == "execute_admin_operation" and approval.preview.get(
+        "operation"
+    ) in REPLAYABLE_MEMBER_WRITES | TICKET_REPLAY_OPERATIONS | {
         "forms.delete_responses",
         "monitor.address_action",
         "jobs.retry",
