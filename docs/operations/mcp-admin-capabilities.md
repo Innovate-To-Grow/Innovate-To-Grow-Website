@@ -168,7 +168,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `mail.SmsOptOut.records` | `phone_number`, `source`, `opted_out_at`, `last_seen_in_aws_at`, `cleared_at`, `contacts_unsubscribed_at`, `note`, `created_at`, `updated_at` |
 | `mail.TicketSms.records` | `registration_id`, `phone_number`, `status`, `available_at`, `sent_at`, `attempts`, `created_at`, `updated_at` |
 | `mcp_server.McpApproval.records` | `connection_id`, `tool`, `status`, `expires_at`, `decided_at`, `used_at`, `request_call_id`, `execution_call_id`, `created_at`, `updated_at` |
-| `mcp_server.McpCallLog.records` | `connection_id`, `tool`, `access`, `status`, `reversibility`, `duration_ms`, `rolled_back_at`, `created_at`, `updated_at` |
+| `mcp_server.McpCallLog.records` | `connection_id`, `actor_id`, `tool`, `access`, `status`, `reversibility`, `duration_ms`, `rolled_back_at`, `created_at`, `updated_at` |
 | `mcp_server.McpConnection.records` | `name`, `client_name`, `access_level`, `allow_delivery`, `allow_sheet_sync`, `expires_at`, `revoked_at`, `last_used_at`, `created_at`, `updated_at` |
 | `projects.PastProjectsSheetConfig.records` | `is_active`, `name`, `sheet_id`, `worksheet_name`, `auto_sync_enabled`, `sync_interval_minutes`, `last_synced_at`, `sync_count`, `created_at`, `updated_at` |
 | `system_intelligence.LLMProviderConfig.records` | `name`, `preset`, `api_format`, `base_url`, `is_enabled`, `request_timeout_seconds`, `key_installed_at`, `created_at`, `updated_at` |

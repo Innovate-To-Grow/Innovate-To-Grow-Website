@@ -44,6 +44,9 @@ class RollbackTests(WorkflowTests):
         metadata = next(row for row in found if row["call_id"] == str(foreign.pk))
         self.assertEqual(metadata["actor_id"], str(other.pk))
         self.assertEqual(metadata["connection_id"], str(foreign.connection_id))
+        actor_rows = self.inspect("mcp_server.McpCallLog.records", filters={"actor_id": str(other.pk)})["records"]
+        self.assertEqual({row["pk"] for row in actor_rows}, {str(foreign.pk)})
+        self.assertEqual(actor_rows[0]["actor_id"], str(other.pk))
         detail = self.inspect("rollback.calls", call_id=str(foreign.pk))
         self.assertNotIn("Edited", str(detail))
         self.assertTrue(self.apply("rollback.apply", call_id=str(foreign.pk))["rolled_back"])
