@@ -497,8 +497,9 @@ Generic records cannot write staff flags, supply passwords, manage OAuth grants,
 invoke code. The owner types the role-change confirmation in I2G Admin. The signed-in review identifies the
 account gaining or losing access. Changing sign-in contacts invalidates the review. Generic saves, selection actions
 and deletes refuse to deactivate or remove an active Admin. Open **Members** in Admin for those changes.
-The self-lockout and last-Admin protections still apply. The primary-address switch and standalone contact
-forms still finish in the owner session.
+The self-lockout and last-Admin protections still apply. Standalone contact writes, the primary-address switch
+and phone normalization use typed approval by the signed-in connection owner. The client then repeats the
+original MCP call on the requesting connection. Verifying a phone still requires the SMS challenge in Admin.
 
 Four settings models are readable with secret fields suppressed. Changes to `mail.SmsConfig`,
 `authn.MemberSheetSyncConfig`, `projects.PastProjectsSheetConfig` and `core.SendVerificationConfig` finish
