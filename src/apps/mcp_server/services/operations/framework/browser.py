@@ -7,9 +7,18 @@ from apps.mcp_server.models import McpApproval
 
 from ...tools.core import PermissionDeniedError, ToolError, approvals
 from ...tools.core.runner import run_tool
-from .registry import OPERATIONS, PK, REPLAYABLE_MEMBER_WRITES, TICKET_REPLAY_OPERATIONS, Plan, register_operation
+from .registry import (
+    OPERATIONS,
+    PK,
+    REPLAYABLE_MEMBER_WRITES,
+    REPLAYABLE_SHEET_WRITES,
+    TICKET_REPLAY_OPERATIONS,
+    Plan,
+    register_operation,
+)
 
 EXECUTE = "execute_admin_operation"
+REPLAYABLE_OWNER_WRITES = REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES | TICKET_REPLAY_OPERATIONS
 
 
 def expire_proposal(approval):
@@ -21,9 +30,7 @@ def browser_step(approval):
         return False
     op = OPERATIONS.get(approval.arguments.get("operation"))
     return bool(
-        op
-        and (op.finish_in_admin or op.name in REPLAYABLE_MEMBER_WRITES | TICKET_REPLAY_OPERATIONS)
-        and approval.preview.get("finish_in_admin")
+        op and (op.finish_in_admin or op.name in REPLAYABLE_OWNER_WRITES) and approval.preview.get("finish_in_admin")
     )
 
 
@@ -31,7 +38,7 @@ def replay_requires_typing(approval):
     if approval.tool != EXECUTE:
         return False
     operation = approval.preview.get("operation")
-    return operation in REPLAYABLE_MEMBER_WRITES | TICKET_REPLAY_OPERATIONS | {
+    return operation in REPLAYABLE_OWNER_WRITES | {
         "forms.delete_responses",
         "monitor.address_action",
         "rollback.selected",
@@ -133,7 +140,9 @@ def status(inv):
         raise PermissionDeniedError("This decision belongs to a different connection.")
     inv.ctx.count_rows(1)
     browser = browser_step(row)
-    member_write = row.tool == EXECUTE and row.arguments.get("operation") in REPLAYABLE_MEMBER_WRITES
+    member_write = (
+        row.tool == EXECUTE and row.arguments.get("operation") in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES
+    )
     return Plan(
         {
             "status": "expired" if row.is_lapsed else row.status,

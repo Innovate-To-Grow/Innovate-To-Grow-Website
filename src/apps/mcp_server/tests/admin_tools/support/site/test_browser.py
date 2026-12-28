@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.authn.models import Member
 from apps.event.tests.helpers import make_member
 from apps.mcp_server.models import McpApproval, McpCallLog
-from apps.mcp_server.services.operations.framework.registry import OPERATIONS
+from apps.mcp_server.services.operations.framework.registry import OPERATIONS, REPLAYABLE_SHEET_WRITES
 from apps.mcp_server.services.tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
 from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, make_connection, make_token
 
@@ -43,7 +43,7 @@ class OwnerSubmissionTests(WorkflowTests):
         for operation in OPERATIONS.values():
             if operation.model.lower() in READ_ONLY_CONFIG_LABELS and operation.permission != "view":
                 with self.subTest(name=operation.name):
-                    owner_submission = operation.name != "mail.SmsConfig.change"
+                    owner_submission = operation.name not in REPLAYABLE_SHEET_WRITES | {"mail.SmsConfig.change"}
                     self.assertIs(operation.finish_in_admin, owner_submission)
                     self.assertIs(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"], owner_submission)
         self.assertIn("Do not repeat", self.ok(EXECUTE, self.action)["next_step"])

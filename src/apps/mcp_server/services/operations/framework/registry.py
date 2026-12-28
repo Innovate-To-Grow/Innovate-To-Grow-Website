@@ -46,6 +46,18 @@ REPLAYABLE_MEMBER_WRITES = frozenset(
 )
 
 
+REPLAYABLE_SHEET_WRITES = frozenset(
+    {
+        "authn.MemberSheetSyncConfig.add",
+        "authn.MemberSheetSyncConfig.change",
+        "authn.MemberSheetSyncConfig.delete_selected",
+        "projects.PastProjectsSheetConfig.add",
+        "projects.PastProjectsSheetConfig.change",
+        "past_projects.auto_sync",
+    }
+)
+
+
 @dataclass(frozen=True)
 class Plan:
     preview: dict
@@ -86,7 +98,7 @@ class Operation:
             self.access == READ
             or self.name.endswith(".export")
             or self.name == "mail.SmsConfig.change"
-            or self.name in REPLAYABLE_MEMBER_WRITES
+            or self.name in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES
         ):
             return False
         return (
