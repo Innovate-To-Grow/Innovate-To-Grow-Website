@@ -8,7 +8,7 @@ Model rows show the staff baseline. Object permissions, singleton state, per-for
 
 The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 302 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1043 map to MCP tools or named workflows and 86 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1044 map to MCP tools or named workflows and 85 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -595,7 +595,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | field filter | mail.TicketSms | `status` | `mail.TicketSms.records` |
 | field filter | mcp_server.McpApproval | `connection` | `mcp_server.McpApproval.records` |
 | field filter | mcp_server.McpApproval | `tool` | `mcp_server.McpApproval.records` |
-| field filter | mcp_server.McpCallLog | `actor` | `Admin/control` |
+| field filter | mcp_server.McpCallLog | `actor` | `mcp_server.McpCallLog.records` |
 | field filter | mcp_server.McpCallLog | `connection` | `mcp_server.McpCallLog.records` |
 | field filter | mcp_server.McpCallLog | `reversibility` | `mcp_server.McpCallLog.records` |
 | field filter | mcp_server.McpCallLog | `status` | `mcp_server.McpCallLog.records` |
