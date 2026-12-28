@@ -375,6 +375,16 @@ Graph's recipients per message and external recipients per hour. It is a ceiling
 [delivery limits](../integrations/limits/delivery-rates.md) still pace and budget what is queued, per channel and per
 day. The ceiling is the same for email and SMS (`services/limits/recipients.py`).
 
+## Roll back an MCP call
+
+Use `rollback.calls` through `preview_admin_operation` to find reversible calls executed by the connection owner.
+Pass a `call_id` to see the affected rows and any conflicts. A full connection can propose `rollback.apply` with
+that ID through `execute_admin_operation`. After approval, repeat the exact request and read the affected record
+again. A partly reversible call restores only the recorded database changes.
+
+If newer edits conflict, inspect them first. A separate proposal with `overwrite_later_changes: true` requires
+the owner to type **overwrite later changes**. Any further change to the reviewed state requires fresh approval.
+
 ## Google Sheet syncs and background jobs
 
 The synchronization tools reuse the member sheet job, schedule sync, past projects sync and durable worker queue.
