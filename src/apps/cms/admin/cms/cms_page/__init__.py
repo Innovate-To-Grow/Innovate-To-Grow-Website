@@ -52,6 +52,11 @@ class CMSPageAdmin(CMSPageEditorViewsMixin, CMSPageActionsMixin, BaseModelAdmin)
         ("Timestamps", {"fields": ("published_at", "created_at", "updated_at"), "classes": ("collapse",)}),
     )
 
+    def get_view_on_site_url(self, obj=None):
+        if obj is None or obj.public_site_url() is None:
+            return None
+        return super().get_view_on_site_url(obj)
+
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs.annotate(_block_count=Count("blocks"))

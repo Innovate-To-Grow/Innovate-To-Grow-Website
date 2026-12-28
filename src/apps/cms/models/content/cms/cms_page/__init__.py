@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.http import Http404
 from django.utils import timezone
 
 # cms services/routing, system_intelligence's CMS actions and tests import both route helpers from this module.
@@ -81,6 +83,23 @@ class CMSPage(ProjectControlModel):
 
     def __str__(self):
         return f"{self.title} ({self.route})"
+
+    def public_site_url(self):
+        """Return a frontend destination only for a published page with a canonical route."""
+        origin = settings.FRONTEND_URL.rstrip("/")
+        if self.status != "published" or not origin:
+            return None
+        try:
+            route = validate_cms_route(self.route)
+        except ValidationError:
+            return None
+        return origin + route if route == self.route else None
+
+    def get_absolute_url(self):
+        url = self.public_site_url()
+        if url is None:
+            raise Http404("This CMS page has no public site URL.")
+        return url
 
     def clean(self):
         super().clean()

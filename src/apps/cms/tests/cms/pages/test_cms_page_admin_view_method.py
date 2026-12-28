@@ -1,5 +1,6 @@
 import json
 
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -46,3 +47,22 @@ class CMSPageAdminViewMethodTests(TestCase):
         page = CMSPage.objects.get(slug="save-related-page")
         self.assertEqual(page.blocks.count(), 1)
         self.assertEqual(page.blocks.first().block_type, "rich_text")
+
+    @override_settings(FRONTEND_URL="https://site.example.invalid")
+    def test_view_on_site_redirect_requires_sign_in_and_published_page(self):
+        page = CMSPage.objects.create(title="Public page", slug="public", route="/public", status="published")
+        shortcut = reverse("admin:view_on_site", args=[ContentType.objects.get_for_model(CMSPage).pk, page.pk])
+        form = self.client.get(reverse("admin:cms_cmspage_change", args=[page.pk]))
+        self.assertContains(form, shortcut)
+        self.assertRedirects(
+            self.client.get(shortcut), "https://site.example.invalid/public", fetch_redirect_response=False
+        )
+
+        page.status = "draft"
+        page.save(update_fields=["status"])
+        form = self.client.get(reverse("admin:cms_cmspage_change", args=[page.pk]))
+        self.assertNotContains(form, shortcut)
+        self.assertEqual(self.client.get(shortcut).status_code, 404)
+
+        self.client.logout()
+        self.assertIn("/admin/login/", self.client.get(shortcut).headers["Location"])
