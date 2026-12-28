@@ -11,6 +11,8 @@ import copy
 from django.contrib import admin
 from django.core.exceptions import FieldDoesNotExist
 
+from apps.cms.models import CMSPage
+
 from ..bridge.exposure import is_exposed_target
 from ..bridge.fields import is_name_denied
 from ..related.visibility import visible_names
@@ -18,12 +20,30 @@ from ..related.visibility import visible_names
 
 def safe_search_fields(model, model_admin, request) -> list[str]:
     """The admin's search fields (``get_search_fields``) whose every hop MCP may read."""
-    fields = [str(item) for item in model_admin.get_search_fields(request) or [] if _is_safe(model, str(item))]
+    reviewed = _reviewed_search_fields(model, model_admin, request)
+    fields = [
+        str(item)
+        for item in model_admin.get_search_fields(request) or []
+        if item in reviewed or _is_safe(model, str(item))
+    ]
     if not isinstance(model_admin, admin.ModelAdmin):
         return fields
     shown = visible_names(model_admin, request)
     blocked = {f.name for f in model._meta.concrete_fields if f.name not in shown}
     return [name for name in fields if name.lstrip("^=@").split("__", 1)[0] not in blocked]
+
+
+def _reviewed_search_fields(model, model_admin, request):
+    if not isinstance(model_admin, admin.ModelAdmin):
+        return ()
+    label = model._meta.label_lower
+    if label == "cms.cmsasset":
+        # This is a public CMS asset's stored path. The file field stays out of generic serialization.
+        return ("file",)
+    if label == "cms.cmsembedwidget" and admin.site._registry[CMSPage].has_view_permission(request):
+        # The page adapter already exposes these two fields to this Admin role.
+        return ("page__route", "page__title")
+    return ()
 
 
 def safe_search_admin(model_admin, fields: list[str]):

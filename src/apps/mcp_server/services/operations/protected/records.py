@@ -51,6 +51,8 @@ COLUMNS = {
     "mail.SmsOptOut": "phone_number source opted_out_at last_seen_in_aws_at cleared_at contacts_unsubscribed_at note",
     "mail.TicketSms": "registration phone_number status available_at sent_at attempts",
     "projects.PastProjectsSheetConfig": "is_active name sheet_id worksheet_name auto_sync_enabled sync_interval_minutes last_synced_at sync_count",
+    "system_intelligence.AssistantConversationLog": "source session_id ip_hash user message_count total_tokens last_activity_at",
+    "system_intelligence.AssistantMessageLog": "conversation prompt reply results status model_id token_usage latency_ms",
     "system_intelligence.LLMProviderConfig": "name preset api_format base_url is_enabled request_timeout_seconds key_installed_at",
     "system_intelligence.SystemIntelligenceConfig": "name is_active provider model_id public_assistant_enabled public_assistant_log_enabled "
     "public_assistant_global_token_limit public_assistant_ip_token_limit public_assistant_ip_token_window_seconds "
@@ -80,8 +82,12 @@ def projection_columns(model):
     return [*columns(model), *EXTRA_COLUMNS.get(model._meta.label, ())]
 
 
-# Relationship search is explicit. The admin already scopes these rows and offers these search fields.
-RELATED_SEARCH = {
+# Additional search fields are explicit. These Admin lookups need not be output columns.
+SEARCH_ONLY = {
+    "helpdesk.IngestRecord": {"internet_message_id"},
+    "mcp_server.McpApproval": {"reason"},
+    "mcp_server.McpCallLog": {"error_message"},
+    "system_intelligence.AssistantConversationLog": {"messages__prompt", "user__email"},
     CONNECTION_MODEL: {"owner__contact_emails__email_address"},
     "mail.LoginLinkToken": {"member__contact_emails__email_address"},
     "mail.TicketSms": {"registration__ticket_code"},
@@ -90,7 +96,7 @@ RELATED_SEARCH = {
 
 
 def search_fields(ma, request):
-    keys = set(columns(ma.model)) | RELATED_SEARCH.get(ma.model._meta.label, set())
+    keys = set(columns(ma.model)) | SEARCH_ONLY.get(ma.model._meta.label, set())
     return [key for key in ma.get_search_fields(request) if key.lstrip("^=@") in keys]
 
 

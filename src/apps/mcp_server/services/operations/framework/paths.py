@@ -4,14 +4,15 @@ from django.contrib import admin
 from django.urls import reverse
 
 from ...oauth.urls import issuer
-from ...tools.admin.bridge.exposure import PRIVATE_LOGS, split_actions
+from ...tools.admin.bridge.exposure import split_actions
 from ...tools.admin.catalog.admin_parts import action_description
 from ...tools.admin.writes.actions import needs_approval
 from ...tools.core import FULL, WRITE, PermissionDeniedError, get_tool
 from ...tools.core.admin_request import build_admin_request, require_permission
-from ..inventory.policies import HANDOFFS, HUMAN_MODELS, HUMAN_ROUTES
+from ..inventory.policies import HANDOFFS, HUMAN_MODELS
 from ..inventory.registry import action_path, model_path
 from ..inventory.routing import custom_urls, global_urls, history_name
+from .handoff import continuations
 from .registry import OPERATIONS
 
 
@@ -81,13 +82,7 @@ def actions(ctx, model, ma):
         yield {"name": name, "description": action_description(model, description), **item}
 
 
-def continuations(routes):
-    return [
-        {"page": name, "reason": HANDOFFS[HUMAN_ROUTES[name]]} for name in sorted(set(routes)) if name in HUMAN_ROUTES
-    ]
-
-
-def catalog(ctx, label, obj=None):
+def catalog(ctx, label, obj=None, *, app=None, query=None):
     request = build_admin_request(ctx, method="GET")
     if not label:
         return {
@@ -96,7 +91,8 @@ def catalog(ctx, label, obj=None):
                 for model, ma in admin.site._registry.items()
                 if ma.has_view_or_change_permission(request)
             ),
-            "continuations": continuations(global_urls()),
+            "navigation": navigation(request, app, query),
+            "continuations": list(continuations(global_urls())),
         }
     model, ma = registered(label)
     require_permission(ma, request, "view")
@@ -113,19 +109,33 @@ def catalog(ctx, label, obj=None):
         if permitted:
             paths[verb] = resolution(ctx, model_path(model, verb))
     if allowed["view"] and history_name(model, ma):
-        paths["history"] = resolution(
-            ctx, "Admin/assistant-logs" if model._meta.label in PRIVATE_LOGS else "get_record_history"
-        )
-    steps = continuations(custom_urls(model, ma))
+        paths["history"] = resolution(ctx, "get_record_history")
+    steps = list(continuations(custom_urls(model, ma), obj))
+    changelist = issuer() + reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
     if label in HUMAN_MODELS:
-        steps.append({"page": label, "reason": HANDOFFS[HUMAN_MODELS[label]]})
+        steps.append({"page": label, "reason": HANDOFFS[HUMAN_MODELS[label]], "browser_url": changelist})
     return {
         "model": label,
         "record_tools": paths,
         "permissions": allowed,
         "continuations": steps,
-        "admin_url": issuer() + reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist"),
+        "admin_url": changelist,
     }
+
+
+def navigation(request, app=None, query=None):
+    """Use the same permitted apps and displayed names as the Admin index and quick search."""
+    result = []
+    for group in admin.site.get_app_list(request, app_label=app):
+        app_matches = not query or query in group["name"].lower()
+        entries = [
+            {"model": entry["model"]._meta.label, "name": entry["name"], "admin_url": entry.get("admin_url")}
+            for entry in group["models"]
+            if app_matches or query in entry["name"].lower()
+        ]
+        if entries:
+            result.append({"app": group["app_label"], "name": group["name"], "models": entries})
+    return result
 
 
 def registered(name):

@@ -164,8 +164,24 @@ def redact(value):
     return value
 
 
+PRIVATE_RECORD_READS = frozenset(
+    {
+        "helpdesk.IngestRecord.records",
+        "mcp_server.McpApproval.records",
+        "mcp_server.McpCallLog.records",
+        "system_intelligence.AssistantConversationLog.records",
+        "system_intelligence.AssistantMessageLog.records",
+    }
+)
+
+
 def loggable_arguments(arguments: dict) -> dict:
     clean = redact(dict(arguments or {}))
+    operation, parameters = clean.get("operation"), clean.get("parameters")
+    if isinstance(operation, str) and operation in PRIVATE_RECORD_READS and isinstance(parameters, dict):
+        for name in ("query", "filters", "admin_filters"):
+            if name in parameters:
+                parameters[name] = "***"
     text = to_json(clean)
     if len(text) > MAX_LOGGED_ARGUMENT_CHARS:
         return {"_truncated": text[:MAX_LOGGED_ARGUMENT_CHARS]}

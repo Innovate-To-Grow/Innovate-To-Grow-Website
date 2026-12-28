@@ -33,9 +33,17 @@ register(
     Tool(
         "list_admin_capabilities",
         "Discover Admin workflows",
-        "List registered operations and protected workflows. Optionally filter by model and pk for object permissions. Use list_models for generic records.",
+        "List registered operations and protected workflows. Use app or query to filter Admin navigation by its display names, or model and pk for object permissions.",
         discovery.capabilities,
-        {"properties": {"model": MODEL_PARAM, "pk": PK, "offset": {"type": "integer", "minimum": 0}}},
+        {
+            "properties": {
+                "model": MODEL_PARAM,
+                "pk": PK,
+                "app": TEXT,
+                "query": TEXT,
+                "offset": {"type": "integer", "minimum": 0},
+            }
+        },
     ),
     Tool(
         "describe_admin_capability",

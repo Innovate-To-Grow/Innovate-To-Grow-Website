@@ -1,7 +1,5 @@
 """Exceptional paths: dedicated tools and session-only handoffs. Every entry has a specific reason and next step."""
 
-from ...tools.admin.bridge.exposure import PRIVATE_LOGS
-
 # Operation ids for custom URLs come from register_operation(routes=...). The remaining built-in MCP tools are here.
 ROUTES = {
     "event_currentprojectschedule_winners_display": "get_winners_display, update_winners_display",
@@ -10,9 +8,10 @@ ROUTES = {
     "cms_newsfeedsource_sync_all_feeds": "cms_sync_news_feeds",
     "cms_newsfeedsource_sync_this_feed": "cms_sync_news_feeds",
     "cms_cmspage_route_conflict": "cms_check_route",
-    "index": "list_models",
-    "app_list": "list_models",
-    "search": "search_records",
+    "index": "list_admin_capabilities",
+    "app_list": "list_admin_capabilities",
+    "jsi18n": "get_admin_javascript_catalog",
+    "search": "list_admin_capabilities",
     "autocomplete": "search_records",
     "cms_cmspage_assets": "search_records",
     "cms_cmspage_asset_upload": "cms_upload_asset",
@@ -39,7 +38,7 @@ ACTIONS = {
 
 # A continuation never asks the client to POST a URL or provide a secret.
 HANDOFFS = {
-    "assistant-logs": "Conversation and message logs are private to the signed-in Admin. Open the corresponding log list in System Intelligence. Do not copy prompts or replies into MCP.",
+    "assistant-logs": "Open the log list in System Intelligence to complete the current export workflow.",
     "private-search": "The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.",
     "roles": "Use the Account type filter in Admin → Members. To grant or remove Admin access, use member.access with the selected member ID, have the connection owner approve it in Admin, and repeat the MCP call. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.",
     "identity": "Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.",
@@ -52,7 +51,6 @@ HANDOFFS = {
     "oauth": "Requires browser OAuth consent. Open MCP Connections → Connect an AI client and select the scope of the new connection.",
 }
 HUMAN_MODELS = {
-    **dict.fromkeys(PRIVATE_LOGS, "assistant-logs"),
     **{
         f"core.{name}": "credentials"
         for name in (
@@ -78,7 +76,6 @@ HUMAN_ROUTES = {
     "auth_user_password_change": "identity",
     "authn_contactphone_verify_by_code": "identity",
     "authn_member_impersonate": "session",
-    "jsi18n": "assets",
     "view_on_site": "session",
     "core_legacy_view_launch": "session",
     "mcp_server_connect": "oauth",
@@ -87,7 +84,6 @@ HUMAN_ROUTES = {
     "mcp_server_mcpcalllog_roll_back_call": "control",
     "mcp_server_mcpapproval_decide": "control",
     "mcp_server_download": "attachment",
-    "helpdesk_ticket_attachment": "attachment",
     **{f"core_gmailapiproviderconfig_{name}_key": "credentials" for name in ("install", "remove")},
     **{
         f"core_microsoftgraphproviderconfig_{name}": "credentials"

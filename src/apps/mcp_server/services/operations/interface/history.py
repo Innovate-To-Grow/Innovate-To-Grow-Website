@@ -9,7 +9,7 @@ from django.urls import reverse
 from apps.core.services.db_tools.safe_orm import field_output_name
 
 from ...oauth.urls import issuer
-from ...tools.admin.bridge.exposure import PRIVATE_LOGS, is_exposed
+from ...tools.admin.bridge.exposure import is_exposed
 from ...tools.admin.bridge.fields import readable_fields
 from ...tools.admin.bridge.guard import guarded, int_arg, text_arg
 from ...tools.admin.bridge.lookup import MODEL_PARAM, PK_PARAM, load_object
@@ -55,8 +55,6 @@ def _changed(text, labels):
 def history(ctx, arguments):
     model, ma = registered(text_arg(arguments, "model"))
     name = history_name(model, ma)
-    if model._meta.label in PRIVATE_LOGS:
-        raise PermissionDeniedError("Read private assistant history in I2G Admin.")
     if not name:
         raise PermissionDeniedError("This model has no standard history page.")
     request = build_admin_request(ctx, method="GET")

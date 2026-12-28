@@ -5,7 +5,7 @@ from unittest import mock
 from django.contrib import admin
 from django.test import RequestFactory, SimpleTestCase
 
-from apps.cms.models import CMSEmbedWidget, PageView
+from apps.cms.models import CMSAsset, CMSEmbedWidget, CMSPage, PageView
 from apps.mcp_server.services.tools.admin.records.search_fields import safe_search_admin, safe_search_fields
 from apps.projects.admin.semester import SemesterAdmin
 from apps.projects.models import Project, Semester
@@ -30,6 +30,24 @@ class SearchHiddenFieldsTests(AdminToolTestCase):
         with mock.patch.object(SemesterAdmin, "get_search_fields", return_value=("password",)):
             message = self.fails("search_records", {"model": "projects.Semester", "query": "x"})
         self.assertIn("hidden over MCP", message)
+
+    def test_cms_asset_file_path_and_permitted_embed_page_terms(self):
+        asset = CMSAsset.objects.create(name="Example", file="cms/assets/fixture/private-filename.pdf")
+        found = self.ok("search_records", {"model": "cms.CMSAsset", "query": "private-filename"})
+        self.assertEqual([row["pk"] for row in found["results"]], [str(asset.pk)])
+        self.assertNotIn("file", found["results"][0])
+        self.assertEqual(found["results"][0]["public_url"], asset.public_url)
+
+        page = CMSPage.objects.create(title="Fixture atlas", route="/fixture-avenue", slug="map-fixture")
+        widget = CMSEmbedWidget.objects.create(slug="fixture-widget", page=page, widget_type="blocks")
+        model = {"model": "cms.CMSEmbedWidget"}
+        for term in (page.title, page.route):
+            found = self.ok("search_records", {**model, "query": term})
+            self.assertEqual([row["pk"] for row in found["results"]], [str(widget.pk)])
+        with mock.patch.object(admin.site._registry[CMSPage], "has_view_permission", return_value=False):
+            found = self.ok("search_records", {**model, "query": page.title})
+            self.assertEqual(found["count"], 0)
+            self.assertNotIn("page__title", self.ok("describe_model", model)["search_fields"])
 
     def test_overridden_get_search_fields_is_narrowed(self):
         semester = make_semester(2025, 2)

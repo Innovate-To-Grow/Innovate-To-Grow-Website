@@ -3,7 +3,6 @@
 from django.core.exceptions import PermissionDenied
 
 from ...oauth.urls import SCOPE, resource_url
-from ...tools.admin.bridge.exposure import PRIVATE_LOGS
 from ...tools.admin.bridge.guard import guarded, int_arg, text_arg
 from ...tools.admin.bridge.lookup import load_object
 from ...tools.core import PermissionDeniedError, ToolError, all_tools, get_tool
@@ -54,11 +53,13 @@ def describe_action(ctx, arguments):
 def capabilities(ctx, arguments):
     name = text_arg(arguments, "model", required=False)
     label = registered(name)[0]._meta.label if name else None
+    app = (text_arg(arguments, "app", required=False) or "").strip().lower() or None
+    query = (text_arg(arguments, "query", required=False) or "").strip().lower() or None
+    if label and (app or query):
+        raise ToolError("Filter Admin navigation by app or query without a model.")
     pk = text_arg(arguments, "pk", required=False)
     obj = None
     if pk:
-        if label in PRIVATE_LOGS:
-            raise PermissionDeniedError("Read private assistant logs in I2G Admin.")
         if not label:
             raise ToolError("A model is required with pk.")
         from ...tools.core.admin_request import build_admin_request
@@ -77,7 +78,7 @@ def capabilities(ctx, arguments):
         items.append(adapter(op, ctx))
     offset = int_arg(arguments, "offset", default=0, low=0, high=100000)
     return {
-        **catalog(ctx, label, obj),
+        **catalog(ctx, label, obj, app=app, query=query),
         "operations": items[offset : offset + 100],
         "total": len(items),
         "next_offset": offset + 100 if offset + 100 < len(items) else None,
