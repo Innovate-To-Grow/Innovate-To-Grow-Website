@@ -1,0 +1,30 @@
+I2G Admin MCP approval review
+Code ca81b3ae26e3ccf865bd1db4617bffd56a8b0545
+Local Django test summaries with isolated data, 2026-12-28
+CMS and mail ran during development. MCP and SQLite cover the final changes.
+
+PostgreSQL / apps.mcp_server
+Ran 1144 tests in 187.573s
+OK
+Verified 763 MCP tool, adapter, CRUD and action cases from successful call logs.
+Line coverage 10118/10142 (99.76%)
+Branch coverage 3002/3032 (99.01%)
+
+PostgreSQL / apps.cms
+Ran 1433 tests in 48.926s
+OK (skipped=1)
+
+PostgreSQL / apps.mail
+Ran 2210 tests in 117.170s
+OK
+
+SQLite / MCP Admin and CMS theme tests, including the SQLite-only case
+test_stored_surrogate_token_does_not_break_the_theme (apps.cms.tests.api.test_theme_token_injection.ThemeTokenInjectionTests.test_stored_surrogate_token_does_not_break_the_theme) ... ok
+Ran 69 tests in 2.691s
+OK
+
+python manage.py mcp_admin_coverage --check
+Checked 1129 Admin operations. No uncovered paths.
+
+python manage.py makemigrations --check --dry-run
+No changes detected
