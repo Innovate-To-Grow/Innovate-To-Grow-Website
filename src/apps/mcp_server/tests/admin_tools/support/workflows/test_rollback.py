@@ -30,7 +30,7 @@ class RollbackTests(WorkflowTests):
         self.assertEqual(self.client.post(url, {"decision": "approve", "confirmation_word": word}).status_code, 302)
         return McpApproval.objects.get(pk=proposal["approval_id"]).status
 
-    def test_lists_owned_calls_and_denies_foreign_calls(self):
+    def test_uses_admin_visibility_for_foreign_calls(self):
         other = make_admin("other-rollback@example.invalid")
         foreign = McpCallLog.objects.create(
             actor=other,
@@ -41,8 +41,38 @@ class RollbackTests(WorkflowTests):
         )
         self.call.changes.update(call=foreign)
         found = self.inspect("rollback.calls")["calls"]
-        self.assertNotIn(str(foreign.pk), {row["call_id"] for row in found})
-        self.assertIn("No reversible call", self.fails(PREVIEW, args("rollback.calls", call_id=str(foreign.pk))))
+        metadata = next(row for row in found if row["call_id"] == str(foreign.pk))
+        self.assertEqual(metadata["actor_id"], str(other.pk))
+        self.assertEqual(metadata["connection_id"], str(foreign.connection_id))
+        detail = self.inspect("rollback.calls", call_id=str(foreign.pk))
+        self.assertNotIn("Edited", str(detail))
+        self.assertTrue(self.apply("rollback.apply", call_id=str(foreign.pk))["rolled_back"])
+        self.assertEqual(self.title(), "Original")
+
+    def test_other_admins_private_workflows_are_not_visible_or_reversible_here(self):
+        other = make_admin("other-rollback@example.invalid")
+        self.call.actor = other
+        self.call.connection = make_connection(other)
+        self.call.tool = "execute_admin_operation"
+        self.call.save()
+        found = self.inspect("rollback.calls")["calls"]
+        self.assertNotIn(str(self.call.pk), {row["call_id"] for row in found})
+        self.assertIn("No reversible call", self.fails(EXECUTE, self.action))
+        self.assertIn("you cannot see it", self.refused("rollback.selected", pks=[str(self.call.pk)]))
+        self.assertEqual(self.title(), "Edited")
+
+    def test_bulk_rolls_back_in_order_and_skips_calls_without_effects(self):
+        self.approved("cms_update_page", {"page_id": self.page_id, "fields": {"title": "Latest"}})
+        later = McpCallLog.objects.filter(tool="cms_update_page", status=McpCallLog.Status.SUCCESS).latest("created_at")
+        foreign = make_admin("other-rollback@example.invalid")
+        McpCallLog.objects.filter(pk=later.pk).update(actor=foreign, connection=make_connection(foreign))
+        no_effect = McpCallLog.objects.create(actor=self.admin, connection=self.connection, tool="whoami")
+        self.assertEqual(self.title(), "Latest")
+        result = self.apply("rollback.selected", pks=[str(self.call.pk), str(no_effect.pk), str(later.pk)])
+        self.assertEqual(result["rolled_back_count"], 2)
+        self.assertEqual(len(result["skipped"]), 1)
+        self.assertIn("whoami", result["skipped"][0])
+        self.assertEqual(self.title(), "Original")
 
     def test_approved_rollback_restores_original_and_removes_call_from_lookup(self):
         detail = self.inspect("rollback.calls", call_id=str(self.call.pk))

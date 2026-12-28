@@ -79,6 +79,7 @@ def typing_required(approval) -> bool:
     if approval.tool == "execute_admin_operation" and approval.preview.get("operation") in {
         "forms.delete_responses",
         "monitor.address_action",
+        "rollback.selected",
         "jobs.retry",
     }:
         return True

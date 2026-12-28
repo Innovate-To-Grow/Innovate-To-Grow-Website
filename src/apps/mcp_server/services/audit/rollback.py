@@ -149,3 +149,19 @@ def rollback_call(call, *, actor, force: bool = False, validate=None) -> dict:
         McpCallLog.objects.filter(pk=locked.pk).update(rolled_back_at=now, rolled_back_by=actor, updated_at=now)
     call.rolled_back_at, call.rolled_back_by = now, actor
     return {"restored": restorer.restored, "conflicts": conflicts, "rolled_back": True}
+
+
+def roll_back_batch(calls, *, actor):
+    """Undo the selected calls in order, recording the rows skipped without forcing any rollback."""
+    done, skipped = 0, []
+    for call in calls:
+        try:
+            result = rollback_call(call, actor=actor)
+        except RollbackError as exc:
+            skipped.append(f"{call.tool} at {call.created_at:%Y-%m-%d %H:%M}: {exc}")
+            continue
+        if result["rolled_back"]:
+            done += 1
+        else:
+            skipped.append(f"{call.tool} at {call.created_at:%Y-%m-%d %H:%M}: later changes conflict")
+    return done, skipped
