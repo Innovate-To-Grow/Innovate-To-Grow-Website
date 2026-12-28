@@ -36,9 +36,6 @@ class RegisteredExportTests(WorkflowTests):
         targets = [r for r in inventory() if r.kind == "action" and r.name == "export_data"]
         self.assertTrue(targets)
         for target in targets:
-            if target.path == "Admin/assistant-logs":
-                self.assertIn("Unknown operation", self.fails(DESCRIBE, {"operation": target.model + ".export"}))
-                continue
             ma = admin.site._registry[apps.get_model(target.model)]
             for fmt in ("json", "xlsx"):
                 with self.subTest(label=target.model, fmt=fmt), transaction.atomic():

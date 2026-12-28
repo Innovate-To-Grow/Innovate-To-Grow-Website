@@ -114,6 +114,25 @@ def catalog(ctx, label, obj=None, *, app=None, query=None):
     changelist = issuer() + reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
     if label in HUMAN_MODELS:
         steps.append({"page": label, "reason": HANDOFFS[HUMAN_MODELS[label]], "browser_url": changelist})
+    if HUMAN_MODELS.get(label) == "credentials" or label == "core.SiteMaintenanceControl":
+        for verb, args in (("add", ()), ("change", (obj.pk,) if obj is not None else None)):
+            if allowed[verb] and args is not None:
+                name = f"{opts.app_label}_{opts.model_name}_{verb}"
+                steps.append(
+                    {
+                        "page": name,
+                        "reason": HANDOFFS["credentials"],
+                        "browser_url": issuer() + reverse("admin:" + name, args=args),
+                    }
+                )
+    if label == "authn.Member" and allowed["add"]:
+        steps.append(
+            {
+                "page": "authn_member_add",
+                "reason": HANDOFFS["identity"],
+                "browser_url": issuer() + reverse("admin:authn_member_add"),
+            }
+        )
     return {
         "model": label,
         "record_tools": paths,

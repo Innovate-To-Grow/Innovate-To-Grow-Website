@@ -1,6 +1,4 @@
-"""The active project schedule from its Google Sheet: a preview of what a sync would change, and the sync itself
-through the existing ``sync_schedule`` (its validation, transaction, sync log and cache invalidation). The sheet is
-the schedule's saved one; MCP cannot re-point it (``bridge.exposure.SOURCE_FIELDS``)."""
+"""Preview and sync a project schedule using its own saved Google Sheet."""
 
 from apps.event.models import (
     CurrentProject,
@@ -22,12 +20,11 @@ from apps.event.services.schedule_sync_plan import plan_schedule_sync
 from ..core import APPROVAL_NOTE, FULL, Tool, ToolError, register
 from .common import (
     IDENTIFIER,
-    NO_INPUTS,
     REVISION,
     check_fields,
+    check_optional,
     check_revision,
     digest,
-    inputs,
     public_error,
     recent_read,
     require_admin,
@@ -39,9 +36,6 @@ from .common import (
 from .reports import describe_schedule_plan
 
 PREVIEW_TOOL = "preview_schedule_sync"
-MANUAL = ScheduleSyncLog.SyncType.MANUAL
-# The rollback restores rows with the I2G Admin permissions a person would need, and nobody may add or delete current
-# projects by hand (they belong to the sync), so a snapshot could never be applied: the call says so instead.
 ROLLBACK = (
     "The sync runs in one database transaction, so a failure changes nothing. A finished sync cannot be rolled back "
     "in I2G Admin (current projects, sections, tracks and slots belong to the sync and cannot be added or deleted by "
@@ -49,7 +43,7 @@ ROLLBACK = (
 )
 
 
-def _revision(ctx, config, tracks, projects) -> str:
+def _revision(ctx, config, tracks, projects, *, selected=False) -> str:
     own = [config.pk, config.sheet_id, config.tracks_gid, config.projects_gid, config.is_active, config.last_synced_at]
     target = rows_state(
         CurrentProject.objects.filter(schedule=config),
@@ -58,7 +52,11 @@ def _revision(ctx, config, tracks, projects) -> str:
         EventScheduleSlot.objects.filter(track__section__config=config),
         EventAgendaItem.objects.filter(config=config),
     )
-    return revision(ctx, "schedule", {"source": digest([tracks, projects]), "schedule": own, "rows": target})
+    return revision(
+        ctx,
+        "selected_schedule" if selected else "schedule",
+        {"source": digest([tracks, projects]), "schedule": own, "rows": target},
+    )
 
 
 def _fetch(ctx, config, *, record=False):
@@ -66,7 +64,7 @@ def _fetch(ctx, config, *, record=False):
         return fetch_schedule_sheet_records(config)
     except ScheduleSyncError as exc:
         if record:  # a sync that could not read its sheet is a failed sync, as in I2G Admin's own pull
-            ctx.after_failure(lambda error=exc: record_sync_failure(config, error, MANUAL))
+            ctx.after_failure(lambda error=exc: record_sync_failure(config, error, ScheduleSyncLog.SyncType.MANUAL))
         raise ToolError(
             f"Could not read the schedule's Google Sheet ({public_error(exc)}). Check its sheet settings in I2G Admin "
             "and that the sheet is shared with the service account. Nothing was changed."
@@ -74,9 +72,10 @@ def _fetch(ctx, config, *, record=False):
 
 
 def preview_schedule(ctx, arguments):
-    check_fields(arguments, ())
+    check_optional(arguments, {"schedule_id"})
     require_admin(ctx, CurrentProjectSchedule, "view")
-    config = CurrentProjectSchedule.load()
+    selected = "schedule_id" in arguments
+    config = _target(uuid_arg(arguments, "schedule_id"), selected=True) if selected else CurrentProjectSchedule.load()
     if config is None:
         raise ToolError("There is no active schedule. An Admin marks one active in I2G Admin.")
     require_admin(ctx, CurrentProjectSchedule, "view", config)
@@ -97,31 +96,38 @@ def preview_schedule(ctx, arguments):
     if plan.blocked:
         result["blocked"] = plan.blocked
     else:
-        result["sync_arguments"] = {"schedule_id": str(config.pk), "revision": _revision(ctx, config, tracks, projects)}
+        result["sync_arguments"] = {
+            "schedule_id": str(config.pk),
+            "revision": _revision(ctx, config, tracks, projects, selected=selected),
+        }
+        if selected:
+            result["sync_arguments"]["selected_schedule"] = True
     return result
 
 
-def _active(pk, *, lock=False):
+def _target(pk, *, selected=False, lock=False):
     schedules = CurrentProjectSchedule.objects.select_for_update() if lock else CurrentProjectSchedule.objects
     config = schedules.filter(pk=pk).first()
-    if config is None or not config.is_active:
-        raise ToolError(f"That is not the active schedule any more. Run {PREVIEW_TOOL} again.")
+    if config is None or (not selected and not config.is_active):
+        target = "an available schedule" if selected else "the active schedule"
+        raise ToolError(f"That is not {target} any more. Run {PREVIEW_TOOL} again.")
     return config
 
 
 def _checked(ctx, arguments, *, sync=False):
-    """The schedule, its sheet records and plan for a sync that may run now. The sheet is read before the schedule
-    row is locked, so a slow Google read never holds the lock; the revision is checked under it."""
-    check_fields(arguments, {"schedule_id", "revision"})
+    selected = arguments.get("selected_schedule", False)
+    check_fields(arguments, {"schedule_id", "revision"} | ({"selected_schedule"} if selected else set()))
     require_admin(ctx, CurrentProjectSchedule, "change")
     pk = uuid_arg(arguments, "schedule_id")
-    tracks, projects = _fetch(ctx, _active(pk), record=sync)
-    config = _active(pk, lock=sync)
+    config = _target(pk, selected=selected)
+    require_admin(ctx, CurrentProjectSchedule, "change", config)
+    tracks, projects = _fetch(ctx, config, record=sync)  # Read Google before taking the row lock.
+    config = _target(pk, selected=selected, lock=sync)
     model_admin, request = require_admin(ctx, CurrentProjectSchedule, "change", config)
     plan = plan_schedule_sync(config, tracks, projects)
     if plan.blocked:
         raise ToolError(f"Nothing was changed. {plan.blocked}")
-    check_revision(arguments["revision"], _revision(ctx, config, tracks, projects), PREVIEW_TOOL)
+    check_revision(arguments["revision"], _revision(ctx, config, tracks, projects, selected=selected), PREVIEW_TOOL)
     return model_admin, request, config, tracks, projects, plan
 
 
@@ -129,7 +135,7 @@ def preview_sync(ctx, arguments):
     """What the Admin approves: the schedule, the sheet hint and the counted changes, checked against the sheet now."""
     _, _, config, _, _, plan = _checked(ctx, arguments)
     return {
-        "action": "Rebuild the active project schedule from its Google Sheet. " + ROLLBACK,
+        "action": "Rebuild the selected project schedule from its Google Sheet. " + ROLLBACK,
         "schedule": config.name or str(config),
         "sheet": sheet_hint(config.sheet_id),
         **describe_schedule_plan(plan),
@@ -139,9 +145,9 @@ def preview_sync(ctx, arguments):
 def sync_project_schedule(ctx, arguments):
     model_admin, request, config, tracks, projects, plan = _checked(ctx, arguments, sync=True)
     try:
-        stats = sync_schedule(config, tracks_records=tracks, projects_records=projects, sync_type=MANUAL)
+        stats = sync_schedule(config, tracks_records=tracks, projects_records=projects, sync_type="manual")
     except ScheduleSyncError as exc:
-        ctx.after_failure(lambda error=exc: record_sync_failure(config, error, MANUAL))
+        ctx.after_failure(lambda error=exc: record_sync_failure(config, error, ScheduleSyncLog.SyncType.MANUAL))
         raise ToolError(f"The sync failed and changed nothing: {public_error(exc)}") from exc
     ctx.note_side_effect(f"Rebuilt schedule {config.pk} from its Google Sheet. {ROLLBACK}")
     model_admin.log_change(request, config, f"Synced from Google Sheets over MCP: {stats.summary()}")
@@ -159,21 +165,21 @@ register(
     Tool(
         name=PREVIEW_TOOL,
         title="Preview the project schedule sync",
-        description="Read the active schedule's Google Sheet and report what a sync would change: projects created, "
+        description="Read the active schedule or an explicitly selected schedule's Google Sheet: projects created, "
         "updated and deleted, sections, tracks and slots, plus rows it skips, duplicates and conflicts. Writes "
         "nothing. Returns sync_arguments for sync_project_schedule.",
         handler=preview_schedule,
-        input_schema=NO_INPUTS,
+        input_schema={"properties": {"schedule_id": IDENTIFIER}},
         open_world=True,
     ),
     Tool(
         name="sync_project_schedule",
         title="Sync the project schedule from Google Sheets",
-        description="Rebuild the active schedule from its Google Sheet (projects updated, created or deleted; "
+        description="Rebuild the previewed schedule from its Google Sheet (projects updated, created or deleted; "
         "sections, tracks and slots replaced). Call with sync_arguments from preview_schedule_sync after showing "
         "the user the preview; the server re-reads the sheet and refuses if it or the schedule changed. Cannot be "
         "undone by MCP rollback: to undo it, restore the sheet and sync again." + APPROVAL_NOTE,
-        approval_reason="Rebuilds the active project schedule from its Google Sheet, deleting projects the sheet no "
+        approval_reason="Rebuilds the previewed project schedule from its Google Sheet, deleting projects the sheet no "
         "longer lists; it cannot be rolled back.",
         preview=preview_sync,
         access=FULL,
@@ -181,6 +187,13 @@ register(
         open_world=True,
         idempotent=False,
         handler=sync_project_schedule,
-        input_schema=inputs(schedule_id=IDENTIFIER, revision=REVISION),
+        input_schema={
+            "properties": {
+                "schedule_id": IDENTIFIER,
+                "revision": REVISION,
+                "selected_schedule": {"const": True, "description": "Copy from the preview if it is present."},
+            },
+            "required": ["schedule_id", "revision"],
+        },
     ),
 )

@@ -85,8 +85,6 @@ def model_path(model, verb):
 
 def action_path(model, name):
     label = model._meta.label
-    if label in PRIVATE_LOGS and name == "export_data":
-        return "Admin/assistant-logs"
     for op in OPERATIONS.values():
         if op.model == label and name in op.actions:
             return op.name

@@ -31,7 +31,7 @@ class InboxTests(WorkflowTests):
         self.senders = self.enterContext(patch.object(api, "send_identities", return_value=[]))
         self.opt_in()
 
-    def test_list_and_refresh_use_same_reader_with_only_metadata(self):
+    def test_list_and_refresh_use_same_reader_and_show_the_subject(self):
         self.client.force_login(self.admin)
         page = InboxListing(messages=[self.msg, dict(self.msg, uid="11", is_seen=True, has_attachments=False)])
         with (
@@ -44,12 +44,14 @@ class InboxTests(WorkflowTests):
             rows = response.context_data["inbox_messages"]
             result = self.inspect("inbox.list")
             self.assertEqual(reader.call_args, expected)
-            self.assertNotIn("Private", str(result))
+            self.assertEqual(result["messages"][0]["subject"], self.msg["subject"])
+            self.assertNotIn(self.msg["text"], str(result))
             self.assertEqual(
                 [(r["uid"], r["unread"], r["has_attachments"]) for r in result["messages"]],
                 [(r["uid"], not r["is_seen"], r["has_attachments"]) for r in rows],
             )
-            self.apply("inbox.refresh", cursor="older")
+            refreshed = self.apply("inbox.refresh", cursor="older")
+            self.assertEqual(refreshed["messages"][0]["subject"], self.msg["subject"])
             self.assertTrue(reader.call_args.kwargs["force_refresh"])
 
     def test_quoted_reply_matches_browser_arguments_at_the_transport_boundary(self):
@@ -67,12 +69,13 @@ class InboxTests(WorkflowTests):
             send.assert_called_once()
             self.assertEqual(send.call_args, expected)
 
-    def test_assess_and_load_error_never_disclose_private_body(self):
+    def test_detail_exposes_admin_text_and_keeps_assessment_and_error_outputs_scoped(self):
         detail = self.inspect("inbox.message", **self.data)
         self.assertIn("admin_url", detail)
-        self.assertNotIn("Private", str(detail))
+        self.assertEqual(detail["subject"], self.msg["subject"])
+        self.assertEqual(detail["body_text"], self.msg["text"])
         with patch.object(helpers, "cached_assessment", return_value={"risk_level": "high"}) as assess:
-            self.inspect("inbox.assess", **self.data)
+            self.assertNotIn(self.msg["text"], str(self.inspect("inbox.assess", **self.data)))
             assess.assert_not_called()
             self.assertEqual(self.apply("inbox.assess", **self.data)["risk_level"], "high")
         self.reader.side_effect = api.InboxError("Private server error")

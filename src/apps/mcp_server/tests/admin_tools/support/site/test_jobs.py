@@ -5,7 +5,7 @@ from django.test import override_settings
 
 from apps.authn.models import MemberSheetSyncConfig
 from apps.core.models import BackgroundJob
-from apps.mcp_server.models import McpApproval, McpJobLink
+from apps.mcp_server.models import McpApproval, McpCallLog, McpJobLink
 from apps.mcp_server.services.operations.protected import jobs
 
 from ..workflows import EXECUTE, WorkflowTests, args
@@ -20,6 +20,17 @@ class JobTests(WorkflowTests):
             kind=kind, status=state, attempts=1, dedupe_key=key, payload={"secret": "private"}
         )
         return str(job.pk)
+
+    def test_job_search_accepts_the_dedupe_key_and_withholds_raw_worker_error(self):
+        key = "sample-job-dedupe-identifier"
+        pk = self.job(key=key)
+        BackgroundJob.objects.filter(pk=pk).update(last_error="raw fixture provider diagnostic")
+        found = self.inspect("core.BackgroundJob.records", query=key)
+        self.assertEqual([row["pk"] for row in found["records"]], [pk])
+        self.assertNotIn(key, str(found))
+        self.assertNotIn(key, str(list(McpCallLog.objects.values_list("arguments", flat=True))))
+        not_found = self.inspect("core.BackgroundJob.records", query="raw fixture provider diagnostic")
+        self.assertEqual(not_found["records"], [])
 
     def test_mixed_retry_matches_action_and_rechecks_initially_skipped_rows(self):
         from django.db import transaction

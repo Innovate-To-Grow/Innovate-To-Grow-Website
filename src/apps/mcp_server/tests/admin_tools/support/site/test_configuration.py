@@ -38,6 +38,21 @@ class ConfigurationTests(WorkflowTests):
         self.apply(cfg.SMTP + ".delete", pk=pk)
         self.assertFalse(SMTPProviderConfig.objects.exists())
 
+    def test_smtp_search_matches_admin_metadata_without_exposing_or_searching_password(self):
+        obj = SMTPProviderConfig.objects.create(
+            name="Fixture SMTP",
+            host="smtp-fixture.example.invalid",
+            username="fixture-operator",
+            password="fixture-secret-value",
+            is_active=False,
+        )
+        operation = cfg.SMTP + ".records"
+        for term in (obj.host, obj.username):
+            result = self.inspect(operation, query=term)
+            self.assertEqual([row["pk"] for row in result["records"]], [str(obj.pk)])
+            self.assertNotIn(term, str(result))
+        self.assertFalse(self.inspect(operation, query=obj.password)["records"])
+
     def test_gmail_configuration_including_allowlist_and_object_metadata(self):
         operation = cfg.GMAIL + ".add"
         meta = self.ok(DESCRIBE, {"operation": operation})
@@ -117,6 +132,10 @@ class ConfigurationTests(WorkflowTests):
             view = self.inspect(label + ".records", pk=pk)
             self.assertNotIn(row.token, str(view))
             self.assertNotIn(row.jti, str(view))
+            found = self.inspect(label + ".records", query=row.jti)
+            self.assertEqual([str(item["pk"]) for item in found["records"]], [pk])
+            self.assertNotIn(row.jti, str(found))
+            self.assertEqual(self.inspect(label + ".records", query=row.token)["records"], [])
             for operation, values in (
                 ("add", {"outstanding_id": str(row.pk)}),
                 ("change", {"pk": pk, "outstanding_id": str(row.pk)}),

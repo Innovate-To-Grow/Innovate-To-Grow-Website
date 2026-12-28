@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib import admin
+from django.contrib.admin.models import CHANGE, LogEntry
 
 from apps.authn.models import Member
 from apps.dynamic_forms.tests.admin.support.factories import respond
@@ -106,7 +107,20 @@ class SidebarFilterTests(WorkflowTests):
         self.assertEqual([r["pk"] for r in result["records"]], [str(visible.pk)])
         self.assertNotIn(str(hidden.pk), str(result))
         self.assertIn("Cannot order", self.fails(PREVIEW, args(name, ordering=["answers"])))
-        self.assertIn("No searchable", self.fails(PREVIEW, args("admin.LogEntry.records", query="secret")))
+
+    def test_admin_log_search_matches_object_labels_and_excludes_raw_change_messages(self):
+        record = LogEntry.objects.create(
+            user=self.admin,
+            object_repr="Fixture object label",
+            change_message="Fixture private detail",
+            action_flag=CHANGE,
+        )
+        name = "admin.LogEntry.records"
+        self.assertEqual(self.ok(DESCRIBE, {"operation": name})["search_fields"], ["object_repr"])
+        result = self.inspect(name, query="object label")
+        self.assertEqual([str(item["pk"]) for item in result["records"]], [str(record.pk)])
+        self.assertNotIn(record.object_repr, str(result))
+        self.assertEqual(self.inspect(name, query="private detail")["records"], [])
 
     def test_token_search_is_limited_to_related_member_address(self):
         name = "mail.LoginLinkToken.records"

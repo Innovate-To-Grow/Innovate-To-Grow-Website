@@ -84,14 +84,22 @@ def projection_columns(model):
 
 # Additional search fields are explicit. These Admin lookups need not be output columns.
 SEARCH_ONLY = {
+    "admin.LogEntry": {"object_repr"},
+    "authn.MemberImportBatch": {"file_sha256"},
+    "token_blacklist.BlacklistedToken": {"token__user__id", "token__jti"},
     "helpdesk.IngestRecord": {"internet_message_id"},
     "mcp_server.McpApproval": {"reason"},
     "mcp_server.McpCallLog": {"error_message"},
     "system_intelligence.AssistantConversationLog": {"messages__prompt", "user__email"},
     CONNECTION_MODEL: {"owner__contact_emails__email_address"},
+    "core.AWSCredentialConfig": {"credentials_secret_arn"},
+    "core.BackgroundJob": {"dedupe_key"},
+    "core.GmailAccessAccount": {"gmail_username", "imap_host"},
+    "core.MicrosoftGraphAccessCheck": {"certificate_sha1"},
+    "core.SMTPProviderConfig": {"host", "username"},
     "mail.LoginLinkToken": {"member__contact_emails__email_address"},
     "mail.TicketSms": {"registration__ticket_code"},
-    "token_blacklist.OutstandingToken": {"user__id"},
+    "token_blacklist.OutstandingToken": {"user__id", "jti"},
 }
 
 

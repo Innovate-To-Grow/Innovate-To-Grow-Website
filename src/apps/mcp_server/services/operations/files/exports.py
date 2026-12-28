@@ -7,7 +7,6 @@ from apps.core.admin.mixins.data_export import DataExportMixin
 from apps.event.admin.registration.checkin import checkin_export_response
 
 from ...oauth.urls import issuer
-from ...tools.admin.bridge.exposure import PRIVATE_LOGS
 from ...tools.admin.bridge.fields import is_name_denied
 from ...tools.core import ToolError
 from ...tools.core.admin_request import require_permission
@@ -16,7 +15,6 @@ from .selection import bind_values, export_selection, selection_fields
 
 DOWNLOADS = set()
 NO_EXPORT = {
-    *PRIVATE_LOGS,
     "authn.MemberImportBatch",
     "dynamic_forms.DynamicForm",
     "dynamic_forms.DynamicFormAuditEvent",

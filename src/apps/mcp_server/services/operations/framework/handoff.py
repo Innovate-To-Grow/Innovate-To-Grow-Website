@@ -13,6 +13,10 @@ BROWSER_STEPS = {
         "admin:password_change",
         "Finish the signed-in password change to reach its confirmation.",
     ),
+    "authn_member_impersonate": (
+        "admin:authn_member_change",
+        "Open this member in signed-in Admin and choose Impersonate to complete the session handoff.",
+    ),
     "mcp_server_mcpconnection_connect_client": (
         "admin:mcp_server_connect",
         "Follow the client setup instructions, then complete OAuth consent while signed in.",

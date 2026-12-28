@@ -1,7 +1,8 @@
 """Apply the MemberAdmin lockout rules when MCP prepares a destructive selection."""
 
-from apps.authn.services.members.admins import DEACTIVATE, DELETE, admin_removal_refusal
 from django.conf import settings
+
+from apps.authn.services.members.admins import DEACTIVATE, DELETE, admin_removal_refusal
 
 from ..core import PermissionDeniedError
 from ..core.approvals import APPROVER_NOTE

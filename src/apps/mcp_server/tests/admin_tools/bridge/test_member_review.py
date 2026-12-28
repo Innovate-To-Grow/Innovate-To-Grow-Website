@@ -70,7 +70,6 @@ class DeactivateActionPreviewTests(AdminToolTestCase):
 
 
 class ApproverNoteTests(AdminToolTestCase):
-
     def test_an_update_that_deactivates_an_admin(self):
         admin = make_admin("robin@example.com", first_name="Robin", last_name="Lee")
         off = [{"reason": "Changes whether a member account can sign in", "field": "is_active", "to": False}]
