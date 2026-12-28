@@ -5,10 +5,13 @@ from django.utils import timezone
 from apps.cms.models import CMSBlock, CMSPage
 
 
-def lock_block_pages(page_ids):
+def lock_block_pages(page_ids, *, nowait=False):
     """Lock candidates in editor order before rereading and locking the affected blocks."""
     return set(
-        CMSPage.objects.select_for_update().filter(pk__in=page_ids).order_by("route", "pk").values_list("pk", flat=True)
+        CMSPage.objects.select_for_update(nowait=nowait)
+        .filter(pk__in=page_ids)
+        .order_by("route", "pk")
+        .values_list("pk", flat=True)
     )
 
 

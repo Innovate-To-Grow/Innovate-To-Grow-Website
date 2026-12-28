@@ -23,19 +23,41 @@ def guard_wall_write(blocks, *, require_existing=False):
     """Hold picks through commit. Copies and rollbacks must also reject stale, previously read IDs."""
     if connection.vendor != "postgresql" and not require_existing:
         return
-    picks = set()
-    for block in blocks:
-        if block.block_type == "sponsor_custom_wall" and isinstance(block.data, dict):
-            ids = block.data.get("sponsor_ids")
-            if isinstance(ids, list):
-                picks.update(as_uuid(item) for item in ids)
+    picks = _wall_picks(blocks)
     if not picks:
         return
     if connection.vendor == "postgresql":
         _lock_picks(picks)
     # A merge could have committed between reading a snapshot and acquiring the shared
     # locks, even during the lock query. Check again in a fresh statement under those locks.
-    if require_existing and (None in picks or Sponsor.objects.filter(pk__in=picks).count() != len(picks)):
+    if require_existing:
+        _require_existing(picks)
+
+
+def guard_wall_restore(block, existing):
+    """Permit an unchanged missing pick, but refuse selections this rollback would introduce."""
+    picks = _wall_picks([block])
+    if not picks:
+        return
+    retained = _wall_picks([existing]) if existing is not None and existing.page_id == block.page_id else set()
+    retained.discard(None)
+    if connection.vendor == "postgresql":
+        _lock_picks(picks)
+    _require_existing(picks - retained)
+
+
+def _wall_picks(blocks):
+    picks = set()
+    for block in blocks:
+        if block.block_type == "sponsor_custom_wall" and isinstance(block.data, dict):
+            ids = block.data.get("sponsor_ids")
+            if isinstance(ids, list):
+                picks.update(as_uuid(item) for item in ids)
+    return picks
+
+
+def _require_existing(picks):
+    if None in picks or Sponsor.objects.filter(pk__in=picks).count() != len(picks):
         raise SponsorWallConflict(
             "A selected sponsor no longer exists. Reload the page and check its sponsor selections."
         )

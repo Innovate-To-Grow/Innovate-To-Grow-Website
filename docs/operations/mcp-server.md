@@ -295,8 +295,9 @@ sponsor wall will not show (hidden, or with no visible sponsor year). When a pag
 approved `sponsor.merge`, the server can stop the merge and request a fresh preview and approval. If the merge
 has already locked that sponsor, reload the page after the merge and check the sponsor IDs before saving again.
 In the Admin editor a conflict cancels the entire save, including publication and route changes. A duplicate
-or rollback that would restore a missing sponsor ID is refused. Check the current wall and select a live sponsor
-before copying or making a corrective edit. Forcing a rollback cannot restore a deleted sponsor selection.
+or rollback that would reintroduce a missing sponsor ID is refused. Undoing a label, order or content change
+keeps an already-stored missing selection. Check the current wall and select a live sponsor before copying or
+making a corrective edit. Forcing a rollback cannot reintroduce a deleted sponsor selection.
 
 ## Admin approval and delivery
 
@@ -561,7 +562,9 @@ unlink rows added later, the rollback lists the conflicts and asks before overwr
 left as they were (a block write snapshots the whole page, yet changes one block) are neither checked nor written
 back, so a later edit to them stays (unless it linked one to a record the call created: removing that record would
 take it along, so that is a conflict too); a rollback that wrote rows also moves the main object's `updated_at` (a
-page's), so a read taken before it no longer passes `expected_updated_at`. A redirect the call created
+page's), so a read taken before it no longer passes `expected_updated_at`. CMS rollbacks lock the affected pages
+before their blocks, in the same order as sponsor merges and schedule cleanup. Undoing page creation or a redirect
+may ask you to reload and retry if another edit holds an affected page. A redirect the call created
 by moving a CMS page is deactivated, not deleted. A rollback never writes those rows or fields back, forced or not:
 an existing row keeps its current password, status, flags and permissions, and a row it recreates gets them closed
 (no usable password, inactive, unverified, no permissions), so a recreated account is reactivated in the Members
