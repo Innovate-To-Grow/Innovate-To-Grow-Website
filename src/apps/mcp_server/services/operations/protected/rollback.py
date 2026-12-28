@@ -18,6 +18,14 @@ LIMIT = 25
 MAX_OFFSET = 10000
 
 
+def overwrite_requested(approval):
+    return (
+        approval.tool == "execute_admin_operation"
+        and approval.preview.get("operation") == ROLLBACK
+        and approval.preview.get("overwrite_later_changes") is True
+    )
+
+
 def _calls(inv):
     return (
         inv.ma.get_queryset(inv.request)

@@ -12,7 +12,7 @@ from django.urls import reverse
 from apps.core.utils.access import user_is_admin
 from apps.mail.admin.campaign.views.lookup import confirmation_matches
 from apps.mcp_server.services.operations.framework.browser import browser_step, expire_proposal, submit
-from apps.mcp_server.services.operations.protected.rollback import OVERWRITE_PHRASE, ROLLBACK
+from apps.mcp_server.services.operations.protected.rollback import OVERWRITE_PHRASE, overwrite_requested
 from apps.mcp_server.services.tools.core import ToolError, approvals
 
 from ..views.approval_changes import CAMPAIGNS
@@ -34,16 +34,8 @@ TYPE_TO_APPROVE = f'To approve, type "{CONFIRMATION_WORD}" in the box (any lette
 TOO_LATE = "This request is no longer open for a decision. Check the current status below."
 
 
-def _overwrite_rollback(approval):
-    return (
-        approval.tool == "execute_admin_operation"
-        and approval.preview.get("operation") == ROLLBACK
-        and approval.preview.get("overwrite_later_changes") is True
-    )
-
-
 def confirmation_word(approval):
-    if _overwrite_rollback(approval):
+    if overwrite_requested(approval):
         return OVERWRITE_PHRASE
     if approval.tool == "update_winners_display":
         return approval.preview.get("confirmation_phrase", CONFIRMATION_WORD)
@@ -82,7 +74,7 @@ def campaign_url(approval):
 def typing_required(approval) -> bool:
     if ordinary_save(approval):
         return False
-    if browser_step(approval) or _overwrite_rollback(approval):
+    if browser_step(approval) or overwrite_requested(approval):
         return True
     if approval.tool == "execute_admin_operation" and approval.preview.get("operation") in {
         "forms.delete_responses",
@@ -137,7 +129,7 @@ def _confirmation_error(approval, post):
     typed = post.get("confirmation_word", "").strip()
     word = confirmation_word(approval)
     exact = approval.tool == "execute_admin_operation" and (
-        _overwrite_rollback(approval)
+        overwrite_requested(approval)
         or approval.preview.get("operation") == "forms.delete_responses"
         or (approval.preview.get("operation") == "tickets.send" and approval.preview.get("event"))
     )
