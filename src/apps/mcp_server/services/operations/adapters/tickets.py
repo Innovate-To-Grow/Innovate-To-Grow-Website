@@ -40,7 +40,7 @@ def _review(inv, rows):
 
 @register_operation(
     "tickets.send",
-    "Review and finish the registration page’s immediate ticket send in I2G Admin. Use send_ticket_emails to queue.",
+    "Review and send registration tickets after commit. Use send_ticket_emails to queue.",
     "event.EventRegistration",
     fields={"event_id": PK, "pks": PKS},
     optional=("event_id", "pks"),

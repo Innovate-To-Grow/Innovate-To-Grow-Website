@@ -12,6 +12,7 @@ from django.urls import reverse
 from apps.core.utils.access import user_is_admin
 from apps.mail.admin.campaign.views.lookup import confirmation_matches
 from apps.mcp_server.services.operations.framework.browser import browser_step, expire_proposal, submit
+from apps.mcp_server.services.operations.framework.registry import TICKET_REPLAY_OPERATIONS
 from apps.mcp_server.services.tools.core import ToolError, approvals
 
 from ..views.approval_changes import CAMPAIGNS
@@ -77,6 +78,7 @@ def typing_required(approval) -> bool:
         "forms.delete_responses",
         "monitor.address_action",
         "jobs.retry",
+        *TICKET_REPLAY_OPERATIONS,
     }:
         return True
     return getattr(settings, "ADMIN_REQUIRE_CONFIRMATION", True)
