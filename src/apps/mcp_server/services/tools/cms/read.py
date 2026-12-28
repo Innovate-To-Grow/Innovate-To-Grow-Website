@@ -142,7 +142,7 @@ register(
             "If truncated_fields is present, nested lists may be replaced by cut markers. Never write back this "
             "partial read. Use blocks_as_json=true for "
             "the complete array or block_id for one block's data. Start at offset 0, follow next_offset until "
-            "null and join the chunks before parsing JSON. Restart if updated_at changes between chunks. Pass "
+            "null and join the chunks before parsing JSON. Restart if updated_at or length changes between chunks. Pass "
             "that version as expected_updated_at when writing."
         ),
         handler=get_page,

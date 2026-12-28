@@ -26,7 +26,8 @@ CUT_HINTS = {
     "cms_list_pages": "Narrow the query or lower the limit.",
     "get_record": "Read the whole value on the record's page in I2G Admin.",
     "cms_get_page": "For the full array use cms_get_page with blocks_as_json=true, or block_id for one block. "
-    "Start at offset=0, follow next_offset until null and join chunks with the same updated_at before parsing JSON. "
+    "Start at offset=0, follow next_offset until null and join only chunks with the same updated_at and length "
+    "before parsing JSON. "
     "Use cms_update_block with data_patch to change just one key.",
     "preview_schedule_sync": "The sync itself uses every row of the sheet; check the sheet for the rest.",
     "preview_past_projects_sync": "The sync itself uses every row of the sheet; check the sheet for the rest.",

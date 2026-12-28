@@ -38,7 +38,8 @@ register(
         description=(
             "Copy a CMS page and all its blocks into a new draft, as I2G Admin's Duplicate action does: the copy gets "
             "a free <slug>-copy slug and route and the title '<title> (Copy)'. Rename it and change its route with "
-            "cms_update_page, edit its blocks with the cms_*_block tools, and publish it when it is ready."
+            "cms_update_page, edit its blocks with the cms_*_block tools, and publish it when it is ready. "
+            "If a selected sponsor is missing or being merged, refresh the source and check its walls before retrying."
         ),
         handler=duplicate_page,
         input_schema=page_schema(),

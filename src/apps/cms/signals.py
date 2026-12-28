@@ -21,6 +21,7 @@ from .models import (
     SiteSettings,
 )
 from .models.content.layout.footer_content import FOOTER_CACHE_KEY
+from .services.pages.blocks.references import detach_schedule
 from .services.pages.sponsors.wall_locks import guard_wall_write
 from .services.sanitization.embed_hosts import invalidate_cache as invalidate_embed_host_cache
 from .views.layout import LAYOUT_CACHE_KEY
@@ -109,15 +110,7 @@ def invalidate_cms_page_cache(sender, instance, **kwargs):
 @receiver(post_delete, sender=CurrentProjectSchedule)
 # noinspection PyUnusedLocal
 def detach_deleted_schedule_from_embed_blocks(sender, instance, **kwargs):
-    """Block-level schedule pins are plain JSON, so mirror the widget FK's SET_NULL.
-
-    Saving each block routes through ``invalidate_cms_block_cache`` below, so the
-    affected pages re-render with the widget default / active schedule.
-    """
-    schedule_id = str(instance.pk)
-    for block in CMSBlock.objects.filter(block_type="embed_widget", data__schedule_id=schedule_id):
-        block.data.pop("schedule_id", None)
-        block.save(update_fields=["data", "updated_at"])
+    detach_schedule(instance.pk)
 
 
 @receiver(pre_save, sender=CMSBlock)

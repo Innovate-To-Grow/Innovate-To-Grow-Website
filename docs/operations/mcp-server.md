@@ -231,15 +231,17 @@ in a list, first read the complete block with `cms_get_page` and `block_id`. A l
 For a whole-page edit follow these steps.
 
 1. If the page was cut, call `cms_get_page` with the page reference, `blocks_as_json=true` and `offset=0`. Follow
-   `next_offset` until null. Check that all chunks have the same `updated_at`, join their `chunk` strings, then decode
-   the JSON array. If the version changes between chunks or the server reports a change during a read, discard
-   all chunks and start again at offset 0. Check the number of blocks against `block_count`.
+   `next_offset` until null. Check that all chunks have the same `updated_at` and `length`. Join their `chunk`
+   strings and check the character count against `length` before decoding the JSON array. If either value changes
+   or the server reports a change during a read, discard all chunks and start again at offset 0. Check the number
+   of blocks against `block_count`.
 2. Keep the ID of each block you retain. For a page too large for one normal read, `cms_replace_blocks` requires
    `remove_block_ids` to list exactly the existing IDs the replacement would discard, even on a new draft. Omit it
    when keeping all IDs. This check runs before any required approval.
-3. Supply `expected_updated_at` from the version you edited. A sponsor merge also advances this timestamp on each
-   page whose custom wall changes. If a write is stale, read again and reapply the intended change to the latest
-   blocks. Other block tools and `cms_update_page` also accept `expected_updated_at`.
+3. Supply `expected_updated_at` from the version you edited. A sponsor merge that changes a custom wall and
+   a schedule deletion that removes a block's schedule pin both advance the affected pages' timestamps. If a write
+   is stale, read again and reapply the intended change to the latest blocks. Other block tools and `cms_update_page`
+   also accept `expected_updated_at`.
 
 **Other calls.** A page looked up by a slug holding "/" is answered with a hint that a
 path such as /about goes in `route`. `update_record` on a news article a news feed sync rewrites says so: the feed's
@@ -292,6 +294,9 @@ take block ids in any case, and a block write warns about sponsors a `sponsor_cu
 sponsor wall will not show (hidden, or with no visible sponsor year). When a page adds a sponsor during an
 approved `sponsor.merge`, the server can stop the merge and request a fresh preview and approval. If the merge
 has already locked that sponsor, reload the page after the merge and check the sponsor IDs before saving again.
+In the Admin editor a conflict cancels the entire save, including publication and route changes. A duplicate
+or rollback that would restore a missing sponsor ID is refused. Check the current wall and select a live sponsor
+before copying or making a corrective edit. Forcing a rollback cannot restore a deleted sponsor selection.
 
 ## Admin approval and delivery
 

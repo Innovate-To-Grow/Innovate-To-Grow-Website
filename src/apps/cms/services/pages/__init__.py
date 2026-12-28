@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.cms.models import CMSBlock, CMSPage
+from apps.cms.services.pages.sponsors.wall_locks import guard_wall_write
 from apps.cms.services.routing.route_redirects import page_route_conflicts
 
 # Conflicts that a different ``-copy-N`` suffix can resolve. Anything else
@@ -21,10 +22,13 @@ def duplicate_page(page: CMSPage) -> CMSPage:
     always saved as a draft, regardless of the source status, so a duplicate can
     never go live at a brand-new URL by accident.
 
-    Raises ``ValidationError`` when no valid copy route can be derived.
+    Raises ``ValidationError`` when no valid copy route can be derived or a sponsor pick is stale.
     """
 
     with transaction.atomic():
+        # Protect the entire snapshot before the first insert, including a wall after other blocks.
+        blocks = list(page.blocks.all())
+        guard_wall_write(blocks, require_existing=True)
         slug, route, title = _free_copy_identity(page)
         copy = CMSPage(
             slug=slug,
@@ -37,7 +41,7 @@ def duplicate_page(page: CMSPage) -> CMSPage:
         )
         copy.full_clean()
         copy.save()
-        for block in page.blocks.all():
+        for block in blocks:
             CMSBlock.objects.create(
                 page=copy,
                 block_type=block.block_type,

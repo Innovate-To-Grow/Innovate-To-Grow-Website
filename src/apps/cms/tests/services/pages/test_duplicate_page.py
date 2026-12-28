@@ -2,8 +2,9 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from apps.cms.models import CMSBlock, CMSPage, RouteRedirect
+from apps.cms.models import CMSBlock, CMSPage, RouteRedirect, Sponsor
 from apps.cms.services.pages import duplicate_page
+from apps.cms.services.pages.sponsors.merge import merge_sponsors
 
 
 class DuplicatePageTests(TestCase):
@@ -58,6 +59,21 @@ class DuplicatePageTests(TestCase):
             ],
         )
         self.assertFalse({b.pk for b in copied_blocks} & set(self.page.blocks.values_list("pk", flat=True)))
+
+    def test_prefetched_admin_copy_cannot_restore_a_merged_sponsor(self):
+        target = Sponsor.objects.create(name="Keep")
+        source = Sponsor.objects.create(name="Merge")
+        CMSBlock.objects.create(
+            page=self.page, block_type="sponsor_custom_wall", sort_order=2, data={"sponsor_ids": [str(source.pk)]}
+        )
+        # The Admin action prefetches all selected pages' blocks before copying them one by one.
+        stale = CMSPage.objects.prefetch_related("blocks").get(pk=self.page.pk)
+        merge_sponsors(target, [source])
+        with self.assertRaisesMessage(ValidationError, "sponsor no longer exists"):
+            duplicate_page(stale)
+        self.assertFalse(CMSPage.objects.filter(slug="fall-event-copy").exists())
+        current = duplicate_page(CMSPage.objects.get(pk=self.page.pk))
+        self.assertEqual(current.blocks.get(block_type="sponsor_custom_wall").data["sponsor_ids"], [str(target.pk)])
 
     def test_source_page_and_blocks_are_untouched(self):
         duplicate_page(self.page)

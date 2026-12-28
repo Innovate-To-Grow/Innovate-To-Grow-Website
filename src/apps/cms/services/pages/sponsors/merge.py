@@ -1,9 +1,9 @@
 """Fold sponsors that are the same organization into one."""
 
 from django.db import transaction
-from django.utils import timezone
 
-from apps.cms.models import CMSBlock, CMSPage, Sponsor, SponsorAlias, SponsorYear
+from apps.cms.models import CMSBlock, Sponsor, SponsorAlias, SponsorYear
+from apps.cms.services.pages.blocks.references import lock_block_pages, save_reference_changes
 
 from .wall_locks import SponsorWallConflict, guard_wall_merge
 
@@ -19,12 +19,7 @@ def custom_walls_for_merge(merged_ids: set[str], *, lock: bool) -> list[CMSBlock
     if not lock:
         return [block for block in walls if _picks_source(block, merged_ids)]
     candidates = {b.page_id for b in walls.only("page_id", "data") if _picks_source(b, merged_ids)}
-    page_ids = set(
-        CMSPage.objects.select_for_update()
-        .filter(pk__in=candidates)
-        .order_by("route", "pk")
-        .values_list("pk", flat=True)
-    )
+    page_ids = lock_block_pages(candidates)
     # Another page may have added a pick while we waited. Under the merge guard, scan
     # *all* walls again. Never take an extra parent lock out of order or skip a new pick.
     guard_wall_merge(merged_ids)
@@ -67,9 +62,8 @@ def merge_sponsors(target: Sponsor, others, *, locked_walls=None) -> int:
     return merged
 
 
-def _repoint_custom_walls(walls, merged_ids: set, target_id: str) -> None:
+def _repoint_custom_walls(walls: list[CMSBlock], merged_ids: set, target_id: str) -> None:
     """Swap merged sponsors for ``target`` in every sponsor_custom_wall block, keeping each block's order."""
-    changed_pages = set()
     for block in walls:
         repointed = []
         for sponsor_id in block.data["sponsor_ids"]:
@@ -77,8 +71,4 @@ def _repoint_custom_walls(walls, merged_ids: set, target_id: str) -> None:
             if sponsor_id not in repointed:
                 repointed.append(sponsor_id)
         block.data["sponsor_ids"] = repointed
-        # Saving (not a queryset update) clears the page's cache through the CMSBlock signals.
-        block.save(update_fields=["data", "updated_at"])
-        changed_pages.add(block.page_id)
-    # Block saves invalidate the cache but do not advance the version used for optimistic page writes.
-    CMSPage.objects.filter(pk__in=changed_pages).update(updated_at=timezone.now())
+    save_reference_changes(walls)
