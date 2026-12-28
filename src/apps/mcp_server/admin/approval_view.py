@@ -41,9 +41,8 @@ def confirmation_word(approval):
         return approval.preview.get("confirmation_phrase", CONFIRMATION_WORD)
     if approval.tool in CAMPAIGNS:
         return approval.preview.get("name") or CONFIRMATION_WORD
-    if approval.tool == "execute_admin_operation":
-        preview = approval.preview
-        operation = preview.get("operation")
+    preview = approval.preview
+    if approval.tool == "execute_admin_operation" and (operation := preview.get("operation")):
         if operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in preview:
             return "revoke personal links"
         if operation == "monitor.address_action":
