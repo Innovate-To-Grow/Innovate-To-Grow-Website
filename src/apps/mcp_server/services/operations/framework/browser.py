@@ -12,6 +12,7 @@ from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES, TICKET_RE
 
 EXECUTE = "execute_admin_operation"
 REPLAYABLE_OWNER_WRITES = REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES | TICKET_REPLAY_OPERATIONS
+LEGACY_BROWSER_WRITES = REPLAYABLE_OWNER_WRITES | {"mail.SmsConfig.change"}
 
 
 def expire_proposal(approval):
@@ -23,7 +24,7 @@ def browser_step(approval):
         return False
     op = OPERATIONS.get(approval.arguments.get("operation"))
     return bool(
-        op and (op.finish_in_admin or op.name in REPLAYABLE_OWNER_WRITES) and approval.preview.get("finish_in_admin")
+        op and (op.finish_in_admin or op.name in LEGACY_BROWSER_WRITES) and approval.preview.get("finish_in_admin")
     )
 
 

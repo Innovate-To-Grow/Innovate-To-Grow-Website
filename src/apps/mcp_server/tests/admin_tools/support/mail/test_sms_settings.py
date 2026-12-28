@@ -1,4 +1,6 @@
+from dataclasses import replace
 from datetime import timedelta
+from unittest.mock import PropertyMock, patch
 from urllib.parse import urlsplit
 
 from django.test import override_settings
@@ -6,6 +8,9 @@ from django.utils import timezone
 
 from apps.authn.models import Member
 from apps.mail.models import SmsConfig, SmsLinkRevocation, SmsLinkToken
+from apps.mcp_server.models import McpApproval
+from apps.mcp_server.services.operations.adapters.forms import save
+from apps.mcp_server.services.operations.framework.registry import OPERATIONS
 
 from ..workflows import EXECUTE, WorkflowTests, args
 
@@ -76,3 +81,33 @@ class SmsSettingsTests(WorkflowTests):
         self.assertIsNone(replacement.revoked_at)
         self.assertTrue(self.config.personal_links_enabled)
         self.assertFalse(SmsLinkRevocation.objects.exists())
+
+    def test_legacy_review_still_shows_apply_and_expires_without_issuing_replay(self):
+        link = self.link(4)
+        arguments = args(OPERATION, pk=str(self.config.pk), values={"personal_links_enabled": False})
+        previous_operation = replace(OPERATIONS[OPERATION], prepare=save)
+        with (
+            patch.dict(OPERATIONS, {OPERATION: previous_operation}),
+            patch.object(type(previous_operation), "finish_in_admin", new_callable=PropertyMock, return_value=True),
+        ):
+            legacy = self.ok(EXECUTE, arguments)
+        self.assertTrue(legacy["preview"]["finish_in_admin"])
+        path = urlsplit(legacy["approval_url"]).path
+        self.assertContains(self.client.get(path), "Apply in I2G Admin")
+        self.approve(legacy, "approve")
+        pending = self.inspect("approval.status", approval_id=legacy["approval_id"])
+        self.assertEqual(pending["status"], "pending")
+        self.assertTrue(pending["finish_in_admin"])
+
+        self.assertIn("reviewed data changed", self.submit(legacy, fail=True))
+
+        approval = McpApproval.objects.get(pk=legacy["approval_id"])
+        self.assertTrue(approval.is_lapsed)
+        self.assertIsNone(approval.execution_call_id)
+        link.refresh_from_db()
+        self.assertIsNone(link.revoked_at)
+        self.assertTrue(SmsConfig.load().personal_links_enabled)
+        fresh = self.ok(EXECUTE, arguments)
+        self.assertNotEqual(fresh["approval_id"], legacy["approval_id"])
+        self.assertFalse(fresh["preview"].get("finish_in_admin"))
+        self.assertEqual(fresh["preview"]["personal_links_to_revoke"], 1)
