@@ -9,11 +9,12 @@ from ...tools.admin.records.search_fields import safe_search_admin
 from ...tools.core import ToolError
 from ...tools.core.admin_request import require_permission
 from ..framework.registry import PK, Plan, register_operation
+from .connections import CONNECTION_MODEL
 
 # Column names are model attributes, never ORM lookups. Only row identifiers of relations are emitted.
 COLUMNS = {
     # Never expose bearer material, approval bodies, arguments, results, IPs or sign-in identities.
-    "mcp_server.McpConnection": "name client_name access_level allow_delivery allow_sheet_sync expires_at revoked_at last_used_at",
+    CONNECTION_MODEL: "name client_name access_level allow_delivery allow_sheet_sync expires_at revoked_at last_used_at",
     "mcp_server.McpApproval": "connection tool status expires_at decided_at used_at request_call execution_call",
     "mcp_server.McpCallLog": "connection tool access status reversibility duration_ms rolled_back_at",
     "admin.LogEntry": "action_time user content_type object_id action_flag",
@@ -108,6 +109,8 @@ def records(inv):
     keys = list(columns(inv.ma.model))
     offset = inv.params.get("offset", 0)
     query = search(inv, keys)
+    if inv.ma.model._meta.label == CONNECTION_MODEL:
+        query = query.filter(owner=inv.ctx.user)
     if inv.obj:
         query = query.filter(pk=inv.obj.pk)
     rows = list(query[offset : offset + 51])

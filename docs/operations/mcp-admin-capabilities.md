@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 301 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 302 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1042 map to MCP tools or named workflows and 87 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1044 map to MCP tools or named workflows and 85 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -43,10 +43,10 @@ For this server version, compare the authenticated `tools/list` response with `w
 | --- | --- | --- | --- | --- |
 | read | no | no | 27 | 66 |
 | write | no | no | 39 | 66 |
-| full | no | no | 45 | 253 |
-| full | yes | no | 50 | 290 |
-| full | no | yes | 49 | 264 |
-| full | yes | yes | 54 | 301 |
+| full | no | no | 45 | 254 |
+| full | yes | no | 50 | 291 |
+| full | no | yes | 49 | 265 |
+| full | yes | yes | 54 | 302 |
 
 ## Admin implementation index
 
@@ -344,7 +344,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | actions_detail | mail.SmsCampaign | `send_sms_campaign_action` | `send_sms_campaign` |
 | actions_detail | mcp_server.McpApproval | `decide` | `Admin/control` |
 | actions_detail | mcp_server.McpCallLog | `roll_back_call` | `rollback.apply` |
-| actions_detail | mcp_server.McpConnection | `revoke_connection` | `Admin/control` |
+| actions_detail | mcp_server.McpConnection | `revoke_connection` | `connection.revoke` |
 | actions_detail | system_intelligence.LLMProviderConfig | `install_key_action` | `Admin/credentials` |
 | actions_detail | system_intelligence.LLMProviderConfig | `remove_key_action` | `Admin/credentials` |
 | actions_detail | system_intelligence.LLMProviderConfig | `test_connection_action` | `providers.test_ai` |
@@ -1115,7 +1115,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | mcp_server.McpApproval | `mcp_server_mcpapproval_decide` | `Admin/control` |
 | page | mcp_server.McpCallLog | `mcp_server_mcpcalllog_roll_back_call` | `rollback.apply` |
 | page | mcp_server.McpConnection | `mcp_server_mcpconnection_connect_client` | `Admin/oauth` |
-| page | mcp_server.McpConnection | `mcp_server_mcpconnection_revoke_connection` | `Admin/control` |
+| page | mcp_server.McpConnection | `mcp_server_mcpconnection_revoke_connection` | `connection.revoke` |
 | page | projects.PastProjectsSheetConfig | `projects_pastprojectssheetconfig_pull` | `sync_past_projects` |
 | page | projects.PastProjectsSheetConfig | `projects_pastprojectssheetconfig_save_sync_settings` | `past_projects.auto_sync` |
 | page | projects.Semester | `projects_import_csv` | `projects.import` |
@@ -1384,6 +1384,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `cms.export` | cms.CMSPage | view | full | — | Approved MCP call |
 | `cms.import` | cms.CMSPage | change | full | — | Approved MCP call |
 | `cms.preview` | cms.CMSPage | change | full | — | Approved MCP call |
+| `connection.revoke` | mcp_server.McpConnection | view | full | — | Approved MCP call |
 | `core.AWSCredentialConfig.activate` | core.AWSCredentialConfig | change | full | allow_delivery | Approved MCP call |
 | `core.AWSCredentialConfig.change` | core.AWSCredentialConfig | change | full | allow_delivery | Approved MCP call |
 | `core.AWSCredentialConfig.delete` | core.AWSCredentialConfig | delete | full | allow_delivery | Approved MCP call |
