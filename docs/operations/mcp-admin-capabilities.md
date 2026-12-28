@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 299 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 301 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1040 map to MCP tools or named workflows and 89 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1042 map to MCP tools or named workflows and 87 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -41,12 +41,12 @@ For this server version, compare the authenticated `tools/list` response with `w
 
 | Access | Delivery | Sheet sync | Advertised tools | Named workflows allowed by grant |
 | --- | --- | --- | --- | --- |
-| read | no | no | 27 | 65 |
-| write | no | no | 39 | 65 |
-| full | no | no | 45 | 251 |
-| full | yes | no | 50 | 288 |
-| full | no | yes | 49 | 262 |
-| full | yes | yes | 54 | 299 |
+| read | no | no | 27 | 66 |
+| write | no | no | 39 | 66 |
+| full | no | no | 45 | 253 |
+| full | yes | no | 50 | 290 |
+| full | no | yes | 49 | 264 |
+| full | yes | yes | 54 | 301 |
 
 ## Admin implementation index
 
@@ -343,7 +343,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | actions_detail | mail.SmsCampaign | `preview_sms_action` | `campaign.sms_preview` |
 | actions_detail | mail.SmsCampaign | `send_sms_campaign_action` | `send_sms_campaign` |
 | actions_detail | mcp_server.McpApproval | `decide` | `Admin/control` |
-| actions_detail | mcp_server.McpCallLog | `roll_back_call` | `Admin/control` |
+| actions_detail | mcp_server.McpCallLog | `roll_back_call` | `rollback.apply` |
 | actions_detail | mcp_server.McpConnection | `revoke_connection` | `Admin/control` |
 | actions_detail | system_intelligence.LLMProviderConfig | `install_key_action` | `Admin/credentials` |
 | actions_detail | system_intelligence.LLMProviderConfig | `remove_key_action` | `Admin/credentials` |
@@ -1113,7 +1113,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | mail.SmsConfig | `mail_smsconfig_register_qr` | `sms.register_qr` |
 | page | mail.SmsOptOut | `mail_smsoptout_sync` | `sms.sync_opt_outs` |
 | page | mcp_server.McpApproval | `mcp_server_mcpapproval_decide` | `Admin/control` |
-| page | mcp_server.McpCallLog | `mcp_server_mcpcalllog_roll_back_call` | `Admin/control` |
+| page | mcp_server.McpCallLog | `mcp_server_mcpcalllog_roll_back_call` | `rollback.apply` |
 | page | mcp_server.McpConnection | `mcp_server_mcpconnection_connect_client` | `Admin/oauth` |
 | page | mcp_server.McpConnection | `mcp_server_mcpconnection_revoke_connection` | `Admin/control` |
 | page | projects.PastProjectsSheetConfig | `projects_pastprojectssheetconfig_pull` | `sync_past_projects` |
@@ -1587,6 +1587,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `registration.sheet_layout` | event.Event | change | full | allow_delivery | Approved MCP call |
 | `registration.sheet_preview` | event.Event | change | read | allow_delivery | Read |
 | `registration.sheet_settings` | event.Event | change | full | allow_delivery | Approved MCP call |
+| `rollback.apply` | mcp_server.McpCallLog | view | full | — | Approved MCP call |
+| `rollback.calls` | mcp_server.McpCallLog | view | read | — | Read |
 | `schedule.add` | event.CurrentProjectSchedule | add | full | allow_sheet_sync | Approved MCP call |
 | `schedule.auto_sync` | event.CurrentProjectSchedule | change | full | allow_sheet_sync | Approved MCP call |
 | `schedule.source` | event.CurrentProjectSchedule | change | full | allow_sheet_sync | Approved MCP call |

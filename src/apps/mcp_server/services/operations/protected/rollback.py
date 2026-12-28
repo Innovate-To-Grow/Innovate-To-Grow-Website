@@ -110,6 +110,7 @@ def lookup(inv):
     permission="view",
     fields={"call_id": PK, "overwrite_later_changes": FLAG},
     optional=("overwrite_later_changes",),
+    routes=("mcp_server_mcpcalllog_roll_back_call",),
 )
 def apply(inv):
     call = _target(inv)
