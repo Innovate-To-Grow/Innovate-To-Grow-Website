@@ -30,7 +30,7 @@ def page_write_result(page, **details) -> dict:
     del result["page"]["blocks"]
     return fit(
         result,
-        "The page was saved. Its blocks did not fit in this reply. Read them with cms_get_page, "
+        "The page's blocks did not fit in this reply. Read them with cms_get_page, "
         "using blocks_as_json=true for the complete list in chunks.",
         omitted=("page.blocks",),
     )
@@ -133,8 +133,11 @@ def edit_blocks(ctx, arguments: dict, edit) -> dict:
     page = find_page(arguments, lock=True)
     check_expected_updated_at(page, arguments.get("expected_updated_at"))
     page_admin, request = page_admin_request(ctx, "change", page)
-    entries, summary = edit(block_entries(page))
-    if page.status == "published" and not validate_block_entries(entries) and entries != block_entries(page):
+    current = block_entries(page)
+    entries, summary = edit(current.copy())
+    if entries == current:
+        return page_write_result(page, summary="Nothing changed.", warnings=[])
+    if page.status == "published" and not validate_block_entries(entries):
         ctx.admin_review["page"] = page_state(page)
         ctx.require_approval(
             ["Publishes changed blocks on the public website."], {"route": page.route, "changes": summary}

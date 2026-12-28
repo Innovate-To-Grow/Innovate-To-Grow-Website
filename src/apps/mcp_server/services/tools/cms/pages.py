@@ -65,13 +65,16 @@ def update_page(ctx, arguments):
     form = form_class(data=_form_data({**current, **fields}, bool(keep)), instance=page)
     if not form.is_valid():
         raise ToolError(form_error_text(form))
+    changed = [name for name in form_fields if current[name] != getattr(form.instance, name)]
+    if not changed:
+        return {"changed_fields": [], "messages": [], "page": serialize_page(page, blocks=False)}
     ctx.admin_review["page"] = was
     review_edits(ctx, form, fields)
     gates.page_change(ctx, page, was, keep)
     if page.status == "published":
         ctx.require_approval(
             ["Publishes changes on the public website."],
-            {"route": page.route, "title": page.title, "fields": form.changed_data},
+            {"route": page.route, "title": page.title, "fields": changed},
         )
     confirm_page(ctx, page_admin, request, form, created=False)
     routes = (was["route"], form.cleaned_data.get("route"))
@@ -81,7 +84,7 @@ def update_page(ctx, arguments):
     page_admin.log_change(request, page, page_admin.construct_change_message(request, form, []))
     ctx.finish_change(pending, snapshot_rows(page.pk, routes), object_repr=str(page))
     return {
-        "changed_fields": [name for name in form.changed_data if name != KEEP_REDIRECT],
+        "changed_fields": changed,
         "messages": collected_messages(request),
         "page": serialize_page(page, blocks=False),
     }

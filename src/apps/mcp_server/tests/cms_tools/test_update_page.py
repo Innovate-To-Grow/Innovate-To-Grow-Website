@@ -6,7 +6,7 @@ from django.contrib.admin.models import CHANGE
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
 from apps.cms.models import CMSPage, RouteRedirect
-from apps.mcp_server.models import McpCallLog, McpChange, McpConnection
+from apps.mcp_server.models import McpApproval, McpCallLog, McpChange, McpConnection
 
 from ..helpers import McpTestClient, make_connection, make_token
 from .base import CmsToolTestCase, make_page
@@ -108,6 +108,27 @@ class UpdatePageTests(CmsToolTestCase):
         self.assertEqual(data["page"]["status"], "published")
         draft.refresh_from_db()
         self.assertEqual((draft.route, draft.status), ("/latest-news", "published"))
+
+    def test_repeating_a_draft_edit_preserves_the_page_version(self):
+        make_page("draft", status="draft")
+        params = {"slug": "draft", "fields": {"title": "New title"}}
+        saved = self.call("cms_update_page", **params)
+        replied = self.call("cms_update_page", **params)
+
+        self.assertEqual(replied["changed_fields"], [])
+        self.assertEqual(replied["page"]["updated_at"], saved["page"]["updated_at"])
+        self.assertEqual(McpChange.objects.count(), 1)
+
+    def test_repeating_publication_does_not_request_another_approval(self):
+        make_page("draft", status="draft")
+        params = {"slug": "draft", "fields": {"status": "published"}}
+        published = self.approved("cms_update_page", **params)
+        replied = self.call("cms_update_page", **params)
+
+        self.assertEqual(replied["changed_fields"], [])
+        self.assertEqual(replied["page"]["status"], "published")
+        self.assertEqual(replied["page"]["updated_at"], published["page"]["updated_at"])
+        self.assertEqual(McpApproval.objects.count(), 1)
 
     def test_form_errors_refuse_the_change(self):
         make_page("contact")

@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.cms.admin.cms.cms_page import CMSPageAdmin
 from apps.cms.models import Sponsor, SponsorYear
-from apps.mcp_server.models import McpApproval
+from apps.mcp_server.models import McpApproval, McpChange
 
 from .base import CmsToolTestCase, make_blocks_widget, make_page, rich_text
 
@@ -51,6 +51,17 @@ class BlockToolTests(CmsToolTestCase):
         self.assertEqual((block.data, block.admin_label), ({"body_html": "<p>B2</p>"}, "Middle"))
         self.assertEqual(data["summary"], "Updated block #2 (rich_text).")
         self.assertEqual(self.block_ids(self.page), self.ids)
+
+    def test_unchanged_blocks_do_not_invalidate_the_next_edit(self):
+        version = self.page.updated_at.isoformat()
+        params = {"slug": "about", "block_id": self.ids[0], "expected_updated_at": version}
+        result = self.call("cms_update_block", **params, data_patch={"body_html": "<p>A</p>"})
+
+        self.assertEqual(result["summary"], "Nothing changed.")
+        self.assertEqual(result["page"]["updated_at"], version)
+        self.assertFalse(McpChange.objects.exists())
+        self.call("cms_update_block", **params, data_patch={"body_html": "<p>A updated</p>"})
+        self.assertEqual(self.bodies(self.page)[0], "<p>A updated</p>")
 
     def test_update_block_argument_errors(self):
         both = self.call_error("cms_update_block", slug="about", block_id=self.ids[0], data={}, data_patch={})
