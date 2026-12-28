@@ -50,7 +50,7 @@ class DecisionPageTests(ApprovalAdminTestCase):
         response = self.client.get(decide_url(self.approval))
 
         self.assertContains(response, 'id="approval-approver-note"')
-        self.assertContains(response, note, count=1)  # not repeated in the preview's JSON
+        self.assertContains(response, note, count=1)
         self.assertContains(response, "the AI client is not told this")
         self.assertNotContains(response, APPROVER_NOTE)
 
@@ -107,9 +107,8 @@ class DecisionPageTests(ApprovalAdminTestCase):
             response = self.client.get(url)
             self.assertNotContains(response, "never-show")
             self.assertNotContains(response, '<script>alert("untrusted")')
-            visible = response.content.decode().split('<details class="mcp-technical">')[0]
             for text in ("Sample action", "Check the venue", "Review all 15 items", "Hall 14", "&lt;script&gt;"):
-                self.assertIn(text, visible)
+                self.assertContains(response, text)
 
     def test_revoked_connection_and_lapsed_approval_hide_the_decision_form(self):
         expired = self.make_approval(minutes=-1)

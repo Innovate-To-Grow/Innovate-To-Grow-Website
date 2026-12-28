@@ -1,3 +1,4 @@
+{% if value.as_text %}<span class="mcp-subtitle">Submitted as text</span>{% endif %}
 {% if value.ordered %}
     <ol role="list">
         {% for row in value.rows %}<li><bdi class="mcp-value">{{ row.text }}</bdi></li>{% endfor %}

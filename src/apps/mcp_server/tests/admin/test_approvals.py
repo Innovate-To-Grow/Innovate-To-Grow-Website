@@ -45,7 +45,7 @@ class ApprovalListTests(ApprovalAdminTestCase):
         McpApproval.objects.filter(pk=self.approval.pk).update(status=Status.USED)
         self.assertNotContains(self.client.get(change_url(self.approval)), decide_url(self.approval))
 
-    def test_the_inbox_links_to_decisions_or_history_and_the_history_keeps_json_collapsed(self):
+    def test_the_inbox_links_to_decisions_or_history_without_rendering_the_payload(self):
         closed = self.make_approval(tool="cms_delete_block", status=Status.DENIED)
         page = self.client.get(CHANGELIST)
         self.assertContains(page, decide_url(self.approval))
@@ -53,7 +53,7 @@ class ApprovalListTests(ApprovalAdminTestCase):
         self.assertNotContains(page, decide_url(closed))
         self.assertNotContains(page, ">warning<")
         detail = self.client.get(change_url(self.approval))
-        self.assertContains(detail, '<details class="mcp-technical">')
+        self.assertNotContains(detail, "mcp-technical")
         self.assertContains(detail, "Records to delete")
         self.assertContains(detail, "mcp_server/approval.css")
 
@@ -95,7 +95,7 @@ class ApprovalListTests(ApprovalAdminTestCase):
                 row.preview, row.arguments = preview, {}
                 row.save()
                 response = self.client.get(decide_url(row))
-                self.assertIn(text, response.content.decode().split('<details class="mcp-technical">')[0])
+                self.assertContains(response, text)
 
     def test_failed_import_receipt_and_invitation_warning_are_owner_only(self):
         self.client.force_login(self.owner)
@@ -135,9 +135,9 @@ class ApprovalListTests(ApprovalAdminTestCase):
         }
         row.arguments = {"pk": "9", "values": {"pk": "10", "name": "Proposed name"}}
         row.save()
-        visible = self.client.get(decide_url(row)).content.decode().split('<details class="mcp-technical">')[0]
+        page = self.client.get(decide_url(row))
         for text in ("Move schedule", "Sync the sheet", "Proposed name", ">9<", ">10<"):
-            self.assertIn(text, visible)
+            self.assertContains(page, text)
 
     def test_deactivation_shows_identity_and_both_boolean_values(self):
         row = self.make_approval(tool="update_record")
@@ -150,9 +150,20 @@ class ApprovalListTests(ApprovalAdminTestCase):
         row.save()
         self.assertContains(self.client.get(CHANGELIST), "member@example.org")
         page = self.client.get(decide_url(row))
-        visible = page.content.decode().split('<details class="mcp-technical">')[0]
         for text in ("member@example.org", "Alex Doe", "Yes", "No"):
-            self.assertIn(text, visible)
+            self.assertContains(page, text)
+
+    def test_json_encoded_values_use_the_same_labels_and_redaction_as_nested_fields(self):
+        row = self.make_approval(tool="sample_operation")
+        row.preview = {"planned_change": {"uses_grid": False}}
+        row.arguments = {"options": '{"team_name":"Ocean","api_key":"private-value","levels":[1,2]}', "tag": "[Fall]"}
+        row.save()
+        for url in (decide_url(row), change_url(row)):
+            page = self.client.get(url)
+            for text in ("Planned change", "Uses grid", "Team name", "Ocean", "Levels", "[Fall]"):
+                self.assertContains(page, text)
+            for raw in ("planned_change", "team_name", "private-value", "approval-arguments", "<pre"):
+                self.assertNotContains(page, raw)
 
     def test_nobody_adds_changes_or_deletes_an_approval(self):
         model_admin = admin.site._registry[McpApproval]

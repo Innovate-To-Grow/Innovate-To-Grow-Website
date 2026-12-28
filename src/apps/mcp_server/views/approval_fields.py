@@ -1,5 +1,6 @@
 """Turn an approval snapshot into escaped, labelled values. No submitted markup is rendered."""
 
+import json
 import re
 from html.parser import HTMLParser
 
@@ -10,6 +11,8 @@ from apps.mcp_server.services.tools.core.results import redacted_key
 
 LABELS = {
     "pk": "Record ID",
+    "operation": "Workflow ID",
+    "sha256": "File checksum (SHA-256)",
     "id": "ID",
     "to": "To",
     "cc": "Cc",
@@ -130,6 +133,18 @@ def form_notices(details, has_values):
 
 
 def display_value(key, value):
+    # Some form fields arrive as serialized objects. Apply the same masking and labels inside them.
+    if isinstance(value, str) and value.lstrip().startswith(("{", "[")):
+        try:
+            return {"as_text": True, **_value(key, clean(json.loads(value)))}
+        except ValueError:
+            pass
+        except RecursionError:
+            return {"text": "Too many nested levels to review. Ask for a simpler request."}
+    return _value(key, value)
+
+
+def _value(key, value):
     if value is None:
         return {"text": "Not set"}
     if isinstance(value, bool):

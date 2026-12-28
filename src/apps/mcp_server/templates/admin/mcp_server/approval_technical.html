@@ -1,9 +1,0 @@
-<details class="mcp-technical">
-    <summary>Technical details</summary>
-    <p>Tool <code>{{ approval.tool }}</code></p>
-    {% if approval.reason != review.impact %}<p>{{ approval.reason }}</p>{% endif %}
-    <h3>Review snapshot</h3>
-    <pre>{{ review.preview_json }}</pre>
-    <h3>Request arguments (sensitive fields hidden)</h3>
-    <pre id="approval-arguments">{{ review.arguments_json }}</pre>
-</details>

@@ -598,7 +598,8 @@ See `services/tools/admin/writes/gates.py`, `admin/related/publication.py` and `
 conditions. The first execution request returns `approval_url` and a preview. Open that URL or choose **Review**
 in **Site Settings → MCP Connections → Approvals**. Check the client, account, target, changes and warnings.
 Where both values are available, **When requested** shows the value at review time and **Proposed** shows the
-requested change. Expand **Technical details** for the tool name and redacted JSON.
+requested change. The decision and history pages show labelled fields, including nested values, without a raw
+request or preview dump. The separate MCP call log retains its existing audit records.
 
 An ordinary page or record save marked by the server needs one click on **Approve draft** or **Approve save**.
 High-impact requests such as publication, deletion, access changes and campaign sends keep their confirmation

@@ -13,12 +13,10 @@ TECHNICAL = {
     "expected_updated_at",
     "ordinary_save",
     "finish_in_admin",
-    "operation",
     "confirmation_phrase",
     "typed",
     "review_in_admin",
     "content_base64",
-    "sha256",
 }
 
 
@@ -156,7 +154,7 @@ def _admin(tool, operation, details, proposed, notices):
 
 
 def organize(tool, preview, arguments, private):
-    """Keep technical metadata in the disclosure and effects, warnings and concrete values in the review."""
+    """Present effects, warnings and submitted values without dumping the underlying request."""
     details = {k: v for k, v in preview.items() if k not in TECHNICAL}
     edits = _edits(details, private)
     proposed = _proposed(tool, arguments, details, edits)

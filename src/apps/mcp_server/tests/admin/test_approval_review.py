@@ -24,7 +24,7 @@ class ReviewTests(AdminToolTestCase):
         row = McpApproval.objects.get(pk=result["approval_id"])
         response = self.client.get(decide_url(row))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '<details class="mcp-technical">')
+        self.assertNotContains(response, "Technical details")
         self.assertNotContains(response, ADMIN_REVIEW)
         self.assertNotIn(ADMIN_REVIEW, row.request_call.result_summary)
         return row, response
@@ -37,14 +37,15 @@ class ReviewTests(AdminToolTestCase):
             "blocks": [{"block_type": "rich_text", "data": {"body_html": "<p>Doors open at nine.</p>"}}],
         }
         row, response = self.review("cms_create_page", data)
-        visible, technical = response.content.decode().split('<details class="mcp-technical">')
         expected = ("Create a draft page", "Spring showcase", "/spring", "Rich text", "Doors open at nine.")
         for text in (*expected, "Approve draft"):
-            self.assertIn(text, visible)
-        self.assertNotIn("cms_create_page", visible)
-        self.assertIn("cms_create_page", technical)
-        self.assertNotIn('name="confirmation_word"', visible)
-        self.assertNotIn("<p>Doors open at nine.</p>", visible)
+            self.assertContains(response, text)
+        self.assertNotContains(response, "cms_create_page")
+        for page in (response, self.client.get(change_url(row))):
+            for raw in ("approval-arguments", "ordinary_save", "changed_fields", "body_html", "Review snapshot"):
+                self.assertNotContains(page, raw)
+        self.assertNotContains(response, 'name="confirmation_word"')
+        self.assertNotContains(response, "<p>Doors open at nine.</p>")
         self.assertFalse(CMSPage.objects.filter(slug="spring").exists())
         inbox = self.client.get(CHANGELIST)
         self.assertContains(inbox, decide_url(row))
@@ -165,7 +166,7 @@ class ReviewTests(AdminToolTestCase):
         settings = SiteSettings.load()
         args = {"model": "cms.SiteSettings", "pk": str(settings.pk), "values": {"token__colors__primary": "#abcdef"}}
         row, page = self.review("update_record", args)
-        self.assertNotIn("token__colors__", page.content.decode().split('<details class="mcp-technical">')[0])
+        self.assertNotContains(page, "token__colors__")
         self.assertFalse(page.context["review"]["target"])
         self.assertContains(page, "Colors primary")
         self.assertContains(page, "#abcdef")
@@ -193,7 +194,6 @@ class ReviewTests(AdminToolTestCase):
         }
         _, page = self.review("create_record", args)
         self.assertEqual(page.context["review"]["target"], "Spring Expo")
-        visible = page.content.decode().split('<details class="mcp-technical">')[0]
         for text in ("Related records", "General admission", "Dietary needs?", "Spring Expo", "UC Merced"):
-            self.assertIn(text, visible)
-        self.assertNotIn("event.Ticket", visible)
+            self.assertContains(page, text)
+        self.assertNotContains(page, "event.Ticket")

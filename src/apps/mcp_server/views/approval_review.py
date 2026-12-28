@@ -1,7 +1,6 @@
 """Human-readable decisions from the stored request, shared by the inbox, decision and history pages."""
 
 from apps.mcp_server.models import McpApproval, McpCallLog
-from apps.mcp_server.services.audit.display import pretty_json
 from apps.mcp_server.services.tools.core import approvals, get_tool
 
 from .approval_changes import CAMPAIGNS, RECORDS, organize
@@ -176,8 +175,7 @@ def _outcome(approval):
 
 def review_context(approval):
     snapshot = approvals.for_client(approval.preview)
-    redacted = clean(snapshot)
-    preview = review_preview(approval.tool, snapshot, redacted)
+    preview = review_preview(approval.tool, snapshot, clean(snapshot))
     arguments = clean(approval.arguments)
     private = clean(approval.preview.get(approvals.ADMIN_REVIEW, {}))
     return {
@@ -188,7 +186,5 @@ def review_context(approval):
         "button": _button(approval),
         "deleting": approval.tool in DELETE,
         "outcome": _outcome(approval),
-        "preview_json": pretty_json(redacted),
-        "arguments_json": pretty_json(arguments),
         **organize(approval.tool, preview, arguments, private),
     }
