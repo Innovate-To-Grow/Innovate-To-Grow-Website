@@ -75,6 +75,11 @@ def columns(model):
                 raise
 
 
+def projection_columns(model):
+    """Describe returned fields, including display values that cannot be queried."""
+    return [*columns(model), *EXTRA_COLUMNS.get(model._meta.label, ())]
+
+
 # Relationship search is explicit. The admin already scopes these rows and offers these search fields.
 RELATED_SEARCH = {
     CONNECTION_MODEL: {"owner__contact_emails__email_address"},
@@ -136,7 +141,7 @@ def records(inv):
     inv.ctx.count_rows(len(results))
     return Plan(
         {
-            "columns": keys + list(EXTRA_COLUMNS.get(inv.ma.model._meta.label, ())),
+            "columns": projection_columns(inv.ma.model),
             "records": results,
             "next_offset": offset + 50 if len(rows) > 50 else None,
         }

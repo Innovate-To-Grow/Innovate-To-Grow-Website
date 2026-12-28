@@ -11,7 +11,7 @@ from apps.authn.models import ContactEmail
 from apps.mcp_server.models import McpAccessToken, McpApproval, McpConnection, McpRefreshToken
 from apps.mcp_server.tests.helpers import decide, make_admin, make_connection
 
-from . import EXECUTE, WorkflowTests, args
+from . import DESCRIBE, EXECUTE, PREVIEW, WorkflowTests, args
 
 RECORDS = "mcp_server.McpConnection.records"
 
@@ -54,6 +54,15 @@ class ConnectionRevokeTests(WorkflowTests):
         self.assertFalse(McpApproval.objects.exists())
         self.foreign.refresh_from_db()
         self.assertFalse(self.foreign.is_revoked)
+
+    def test_connection_display_columns_are_described_but_not_queryable(self):
+        result = self.inspect(RECORDS)
+        self.assertEqual(self.ok(DESCRIBE, {"operation": RECORDS})["columns"], result["columns"])
+        for column in ("owner_label", "client_host"):
+            with self.subTest(column=column):
+                self.assertIn(column, result["columns"])
+                self.assertIn(column, self.fails(PREVIEW, args(RECORDS, filters={column: "fixture"})))
+                self.assertIn("Cannot order by", self.fails(PREVIEW, args(RECORDS, ordering=[column])))
 
     @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
     def test_bulk_requires_typed_approval_and_revokes_only_selected_grants(self):
