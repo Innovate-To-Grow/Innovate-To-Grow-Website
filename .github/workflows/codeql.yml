@@ -9,7 +9,15 @@ on:
   # `pull_request_target`) runs a fork's code with no secrets and a token
   # GitHub caps at read-only for forks.
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - feat/mcp-approved-rollback
+      - feat/mcp-connection-revocation
+      - feat/mcp-large-broadcasts
+      - feat/mcp-member-access-readback
+      - feat/mcp-apply-member-changes
+      - feat/mcp-apply-contact-operations
+      - fix/mcp-registration-manual-sync-after-conflict
   schedule:
     # Weekly rescan of main (Mondays 03:00 UTC): new CodeQL queries surface
     # alerts even in a week without pushes.
