@@ -29,7 +29,7 @@ def _prepare(ctx, arguments: dict):
     model, model_admin, request = open_admin(ctx, arguments, write=True)
     require_permission(model_admin, request, "delete")
     obj = load_object(model_admin, request, pk_arg(arguments), permission="delete")
-    admin_accounts.refuse_admins(model, [obj.pk], deleting=True)
+    removal = admin_accounts.check_removal(model, request, [obj], action=admin_accounts.DELETE)
     deleted, model_count, perms_needed, protected = model_admin.get_deleted_objects([obj], request)
     if perms_needed or protected:
         blocked = {
@@ -44,7 +44,7 @@ def _prepare(ctx, arguments: dict):
         raise ToolError(f"{exc} Delete it in I2G Admin instead, where the full list is shown.") from exc
     labels = _flatten(deleted)
     ctx.bind_rows(rows, deleted=labels)
-    return model, model_admin, request, obj, labels, counts, rows
+    return model, model_admin, request, obj, labels, counts, rows, removal
 
 
 def _flatten(nested) -> list[str]:
@@ -59,7 +59,7 @@ def _flatten(nested) -> list[str]:
 
 @guarded
 def preview_delete(ctx, arguments: dict) -> dict:
-    model, _admin, _request, obj, deleted, counts, _rows = _prepare(ctx, arguments)
+    model, _admin, _request, obj, deleted, counts, _rows, removal = _prepare(ctx, arguments)
     return {
         "action": f"Delete {model._meta.verbose_name} {record_repr(obj)}",
         "model": model._meta.label,
@@ -67,12 +67,13 @@ def preview_delete(ctx, arguments: dict) -> dict:
         "would_delete": deleted[:MAX_LISTED],
         "would_delete_total": len(deleted),
         "model_count": counts,
+        **(admin_accounts.deletion_review() if removal else {}),
     }
 
 
 @guarded
 def delete_record(ctx, arguments: dict) -> dict:
-    model, model_admin, request, obj, _deleted, counts, rows = _prepare(ctx, arguments)
+    model, model_admin, request, obj, _deleted, counts, rows, removal = _prepare(ctx, arguments)
     pk, text = str(obj.pk), record_repr(obj)
     pending = ctx.begin_change("delete", model._meta.label, rows, object_pk=pk, object_repr=text)
     model_admin.log_deletions(request, [obj])
@@ -81,6 +82,9 @@ def delete_record(ctx, arguments: dict) -> dict:
     except IntegrityError as exc:
         raise ToolError("The database refused the delete. Check for protected related records.") from exc
     ctx.finish_change(pending, [])
+    if removal:
+        ctx.mark_partial()
+        ctx.note_side_effect(admin_accounts.REMOVAL_EFFECT)
     write_syncs.note_write_syncs(ctx, request, rows, deleted=True)
     return {"deleted": text, "pk": pk, "model_count": counts, "messages": collected_messages(request)}
 

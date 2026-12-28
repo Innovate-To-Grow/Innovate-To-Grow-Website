@@ -64,10 +64,13 @@ class SidebarFilterTests(WorkflowTests):
         description = self.ok("describe_model", model)
         filters = {f["parameter"]: f["choices"] for f in description["admin_filters"]}
         self.assertIn("active", {c["value"] for c in filters["account"]})
-        self.assertNotIn("account_type", filters)
+        self.assertEqual({c["value"] for c in filters["account_type"]}, {"admin", "member"})
+        for option, admin_flag in (("admin", True), ("member", False)):
+            result = self.ok("search_records", {**model, "admin_filters": {"account_type": option}})
+            self.assertEqual(result["count"], Member.objects.filter(is_staff=admin_flag).count())
         result = self.ok("search_records", {**model, "admin_filters": {"account": "active"}})
         self.assertEqual(result["count"], Member.objects.filter(is_active=True).count())
-        for values in [{"account": "made-up"}, {"account": True}, {"account_type": "admin"}, {"password": "new"}]:
+        for values in [{"account": "made-up"}, {"account": True}, {"account_type": "unknown"}, {"password": "new"}]:
             self.assertIn("filter", self.fails("search_records", {**model, "admin_filters": values}))
         ma = admin.site._registry[Member]
         cls = next(f for f in ma.get_list_filter(sample_request()) if getattr(f, "parameter_name", None) == "account")

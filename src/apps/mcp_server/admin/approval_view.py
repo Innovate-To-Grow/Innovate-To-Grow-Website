@@ -19,6 +19,7 @@ from apps.mcp_server.services.operations.framework.browser import (
 )
 from apps.mcp_server.services.operations.site.rollback import OVERWRITE_PHRASE, overwrite_requested
 from apps.mcp_server.services.tools.core import ToolError, approvals
+from apps.mcp_server.services.tools.members.admin_accounts import REMOVAL
 
 from ..views.approval_changes import CAMPAIGNS
 from ..views.approval_review import can_decide, ordinary_save, requested_by, review_context
@@ -78,6 +79,8 @@ def campaign_url(approval):
 
 
 def typing_required(approval) -> bool:
+    if approval.preview.get(REMOVAL) is True:
+        return True
     if ordinary_save(approval):
         return False
     if browser_step(approval) or overwrite_requested(approval) or replay_requires_typing(approval):

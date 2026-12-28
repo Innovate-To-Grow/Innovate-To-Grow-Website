@@ -9,10 +9,8 @@ from ...tools.admin.bridge.form_only import is_settable
 from ...tools.admin.catalog.form_fields import describe_form_field
 from ...tools.admin.related.confirmation import confirmation, review_edits
 from ...tools.admin.related.formsets import INLINE_PARAM, edits, validate_inlines
-from ...tools.admin.writes import gates
 from ...tools.admin.writes.save import blank_form, commit_form
 from ...tools.core import ToolError
-from ...tools.members import admin_accounts
 from ...tools.sheets import write_syncs
 from ..framework.dispatch import messages
 from ..framework.registry import PK, VALUES, Plan, register_operation
@@ -95,11 +93,8 @@ def form_plan(inv, values, *, extra=None, allow=(), inlines=None, reviewed=(), p
         request.POST.setlist(name, [str(v) for v in value] if isinstance(value, list) else [str(value)])
     change = obj is not None
     cls = ma.get_form(request, obj, change=change)
-    before = gates.before_values(ma.model, obj)
     form = cls(request.POST, request.FILES, instance=obj)
     _validate_form(form, values, preserve)
-    if change:
-        admin_accounts.refuse_deactivation(ma.model, before, form.instance)
     written, formsets = validate_inlines(ma, request, form.instance, inlines, change, reviewed=reviewed)
 
     form_review = confirmation(ma, request, form, formsets, created=not change)

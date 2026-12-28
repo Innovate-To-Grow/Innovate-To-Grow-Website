@@ -3,13 +3,11 @@
 A member's preview names each account by name and email: an account with neither would show only its UUID, and the
 approving Admin could not tell whose it is. When the call deactivates an Admin, the preview also carries a note under
 ``APPROVER_NOTE``: the deciding Admin must know what approving costs.
-Single-member reads report the effective role without exposing stored security flags. D-15 (``members.admin_accounts``) refuses those calls
-before any preview, so the note is a second line of defence.
+Single-member reads report the effective role without exposing stored security flags.
 """
 
-from django.conf import settings
-
 from ...core.approvals import APPROVER_NOTE
+from ...members.admin_accounts import REMOVAL, is_member_model
 
 # What deactivating an Admin does (``Member.save`` and the bulk action demote, ``owners.revocation`` ends the rest).
 ONE_ADMIN = (
@@ -21,10 +19,6 @@ SOME_ADMINS = (
     "their MCP connections and ends the approvals they gave that no call has used yet."
 )
 DEACTIVATING_ACTIONS = frozenset({"deactivate_members"})
-
-
-def is_member_model(model) -> bool:
-    return model._meta.label_lower == settings.AUTH_USER_MODEL.lower()
 
 
 def member_details(member) -> dict:
@@ -52,7 +46,7 @@ def update_review(model, instance, hits: list[dict]) -> dict:
     review = {"member": member_details(instance)}
     deactivates = any(hit.get("field") == "is_active" and hit.get("to") is False for hit in hits)
     if deactivates and _active_admins(model, [instance.pk]):
-        review[APPROVER_NOTE] = ONE_ADMIN
+        review.update({APPROVER_NOTE: ONE_ADMIN, REMOVAL: True})
     return review
 
 
@@ -65,7 +59,7 @@ def action_review(model, action: str, selected) -> dict:
     if not names:
         return {}
     verb = "is an Admin" if len(names) == 1 else "are Admins"
-    return {APPROVER_NOTE: SOME_ADMINS.format(names=", ".join(names), verb=verb)}
+    return {APPROVER_NOTE: SOME_ADMINS.format(names=", ".join(names), verb=verb), REMOVAL: True}
 
 
 def _label(member) -> str:
