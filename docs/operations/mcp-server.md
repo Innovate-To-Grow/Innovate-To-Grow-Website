@@ -160,7 +160,7 @@ For a write, preview first, then pass the same object to `execute_admin_operatio
 
 * For protected models, use the listed `.records` workflow to inspect metadata. Access to form answers, grants, moderation and private exports still depends on per-form rights. For account roles use `member.access`. Only the signed-in connection owner can review named workflow requests and their detailed call logs. Only the browser may handle passwords, verification challenges, impersonation and credential material.
 * Use `cms.preview` for an authenticated preview link. Changing public content requires approval. Page, project and form imports call their existing validators. A staged member import uses the same row choices and conflict checks as the browser. Use `members.stage`, `members.review` and `members.choices` to prepare the batch. Preview `members.apply` to select its completion path. A batch without a supplied default password uses the owner's typed `import` approval and exact MCP replay. A batch with a supplied default password requires **Apply in I2G Admin**. The private review lists affected Admin accounts. Check `approval.status` for `receipt.status=applied` and the outcome counts. If the service returns a stale or failed result, return to the batch review.
-* Use `campaign.sms_preview` or `campaign.email_preview` before delivery. Inbox lists show subjects and snippets visible in Admin. Inbox detail returns the message body as text, with `next_offset` for longer messages and a signed-in link to the rendered message. Review the quoted original in Admin before approving a reply. Use the existing delivery monitors to review failed addresses, retry drafts and paused recipients.
+* Use `campaign.sms_preview` or `campaign.email_preview` before delivery. Inbox lists show subjects and snippets visible in Admin. A page may contain fewer messages than requested to fit the response. Follow `cursor` until it is null, and use the Admin link for a message marked `details_omitted`. Inbox detail returns the message body as text, with `next_offset` for longer messages and a signed-in link to the rendered message. Review the quoted original in Admin before approving a reply. Use the existing delivery monitors to review failed addresses, retry drafts and paused recipients.
 * See the matrix for ticket and check-in flows, schedules and awards, helpdesk, provider readiness, rate limits, site settings, maintenance and worker controls. Actions that require interactive verification explicitly identify their Admin step. Return to discovery after completing the step.
 
 #### Downloading a filtered list
@@ -270,8 +270,10 @@ With delivery consent and event change permission, set `details` to `canvas`, `l
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
 or uncertain tickets are held from new sends. Phone-only registrations without a destination are skipped.
+Check uncertain delivery in Admin before deciding on a resend.
 To retry the original failed or uncertain background job, use `jobs.retry` with delivery access and type
-`retry with duplicate risk` in Admin. The worker still checks any delivery revision stored on the job.
+`retry with duplicate risk` in Admin. Both the approval and the worker check the reviewed recipients and
+ticket details, including for initial registration emails. A retry cannot replace a stale delivery revision.
 Use the ticket status and send tools to review a new send.
 
 The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the registration form's

@@ -5,9 +5,14 @@ from django.test import override_settings
 
 from apps.authn.models import MemberSheetSyncConfig
 from apps.core.models import BackgroundJob
+from apps.core.services.background_jobs import PermanentJobError
+from apps.event.models import EventRegistration
+from apps.event.services.ticket.jobs import send_ticket_email_job, ticket_delivery_revision
+from apps.event.tests.helpers import make_event, make_member, make_registration, make_ticket
 from apps.mcp_server.models import McpApproval, McpCallLog, McpJobLink
 from apps.mcp_server.services.operations.protected import jobs
 
+from .. import decide
 from ..workflows import EXECUTE, WorkflowTests, args
 
 Status = BackgroundJob.Status
@@ -35,7 +40,6 @@ class JobTests(WorkflowTests):
     def test_mixed_retry_matches_action_and_rechecks_initially_skipped_rows(self):
         from django.db import transaction
 
-        from .. import decide
         from ..actions.browser import post_selection
 
         failed = self.job(key="failed")
@@ -95,11 +99,53 @@ class JobTests(WorkflowTests):
         self.opt_in()
         self.assertEqual(self.apply("jobs.retry", pks=[pk])["queued"], [pk])
 
+    def ticket(self):
+        event = make_event()
+        return make_registration(make_member(), event, make_ticket(event), attendee_email="original@example.org")
+
+    def test_ticket_retry_checks_recipient_at_approval_and_again_at_delivery(self):
+        self.opt_in()
+        registration = self.ticket()
+        pk = self.job(kind="event.ticket_email")
+        payload = {"registration_id": str(registration.pk)}
+        BackgroundJob.objects.filter(pk=pk).update(payload=payload)
+        request = args("jobs.retry", pks=[pk])
+        decision = self.ok(EXECUTE, request)
+        self.assertNotIn(registration.attendee_email, str(decision))
+        decide(decision, self.admin)
+        rows = EventRegistration.objects.filter(pk=registration.pk)
+        rows.update(attendee_email="updated@example.org")
+        self.assertIn("changed", self.fails(EXECUTE, request))
+        job = BackgroundJob.objects.get(pk=pk)
+        self.assertEqual((job.status, job.payload), (Status.FAILED, payload))
+        self.assertEqual(self.apply("jobs.retry", pks=[pk])["queued"], [pk])
+        job.refresh_from_db()
+        registration.refresh_from_db()
+        self.assertEqual(job.payload, {**payload, "delivery_revision": ticket_delivery_revision(registration)})
+        rows.update(attendee_email="later@example.org")
+        with patch("apps.event.services.ticket.mail.send_ticket_email") as send:
+            with self.assertRaisesMessage(PermanentJobError, "changed"):
+                send_ticket_email_job(job)
+            send.assert_not_called()
+
+    def test_ticket_retry_refuses_missing_registration_and_never_replaces_a_stale_revision(self):
+        self.opt_in()
+        pk = self.job(kind="event.ticket_email")
+        self.assertIn("registration_id", self.refused("jobs.retry", pks=[pk]))
+        payload = {"registration_id": str(self.ticket().pk), "delivery_revision": "old"}
+        BackgroundJob.objects.filter(pk=pk).update(payload=payload)
+        self.assertIn("changed", self.refused("jobs.retry", pks=[pk]))
+        self.assertEqual(BackgroundJob.objects.get(pk=pk).payload, payload)
+
     @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
     def test_failed_and_uncertain_ticket_jobs_require_duplicate_risk_confirmation(self):
+        registration = self.ticket()
+        revision = ticket_delivery_revision(registration)
         for initial in (Status.FAILED, Status.UNCERTAIN):
             with self.subTest(initial=initial):
                 pk = self.job(kind="event.ticket_email", state=initial, key=initial)
+                payload = {"registration_id": str(registration.pk), "delivery_revision": revision, "secret": "private"}
+                BackgroundJob.objects.filter(pk=pk).update(payload=payload)
                 self.connection.allow_delivery = False
                 self.connection.save(update_fields=["allow_delivery"])
                 self.assertIn("delivery opt-in", self.refused("jobs.retry", pks=[pk]))
@@ -118,4 +164,4 @@ class JobTests(WorkflowTests):
                 self.assertEqual(BackgroundJob.objects.get(pk=pk).status, initial)
                 self.assertEqual(self.ok(EXECUTE, request)["queued"], [pk])
                 job = BackgroundJob.objects.get(pk=pk)
-                self.assertEqual((job.status, job.attempts, job.payload), (Status.RETRY, 1, {"secret": "private"}))
+                self.assertEqual((job.status, job.attempts, job.payload), (Status.RETRY, 1, payload))

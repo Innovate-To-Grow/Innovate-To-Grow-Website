@@ -12,6 +12,7 @@ from ...oauth.urls import issuer
 from ...tools.core import ToolError
 from ..adapters.forms import DELIVERY
 from ..framework.registry import TEXT, Plan, register_operation
+from ..interface.inbox_page import fit_inbox_page
 from .delivery import lock_settings
 from .rates import MAIL
 
@@ -36,8 +37,7 @@ def metadata(msg, folder):
 def page(inv, refresh=False):
     data = workflows.mailbox_page(**inv.params, force_refresh=refresh)
     rows = data["inbox_messages"]
-    inv.ctx.count_rows(len(rows))
-    return {
+    result = {
         "account": data["selected_account"],
         "accounts": [{"key": a.key, "address": a.address} for a in data["inbox_accounts"]],
         "stale": data["showing_stale"],
@@ -52,6 +52,9 @@ def page(inv, refresh=False):
         ],
         "cursor": data["older_cursor"] if data["has_older"] else None,
     }
+    fit_inbox_page(result, data, inv.params.get("cursor"))
+    inv.ctx.count_rows(len(result["messages"]))
+    return result
 
 
 @register_operation(
