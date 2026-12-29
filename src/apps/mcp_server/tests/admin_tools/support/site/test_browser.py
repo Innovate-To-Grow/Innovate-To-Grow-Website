@@ -19,6 +19,24 @@ from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, mak
 from ..workflows import DESCRIBE, EXECUTE, PREVIEW, WorkflowTests, args
 
 
+class MemberAccessReviewTests(WorkflowTests):
+    def setUp(self):
+        super().setUp()
+        self.member = make_member()
+
+    def test_inactive_member_cannot_be_proposed_for_admin_access(self):
+        Member.objects.filter(pk=self.member.pk).update(is_active=False)
+        call = args("member.access", pk=str(self.member.pk), admin=True)
+        for tool in (PREVIEW, EXECUTE):
+            self.assertIn("Activate", self.fails(tool, call))
+        self.assertFalse(McpApproval.objects.exists())
+
+    def test_inactive_legacy_staff_review_describes_effective_role(self):
+        Member.objects.filter(pk=self.member.pk).update(is_active=False, is_staff=True)
+        self.ok(EXECUTE, args("member.access", pk=str(self.member.pk), admin=False))
+        self.assertIn("without Admin access", McpApproval.objects.get().preview["approver_note"])
+
+
 class OwnerSubmissionTests(WorkflowTests):
     def setUp(self):
         super().setUp()
