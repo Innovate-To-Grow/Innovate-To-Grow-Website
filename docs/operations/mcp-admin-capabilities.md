@@ -8,7 +8,7 @@ Model rows show the staff baseline. Object permissions, singleton state, per-for
 
 The matrix groups 1128 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 304 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1047 map to MCP tools or named workflows and 81 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 30 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1047 map to MCP tools or named workflows and 81 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 15 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -1321,21 +1321,21 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `authn.AdminInvitation.delete_selected` | authn.AdminInvitation | delete | full | — | Approved MCP call |
 | `authn.AdminInvitation.export` | authn.AdminInvitation | view | full | — | Approved MCP call |
 | `authn.AdminInvitation.resend_invitations` | authn.AdminInvitation | change | full | allow_delivery | Approved MCP call |
-| `authn.ContactEmail.add` | authn.ContactEmail | add | full | — | Apply in I2G Admin |
-| `authn.ContactEmail.change` | authn.ContactEmail | change | full | — | Apply in I2G Admin |
-| `authn.ContactEmail.delete_selected` | authn.ContactEmail | delete | full | — | Apply in I2G Admin |
+| `authn.ContactEmail.add` | authn.ContactEmail | add | full | — | Approved MCP call |
+| `authn.ContactEmail.change` | authn.ContactEmail | change | full | — | Approved MCP call |
+| `authn.ContactEmail.delete_selected` | authn.ContactEmail | delete | full | — | Approved MCP call |
 | `authn.ContactEmail.export` | authn.ContactEmail | view | full | — | Approved MCP call |
-| `authn.ContactEmail.list_edit` | authn.ContactEmail | change | full | — | Apply in I2G Admin |
-| `authn.ContactEmail.make_primary` | authn.ContactEmail | change | full | — | Apply in I2G Admin |
-| `authn.ContactEmail.mark_unverified` | authn.ContactEmail | change | full | — | Apply in I2G Admin |
-| `authn.ContactEmail.mark_verified` | authn.ContactEmail | change | full | — | Apply in I2G Admin |
-| `authn.ContactEmail.toggle_subscribe` | authn.ContactEmail | change | full | — | Apply in I2G Admin |
-| `authn.ContactPhone.add` | authn.ContactPhone | add | full | — | Apply in I2G Admin |
-| `authn.ContactPhone.change` | authn.ContactPhone | change | full | — | Apply in I2G Admin |
-| `authn.ContactPhone.delete_selected` | authn.ContactPhone | delete | full | — | Apply in I2G Admin |
+| `authn.ContactEmail.list_edit` | authn.ContactEmail | change | full | — | Approved MCP call |
+| `authn.ContactEmail.make_primary` | authn.ContactEmail | change | full | — | Approved MCP call |
+| `authn.ContactEmail.mark_unverified` | authn.ContactEmail | change | full | — | Approved MCP call |
+| `authn.ContactEmail.mark_verified` | authn.ContactEmail | change | full | — | Approved MCP call |
+| `authn.ContactEmail.toggle_subscribe` | authn.ContactEmail | change | full | — | Approved MCP call |
+| `authn.ContactPhone.add` | authn.ContactPhone | add | full | — | Approved MCP call |
+| `authn.ContactPhone.change` | authn.ContactPhone | change | full | — | Approved MCP call |
+| `authn.ContactPhone.delete_selected` | authn.ContactPhone | delete | full | — | Approved MCP call |
 | `authn.ContactPhone.export` | authn.ContactPhone | view | full | — | Approved MCP call |
-| `authn.ContactPhone.list_edit` | authn.ContactPhone | change | full | — | Apply in I2G Admin |
-| `authn.ContactPhone.mark_unverified` | authn.ContactPhone | change | full | — | Apply in I2G Admin |
+| `authn.ContactPhone.list_edit` | authn.ContactPhone | change | full | — | Approved MCP call |
+| `authn.ContactPhone.mark_unverified` | authn.ContactPhone | change | full | — | Approved MCP call |
 | `authn.Member.export` | authn.Member | view | full | — | Approved MCP call |
 | `authn.MemberImportBatch.records` | authn.MemberImportBatch | view | read | — | Read |
 | `authn.MemberSheetSyncConfig.add` | authn.MemberSheetSyncConfig | add | full | allow_sheet_sync | Apply in I2G Admin |
@@ -1547,8 +1547,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `member.access` | authn.Member | change | full | — | Approved MCP call |
 | `member.add_with_contacts` | authn.Member | add | full | — | Approved MCP call |
 | `member.contacts` | authn.Member | change | full | — | Approved MCP call |
-| `member.normalize_phones` | authn.ContactPhone | change | full | — | Apply in I2G Admin |
-| `member.switch_primary` | authn.Member | change | full | — | Apply in I2G Admin |
+| `member.normalize_phones` | authn.ContactPhone | change | full | — | Approved MCP call |
+| `member.switch_primary` | authn.Member | change | full | — | Approved MCP call |
 | `members.apply` | authn.MemberImportBatch | view | full | — | Apply in I2G Admin |
 | `members.choices` | authn.MemberImportBatch | view | full | — | Approved MCP call |
 | `members.discard` | authn.MemberImportBatch | view | full | — | Approved MCP call |
