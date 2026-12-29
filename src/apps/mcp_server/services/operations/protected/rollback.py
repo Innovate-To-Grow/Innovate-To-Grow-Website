@@ -1,4 +1,4 @@
-"""An owner can review and undo the reversible effects of their own MCP calls."""
+"""Review and undo reversible MCP calls visible in the Admin call log."""
 
 from django.core.exceptions import ValidationError
 
@@ -9,6 +9,7 @@ from ...audit.display import rollback_plan
 from ...audit.revisions import review_rows
 from ...audit.rollback import open_changes, rollback_call
 from ...tools.core import ToolError
+from ...tools.core.admin_request import require_permission
 from ..framework.registry import FLAG, PK, Plan, register_operation
 
 LOOKUP = "rollback.calls"
@@ -30,8 +31,6 @@ def _calls(inv):
     return (
         inv.ma.get_queryset(inv.request)
         .filter(
-            actor=inv.ctx.user,
-            connection__owner=inv.ctx.user,
             status=McpCallLog.Status.SUCCESS,
             reversibility__in=(McpCallLog.Reversibility.FULL, McpCallLog.Reversibility.PARTIAL),
             rolled_back_at__isnull=True,
@@ -49,6 +48,7 @@ def _target(inv):
         call = None
     if call is None:
         raise ToolError("No reversible call with that ID is available to this Admin.")
+    require_permission(inv.ma, inv.request, "view", call)
     return call
 
 
@@ -56,6 +56,8 @@ def _summary(call):
     return {
         "call_id": str(call.pk),
         "tool": call.tool,
+        "actor_id": str(call.actor_id) if call.actor_id else None,
+        "connection_id": str(call.connection_id) if call.connection_id else None,
         "executed_at": call.created_at.isoformat(),
         "reversibility": call.reversibility,
     }
@@ -79,7 +81,7 @@ def _state(changes, *, lock):
 
 @register_operation(
     LOOKUP,
-    "Find reversible MCP calls executed by the connection owner, or inspect one call’s rollback effects.",
+    "Find reversible MCP calls visible in the Admin call log, or inspect one call’s rollback effects.",
     "mcp_server.McpCallLog",
     permission="view",
     fields={"call_id": PK, "offset": {"type": "integer", "minimum": 0, "maximum": MAX_OFFSET}},
