@@ -129,7 +129,6 @@ PRIVATE_SEARCH = {
     "helpdesk.IngestRecord": "internet_message_id",
     "mcp_server.McpApproval": "reason",
     "mcp_server.McpCallLog": "error_message",
-    "mcp_server.McpConnection": "owner__contact_emails__email_address",
     "token_blacklist.OutstandingToken": "jti",
     "token_blacklist.BlacklistedToken": "token__jti token__user__id",
 }
@@ -168,8 +167,6 @@ def field_filters(ma, request, label, path, keys):
             continue
         if label in PRIVATE_LOGS:
             target = "Admin/assistant-logs"
-        elif (label, key) == ("mcp_server.McpCallLog", "actor"):
-            target = "Admin/control"
         elif (label, key) in RELATED:
             target = path if key in dict(allowed(ma, request)) else ""
         else:

@@ -90,7 +90,7 @@ def describe(ctx, arguments):
     from ...tools.admin.records.admin_filters import options
     from ..adapters.forms import describe_form, save
     from ..adapters.members import CONTACTS, contacts
-    from ..protected.records import columns, records, search_fields
+    from ..protected.records import columns, projection_columns, records, search_fields
     from ..site.configuration import configure, describe_config
 
     name = text_arg(arguments, "operation")
@@ -109,9 +109,9 @@ def describe(ctx, arguments):
         obj = load_object(ma, request, pk)
         op.check_target(ma, request, obj)
     if op.prepare is records:
-        keys = list(columns(ma.model))
+        keys = set(columns(ma.model))
         result.update(
-            columns=keys,
+            columns=projection_columns(ma.model),
             admin_filters=options(ma, request),
             list_filter=[item for item in list_filters(ma.model, ma, request) if item["field"] in keys],
             ordering=[str(key) for key in (ma.get_ordering(request) or ma.model._meta.ordering or ())],

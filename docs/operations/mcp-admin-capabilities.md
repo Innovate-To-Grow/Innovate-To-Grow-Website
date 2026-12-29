@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 299 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1128 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 304 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1040 map to MCP tools or named workflows and 89 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 15 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1047 map to MCP tools or named workflows and 81 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 15 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -25,14 +25,13 @@ Of these entries, 1040 map to MCP tools or named workflows and 89 require a sign
 * **Admin/assets** — This is a browser asset. Open the Admin page in the browser to render or download it.
 * **Admin/assistant-logs** — Conversation and message logs are private to the signed-in Admin. Open the corresponding log list in System Intelligence. Do not copy prompts or replies into MCP.
 * **Admin/attachment** — Private or quarantined bytes need the authenticated download checks. Open the selected record and choose its file in Admin.
-* **Admin/control** — Use the protected records view for status metadata. Only a signed-in person can review private arguments, decide approvals, roll back calls or revoke grants in MCP Connections.
+* **Admin/control** — Use the protected records view for status metadata. Only a signed-in Admin can review private arguments and decide approvals.
 * **Admin/credentials** — Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.
 * **Admin/identity** — Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.
 * **Admin/oauth** — Requires browser OAuth consent. Open MCP Connections → Connect an AI client and select the scope of the new connection.
 * **Admin/private-search** — The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.
 * **Admin/roles** — Use the Account type filter in Admin → Members. To grant or remove Admin access, use member.access with the selected member ID, have the connection owner approve it in Admin, and repeat the MCP call. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.
 * **Admin/session** — Requires an interactive browser session. Sign in and follow this Admin link. No session is shared with MCP.
-* **Admin/uncertain-ticket** — Review uncertain ticket delivery in Admin → Background jobs before deciding on a retry. A lost claim may already have delivered the message.
 * **Admin/workbook** — A password-bearing workbook must be staged in Admin. Choose Members → Import Excel. Resume a saved batch with its ID.
 
 ## Server discovery by grant
@@ -41,12 +40,12 @@ For this server version, compare the authenticated `tools/list` response with `w
 
 | Access | Delivery | Sheet sync | Advertised tools | Named workflows allowed by grant |
 | --- | --- | --- | --- | --- |
-| read | no | no | 27 | 65 |
-| write | no | no | 39 | 65 |
-| full | no | no | 45 | 251 |
-| full | yes | no | 50 | 288 |
-| full | no | yes | 49 | 262 |
-| full | yes | yes | 54 | 299 |
+| read | no | no | 27 | 66 |
+| write | no | no | 39 | 66 |
+| full | no | no | 45 | 256 |
+| full | yes | no | 50 | 293 |
+| full | no | yes | 49 | 267 |
+| full | yes | yes | 54 | 304 |
 
 ## Admin implementation index
 
@@ -168,8 +167,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `mail.SmsOptOut.records` | `phone_number`, `source`, `opted_out_at`, `last_seen_in_aws_at`, `cleared_at`, `contacts_unsubscribed_at`, `note`, `created_at`, `updated_at` |
 | `mail.TicketSms.records` | `registration_id`, `phone_number`, `status`, `available_at`, `sent_at`, `attempts`, `created_at`, `updated_at` |
 | `mcp_server.McpApproval.records` | `connection_id`, `tool`, `status`, `expires_at`, `decided_at`, `used_at`, `request_call_id`, `execution_call_id`, `created_at`, `updated_at` |
-| `mcp_server.McpCallLog.records` | `connection_id`, `tool`, `access`, `status`, `reversibility`, `duration_ms`, `rolled_back_at`, `created_at`, `updated_at` |
-| `mcp_server.McpConnection.records` | `name`, `client_name`, `access_level`, `allow_delivery`, `allow_sheet_sync`, `expires_at`, `revoked_at`, `last_used_at`, `created_at`, `updated_at` |
+| `mcp_server.McpCallLog.records` | `connection_id`, `actor_id`, `tool`, `access`, `status`, `reversibility`, `duration_ms`, `rolled_back_at`, `created_at`, `updated_at` |
+| `mcp_server.McpConnection.records` | `name`, `owner_id`, `client_name`, `access_level`, `allow_delivery`, `allow_sheet_sync`, `expires_at`, `revoked_at`, `last_used_at`, `created_at`, `updated_at`, `owner_label`, `client_host` |
 | `projects.PastProjectsSheetConfig.records` | `is_active`, `name`, `sheet_id`, `worksheet_name`, `auto_sync_enabled`, `sync_interval_minutes`, `last_synced_at`, `sync_count`, `created_at`, `updated_at` |
 | `system_intelligence.LLMProviderConfig.records` | `name`, `preset`, `api_format`, `base_url`, `is_enabled`, `request_timeout_seconds`, `key_installed_at`, `created_at`, `updated_at` |
 | `system_intelligence.SystemIntelligenceConfig.records` | `name`, `is_active`, `provider_id`, `model_id`, `public_assistant_enabled`, `public_assistant_log_enabled`, `public_assistant_global_token_limit`, `public_assistant_ip_token_limit`, `public_assistant_ip_token_window_seconds`, `public_assistant_log_retention_days`, `public_assistant_max_context_chars`, `public_assistant_max_estimated_input_tokens`, `public_assistant_max_history_chars`, `public_assistant_max_history_messages`, `public_assistant_max_message_chars`, `public_assistant_max_response_tokens`, `public_assistant_starter_questions`, `public_assistant_system_prompt`, `public_assistant_temperature`, `public_assistant_unavailable_message`, `public_assistant_welcome_message`, `created_at`, `updated_at` |
@@ -308,8 +307,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | action | mail.SmsOptOut | `lift_staff_opt_outs` | `mail.SmsOptOut.lift_staff_opt_outs` |
 | action | mail.SmsRecipientLog | `export_data` | `mail.SmsRecipientLog.export` |
 | action | mail.TicketSms | `export_data` | `mail.TicketSms.export` |
-| action | mcp_server.McpCallLog | `roll_back_selected` | `Admin/control` |
-| action | mcp_server.McpConnection | `revoke_selected` | `Admin/control` |
+| action | mcp_server.McpCallLog | `roll_back_selected` | `rollback.selected` |
+| action | mcp_server.McpConnection | `revoke_selected` | `connection.revoke_selected` |
 | action | projects.PastProjectShare | `delete_selected` | `run_admin_action` |
 | action | projects.PastProjectShare | `export_data` | `projects.PastProjectShare.export` |
 | action | projects.PastProjectSyncLog | `export_data` | `projects.PastProjectSyncLog.export` |
@@ -343,8 +342,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | actions_detail | mail.SmsCampaign | `preview_sms_action` | `campaign.sms_preview` |
 | actions_detail | mail.SmsCampaign | `send_sms_campaign_action` | `send_sms_campaign` |
 | actions_detail | mcp_server.McpApproval | `decide` | `Admin/control` |
-| actions_detail | mcp_server.McpCallLog | `roll_back_call` | `Admin/control` |
-| actions_detail | mcp_server.McpConnection | `revoke_connection` | `Admin/control` |
+| actions_detail | mcp_server.McpCallLog | `roll_back_call` | `rollback.apply` |
+| actions_detail | mcp_server.McpConnection | `revoke_connection` | `connection.revoke` |
 | actions_detail | system_intelligence.LLMProviderConfig | `install_key_action` | `Admin/credentials` |
 | actions_detail | system_intelligence.LLMProviderConfig | `remove_key_action` | `Admin/credentials` |
 | actions_detail | system_intelligence.LLMProviderConfig | `test_connection_action` | `providers.test_ai` |
@@ -595,7 +594,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | field filter | mail.TicketSms | `status` | `mail.TicketSms.records` |
 | field filter | mcp_server.McpApproval | `connection` | `mcp_server.McpApproval.records` |
 | field filter | mcp_server.McpApproval | `tool` | `mcp_server.McpApproval.records` |
-| field filter | mcp_server.McpCallLog | `actor` | `Admin/control` |
+| field filter | mcp_server.McpCallLog | `actor` | `mcp_server.McpCallLog.records` |
 | field filter | mcp_server.McpCallLog | `connection` | `mcp_server.McpCallLog.records` |
 | field filter | mcp_server.McpCallLog | `reversibility` | `mcp_server.McpCallLog.records` |
 | field filter | mcp_server.McpCallLog | `status` | `mcp_server.McpCallLog.records` |
@@ -729,7 +728,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | job retry | core.BackgroundJob | `core.email_delivery_trace` | `jobs.retry` |
 | job retry | core.BackgroundJob | `dynamic_forms.export_responses` | `forms.retry_export` |
 | job retry | core.BackgroundJob | `event.registration_sheet_sync` | `retry_background_job, jobs.retry` |
-| job retry | core.BackgroundJob | `event.ticket_email` | `send_ticket_emails, Admin/uncertain-ticket` |
+| job retry | core.BackgroundJob | `event.ticket_email` | `jobs.retry` |
 | job retry | core.BackgroundJob | `helpdesk.ingest_inbound` | `jobs.retry` |
 | job retry | core.BackgroundJob | `helpdesk.intake_scan` | `jobs.retry` |
 | job retry | core.BackgroundJob | `helpdesk.notify_staff` | `jobs.retry` |
@@ -1113,9 +1112,9 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | mail.SmsConfig | `mail_smsconfig_register_qr` | `sms.register_qr` |
 | page | mail.SmsOptOut | `mail_smsoptout_sync` | `sms.sync_opt_outs` |
 | page | mcp_server.McpApproval | `mcp_server_mcpapproval_decide` | `Admin/control` |
-| page | mcp_server.McpCallLog | `mcp_server_mcpcalllog_roll_back_call` | `Admin/control` |
+| page | mcp_server.McpCallLog | `mcp_server_mcpcalllog_roll_back_call` | `rollback.apply` |
 | page | mcp_server.McpConnection | `mcp_server_mcpconnection_connect_client` | `Admin/oauth` |
-| page | mcp_server.McpConnection | `mcp_server_mcpconnection_revoke_connection` | `Admin/control` |
+| page | mcp_server.McpConnection | `mcp_server_mcpconnection_revoke_connection` | `connection.revoke` |
 | page | projects.PastProjectsSheetConfig | `projects_pastprojectssheetconfig_pull` | `sync_past_projects` |
 | page | projects.PastProjectsSheetConfig | `projects_pastprojectssheetconfig_save_sync_settings` | `past_projects.auto_sync` |
 | page | projects.Semester | `projects_import_csv` | `projects.import` |
@@ -1185,8 +1184,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | search | mcp_server.McpApproval | `tool` | `mcp_server.McpApproval.records` |
 | search | mcp_server.McpCallLog | `error_message` | `Admin/private-search` |
 | search | mcp_server.McpCallLog | `tool` | `mcp_server.McpCallLog.records` |
-| search | mcp_server.McpConnection | `client_name, name` | `mcp_server.McpConnection.records` |
-| search | mcp_server.McpConnection | `owner__contact_emails__email_address` | `Admin/private-search` |
+| search | mcp_server.McpConnection | `client_name, name, owner__contact_emails__email_address` | `mcp_server.McpConnection.records` |
 | search | projects.PastProjectShare | `created_by__contact_emails__email_address, created_by__first_name, created_by__last_name, details_text, name, note` | `search_records` |
 | search | projects.PastProjectSyncLog | `error_message` | `search_records` |
 | search | projects.PastProjectsSheetConfig | `name, sheet_id, worksheet_name` | `projects.PastProjectsSheetConfig.records` |
@@ -1384,6 +1382,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `cms.export` | cms.CMSPage | view | full | — | Approved MCP call |
 | `cms.import` | cms.CMSPage | change | full | — | Approved MCP call |
 | `cms.preview` | cms.CMSPage | change | full | — | Approved MCP call |
+| `connection.revoke` | mcp_server.McpConnection | view | full | — | Approved MCP call |
+| `connection.revoke_selected` | mcp_server.McpConnection | view | full | — | Approved MCP call |
 | `core.AWSCredentialConfig.activate` | core.AWSCredentialConfig | change | full | allow_delivery | Approved MCP call |
 | `core.AWSCredentialConfig.change` | core.AWSCredentialConfig | change | full | allow_delivery | Approved MCP call |
 | `core.AWSCredentialConfig.delete` | core.AWSCredentialConfig | delete | full | allow_delivery | Approved MCP call |
@@ -1587,6 +1587,9 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `registration.sheet_layout` | event.Event | change | full | allow_delivery | Approved MCP call |
 | `registration.sheet_preview` | event.Event | change | read | allow_delivery | Read |
 | `registration.sheet_settings` | event.Event | change | full | allow_delivery | Approved MCP call |
+| `rollback.apply` | mcp_server.McpCallLog | view | full | — | Approved MCP call |
+| `rollback.calls` | mcp_server.McpCallLog | view | read | — | Read |
+| `rollback.selected` | mcp_server.McpCallLog | view | full | — | Approved MCP call |
 | `schedule.add` | event.CurrentProjectSchedule | add | full | allow_sheet_sync | Approved MCP call |
 | `schedule.auto_sync` | event.CurrentProjectSchedule | change | full | allow_sheet_sync | Approved MCP call |
 | `schedule.source` | event.CurrentProjectSchedule | change | full | allow_sheet_sync | Approved MCP call |
