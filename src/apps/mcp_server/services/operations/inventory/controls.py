@@ -129,7 +129,6 @@ PRIVATE_SEARCH = {
     "helpdesk.IngestRecord": "internet_message_id",
     "mcp_server.McpApproval": "reason",
     "mcp_server.McpCallLog": "error_message",
-    "mcp_server.McpConnection": "owner__contact_emails__email_address",
     "token_blacklist.OutstandingToken": "jti",
     "token_blacklist.BlacklistedToken": "token__jti token__user__id",
 }

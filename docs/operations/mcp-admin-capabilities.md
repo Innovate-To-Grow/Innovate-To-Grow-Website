@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1129 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 303 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1128 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 304 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1046 map to MCP tools or named workflows and 83 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1047 map to MCP tools or named workflows and 81 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -25,7 +25,7 @@ Of these entries, 1046 map to MCP tools or named workflows and 83 require a sign
 * **Admin/assets** — This is a browser asset. Open the Admin page in the browser to render or download it.
 * **Admin/assistant-logs** — Conversation and message logs are private to the signed-in Admin. Open the corresponding log list in System Intelligence. Do not copy prompts or replies into MCP.
 * **Admin/attachment** — Private or quarantined bytes need the authenticated download checks. Open the selected record and choose its file in Admin.
-* **Admin/control** — Use the protected records view for status metadata. Only a signed-in person can review private arguments, decide approvals or revoke grants in MCP Connections.
+* **Admin/control** — Use the protected records view for status metadata. Only a signed-in Admin can review private arguments and decide approvals.
 * **Admin/credentials** — Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.
 * **Admin/identity** — Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.
 * **Admin/oauth** — Requires browser OAuth consent. Open MCP Connections → Connect an AI client and select the scope of the new connection.
@@ -42,10 +42,10 @@ For this server version, compare the authenticated `tools/list` response with `w
 | --- | --- | --- | --- | --- |
 | read | no | no | 27 | 66 |
 | write | no | no | 39 | 66 |
-| full | no | no | 45 | 255 |
-| full | yes | no | 50 | 292 |
-| full | no | yes | 49 | 266 |
-| full | yes | yes | 54 | 303 |
+| full | no | no | 45 | 256 |
+| full | yes | no | 50 | 293 |
+| full | no | yes | 49 | 267 |
+| full | yes | yes | 54 | 304 |
 
 ## Admin implementation index
 
@@ -168,7 +168,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `mail.TicketSms.records` | `registration_id`, `phone_number`, `status`, `available_at`, `sent_at`, `attempts`, `created_at`, `updated_at` |
 | `mcp_server.McpApproval.records` | `connection_id`, `tool`, `status`, `expires_at`, `decided_at`, `used_at`, `request_call_id`, `execution_call_id`, `created_at`, `updated_at` |
 | `mcp_server.McpCallLog.records` | `connection_id`, `actor_id`, `tool`, `access`, `status`, `reversibility`, `duration_ms`, `rolled_back_at`, `created_at`, `updated_at` |
-| `mcp_server.McpConnection.records` | `name`, `client_name`, `access_level`, `allow_delivery`, `allow_sheet_sync`, `expires_at`, `revoked_at`, `last_used_at`, `created_at`, `updated_at` |
+| `mcp_server.McpConnection.records` | `name`, `owner_id`, `client_name`, `access_level`, `allow_delivery`, `allow_sheet_sync`, `expires_at`, `revoked_at`, `last_used_at`, `created_at`, `updated_at`, `owner_label`, `client_host` |
 | `projects.PastProjectsSheetConfig.records` | `is_active`, `name`, `sheet_id`, `worksheet_name`, `auto_sync_enabled`, `sync_interval_minutes`, `last_synced_at`, `sync_count`, `created_at`, `updated_at` |
 | `system_intelligence.LLMProviderConfig.records` | `name`, `preset`, `api_format`, `base_url`, `is_enabled`, `request_timeout_seconds`, `key_installed_at`, `created_at`, `updated_at` |
 | `system_intelligence.SystemIntelligenceConfig.records` | `name`, `is_active`, `provider_id`, `model_id`, `public_assistant_enabled`, `public_assistant_log_enabled`, `public_assistant_global_token_limit`, `public_assistant_ip_token_limit`, `public_assistant_ip_token_window_seconds`, `public_assistant_log_retention_days`, `public_assistant_max_context_chars`, `public_assistant_max_estimated_input_tokens`, `public_assistant_max_history_chars`, `public_assistant_max_history_messages`, `public_assistant_max_message_chars`, `public_assistant_max_response_tokens`, `public_assistant_starter_questions`, `public_assistant_system_prompt`, `public_assistant_temperature`, `public_assistant_unavailable_message`, `public_assistant_welcome_message`, `created_at`, `updated_at` |
@@ -308,7 +308,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | action | mail.SmsRecipientLog | `export_data` | `mail.SmsRecipientLog.export` |
 | action | mail.TicketSms | `export_data` | `mail.TicketSms.export` |
 | action | mcp_server.McpCallLog | `roll_back_selected` | `rollback.selected` |
-| action | mcp_server.McpConnection | `revoke_selected` | `Admin/control` |
+| action | mcp_server.McpConnection | `revoke_selected` | `connection.revoke_selected` |
 | action | projects.PastProjectShare | `delete_selected` | `run_admin_action` |
 | action | projects.PastProjectShare | `export_data` | `projects.PastProjectShare.export` |
 | action | projects.PastProjectSyncLog | `export_data` | `projects.PastProjectSyncLog.export` |
@@ -1184,8 +1184,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | search | mcp_server.McpApproval | `tool` | `mcp_server.McpApproval.records` |
 | search | mcp_server.McpCallLog | `error_message` | `Admin/private-search` |
 | search | mcp_server.McpCallLog | `tool` | `mcp_server.McpCallLog.records` |
-| search | mcp_server.McpConnection | `client_name, name` | `mcp_server.McpConnection.records` |
-| search | mcp_server.McpConnection | `owner__contact_emails__email_address` | `Admin/private-search` |
+| search | mcp_server.McpConnection | `client_name, name, owner__contact_emails__email_address` | `mcp_server.McpConnection.records` |
 | search | projects.PastProjectShare | `created_by__contact_emails__email_address, created_by__first_name, created_by__last_name, details_text, name, note` | `search_records` |
 | search | projects.PastProjectSyncLog | `error_message` | `search_records` |
 | search | projects.PastProjectsSheetConfig | `name, sheet_id, worksheet_name` | `projects.PastProjectsSheetConfig.records` |
@@ -1384,6 +1383,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `cms.import` | cms.CMSPage | change | full | — | Approved MCP call |
 | `cms.preview` | cms.CMSPage | change | full | — | Approved MCP call |
 | `connection.revoke` | mcp_server.McpConnection | view | full | — | Approved MCP call |
+| `connection.revoke_selected` | mcp_server.McpConnection | view | full | — | Approved MCP call |
 | `core.AWSCredentialConfig.activate` | core.AWSCredentialConfig | change | full | allow_delivery | Approved MCP call |
 | `core.AWSCredentialConfig.change` | core.AWSCredentialConfig | change | full | allow_delivery | Approved MCP call |
 | `core.AWSCredentialConfig.delete` | core.AWSCredentialConfig | delete | full | allow_delivery | Approved MCP call |
