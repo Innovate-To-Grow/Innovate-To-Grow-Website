@@ -119,23 +119,34 @@ for (const width of [320, 390, 767, 992]) {
   });
 }
 
-for (const width of [390, 767]) {
-  test(`the home page hero photo spans the whole ${width}px viewport`, async ({page}) => {
+// The CMS can serve any page at /, including one without the post-event page class.
+for (const {width, slug, pageClass} of [
+  {width: 390, slug: '', pageClass: ''},
+  {width: 1030, slug: '', pageClass: ''},
+  {width: 1440, slug: '', pageClass: ''},
+  {width: 767, slug: 'home-hero', pageClass: 'post-event-home-page'},
+]) {
+  test(`the home page hero photo touches the menu and both edges at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 800});
-    await mockCmsPage(page, 'home-hero', cmsPageResponse({
-      slug: 'home-hero', route: '/home-hero', title: 'Home', page_css_class: 'post-event-home-page',
-      blocks: [{block_type: 'rich_text', sort_order: 0, data: {
-        body_html: '<div class="peh-hero"><img class="peh-hero-img" src="/assets/about/engineering_capstone.webp" ' +
-          `alt="Showcase"></div><p>${PARAGRAPH}</p>`,
-      }}],
+    const pageSlug = slug || 'home-during-semester';
+    await mockCmsPage(page, slug, cmsPageResponse({
+      slug: pageSlug, route: `/${pageSlug}`, title: 'Home', page_css_class: pageClass,
+      blocks: [
+        {block_type: 'rich_text', sort_order: 0, data: {
+          body_html: '<div class="peh-hero"><img class="peh-hero-img" src="/assets/images/home_img.jpg" alt="Showcase"></div>',
+        }},
+        {block_type: 'rich_text', sort_order: 1, data: {heading: 'Program', heading_level: 4, body_html: BODY}},
+      ],
     }));
-    await page.goto('/home-hero', {waitUntil: 'networkidle'});
+    await page.goto(`/${slug}`, {waitUntil: 'networkidle'});
     await expect(page.getByRole('img', {name: 'Showcase'})).toBeVisible();
 
-    const hero = await box(page, '.peh-hero');
+    const hero = await box(page, '.peh-hero-img');
     const viewport = await page.evaluate(() => document.documentElement.clientWidth);
     expect([Math.round(hero.left), Math.round(hero.right)]).toEqual([0, viewport]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(hero.top).toBeCloseTo((await box(page, '#menu-root')).bottom, 0);
+    expect((await box(page, '.cms-rich-text .section-title')).left).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport);
   });
 }
 

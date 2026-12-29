@@ -59,7 +59,10 @@ class RegistrationSheetKind:
     def destination(self, job, row) -> list:
         config = RegistrationSheetSyncConfig.objects.filter(event=row).first()
         settings = configuration_fingerprint(row, config) if config is not None else None
-        return [str(row.pk), row.registration_sheet_id, row.registration_sheet_gid, settings]
+        destination = [str(row.pk), row.registration_sheet_id, row.registration_sheet_gid, settings]
+        if config is not None and config.state == RegistrationState.BLOCKED:
+            destination.append({"conflict_at": config.last_attempt_at, "conflicts": config.last_conflict_count})
+        return destination
 
     def duplicates(self, job):
         event_id = _event_id(job)
@@ -72,8 +75,9 @@ class RegistrationSheetKind:
         if not row.registration_sheet_id:
             return "The event no longer has a registration sheet."
         state = RegistrationSheetSyncConfig.objects.filter(event=row).values_list("state", flat=True).first()
-        if state == RegistrationState.BLOCKED:
-            return "The event's sheet sync is blocked by a conflict; resolve it in I2G Admin first."
+        # While blocked, the worker skips automatic jobs. It still checks the worksheet for an explicit manual job.
+        if state == RegistrationState.BLOCKED and (job.payload or {}).get("immediate") is not True:
+            return "The event's sheet sync is blocked by a conflict. Resolve it and request a new manual sync."
         if state == RegistrationState.RUNNING:
             return "The event's sheet sync is running now; check again once it finishes."
         return ""
