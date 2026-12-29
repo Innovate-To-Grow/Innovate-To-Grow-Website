@@ -142,6 +142,7 @@ def choices(inv):
     permission="view",
     fields={"pk": PK, "version": VERSION},
     routes=(IMPORT + "confirm",),
+    conditional_finish_in_admin=True,
 )
 def apply(inv):
     ma = member_admin(inv, write=True)
@@ -161,7 +162,7 @@ def apply(inv):
             "outcomes": (inv.obj.summary or {}).get("outcomes", {}),
         }
 
-    return Plan(confirmation(sections["summary"]), commit)
+    return Plan(confirmation(sections["summary"]), commit, finish_in_admin=bool(inv.obj.default_password_hash))
 
 
 @register_operation(

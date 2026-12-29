@@ -90,10 +90,10 @@
   row-gap: 48px;
 }
 
-/* Hero photo: full viewport width straight under the menu row, as on the
-   reference home page (the shell puts 16px between the menu and the main
-   column). */
-.post-event-home-page .peh-hero {
+/* The CMS can assign a homepage without the post-event class. Let its
+   leading photo span the viewport and cancel the shell's 16px top padding. */
+.post-event-home-page .peh-hero,
+[data-homepage] > .cms-rich-text:first-child > .cms-rich-text-body:first-child > .peh-hero:first-child {
   width: 100vw;
   max-width: none;
   margin: -16px 0 0 calc(50% - 50vw);
@@ -105,7 +105,7 @@
 }
 
 /* The bleed must not add a horizontal scrollbar where scrollbars take space. */
-html:has(.post-event-home-page .peh-hero) {
+html:has(:is(.post-event-home-page, [data-homepage]) .peh-hero) {
   overflow-x: hidden;
 }
 

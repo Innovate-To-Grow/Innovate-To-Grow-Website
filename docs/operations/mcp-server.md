@@ -120,7 +120,7 @@ For example, an existing semester's project can be changed through its actual in
 }
 ```
 
-Check `describe_model.inlines[].create_fields` for each new row and `get_record.inlines[].rows[].editable_fields` for existing rows. For sign-in contacts, generic inline editing is blocked. Use `member.add_with_contacts` for a new member or `member.contacts` for an existing member, including the same `inlines` object. Only the signed-in owner can apply this form. Administrators may clear a phone's verification. To verify it again, open the phone in Admin and finish the SMS challenge.
+Check `describe_model.inlines[].create_fields` for each new row and `get_record.inlines[].rows[].editable_fields` for existing rows. Use `member.add_with_contacts` for a new member or `member.contacts` for an existing member, including the same `inlines` object. The signed-in connection owner types the confirmation in Admin, then the client repeats the MCP call. Administrators may clear a phone's verification. To verify it again, open the phone in Admin and finish the SMS challenge.
 
 Add a row with `{"values": {...}}`, edit it with `{"pk": "...", "values": {...}}` or remove it with `{"pk": "...", "delete": true}`. Supply `values` on the parent for creation. An update may change only inlines. Deleting a row and changing public rows both require review. The parent owns the relationship. Do not submit management fields. A request accepts up to 100 inline edits. For a standalone related record, pass its parent ID through the registered field on its own add form. The `<model>.list_edit` workflows use the real changelist formset. A deletion involving more than 500 rows, including related rows, exceeds the rollback limit. Review the cascade in the signed-in Admin and either use smaller batches or complete the deletion there. When an edit affects too many rows to roll back, MCP still checks the reviewed dependencies before writing and records the rollback limit in its call log.
 
@@ -159,7 +159,7 @@ For a write, preview first, then pass the same object to `execute_admin_operatio
   transport failure.
 
 * For protected models, use the listed `.records` workflow to inspect metadata. Access to form answers, grants, moderation and private exports still depends on per-form rights. For account roles use `member.access`. Only the signed-in connection owner can review named workflow requests and their detailed call logs. Only the browser may handle passwords, verification challenges, impersonation and credential material.
-* Use `cms.preview` for an authenticated preview link. Changing public content requires approval. Page, project and form imports call their existing validators. A staged member import uses the same row choices and conflict checks as the browser. Use `members.stage`, `members.review` and `members.choices` to prepare the batch. The owner must submit `members.apply` in Admin because imports can alter sign-in factors and account activation. The private review lists affected Admin accounts. Check `approval.status` for `receipt.status=applied` and the outcome counts. If the service returns a stale or failed result, return to the batch review.
+* Use `cms.preview` for an authenticated preview link. Changing public content requires approval. Page, project and form imports call their existing validators. A staged member import uses the same row choices and conflict checks as the browser. Use `members.stage`, `members.review` and `members.choices` to prepare the batch. Preview `members.apply` to select its completion path. A batch without a supplied default password uses the owner's typed `import` approval and exact MCP replay. A batch with a supplied default password requires **Apply in I2G Admin**. The private review lists affected Admin accounts. Check `approval.status` for `receipt.status=applied` and the outcome counts. If the service returns a stale or failed result, return to the batch review.
 * Use `campaign.sms_preview` or `campaign.email_preview` before delivery. Inbox operations return metadata and a signed-in message link. Review the quoted original in Admin before approving a reply. Use the existing delivery monitors to review failed addresses, retry drafts and paused recipients.
 * See the matrix for ticket and check-in flows, schedules and awards, helpdesk, provider readiness, rate limits, site settings, maintenance and worker controls. Actions that require interactive verification explicitly identify their Admin step. Return to discovery after completing the step.
 
@@ -252,7 +252,7 @@ the article page's text and hero image, so the edit belongs at the source.
 
 | Minimum grant | Tool | How to use it |
 |---|---|---|
-| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). A draft's `recipient_limit` is the most recipients one send may queue; a larger audience is `blocked` (see [Recipient limit](#recipient-limit)). |
+| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). Draft status reports the full audience (`audience_total`), eligible recipients (`total`) and skipped recipients (`skipped`). |
 | Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations, conflicts and the latest sync job (`latest_job`) locally. |
 | Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. An audience over the [recipient limit](#recipient-limit) is refused. |
 | Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply, and so does the recipient limit. |
@@ -262,13 +262,21 @@ the article page's text and hero image, so the edit belongs at the source.
 | Full with delivery | `send_ticket_emails` | Use unchanged `send_arguments` from ticket status. Each accepted registration gets a separate job. |
 | Full with delivery | `send_test_email` | Queue one notification to the calling administrator's current primary address. |
 
+After a worksheet conflict, use `registration.sheet_preview` to review the current sheet. Once the conflict is
+resolved, use fresh `sync_arguments` to request approval for a manual sync. The worker checks the sheet again.
+You can also request a fresh approval to retry an existing failed manual sync job once its conflict is resolved.
+
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
-or uncertain tickets are held. Phone-only registrations without a destination are skipped. Check uncertain
-delivery in Admin before deciding on a resend. Use the ticket status and send tools for a failed ticket, never
-a generic job retry. The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the
-registration form's `tickets.create_and_send` and `tickets.save_and_send` controls require the owner's typed
-review in Admin. Repeat the same MCP request to send after commit. Sending all requires the event name.
+or uncertain tickets are held from new sends. Phone-only registrations without a destination are skipped.
+Check uncertain delivery in Admin before deciding on a resend.
+To retry the original failed or uncertain background job, use `jobs.retry` with delivery access and type
+`retry with duplicate risk` in Admin. Both the approval and the worker check the reviewed recipients and
+ticket details, including for initial registration emails. A retry cannot replace a stale delivery revision.
+Use the ticket status and send tools to review a new send.
+The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the registration form's
+`tickets.create_and_send` and `tickets.save_and_send` controls require the owner's typed review in Admin.
+Repeat the same MCP request to send after commit. Sending all requires the event name.
 These forms also check pending or uncertain delivery.
 
 ### Sheets and worker tools
@@ -349,32 +357,31 @@ requests approval. The matrix and `tests/admin_tools/bridge/test_action_review.p
 Outstanding and blacklisted refresh tokens are read-only in Admin and MCP. The protected records tools
 omit the token and JTI. Neither model offers a write or export operation.
 
-### Recipient limit
+### Broadcast audience
 
-One call may queue at most **500 recipients**. A campaign send (`send_email_campaign`, `send_sms_campaign`) counts the
-campaign's eligible recipients: the audience as `get_campaign_status` reports it (`total`), without the addresses left
-out (`skipped`, for example bounced addresses and SMS opt-outs). The campaigns' *resume paused recipients* action, which queues again the recipients the delivery limits held back,
-counts the paused recipients it would queue; a campaign that is still sending is left alone by the action, so its
-paused recipients do not count. `send_ticket_emails` keeps its own bound (at most 100 registrations, and the email
-channel's current batch limit).
+An approved email or SMS send queues the entire eligible audience in the same per-recipient outbox used by Admin.
+The review shows the full audience total, the eligible recipient count and the skipped count, including suppressed
+addresses or opted-out numbers. The signed-in Admin types the campaign name. Recipient previews stay paginated,
+and delivery status reports aggregate progress. If the draft or any part of the audience changes, get a fresh
+status and approval before retrying.
 
-- `get_campaign_status` reports the limit as `recipient_limit`. For a draft over it, the status leaves out
-  `send_arguments` and answers `blocked`, so there is nothing to ask an Admin to approve.
-- A send or resume that still reaches the server over the limit (arguments from before the limit fell, a resume of
-  many campaigns) is refused with the count and the limit **before any approval is requested**.
-- An approved call is checked again when it queues, against the audience or the paused recipients as they are then. An
-  audience that grew past the limit after the approval, or a lowered limit, refuses the call; the campaign stays a
-  draft and the approval is not used up.
-- The approval preview of a resume shows `paused_recipients` and `recipient_limit`.
-- Nothing is cut to fit, so no send ever reaches a part of an audience that no Admin saw. A larger audience is sent
-  from I2G Admin, whose send asks for the campaign's name; a person may also split it into several campaigns, each
-  approved on its own. The AI is told not to split one itself unless the user asks.
+The *resume paused recipients* action reports the count of paused recipients it would resume. After approval, it
+queues those recipients through the same outbox. A change in the reviewed paused recipients requires a new approval.
+Ticket email sends keep their own batch limit. The
+[delivery rates](../integrations/limits/delivery-rates.md) pace queued deliveries per channel and per day.
 
-The limit is the `MCP_MAX_CAMPAIGN_RECIPIENTS` setting (a whole number above 0; anything else is ignored, so a typo
-cannot lift the limit) and 500 when it is not set. 500 is the figure the delivery-rate seeds already use for Microsoft
-Graph's recipients per message and external recipients per hour. It is a ceiling for one call, not a rate: the
-[delivery limits](../integrations/limits/delivery-rates.md) still pace and budget what is queued, per channel and per
-day. The ceiling is the same for email and SMS (`services/limits/recipients.py`).
+## Roll back an MCP call
+
+Use `rollback.calls` through `preview_admin_operation` to find reversible calls visible in your Admin call log.
+Pass a `call_id` to see the affected rows and any conflicts. A full connection can propose `rollback.apply` with
+that ID through `execute_admin_operation`. After approval, repeat the exact request and read the affected record
+again. A partly reversible call restores only the recorded database changes.
+
+Use `rollback.selected` with up to 100 visible call IDs to review and roll them back together, newest first.
+The result reports the calls skipped due to conflicts or lack of reversible effects.
+
+If newer edits conflict, inspect them first. A separate proposal with `overwrite_later_changes: true` requires
+the owner to type **overwrite later changes**. Any further change to the reviewed state requires fresh approval.
 
 ## Google Sheet syncs and background jobs
 
@@ -382,6 +389,12 @@ The synchronization tools reuse the member sheet job, schedule sync, past projec
 They use the saved destination. Generic `update_record` cannot change a schedule's `sheet_id`, `tracks_gid` or
 `projects_gid`. Use the approved `schedule.source`, `schedule.add` or model configuration operation to edit the
 source. Job retries never accept a raw worker name, payload or handler.
+
+Use `authn.MemberSheetSyncConfig.add` and `.change` to choose the member export destination, and
+`projects.PastProjectsSheetConfig.add`, `.change` and `past_projects.auto_sync` to configure the past-project
+import source and cadence. `authn.MemberSheetSyncConfig.delete_selected` removes selected configurations.
+Approve these operations by typing the confirmation in Admin, then replay on the original connection. An existing
+request labeled **Apply in I2G Admin** still finishes in the browser.
 
 Choose full access and the Google Sheets opt-in (`McpConnection.allow_sheet_sync`) for sheet sync and retry tools.
 Without it the four writes are hidden and refused. A registration sheet job retry also needs the campaign sends and
@@ -489,15 +502,28 @@ defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 **Permissions** follow the owner at the time of each call. Generic record tools enforce the shared `safe_orm`
 policy and the registered Admin's queryset, permission, field and form hooks. Permission-specific adapters handle
 protected apps such as Helpdesk and Dynamic Forms. They use explicit output columns and application grants.
-Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
-invoke code. The owner submits role changes through `member.access` in I2G Admin. The current role appears
-only in the signed-in review, and changing sign-in contacts invalidates it. Generic saves, selection actions
-and deletes refuse to deactivate or remove an active Admin. Open **Members** in Admin for those changes.
-The self-lockout and last-Admin protections still apply. Sign-in contact changes also finish in the owner session.
+Individual member reads (`get_member` and `get_record` with `authn.Member`) include the effective
+`admin_role` of that member. After the owner approves `member.access` in Admin and the client repeats the call,
+`approval.status`
+returns a receipt with the member ID and resulting role on the requesting connection.
 
-Four settings models are readable with secret fields suppressed. Changes to `mail.SmsConfig`,
-`authn.MemberSheetSyncConfig`, `projects.PastProjectsSheetConfig` and `core.SendVerificationConfig` finish
-in the browser, including their applicable bulk and scheduling controls. Site assistant conversations and
+Find a named grant with `mcp_server.McpConnection.records`. It uses the Admin connection list and includes
+the displayed owner and client hostname. Propose `connection.revoke` with its `connection_id` or
+`connection.revoke_selected` with a list of `connection_ids`. Review in I2G Admin, type the requested
+confirmation and repeat the same request once. Revoking a connection ends both access and refresh for
+that grant. If you revoke the grant carrying the request, reconnect before making another MCP call.
+
+Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
+invoke code. The owner types the role-change confirmation in I2G Admin. The signed-in review identifies the
+account gaining or losing access. Changing sign-in contacts invalidates the review. Generic saves, selection actions
+and deletes refuse to deactivate or remove an active Admin. Open **Members** in Admin for those changes.
+The self-lockout and last-Admin protections still apply. Standalone contact writes, the primary-address switch
+and phone normalization use typed approval by the signed-in connection owner. The client then repeats the
+original MCP call on the requesting connection. Verifying a phone still requires the SMS challenge in Admin.
+
+Settings reads suppress secret fields. Changes to member and past-project sheet configurations require
+typed approval in Admin, then a repeat of the request on the original connection. Changes to `mail.SmsConfig`
+and `core.SendVerificationConfig` still finish in the browser. Site assistant conversations and
 messages remain private to Admin, including exports, inline details and history.
 Credentials, verification codes, access tokens, and private keys stay outside the tool
 interface. Selections, account restrictions and confirmation requirements are checked again when the operation runs.
@@ -511,7 +537,7 @@ registration Sheet, member Sheet and Amplify redirect syncs. Restoring a row can
 Member lookups return at most 50. Other workflows indicate their own page boundaries with `next_offset`.
 Use an approved export for bulk data. File responses go to the authorized browser.
 
-**Campaign sends and resumes** share a [recipient limit](#recipient-limit) of 500 per call by default.
+**Resuming paused campaign recipients** has a [recipient limit](#recipient-limit) of 500 per call by default.
 The server checks the limit before requesting approval and again before queuing the approved call.
 Use I2G Admin for larger audiences.
 

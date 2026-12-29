@@ -54,7 +54,7 @@ class RegisteredModelTests(WorkflowTests):
             ("authn.Member", "sync_all_members_to_sheet", "sync_member_sheet"),
             ("event.Event", "sync_registrations_to_sheet", "sync_registration_sheet"),
             ("authn.ContactEmail", "mark_verified", "execute_admin_operation"),
-            ("mcp_server.McpConnection", "revoke_selected", "I2G Admin"),
+            ("mcp_server.McpConnection", "revoke_selected", "execute_admin_operation"),
         ]:
             item = self.ok("describe_admin_action", {"model": model, "action": action})
             self.assertEqual(item["tool"], path)
