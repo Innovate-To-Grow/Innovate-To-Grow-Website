@@ -11,7 +11,8 @@ from django.utils import timezone
 from apps.authn.models import Member
 from apps.event.tests.helpers import make_member
 from apps.mcp_server.models import McpApproval, McpCallLog
-from apps.mcp_server.services.operations.framework.registry import OPERATIONS, REPLAYABLE_SHEET_WRITES
+from apps.mcp_server.services.operations.framework.registry import OPERATIONS
+from apps.mcp_server.services.operations.framework.replay import REPLAYABLE_SHEET_WRITES
 from apps.mcp_server.services.tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
 from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, make_connection, make_token
 
@@ -57,13 +58,13 @@ class OwnerSubmissionTests(WorkflowTests):
         self.assertFalse(Member.objects.get(pk=self.target.pk).is_staff)
         self.assertFalse(McpCallLog.objects.filter(tool=EXECUTE, status="success").exists())
 
-    def test_protected_writes_only_use_reviewed_submission_or_replay(self):
+    def test_protected_writes_match_their_owner_submission_policy(self):
         for operation in OPERATIONS.values():
             if operation.model.lower() in READ_ONLY_CONFIG_LABELS and operation.permission != "view":
                 with self.subTest(name=operation.name):
-                    browser_only = operation.name not in REPLAYABLE_SHEET_WRITES
-                    self.assertEqual(operation.finish_in_admin, browser_only)
-                    self.assertEqual(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"], browser_only)
+                    owner_submission = operation.name not in REPLAYABLE_SHEET_WRITES | {"mail.SmsConfig.change"}
+                    self.assertIs(operation.finish_in_admin, owner_submission)
+                    self.assertIs(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"], owner_submission)
         self.assertIn("Do not repeat", self.ok(EXECUTE, self.action)["next_step"])
         self.assertEqual(self.inspect("approval.status", approval_id=self.pk)["status"], "pending")
         self.assertEqual(self.ok(EXECUTE, self.action)["approval_id"], self.pk)

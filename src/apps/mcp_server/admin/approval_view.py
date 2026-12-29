@@ -35,7 +35,6 @@ WORKFLOW_WORDS = {
     "members.apply": "import",
     "member.switch_primary": "switch",
 }
-# The default confirmation word ignores letter case and surrounding spaces.
 TYPE_TO_APPROVE = f'To approve, type "{CONFIRMATION_WORD}" in the box (any letter case).'
 TOO_LATE = "This request is no longer open for a decision. Check the current status below."
 
@@ -47,9 +46,10 @@ def confirmation_word(approval):
         return approval.preview.get("confirmation_phrase", CONFIRMATION_WORD)
     if approval.tool in CAMPAIGNS:
         return approval.preview.get("name") or CONFIRMATION_WORD
-    if approval.tool == "execute_admin_operation":
-        preview = approval.preview
-        operation = preview.get("operation")
+    preview = approval.preview
+    if approval.tool == "execute_admin_operation" and (operation := preview.get("operation")):
+        if operation == "mail.SmsConfig.change" and "personal_links_to_revoke" in preview:
+            return "revoke personal links"
         if operation == "monitor.address_action":
             return preview.get("typed") or CONFIRMATION_WORD
         if operation == "tickets.send" and preview.get("event"):

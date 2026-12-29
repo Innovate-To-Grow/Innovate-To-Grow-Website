@@ -62,11 +62,17 @@ class Operation:
         """These signed-in actions can be proposed over MCP but only submitted in the owner's browser."""
         from ...tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
 
-        if self.access == READ or self.name.endswith(".export") or self.name in REPLAYABLE_MEMBER_WRITES:
+        if (
+            self.access == READ
+            or self.name.endswith(".export")
+            or self.name == "mail.SmsConfig.change"
+            or self.name in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES
+        ):
             return False
-        return (
-            self.model.lower() in READ_ONLY_CONFIG_LABELS and self.name not in REPLAYABLE_SHEET_WRITES
-        ) or self.model in {"authn.ContactEmail", "authn.ContactPhone"}
+        return self.model.lower() in READ_ONLY_CONFIG_LABELS or self.model in {
+            "authn.ContactEmail",
+            "authn.ContactPhone",
+        }
 
     def allowed(self, connection):
         return connection.allows(FULL if self.opt_ins else self.access) and all(

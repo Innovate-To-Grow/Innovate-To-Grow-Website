@@ -521,12 +521,10 @@ The self-lockout and last-Admin protections still apply. Standalone contact writ
 and phone normalization use typed approval by the signed-in connection owner. The client then repeats the
 original MCP call on the requesting connection. Verifying a phone still requires the SMS challenge in Admin.
 
-Settings reads suppress secret fields. Changes to member and past-project sheet configurations require
-typed approval in Admin, then a repeat of the request on the original connection. Changes to `mail.SmsConfig`
-and `core.SendVerificationConfig` still finish in the browser. Site assistant conversations and
-messages remain private to Admin, including exports, inline details and history.
-Credentials, verification codes, access tokens, and private keys stay outside the tool
-interface. Selections, account restrictions and confirmation requirements are checked again when the operation runs.
+Provider and site settings retain their reviewed field projections. SMS settings and member and past-project
+sheet settings use typed review and original-grant replay. Send verification settings use Apply in I2G Admin.
+Private assistant conversations and messages stay in Admin, including export, inline detail and history.
+Credentials, verification codes, access tokens and private keys stay outside the tool interface. Selections and confirmations are checked again at execution.
 
 A partial form patch carries the current values for all omitted fields through validation. The approved ticket
 mail workflows explicitly enable the extra send control. Ordinary registration and event edits retain any
