@@ -1,15 +1,7 @@
-"""The most recipients one call over MCP may queue for delivery: the volume cap the review asked for (B-S1).
+"""The MCP volume cap for the action that resumes paused campaign recipients.
 
-It holds a campaign send (``send_email_campaign``, ``send_sms_campaign``) and the *Resume paused recipients* action
-of ``run_admin_action``, which queues again the recipients the delivery limits held back. ``send_ticket_emails`` keeps
-its own bound (``inline_batch_limit``). A call over the limit is refused before an Admin is asked to approve
-it, and again when the approved call queues, against the audience as it is then. Nothing is cut to fit, so no send
-reaches a part of an audience that no Admin saw: a larger one is sent in I2G Admin, whose send asks for the campaign's
-name (or, when a person wants it, as several sends, each approved).
-
-The limit is ``settings.MCP_MAX_CAMPAIGN_RECIPIENTS`` (a whole number above 0; anything else is ignored) and 500 when
-unset: the figure the delivery-rate seeds already use for Microsoft Graph's recipients per message and external
-recipients per hour. It is a ceiling per call, not a rate: the delivery-rate limiter still paces what is queued.
+Initial sends use the shared campaign outbox for the complete approved audience. The delivery-rate limiter
+paces both initial deliveries and resumed deliveries as they run.
 """
 
 from django.conf import settings
@@ -24,23 +16,12 @@ RESUMING_ACTIONS = {(channel.campaign_model._meta.label_lower, RESUME_ACTION): c
 
 
 def max_campaign_recipients() -> int:
-    """The most recipients one call may queue: ``MCP_MAX_CAMPAIGN_RECIPIENTS`` when it is a whole number above 0."""
+    """The most paused recipients one call may resume: ``MCP_MAX_CAMPAIGN_RECIPIENTS`` when it is a whole number above 0."""
     try:
         configured = int(getattr(settings, "MCP_MAX_CAMPAIGN_RECIPIENTS", None) or 0)
     except (TypeError, ValueError):
         configured = 0
     return configured if configured > 0 else DEFAULT_MAX_CAMPAIGN_RECIPIENTS
-
-
-def send_refusal(count: int) -> str | None:
-    """Why a campaign send to ``count`` eligible recipients is refused, or None when it fits the limit."""
-    limit = max_campaign_recipients()
-    if count <= limit:
-        return None
-    return (
-        f"This audience has {count:,} eligible recipients, more than one send over MCP may queue ({limit:,}). "
-        "Send the campaign in I2G Admin, or narrow its audience and check the status again."
-    )
 
 
 def paused_to_resume(model, action: str, pks) -> int | None:

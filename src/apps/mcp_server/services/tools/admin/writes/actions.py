@@ -119,7 +119,7 @@ RUN_ADMIN_ACTION = Tool(
         "Run one of a model's I2G Admin actions (describe_model lists them) on selected records, as the changelist "
         "does; the result lists the rows the action created (created). Actions that need their own page or only "
         "download a file are listed under unavailable_actions. A resume may queue at most the recipient_limit "
-        "reported by get_campaign_status. Use I2G Admin for more. Only campaign draft duplication runs immediately. "
+        "shown by preview_admin_action. Use I2G Admin for more. Only campaign draft duplication runs immediately. "
         "All other actions need full access." + APPROVAL_NOTE
     ),
     handler=run_admin_action,
