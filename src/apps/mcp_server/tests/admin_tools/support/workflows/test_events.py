@@ -21,7 +21,7 @@ class EventTests(WorkflowTests):
         self.opt_in()
 
     @override_settings(BACKGROUND_JOBS_ENABLED=True)
-    def test_uncertain_ticket_is_blocked_across_send_all_form_resend_and_job_retry(self):
+    def test_uncertain_ticket_requires_retry_of_the_original_job(self):
         from apps.core.models import BackgroundJob
         from apps.mcp_server.tests.dedicated_tools.delivery.support import ticket_job
 
@@ -33,10 +33,18 @@ class EventTests(WorkflowTests):
                 ("tickets.save_and_send", {"pk": str(self.reg.pk), "values": {"ticket": str(self.ticket.pk)}}),
             ):
                 self.assertIn("review it in I2G Admin", self.refused(op, **params))
-            self.assertIn("uncertain", self.refused("jobs.retry", pks=[str(job.pk)]))
-            self.assertIn("uncertain", self.ok("get_background_job_status", {"job_id": str(job.pk)})["retry_blocked"])
-            send.assert_not_called()
             self.assertFalse(McpApproval.objects.exists())
+            status = self.ok("get_background_job_status", {"job_id": str(job.pk)})
+            self.assertEqual(status["review_operation"], "jobs.retry")
+            self.assertFalse(status["safe_to_retry"])
+            self.assertNotIn("retry_arguments", status)
+            self.assertIn("delivery", self.fails("retry_background_job", {"job_id": str(job.pk), "revision": "none"}))
+            preview, result = self.approved(EXECUTE, args("jobs.retry", pks=[str(job.pk)]))
+            self.assertTrue(preview["duplicate_risk"])
+            self.assertEqual(result["queued"], [str(job.pk)])
+            job.refresh_from_db()
+            self.assertEqual(job.status, BackgroundJob.Status.RETRY)
+            send.assert_not_called()
 
     def test_event_without_children_copies_without_an_empty_inline_parameter(self):
         source = make_event(name="Empty event", slug="empty")

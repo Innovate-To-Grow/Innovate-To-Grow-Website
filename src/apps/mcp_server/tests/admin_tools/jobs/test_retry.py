@@ -75,7 +75,7 @@ class JobRetryTests(JobCase):
         job.refresh_from_db()
         self.assertEqual(job.status, Status.FAILED)
 
-    def test_a_registration_retry_needs_both_opt_ins_and_an_unblocked_event(self):
+    def test_an_automatic_registration_retry_needs_both_opt_ins_and_an_unblocked_event(self):
         event = self.event()
         job = self.job(kind="event.registration_sheet_sync", payload={"event_id": str(event.pk)})
         arguments = {"job_id": str(job.pk), "revision": "x"}
@@ -90,6 +90,22 @@ class JobRetryTests(JobCase):
         self.approved("retry_background_job", self.retry_arguments(job))
         job.refresh_from_db()
         self.assertEqual(job.status, Status.RETRY)
+
+    def test_a_blocked_manual_registration_job_can_be_retried_with_a_fresh_review(self):
+        self.connection.allow_delivery = True
+        self.connection.save()
+        event = self.event()
+        job = self.job(kind="event.registration_sheet_sync", payload={"event_id": str(event.pk), "immediate": True})
+        config = RegistrationSheetSyncConfig.objects.create(event=event)
+        arguments = self.retry_arguments(job)
+        decide(self.ok("retry_background_job", arguments), self.admin)
+        RegistrationSheetSyncConfig.objects.filter(pk=config.pk).update(
+            state=RegistrationSheetSyncConfig.State.BLOCKED, last_conflict_count=1
+        )
+        self.assertIn("changed since", self.fails("retry_background_job", arguments))
+        self.assertEqual(BackgroundJob.objects.get(pk=job.pk).status, Status.FAILED)
+        self.approved("retry_background_job", self.retry_arguments(job))
+        self.assertEqual(BackgroundJob.objects.get(pk=job.pk).status, Status.RETRY)
 
     def test_without_the_opt_in_the_retry_is_denied(self):
         job = self.job()

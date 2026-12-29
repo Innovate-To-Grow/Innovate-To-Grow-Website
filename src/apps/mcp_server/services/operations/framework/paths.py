@@ -44,6 +44,7 @@ def adapter(op, ctx):
         "available": op.allowed(ctx.connection),
         "requires_approval": op.access == FULL,
         "finish_in_admin": op.finish_in_admin,
+        **({"conditional_finish_in_admin": True} if op.conditional_finish_in_admin else {}),
     }
 
 

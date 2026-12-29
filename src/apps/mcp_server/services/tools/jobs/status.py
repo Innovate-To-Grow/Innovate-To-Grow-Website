@@ -39,10 +39,6 @@ def job_status(ctx, arguments):
         details = {"retry_blocked": refusal(job.kind)}
         if job.kind == "dynamic_forms.export_responses":
             details = export_review(ctx, job)
-        elif job.kind == "event.ticket_email":
-            details = {
-                "retry_blocked": "Review uncertain sends in I2G Admin. For failures use get_ticket_email_status, then send_ticket_emails."
-            }
         elif job.kind in DELIVERY | OTHER:
             details["review_operation"] = "jobs.retry"
         return {**job_summary(job), "error": None, "safe_to_retry": False, **details}

@@ -6,7 +6,7 @@ from apps.cms.models import CustomCssRevision, SiteSettings
 from apps.event.models import CurrentProjectSchedule
 from apps.mail.models import EmailCampaign, SmsCampaign
 from apps.mail.services.campaign.content.preview import HTML_MARKER
-from apps.mcp_server.services.operations.protected.records import COLUMNS, columns
+from apps.mcp_server.services.operations.protected.records import COLUMNS, projection_columns
 from apps.projects.models import PastProjectShare
 
 from ..workflows import DESCRIBE, WorkflowTests
@@ -21,7 +21,7 @@ class DisplayTests(WorkflowTests):
                 operation = label + ".records"
                 metadata = self.ok(DESCRIBE, {"operation": operation})
                 result = self.inspect(operation)
-                names = list(columns(apps.get_model(label)))
+                names = projection_columns(apps.get_model(label))
                 self.assertEqual(metadata["columns"], names)
                 self.assertEqual(result["columns"], names)
                 for row in result["records"]:
