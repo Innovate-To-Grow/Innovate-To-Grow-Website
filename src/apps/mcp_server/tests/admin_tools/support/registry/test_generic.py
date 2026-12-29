@@ -4,8 +4,10 @@ from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.core.cache import cache
 from django.db import transaction
+from django.test import override_settings
 from django.test.utils import isolate_apps
 
+from apps.cms.models import CMSPage, SiteSettings
 from apps.mcp_server.services.operations.inventory import registry
 from apps.mcp_server.services.tools.admin.bridge.exposure import exposed_admins
 from apps.projects.models import Semester
@@ -17,6 +19,22 @@ class RegisteredModelTests(WorkflowTests):
     def setUp(self):
         super().setUp()
         self.opt_in()
+
+    @override_settings(FRONTEND_URL="https://site.example.invalid")
+    def test_root_cms_handoff_is_hidden_when_a_different_homepage_is_published(self):
+        root = CMSPage.objects.create(title="Home", slug="root", route="/", status="published")
+        target = {"model": "cms.CMSPage", "pk": str(root.pk)}
+
+        def steps():
+            return [item["page"] for item in self.ok(LIST, target)["continuations"]]
+
+        self.assertIn("view_on_site", steps())
+        settings = SiteSettings.load()
+        settings.homepage_page = CMSPage.objects.create(
+            title="Welcome", slug="welcome", route="/welcome", status="published"
+        )
+        settings.save()
+        self.assertNotIn("view_on_site", steps())
 
     def test_every_registered_model_catalog_and_effective_action_names(self):
         paths = self.ok(LIST)

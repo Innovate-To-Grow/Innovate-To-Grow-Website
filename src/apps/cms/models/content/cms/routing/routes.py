@@ -35,8 +35,18 @@ def validate_cms_route(route):
     return normalized
 
 
-def public_cms_url(route):
-    """Build a frontend URL for a canonical stored CMS route."""
+def public_cms_url(page):
+    """Build a frontend URL only if the published page is visible at its canonical route."""
+    if page.status != "published":
+        return None
+    route = page.route
+    if route == "/":
+        from apps.cms.models import SiteSettings
+
+        # The root record is a fallback when the selected homepage is unpublished or absent.
+        selected = SiteSettings.objects.filter(pk=1, homepage_page__status="published")
+        if selected.exclude(homepage_page_id=page.pk).exists():
+            return None
     origin = settings.FRONTEND_URL.rstrip("/")
     if not origin:
         return None

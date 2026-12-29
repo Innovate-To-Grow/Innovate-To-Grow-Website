@@ -85,7 +85,7 @@ class CMSPage(ProjectControlModel):
 
     def public_site_url(self):
         """Return a frontend destination for a published page."""
-        return public_cms_url(self.route) if self.status == "published" else None
+        return public_cms_url(self)
 
     def get_absolute_url(self):
         url = self.public_site_url()

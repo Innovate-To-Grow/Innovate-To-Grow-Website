@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.authn.models import ContactEmail
-from apps.cms.models import CMSPage
+from apps.cms.models import CMSPage, SiteSettings
 from apps.cms.tests.cms.import_export.test_cms_import_export_extra import Member
 
 
@@ -47,6 +47,25 @@ class CMSPageAdminViewMethodTests(TestCase):
         page = CMSPage.objects.get(slug="save-related-page")
         self.assertEqual(page.blocks.count(), 1)
         self.assertEqual(page.blocks.first().block_type, "rich_text")
+
+    @override_settings(FRONTEND_URL="https://site.example.invalid")
+    def test_root_shortcut_tracks_the_published_homepage(self):
+        root = CMSPage.objects.create(title="Default", slug="root", route="/", status="published")
+        selected = CMSPage.objects.create(title="Welcome", slug="welcome", route="/welcome", status="published")
+        shortcut = reverse("admin:view_on_site", args=[ContentType.objects.get_for_model(CMSPage).pk, root.pk])
+        settings = SiteSettings.load()
+        settings.homepage_page = selected
+        settings.save()
+        self.assertNotContains(self.client.get(reverse("admin:cms_cmspage_change", args=[root.pk])), shortcut)
+        self.assertEqual(self.client.get(shortcut).status_code, 404)
+        self.assertEqual(selected.public_site_url(), "https://site.example.invalid/welcome")
+
+        selected.status = "draft"
+        selected.save(update_fields=["status"])
+        self.assertRedirects(self.client.get(shortcut), "https://site.example.invalid/", fetch_redirect_response=False)
+        settings.homepage_page = root
+        settings.save()
+        self.assertEqual(root.public_site_url(), "https://site.example.invalid/")
 
     @override_settings(FRONTEND_URL="https://site.example.invalid")
     def test_view_on_site_redirect_requires_sign_in_and_published_page(self):
