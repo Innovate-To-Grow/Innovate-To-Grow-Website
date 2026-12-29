@@ -4,16 +4,18 @@ from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from django.contrib.admin.models import LogEntry
-from django.test import Client
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.test import Client, override_settings
 from django.utils import timezone
 
 from apps.authn.models import Member
+from apps.core.models import SendVerificationConfig
 from apps.event.tests.helpers import make_member
 from apps.mcp_server.models import McpApproval, McpCallLog
 from apps.mcp_server.services.operations.framework.registry import OPERATIONS
-from apps.mcp_server.services.operations.framework.replay import REPLAYABLE_SHEET_WRITES
+from apps.mcp_server.services.operations.framework.replay import REPLAYABLE_SHEET_WRITES, SEND_VERIFICATION_WRITES
 from apps.mcp_server.services.tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
+from apps.mcp_server.tests.admin.approvals_base import decide_url
 from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, make_connection, make_token
 
 from ..workflows import DESCRIBE, EXECUTE, PREVIEW, WorkflowTests, args
@@ -62,7 +64,9 @@ class OwnerSubmissionTests(WorkflowTests):
         for operation in OPERATIONS.values():
             if operation.model.lower() in READ_ONLY_CONFIG_LABELS and operation.permission != "view":
                 with self.subTest(name=operation.name):
-                    owner_submission = operation.name not in REPLAYABLE_SHEET_WRITES | {"mail.SmsConfig.change"}
+                    owner_submission = operation.name not in REPLAYABLE_SHEET_WRITES | SEND_VERIFICATION_WRITES | {
+                        "mail.SmsConfig.change"
+                    }
                     self.assertIs(operation.finish_in_admin, owner_submission)
                     self.assertIs(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"], owner_submission)
         self.assertIn("Do not repeat", self.ok(EXECUTE, self.action)["next_step"])
@@ -153,3 +157,26 @@ class OwnerSubmissionTests(WorkflowTests):
         self.row.save()
         self.assertIn("different connection", self.fails(PREVIEW, args("approval.status", approval_id=self.pk)))
         self.unchanged()
+
+
+class SendVerificationConfigTests(WorkflowTests):
+    @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
+    def test_live_change_requires_typed_approval_and_records_the_actor(self):
+        config = SendVerificationConfig.objects.create(name="Live", is_active=True)
+        call = args("core.SendVerificationConfig.change", pk=str(config.pk), values={"mode": "pause", "key_version": 2})
+        preview = self.ok(EXECUTE, call)
+        self.assertFalse(preview["preview"].get("finish_in_admin"))
+        approval = McpApproval.objects.get(pk=preview["approval_id"])
+        self.client.force_login(self.admin)
+        for phrase in ("", "incorrect", "approve"):
+            self.client.post(decide_url(approval), {"decision": "approve", "confirmation_word": phrase})
+            approval.refresh_from_db()
+            self.assertEqual(approval.status, "approved" if phrase == "approve" else "pending")
+            config.refresh_from_db()
+            self.assertEqual((config.mode, config.key_version), ("observe", 1))
+        self.ok(EXECUTE, call)
+        config.refresh_from_db()
+        approval.refresh_from_db()
+        self.assertEqual((config.mode, config.key_version), ("pause", 2))
+        self.assertEqual((approval.status, approval.execution_call.actor), ("used", self.admin))
+        self.assertTrue(LogEntry.objects.filter(user=self.admin, object_id=str(config.pk), action_flag=CHANGE).exists())

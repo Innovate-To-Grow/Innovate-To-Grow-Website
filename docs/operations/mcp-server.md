@@ -160,7 +160,7 @@ For a write, preview first, then pass the same object to `execute_admin_operatio
 
 * For protected models, use the listed `.records` workflow to inspect metadata. Access to form answers, grants, moderation and private exports still depends on per-form rights. For account roles use `member.access`. Only the signed-in connection owner can review named workflow requests and their detailed call logs. Only the browser may handle passwords, verification challenges, impersonation and credential material.
 * Use `cms.preview` for an authenticated preview link. Changing public content requires approval. Page, project and form imports call their existing validators. A staged member import uses the same row choices and conflict checks as the browser. Use `members.stage`, `members.review` and `members.choices` to prepare the batch. Preview `members.apply` to select its completion path. A batch without a supplied default password uses the owner's typed `import` approval and exact MCP replay. A batch with a supplied default password requires **Apply in I2G Admin**. The private review lists affected Admin accounts. Check `approval.status` for `receipt.status=applied` and the outcome counts. If the service returns a stale or failed result, return to the batch review.
-* Use `campaign.sms_preview` or `campaign.email_preview` before delivery. Inbox operations return metadata and a signed-in message link. Review the quoted original in Admin before approving a reply. Use the existing delivery monitors to review failed addresses, retry drafts and paused recipients.
+* Use `campaign.sms_preview` or `campaign.email_preview` before delivery. Inbox lists show subjects and snippets visible in Admin. A page may contain fewer messages than requested to fit the response. Follow `cursor` until it is null, and use the Admin link for a message marked `details_omitted`. Inbox detail returns the message body as text, with `next_offset` for longer messages and a signed-in link to the rendered message. Review the quoted original in Admin before approving a reply. Use the existing delivery monitors to review failed addresses, retry drafts and paused recipients.
 * See the matrix for ticket and check-in flows, schedules and awards, helpdesk, provider readiness, rate limits, site settings, maintenance and worker controls. Actions that require interactive verification explicitly identify their Admin step. Return to discovery after completing the step.
 
 #### Downloading a filtered list
@@ -179,7 +179,7 @@ For `<model>.export`, choose columns from `describe_admin_capability` and set `f
 }
 ```
 
-Member Excel and vCard downloads also accept the member list's filters. Both CMS page exports accept `query` and `status` from `cms_list_pages`. Protected models keep their restricted search fields. Follow the approved link as the connection owner. The download rechecks access, selected rows and computed column values. For a column or search withheld from AI access, use **Export selected data** in the signed-in model list and keep the private file there.
+Member Excel and vCard downloads also accept the member list's filters. Both CMS page exports accept `query` and `status` from `cms_list_pages`. After approved execution, pass the returned `execution_call_id` to `files.read_export` on the requesting connection. Small files are returned as Base64. For larger files, fetch `download_url` with the bearer for the same MCP connection on the configured server origin. The signed-in owner may also use `admin_url`. Each route rechecks access, the selected rows and computed column values.
 
 #### Form grants and private exports
 
@@ -199,7 +199,7 @@ For example, to export unreviewed submissions, preview the following operation w
 }
 ```
 
-Use `query`, `filters` and `admin_filters` as on the form's response list, or supply `pks` alone to select up to 100 responses. Omitting both selections includes every submitted response for the form. Check the count before approving. A changed selection requires fresh review. Use the returned `export_id` as `pk` in `forms.export_status`, then open `admin_url` as the requester to download the file. The export summary records whether a search was applied and omits the search text.
+Use `query`, `filters` and `admin_filters` as on the form's response list, or supply `pks` alone to select up to 100 responses. Omitting both selections includes every submitted response for the form. Check the count before approving. A changed selection requires fresh review. Pass the returned `export_id` to `forms.export_status` as `pk`. Once ready, request and replay `forms.download_export` for the same ID, then use the returned file locator. The export summary records whether a search was applied and omits the search text.
 
 ### Record and CMS tools
 
@@ -254,8 +254,8 @@ the article page's text and hero image, so the edit belongs at the source.
 |---|---|---|
 | Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). Draft status reports the full audience (`audience_total`), eligible recipients (`total`) and skipped recipients (`skipped`). |
 | Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations, conflicts and the latest sync job (`latest_job`) locally. |
-| Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. An audience over the [recipient limit](#recipient-limit) is refused. |
-| Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply, and so does the recipient limit. |
+| Full with delivery | `send_email_campaign` | Queue the full reviewed eligible audience for a saved draft with the status result's `send_arguments`. |
+| Full with delivery | `send_sms_campaign` | Queue the full reviewed eligible audience for a saved SMS draft. Opt-outs and quiet hours still apply. |
 | Full with delivery | `sync_registration_sheet` | Queue an immediate sync with the status result's `sync_arguments`; the answer's `job_id` follows it. Only the event's configured managed table is in scope. |
 | Read | `get_email_monitoring_summary` | Review aggregate outcomes and provider health for 24h, 7d, 30d or a custom range. |
 | Read | `get_ticket_email_status` | Give `registration_ids`. Review counts, held rows and the proposed revision. |
@@ -265,6 +265,7 @@ the article page's text and hero image, so the edit belongs at the source.
 After a worksheet conflict, use `registration.sheet_preview` to review the current sheet. Once the conflict is
 resolved, use fresh `sync_arguments` to request approval for a manual sync. The worker checks the sheet again.
 You can also request a fresh approval to retry an existing failed manual sync job once its conflict is resolved.
+With delivery consent and event change permission, set `details` to `canvas`, `layout` or `migration` for the values and tables shown in Admin. Follow the returned offsets and confirm the fingerprint still matches between pages.
 
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
@@ -285,11 +286,11 @@ pending or uncertain delivery before sending.
 | Minimum grant | Tool | Inputs | What it does |
 |---|---|---|---|
 | Read | `get_member_sheet_status` | none | Member sheet sync settings (sheet hint only), last run, rows written, latest job, redacted error, impact and `sync_arguments` |
-| Read | `preview_schedule_sync` | none | Reads the active schedule's sheet; projects created/updated/deleted, sections, tracks, slots, skipped, duplicate and conflicting rows; `sync_arguments` |
+| Read | `preview_schedule_sync` | optional `schedule_id` | Reads the active or explicitly selected schedule's sheet; projects created/updated/deleted, sections, tracks, slots, skipped, duplicate and conflicting rows; `sync_arguments` |
 | Read | `preview_past_projects_sync` | none | Reads the Project Resources sheet; projects created/updated/deleted, new or republished semesters, skipped and duplicate rows, large-deletion warning; `sync_arguments` |
 | Read | `get_background_job_status` | `job_id` | Status, timing and attempts of a visible job, with a reviewed retry path when available. |
 | Full with sheet sync | `sync_member_sheet` | `revision` | Queues a full rewrite of the configured member sheet on the worker |
-| Full with sheet sync | `sync_project_schedule` | `schedule_id`, `revision` | Rebuilds the active schedule from its sheet (not rollbackable) |
+| Full with sheet sync | `sync_project_schedule` | `schedule_id`, `revision`, optional `selected_schedule` from the preview | Rebuilds the previewed schedule from its sheet (not rollbackable) |
 | Full with sheet sync | `sync_past_projects` | `config_id`, `revision` | Creates, updates and deletes sheet-synced past projects (rollbackable) |
 | Full with sheet sync | `retry_background_job` | `job_id`, `revision` | Requeues one failed or uncertain sheet sync job |
 
@@ -350,13 +351,12 @@ update. The registration sync action is excluded from `run_admin_action` so it c
 the campaigns' *resume paused recipients* actions (which deliver messages) are offered through `run_admin_action`
 only to a full connection with delivery enabled while background jobs are on. Use `tickets.send` for ticket mail,
 `sync_member_sheet` for the member sheet, `cms.RouteRedirect.retry_edge_sync` for the hosting provider, and the
-model's export workflow for a signed-in file download. The changelist handler refuses unreviewed actions before it
+model's reviewed export workflow for file retrieval. The changelist handler refuses unreviewed actions before it
 requests approval. The matrix and `tests/admin_tools/bridge/test_action_review.py` enforce explicit review.
 
 ### Sign-in tokens
 
-Outstanding and blacklisted refresh tokens are read-only in Admin and MCP. The protected records tools
-omit the token and JTI. Neither model offers a write or export operation.
+Outstanding and blacklisted refresh tokens are read-only in Admin and MCP. The protected records tools accept search by user ID or JTI. Returned records and call summaries omit both the JTI and the signed token.
 
 ### Broadcast audience
 
@@ -514,18 +514,12 @@ the displayed owner and client hostname. Propose `connection.revoke` with its `c
 confirmation and repeat the same request once. Revoking a connection ends both access and refresh for
 that grant. If you revoke the grant carrying the request, reconnect before making another MCP call.
 
-Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
-invoke code. The owner types the role-change confirmation in I2G Admin. The signed-in review identifies the
-account gaining or losing access. Changing sign-in contacts invalidates the review. Generic saves, selection actions
-and deletes refuse to deactivate or remove an active Admin. Open **Members** in Admin for those changes.
-The self-lockout and last-Admin protections still apply. Standalone contact writes, the primary-address switch
+Use `member.access` for role changes and the `account_type` sidebar filter on `search_records` for Admin and regular accounts. The signed-in owner types the role-change confirmation. Changing sign-in contacts invalidates the review. Deactivating or deleting another active Admin requires full access, typed approval, and the existing self-lockout and last-Admin checks. Standalone contact writes, the primary-address switch
 and phone normalization use typed approval by the signed-in connection owner. The client then repeats the
 original MCP call on the requesting connection. Verifying a phone still requires the SMS challenge in Admin.
 
 Provider and site settings retain their reviewed field projections. SMS settings and member and past-project
-sheet settings use typed review and original-grant replay. Send verification settings use Apply in I2G Admin.
-Private assistant conversations and messages stay in Admin, including export, inline detail and history.
-Credentials, verification codes, access tokens and private keys stay outside the tool interface. Selections and confirmations are checked again at execution.
+sheet settings use typed review and original-grant replay. The live send-verification controls also require typed approval, which is recorded before replay. Credential entry uses a signed-in Admin handoff. Private assistant conversations and messages have protected read, history and reviewed export operations scoped to their Admin permissions. Selections and confirmations are checked again at execution.
 
 A partial form patch carries the current values for all omitted fields through validation. The approved ticket
 mail workflows explicitly enable the extra send control. Ordinary registration and event edits retain any
@@ -534,11 +528,9 @@ registration Sheet, member Sheet and Amplify redirect syncs. Restoring a row can
 
 **Read limits** apply across calls. Generic searches return at most 50 rows per page, through offset 1,000.
 Member lookups return at most 50. Other workflows indicate their own page boundaries with `next_offset`.
-Use an approved export for bulk data. File responses go to the authorized browser.
+Use an approved export for bulk data. Retrieve the file on the same OAuth connection or in signed-in Admin.
 
-**Resuming paused campaign recipients** has a [recipient limit](#recipient-limit) of 500 per call by default.
-The server checks the limit before requesting approval and again before queuing the approved call.
-Use I2G Admin for larger audiences.
+**Resuming paused campaign recipients** queues the reviewed paused selection. The server rechecks the audience before replay.
 
 **Arguments and response limits.** Tool schemas reject undeclared keys before a call can change anything.
 An unknown argument still counts toward the rate limit. A misspelled `filters` or invented `dry_run` fails

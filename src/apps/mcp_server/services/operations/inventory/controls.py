@@ -114,16 +114,13 @@ def sidebar(ma, request):
 
 # Searching a hidden field could reveal it a character at a time. Review new exclusions individually.
 PRIVATE_SEARCH = {
-    "core.BackgroundJob": "dedupe_key last_error",
-    "admin.LogEntry": "change_message object_repr",
+    "core.BackgroundJob": "last_error",
+    "admin.LogEntry": "change_message",
     "core.AWSCredentialConfig": "credentials_secret_arn",
     "core.SMTPProviderConfig": "host username",
     "core.GmailAccessAccount": "gmail_username imap_host",
     "core.MicrosoftGraphAccessCheck": "certificate_sha1",
-    "authn.MemberImportBatch": "file_sha256",
     "cms.PageView": "session_key",
-    "token_blacklist.OutstandingToken": "jti",
-    "token_blacklist.BlacklistedToken": "token__jti token__user__id",
 }
 
 

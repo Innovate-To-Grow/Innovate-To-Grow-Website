@@ -8,11 +8,16 @@ from apps.mcp_server.models import McpApproval
 from ...tools.core import PermissionDeniedError, ToolError, approvals
 from ...tools.core.runner import run_tool
 from .registry import OPERATIONS, PK, Plan, register_operation
-from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES, TICKET_REPLAY_OPERATIONS
+from .replay import (
+    REPLAYABLE_MEMBER_WRITES,
+    REPLAYABLE_SHEET_WRITES,
+    SEND_VERIFICATION_WRITES,
+    TICKET_REPLAY_OPERATIONS,
+)
 
 EXECUTE = "execute_admin_operation"
 REPLAYABLE_OWNER_WRITES = REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES | TICKET_REPLAY_OPERATIONS
-LEGACY_BROWSER_WRITES = REPLAYABLE_OWNER_WRITES | {"mail.SmsConfig.change"}
+LEGACY_BROWSER_WRITES = REPLAYABLE_OWNER_WRITES | SEND_VERIFICATION_WRITES | {"mail.SmsConfig.change"}
 
 
 def expire_proposal(approval):
@@ -32,7 +37,7 @@ def replay_requires_typing(approval):
     if approval.tool != EXECUTE:
         return False
     operation = approval.preview.get("operation")
-    return operation in REPLAYABLE_OWNER_WRITES | {
+    return operation in REPLAYABLE_OWNER_WRITES | SEND_VERIFICATION_WRITES | {
         "forms.delete_responses",
         "monitor.address_action",
         "rollback.selected",

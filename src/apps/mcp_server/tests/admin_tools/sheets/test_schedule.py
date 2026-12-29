@@ -126,18 +126,35 @@ class ScheduleSyncTests(SheetCase):
         self.assertEqual(self.schedule.sync_error, "boom")
         self.assertFalse(McpChange.objects.exists())
 
-    def test_only_the_active_schedule_and_exact_fields(self):
+    def test_implicit_selection_still_requires_the_active_schedule_and_exact_fields(self):
         arguments = self.preview()["sync_arguments"]
         self.assertIn(
             "Unknown argument 'sheet_id'", self.fails("sync_project_schedule", {**arguments, "sheet_id": "x"})
-        )
-        self.assertIn(
-            "takes no arguments", self.fails("preview_schedule_sync", {"schedule_id": arguments["schedule_id"]})
         )
         self.assertIn("UUID", self.fails("sync_project_schedule", {**arguments, "schedule_id": "nope"}))
         CurrentProjectSchedule.objects.filter(pk=self.schedule.pk).update(is_active=False)
         self.assertIn("not the active schedule", self.fails("sync_project_schedule", arguments))
         self.assertIn("no active schedule", self.fails("preview_schedule_sync"))
+
+    def test_explicit_schedule_sync_keeps_archived_schedule_inactive(self):
+        archived = CurrentProjectSchedule.objects.create(
+            name="Archived", is_active=False, sheet_id=SHEET_ID, tracks_gid=11, projects_gid=22
+        )
+        other = self.ok("preview_schedule_sync", {"schedule_id": str(archived.pk)})["sync_arguments"]
+        self.assertTrue(other["selected_schedule"])
+        self.assertIn(
+            "not the active schedule",
+            self.fails(
+                "sync_project_schedule", {key: value for key, value in other.items() if key != "selected_schedule"}
+            ),
+        )
+        _, result = self.approved("sync_project_schedule", other)
+        self.assertEqual(result["schedule_id"], str(archived.pk))
+        archived.refresh_from_db()
+        self.assertFalse(archived.is_active)
+        self.assertEqual(CurrentProjectSchedule.load(), self.schedule)
+        self.assertTrue(CurrentProject.objects.filter(schedule=archived, project_title="Solar Kiln v2").exists())
+        self.assertTrue(CurrentProject.objects.filter(schedule=self.schedule, project_title="Solar Kiln").exists())
 
     def test_the_sheet_source_cannot_be_repointed_over_mcp(self):
         values = {"sheet_id": "attacker-sheet"}

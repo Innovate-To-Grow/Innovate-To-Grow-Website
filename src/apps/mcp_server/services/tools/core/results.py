@@ -166,11 +166,15 @@ def redact(value):
 
 PRIVATE_RECORD_READS = frozenset(
     {
+        "admin.LogEntry.records",
+        "core.BackgroundJob.records",
         "helpdesk.IngestRecord.records",
         "mcp_server.McpApproval.records",
         "mcp_server.McpCallLog.records",
         "system_intelligence.AssistantConversationLog.records",
         "system_intelligence.AssistantMessageLog.records",
+        "token_blacklist.BlacklistedToken.records",
+        "token_blacklist.OutstandingToken.records",
     }
 )
 

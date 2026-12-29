@@ -16,6 +16,7 @@ ROUTES = {
     "cms_cmspage_assets": "search_records",
     "cms_cmspage_asset_upload": "cms_upload_asset",
     "authn_member_profile_image": "update_record",
+    "mcp_server_download": "files.read_export",
     "reg-member-info": "find_members",
     "reg-event-info": "get_record",
     "projects_pastprojectssheetconfig_pull": "sync_past_projects",
@@ -38,9 +39,7 @@ ACTIONS = {
 
 # A continuation never asks the client to POST a URL or provide a secret.
 HANDOFFS = {
-    "assistant-logs": "Open the log list in System Intelligence to complete the current export workflow.",
     "private-search": "The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.",
-    "roles": "Use the Account type filter in Admin → Members. To grant or remove Admin access, use member.access with the selected member ID, have the connection owner approve it in Admin, and repeat the MCP call. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.",
     "identity": "Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.",
     "credentials": "Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.",
     "control": "Use the protected records view for status metadata. Only a signed-in Admin can review private arguments and decide approvals.",
@@ -83,7 +82,6 @@ HUMAN_ROUTES = {
     "mcp_server_mcpconnection_revoke_connection": "control",
     "mcp_server_mcpcalllog_roll_back_call": "control",
     "mcp_server_mcpapproval_decide": "control",
-    "mcp_server_download": "attachment",
     **{f"core_gmailapiproviderconfig_{name}_key": "credentials" for name in ("install", "remove")},
     **{
         f"core_microsoftgraphproviderconfig_{name}": "credentials"

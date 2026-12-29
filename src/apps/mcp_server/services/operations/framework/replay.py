@@ -36,3 +36,8 @@ REPLAYABLE_SHEET_WRITES = frozenset(
         "past_projects.auto_sync",
     }
 )
+
+
+SEND_VERIFICATION_WRITES = frozenset(
+    f"core.SendVerificationConfig.{action}" for action in ("add", "change", "delete", "delete_selected")
+)

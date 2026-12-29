@@ -9,7 +9,7 @@ from jsonschema import Draft202012Validator
 from ...tools.admin.bridge.lookup import load_object
 from ...tools.core import FULL, READ, PermissionDeniedError, ToolError
 from ...tools.core.admin_request import build_admin_request, model_admin_for, require_permission
-from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES
+from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES, SEND_VERIFICATION_WRITES
 
 TEXT = {"type": "string", "minLength": 1}
 PK = {"type": "string", "minLength": 1, "maxLength": 255}
@@ -67,7 +67,7 @@ class Operation:
             self.access == READ
             or self.name.endswith(".export")
             or self.name == "mail.SmsConfig.change"
-            or self.name in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES
+            or self.name in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES | SEND_VERIFICATION_WRITES
         ):
             return False
         return self.model.lower() in READ_ONLY_CONFIG_LABELS or self.model in {

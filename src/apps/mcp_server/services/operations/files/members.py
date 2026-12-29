@@ -1,9 +1,12 @@
 """Member imports reuse staged analysis, per-row choices, stale checks and lockout policy. No passwords in MCP."""
 
+from django.urls import reverse
+
 from apps.authn.admin.members.import_ import confirm_views, views
 from apps.authn.admin.members.import_.rights import _require_access, batch_context
 from apps.authn.models import Member, MemberImportBatch
 
+from ...oauth.urls import issuer
 from ...tools.admin.related.uploads import upload
 from ...tools.core import ToolError
 from ...tools.core.admin_request import model_admin_for
@@ -52,7 +55,16 @@ def stage(inv):
             raise ToolError("This workbook was already staged. Review the existing import.")
         return {"batch": str(batch.pk), "version": batch.choices_version}
 
-    return Plan({"rows": len(read.rows), "sha256": read.file_sha256, "previous_uploads": len(repeats)}, commit)
+    return Plan(
+        {
+            "rows": len(read.rows),
+            "sha256": read.file_sha256,
+            "previous_uploads": len(repeats),
+            "password_bearing_browser_url": issuer() + reverse("admin:authn_member_import_excel"),
+            "password_bearing_instruction": "If the workbook needs a supplied password, upload it and enter the password in signed-in Admin.",
+        },
+        commit,
+    )
 
 
 def member_admin(inv, *, write=False):
