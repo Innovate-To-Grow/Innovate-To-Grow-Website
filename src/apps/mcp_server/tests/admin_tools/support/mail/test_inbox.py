@@ -5,6 +5,8 @@ from django.urls import reverse
 from apps.mail.admin.inbox import helpers
 from apps.mail.admin.inbox import services as api
 from apps.mail.services.inbox import InboxListing
+from apps.mail.services.inbox.reading import listing
+from apps.mail.services.inbox.reading.accounts import GRAPH_ACCOUNT, IMAP_ACCOUNT, InboxAccount
 from apps.mcp_server.tests.helpers import decide
 
 from ..workflows import EXECUTE, PREVIEW, WorkflowTests, args
@@ -53,6 +55,82 @@ class InboxTests(WorkflowTests):
             refreshed = self.apply("inbox.refresh", cursor="older")
             self.assertEqual(refreshed["messages"][0]["subject"], self.msg["subject"])
             self.assertTrue(reader.call_args.kwargs["force_refresh"])
+
+    def test_oversized_page_resumes_after_the_last_visible_message(self):
+        account = InboxAccount(self.msg["account"], GRAPH_ACCOUNT, self.msg["account_address"], "Graph")
+        messages = [
+            dict(self.msg, uid=str(i), subject="S" * 140, snippet="M" * 165, to=[{"email": account.address}])
+            for i in range(115)
+        ]
+
+        def read(*, limit, cursor, **kwargs):
+            start = api.paging.position(cursor, account).skip
+            return messages[start : start + limit]
+
+        with (
+            patch.object(api, "connectable_accounts", return_value=([account], [])),
+            patch.object(api, "list_inbox_messages", side_effect=read) as reader,
+        ):
+            first = self.apply("inbox.refresh", account=account.key, limit=100)
+            self.assertLess(len(first["messages"]), 100)
+            second = self.inspect("inbox.list", account=account.key, limit=100, cursor=first["cursor"])
+            self.assertIsNone(second["cursor"])
+            self.assertEqual(reader.call_count, 2)
+            self.assertEqual([m["uid"] for m in first["messages"] + second["messages"]], [m["uid"] for m in messages])
+
+    def test_shortened_merged_page_respects_imap_uid_order_and_exhausted_accounts(self):
+        graph = InboxAccount("graph:a", GRAPH_ACCOUNT, "a@example.org", "Graph")
+        imap = InboxAccount("imap:1", IMAP_ACCOUNT, "b@example.org", "Gmail")
+        rows = [
+            dict(self.msg, uid=str(uid), timestamp=date, account=account.key, subject="S" * 22_000)
+            for account, uid, date in ((graph, 4, 4), (imap, 3, 2), (imap, 2, 3), (imap, 1, 1))
+        ]
+
+        def read(account, *args, start, **kwargs):
+            return [m for m in rows if m["account"] == account.key and int(m["uid"]) < (start.before or 5)]
+
+        accounts = ([graph, imap], [])
+        with (
+            patch.object(api, "connectable_accounts", return_value=accounts),
+            patch.object(listing, "connectable_accounts", return_value=accounts),
+            patch.object(listing, "_list_account", side_effect=read),
+        ):
+            first = self.inspect("inbox.list")
+            self.assertEqual([m["uid"] for m in first["messages"]], ["4"])
+            second = self.inspect("inbox.list", cursor=first["cursor"])
+            self.assertEqual([m["uid"] for m in second["messages"]], ["2", "3"])
+            last = self.inspect("inbox.list", cursor=second["cursor"])
+            self.assertEqual([m["uid"] for m in last["messages"]], ["1"])
+            self.assertIsNone(last["cursor"])
+
+    def test_one_oversized_header_keeps_the_message_link(self):
+        page = InboxListing(messages=[dict(self.msg, subject="S" * 70_000)])
+        with (
+            patch.object(api, "connectable_accounts", return_value=([], [])),
+            patch.object(api, "list_all_inbox_messages", return_value=page),
+        ):
+            row = self.inspect("inbox.list")["messages"][0]
+            self.assertIn("details_omitted", row)
+            self.assertIn("admin_url", row)
+            self.assertEqual(row["uid"], self.msg["uid"])
+
+    def test_shortened_stale_page_keeps_its_position_and_rejects_missing_accounts(self):
+        account = InboxAccount(self.msg["account"], GRAPH_ACCOUNT, self.msg["account_address"], "Graph")
+        cursor = {account.key: "s30"}
+        token = api.paging.encode(cursor)
+        rows = [dict(self.msg, uid=str(i), subject="S" * 25_000) for i in range(3)]
+        page = InboxListing(messages=rows, cursor=cursor, showing_stale=True)
+        with (
+            patch.object(api, "connectable_accounts", return_value=([account], [])) as accounts,
+            patch.object(api, "list_all_inbox_messages", return_value=page),
+        ):
+            result = self.inspect("inbox.list", cursor=token)
+            self.assertTrue(result["stale"])
+            self.assertEqual(result["cursor"], token)
+            accounts.return_value = ([], [])
+            self.assertIn("accounts changed", self.fails(PREVIEW, args("inbox.list", cursor=token)))
+            page.messages = [dict(self.msg, from_email="X" * 65_000)]
+            self.assertIn("page too large", self.fails(PREVIEW, args("inbox.list")))
 
     def test_quoted_reply_matches_browser_arguments_at_the_transport_boundary(self):
         self.client.force_login(self.admin)
