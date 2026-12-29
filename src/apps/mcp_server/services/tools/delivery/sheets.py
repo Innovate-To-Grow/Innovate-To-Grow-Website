@@ -51,7 +51,7 @@ def _revision(ctx, event, config):
         "gid": event.registration_sheet_gid,
     }
     if config.state == State.BLOCKED:
-        state["conflict"] = True
+        state["conflict"] = {"attempted_at": config.last_attempt_at, "count": config.last_conflict_count}
     return revision(ctx, state)
 
 
