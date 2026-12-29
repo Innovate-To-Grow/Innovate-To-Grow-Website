@@ -354,7 +354,7 @@ requests approval. The matrix and `tests/admin_tools/bridge/test_action_review.p
 Outstanding and blacklisted refresh tokens are read-only in Admin and MCP. The protected records tools
 omit the token and JTI. Neither model offers a write or export operation.
 
-### Recipient limit
+### Broadcast audience
 
 An approved email or SMS send queues the entire eligible audience in the same per-recipient outbox used by Admin.
 The review shows the full audience total, the eligible recipient count and the skipped count, including suppressed
@@ -362,9 +362,9 @@ addresses or opted-out numbers. The signed-in Admin types the campaign name. Rec
 and delivery status reports aggregate progress. If the draft or any part of the audience changes, get a fresh
 status and approval before retrying.
 
-The *resume paused recipients* action retains its `recipient_limit`. Its preview reports the number of paused
-recipients it would resume and the limit. Set `MCP_MAX_CAMPAIGN_RECIPIENTS` to a positive integer to override
-the default of 500 for that action. Ticket email sends keep their own batch limit. The
+The *resume paused recipients* action reports the count of paused recipients it would resume. After approval, it
+queues those recipients through the same outbox. A change in the reviewed paused recipients requires a new approval.
+Ticket email sends keep their own batch limit. The
 [delivery rates](../integrations/limits/delivery-rates.md) pace queued deliveries per channel and per day.
 
 ## Roll back an MCP call

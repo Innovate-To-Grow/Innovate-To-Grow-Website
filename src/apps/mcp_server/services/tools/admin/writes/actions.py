@@ -8,7 +8,6 @@ call is marked partly reversible with a note saying so.
 
 from apps.core.services.db_tools.safe_orm import record_repr
 
-from ....limits.recipients import resume_preview, resume_refusal
 from ...core import APPROVAL_NOTE, WRITE, Tool, ToolError, register
 from ...core.admin_request import require_permission
 from ...members import admin_accounts
@@ -52,8 +51,6 @@ def _prepare(ctx, arguments: dict):
     )
     pks, queryset = selected_rows(model_admin, request, list_arg(arguments, "pks"), permission=permission)
     admin_accounts.refuse_action(model, name, pks)
-    if reason := resume_refusal(model, name, pks):
-        raise ToolError(reason)
     selected = list(queryset)
     if name == "delete_selected":
         admin_accounts.refuse_admins(model, pks, deleting=True)
@@ -81,7 +78,7 @@ def _preview(prepared):
         **({"model_count": counts} if counts else {}),
         **({"impact": impact} if impact else {}),
         **action_review(model, name, selected),
-        **resume_preview(model, name, (obj.pk for obj in selected)),
+        **({"paused_recipients": impact["paused_recipients"]} if "paused_recipients" in impact else {}),
     }
 
 
@@ -118,8 +115,8 @@ RUN_ADMIN_ACTION = Tool(
     description=(
         "Run one of a model's I2G Admin actions (describe_model lists them) on selected records, as the changelist "
         "does; the result lists the rows the action created (created). Actions that need their own page or only "
-        "download a file are listed under unavailable_actions. A resume may queue at most the recipient_limit "
-        "shown by preview_admin_action. Use I2G Admin for more. Only campaign draft duplication runs immediately. "
+        "download a file are listed under unavailable_actions. A resume queues the reviewed paused recipients. "
+        "Only campaign draft duplication runs immediately. "
         "All other actions need full access." + APPROVAL_NOTE
     ),
     handler=run_admin_action,

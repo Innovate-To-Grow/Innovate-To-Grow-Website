@@ -1,22 +1,16 @@
-"""The resume cap remains configurable, while initial campaigns queue the entire reviewed audience."""
+"""Initial campaigns queue the entire reviewed audience."""
 
 from urllib.parse import urlsplit
 
-from django.conf import settings
-from django.test import SimpleTestCase, override_settings
+from django.test import override_settings
 from django.utils import timezone
 
 from apps.core.models import BackgroundJob
 from apps.mail.models import BouncedAddress, EmailCampaign, RecipientLog, SmsCampaign, SmsRecipientLog
 from apps.mcp_server.models import McpApproval
-from apps.mcp_server.services.limits.recipients import DEFAULT_MAX_CAMPAIGN_RECIPIENTS, max_campaign_recipients
 from apps.mcp_server.tests.admin_tools.delivery.support import DeliveryCase
 
 STATUS = "get_campaign_status"
-
-
-def limit(count):
-    return override_settings(MCP_MAX_CAMPAIGN_RECIPIENTS=count)
 
 
 def emails(count: int) -> str:
@@ -27,25 +21,7 @@ def phones(count: int) -> str:
     return "\n".join(f"+1202555{100 + index:04d}" for index in range(count))
 
 
-class RecipientLimitSettingTests(SimpleTestCase):
-    def test_it_is_500_when_the_setting_is_absent(self):
-        with limit(1):
-            del settings.MCP_MAX_CAMPAIGN_RECIPIENTS
-            self.assertEqual(max_campaign_recipients(), 500)
-        self.assertEqual(DEFAULT_MAX_CAMPAIGN_RECIPIENTS, 500)
-
-    def test_a_whole_number_above_zero_is_used(self):
-        for configured, expected in ((25, 25), ("40", 40), (1, 1)):
-            with self.subTest(configured=configured), limit(configured):
-                self.assertEqual(max_campaign_recipients(), expected)
-
-    def test_anything_else_is_ignored_and_never_lifts_the_limit(self):
-        for configured in (0, -5, None, "", "many", [3], {}):
-            with self.subTest(configured=configured), limit(configured):
-                self.assertEqual(max_campaign_recipients(), DEFAULT_MAX_CAMPAIGN_RECIPIENTS)
-
-
-@override_settings(MCP_MAX_CAMPAIGN_RECIPIENTS=2, ADMIN_REQUIRE_CONFIRMATION=True)
+@override_settings(ADMIN_REQUIRE_CONFIRMATION=True)
 class LargeBroadcastTests(DeliveryCase):
     def test_email_queues_all_501_eligible_recipients_after_one_typed_approval(self):
         draft = EmailCampaign.objects.create(
