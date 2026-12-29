@@ -388,6 +388,12 @@ They use the saved destination. Generic `update_record` cannot change a schedule
 `projects_gid`. Use the approved `schedule.source`, `schedule.add` or model configuration operation to edit the
 source. Job retries never accept a raw worker name, payload or handler.
 
+Use `authn.MemberSheetSyncConfig.add` and `.change` to choose the member export destination, and
+`projects.PastProjectsSheetConfig.add`, `.change` and `past_projects.auto_sync` to configure the past-project
+import source and cadence. `authn.MemberSheetSyncConfig.delete_selected` removes selected configurations.
+Approve these operations by typing the confirmation in Admin, then replay on the original connection. An existing
+request labeled **Apply in I2G Admin** still finishes in the browser.
+
 Choose full access and the Google Sheets opt-in (`McpConnection.allow_sheet_sync`) for sheet sync and retry tools.
 Without it the four writes are hidden and refused. A registration sheet job retry also needs the campaign sends and
 registration sheet sync opt-in. Sheet writes run on the background worker, so `BACKGROUND_JOBS_ENABLED` must be on
@@ -513,9 +519,9 @@ The self-lockout and last-Admin protections still apply. Standalone contact writ
 and phone normalization use typed approval by the signed-in connection owner. The client then repeats the
 original MCP call on the requesting connection. Verifying a phone still requires the SMS challenge in Admin.
 
-Four settings models are readable with secret fields suppressed. Changes to `mail.SmsConfig`,
-`authn.MemberSheetSyncConfig`, `projects.PastProjectsSheetConfig` and `core.SendVerificationConfig` finish
-in the browser, including their applicable bulk and scheduling controls. Site assistant conversations and
+Settings reads suppress secret fields. Changes to member and past-project sheet configurations require
+typed approval in Admin, then a repeat of the request on the original connection. Changes to `mail.SmsConfig`
+and `core.SendVerificationConfig` still finish in the browser. Site assistant conversations and
 messages remain private to Admin, including exports, inline details and history.
 Credentials, verification codes, access tokens, and private keys stay outside the tool
 interface. Selections, account restrictions and confirmation requirements are checked again when the operation runs.

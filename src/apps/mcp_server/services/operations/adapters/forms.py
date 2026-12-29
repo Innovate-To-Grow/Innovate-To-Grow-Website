@@ -124,6 +124,15 @@ def form_plan(inv, values, *, extra=None, allow=(), inlines=None, reviewed=(), p
     )
 
 
+def _sheet_source(config):
+    if config._meta.label == "authn.MemberSheetSyncConfig":
+        summary = {"google_sheet_id": config.google_sheet_id, "worksheet_gid": config.worksheet_gid}
+        if config.is_configured:
+            summary["warning"] = "Queued and future member exports use this configured destination."
+        return summary
+    return {"sheet_id": config.sheet_id, "worksheet_name": config.worksheet_name}
+
+
 def save(inv):
     extra = {}
     if "draft_revision" in inv.params:
@@ -132,7 +141,8 @@ def save(inv):
             raise ToolError("This administrator cannot edit questions.")
         schema = inv.obj.draft_schema if items is None else {"items": items}
         extra = {"draft_revision": inv.params["draft_revision"], "draft_schema": json.dumps(schema)}
-    plan = form_plan(inv, inv.params["values"], extra=extra)
+    review = _sheet_source if inv.ma.model._meta.label in SHEET_CONFIGS else None
+    plan = form_plan(inv, inv.params["values"], extra=extra, review=review)
     if limits := AI_LIMITS.intersection(inv.params["values"]):
         plan.preview["usage_limits"] = {key: inv.params["values"][key] for key in sorted(limits)}
     return plan

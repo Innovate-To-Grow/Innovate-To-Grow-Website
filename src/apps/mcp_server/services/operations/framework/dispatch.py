@@ -7,7 +7,8 @@ from ...tools.admin.bridge.guard import dict_arg, guarded, text_arg
 from ...tools.core import FULL, ToolError
 from ...tools.core.admin_request import collected_messages
 from ...tools.core.approvals import for_client
-from .registry import OPERATIONS, REPLAYABLE_MEMBER_WRITES
+from .registry import OPERATIONS
+from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES
 
 
 def prepare(ctx, arguments, *, write):
@@ -53,7 +54,7 @@ def execute(ctx, arguments):
         raise ToolError("An approval in I2G Admin is required.")
     ctx.note_side_effect(f"{operation.title} This workflow cannot be rolled back from MCP.")
     data = {**plan.commit(), "operation": operation.name}
-    if not browser and operation.name in REPLAYABLE_MEMBER_WRITES:
+    if not browser and operation.name in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES:
         from .browser import record_replay_receipt
 
         record_replay_receipt(ctx, data)
