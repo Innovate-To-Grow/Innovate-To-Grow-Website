@@ -69,8 +69,6 @@ def human(name):
 
 def model_path(model, verb):
     label = model._meta.label
-    if label in PRIVATE_LOGS and verb == "view":
-        return "Admin/assistant-logs"
     if path := SPECIAL.get(label, {}).get(verb):
         return path
     if is_exposed(model, write=verb != "view"):
@@ -122,7 +120,7 @@ def inline_entries(model, ma, request):
         if label == "authn.Member" and inline.model._meta.label in CONTACTS:
             path = "member.contacts, member.add_with_contacts"
         if label in PRIVATE_LOGS and inline.model._meta.label in PRIVATE_LOGS:
-            path = "Admin/assistant-logs"
+            path = inline.model._meta.label + ".records"
         if label == "authn.MemberImportBatch":
             path = "members.review"
         yield Entry("inline", label, inline.model._meta.label + " (" + ", ".join(perms) + ")", path)
@@ -136,9 +134,7 @@ def model_entries(model, ma, request):
     label = model._meta.label
 
     if history := history_name(model, ma):
-        yield Entry(
-            "history", label, history, "Admin/assistant-logs" if label in PRIVATE_LOGS else "get_record_history"
-        )
+        yield Entry("history", label, history, "get_record_history")
     post = copy(request)
     post.method = "POST"
     for verb in GENERIC:

@@ -75,17 +75,17 @@ class ChatGPTDiscoveryTests(TestCase):
 
     def test_every_grant_combination_reports_the_same_tools_as_the_server_matrix(self):
         for level, flags, count in (
-            ("read", {}, 27),
-            ("write", {}, 39),
-            ("full", {}, 45),
-            ("full", {"allow_delivery": "on"}, 50),
-            ("full", {"allow_sheet_sync": "on"}, 49),
-            ("full", {"allow_delivery": "on", "allow_sheet_sync": "on"}, 54),
+            ("read", {}, 28),
+            ("write", {}, 40),
+            ("full", {}, 46),
+            ("full", {"allow_delivery": "on"}, 51),
+            ("full", {"allow_sheet_sync": "on"}, 50),
+            ("full", {"allow_delivery": "on", "allow_sheet_sync": "on"}, 55),
         ):
             with self.subTest(level=level, flags=flags):
                 _, tools = self.discover(self.connect(level, **flags), level)
                 self.assertEqual(len(tools), count)
-                self.assertEqual(sum(tools.values()), 27)
+                self.assertEqual(sum(tools.values()), 28)
                 self.assertEqual("run_admin_action" in tools, level != "read")
                 self.assertEqual("cms_sync_news_feeds" in tools, level == "full")
                 self.assertEqual("send_ticket_emails" in tools, "allow_delivery" in flags)

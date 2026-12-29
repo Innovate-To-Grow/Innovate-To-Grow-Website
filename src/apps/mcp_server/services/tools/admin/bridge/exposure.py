@@ -17,8 +17,8 @@ from ...core import FULL, ToolError
 # Django's admin log, groups/permissions, content types, sessions and JWT blacklists.
 MCP_DENIED_APP_LABELS = frozenset({"mcp_server", "admin", "auth", "contenttypes", "sessions", "token_blacklist"})
 # Single models that are sign-in credentials in all but name (an impersonation or login link signs in as a member),
-# and the AI assistant's conversation logs (D-7): visitors' and staff's own chats with the site assistant, read only by
-# Admins in I2G Admin -> AI usage, never handed to another AI client.
+# and the AI assistant's conversation logs (D-7). Admin-equivalent MCP access uses the reviewed log read
+# operations, outside the generic ORM bridge.
 PRIVATE_LOGS = frozenset({"system_intelligence.AssistantConversationLog", "system_intelligence.AssistantMessageLog"})
 MCP_DENIED_MODEL_LABELS = frozenset(
     {

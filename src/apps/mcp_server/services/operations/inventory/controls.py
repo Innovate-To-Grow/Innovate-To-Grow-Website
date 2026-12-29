@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from ...tools.admin.bridge.exposure import PRIVATE_LOGS, is_exposed, is_source_field
+from ...tools.admin.bridge.exposure import is_exposed, is_source_field
 from ...tools.admin.bridge.form_only import is_model_field, is_settable
 from ...tools.admin.records.admin_filters import RELATED, allowed, filter_classes
 from ...tools.admin.records.search_fields import safe_search_fields
@@ -121,12 +121,7 @@ PRIVATE_SEARCH = {
     "core.GmailAccessAccount": "gmail_username imap_host",
     "core.MicrosoftGraphAccessCheck": "certificate_sha1",
     "authn.MemberImportBatch": "file_sha256",
-    "system_intelligence.AssistantConversationLog": "ip_hash session_id",
     "cms.PageView": "session_key",
-    "cms.CMSAsset": "file",
-    "helpdesk.IngestRecord": "internet_message_id",
-    "mcp_server.McpApproval": "reason",
-    "mcp_server.McpCallLog": "error_message",
     "token_blacklist.OutstandingToken": "jti",
     "token_blacklist.BlacklistedToken": "token__jti token__user__id",
 }
@@ -147,9 +142,7 @@ def list_controls(ma, request):
     groups = defaultdict(list)
     for name in ma.get_search_fields(request):
         target = path if name in search else ""
-        if label in PRIVATE_LOGS:
-            target = "Admin/assistant-logs"
-        elif name in PRIVATE_SEARCH.get(label, "").split():
+        if name in PRIVATE_SEARCH.get(label, "").split():
             target = "Admin/private-search"
         if label == "cms.CMSEmbedWidget" and name in {"page__route", "page__title"}:
             target = "cms_list_pages, search_records"
@@ -163,9 +156,7 @@ def field_filters(ma, request, label, path, keys):
         key = entry[0] if isinstance(entry, (list, tuple)) else entry
         if not isinstance(key, str):
             continue
-        if label in PRIVATE_LOGS:
-            target = "Admin/assistant-logs"
-        elif (label, key) in RELATED:
+        if (label, key) in RELATED:
             target = path if key in dict(allowed(ma, request)) else ""
         else:
             target = path if {key, key + "_id"} & keys else ""

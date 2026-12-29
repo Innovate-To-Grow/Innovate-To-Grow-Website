@@ -63,6 +63,24 @@ class RegistrationTests(WorkflowTests):
         self.assertTrue(self.apply(SETTINGS, pk=self.pk, values=values)["saved"])
         self.assertEqual(self.inspect(INSPECT, pk=self.pk)["settings"], values)
 
+    def test_details_are_explicit_and_paged_with_the_same_admin_permissions(self):
+        self.info.update(
+            connection={"sheet_id": "mock-sheet"},
+            canvas={"rows": [["cell"] * 30 for _ in range(11)], "columns": 30},
+            legacy_matches=[{"row": 2, "ticket_code": "fixture", "registration_id": "reg", "hidden": "not rendered"}],
+            stale_rows=[],
+        )
+        self.assertNotIn("canvas", self.inspect(INSPECT, pk=self.pk)["sheet"])
+        page = self.inspect(INSPECT, pk=self.pk, details="canvas", column_offset=25)
+        self.assertEqual(page["canvas"]["rows"], [["cell"] * 5 for _ in range(10)])
+        self.assertEqual(page["next_offset"], 10)
+        self.assertIsNone(page["next_column_offset"])
+        details = self.inspect(INSPECT, pk=self.pk, details="migration")
+        self.assertEqual(details["legacy_matches"], [{"row": 2, "ticket_code": "fixture", "registration_id": "reg"}])
+        self.assertFalse(self.read.call_args.kwargs["include_tabs"])
+        with patch.object(admin.site._registry[Event], "has_change_permission", return_value=False):
+            self.assertIn("change", self.fails(PREVIEW, args(INSPECT, pk=self.pk, details="canvas")))
+
     def test_same_connection_and_field_validation(self):
         self.assertIn("disabled", self.refused(SETTINGS, pk=self.pk, values={"unknown": 1}))
         self.assertIn(

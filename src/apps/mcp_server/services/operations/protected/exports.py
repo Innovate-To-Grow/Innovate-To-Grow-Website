@@ -12,13 +12,15 @@ from ...tools.admin.bridge.serialize import admin_url
 from ...tools.admin.records.admin_filters import SELECTION_FILTERS
 from ...tools.admin.related.selection import selected_rows
 from ...tools.core import ToolError
-from ...tools.core.admin_request import require_permission
+from ...tools.core.admin_request import build_admin_request, require_permission
+from ..files.exports import DOWNLOADS, download_plan
 from ..framework.registry import PK, PKS, Plan, register_operation
 from .records import columns, search
 from .responses import RESPONSE
 
 EXPORT = "dynamic_forms.DynamicFormExport"
 EXPORT_PREFIX = "dynamic_forms_dynamicformexport_"
+DOWNLOAD_OPERATION = "forms.download_export"
 
 
 def selection_scope(inv):
@@ -93,12 +95,12 @@ def export(inv):
 
 @register_operation(
     "forms.export_status",
-    "Check an export and open the authenticated private download page.",
+    "Check the private export status and whether it is ready to download.",
     EXPORT,
     fields={"pk": PK},
     permission="view",
     read=True,
-    routes=(EXPORT_PREFIX + "status", EXPORT_PREFIX + "download"),
+    routes=(EXPORT_PREFIX + "status",),
 )
 def status(inv):
     inv.ctx.count_rows(1)
@@ -109,6 +111,35 @@ def status(inv):
             "admin_url": admin_url(inv.obj),
         }
     )
+
+
+@register_operation(
+    DOWNLOAD_OPERATION,
+    "Deliver a completed private form export after Admin approval.",
+    EXPORT,
+    fields={"pk": PK},
+    permission="view",
+    routes=(EXPORT_PREFIX + "download",),
+)
+def download(inv):
+    if not views.can_download(inv.obj, inv.ctx.user):
+        raise ToolError("This export is unavailable, incomplete, or expired.")
+
+    def render():
+        request = build_admin_request(inv.ctx, method="GET")
+        return views.download_view(request, inv.obj.pk)
+
+    preview = {
+        "export_id": str(inv.obj.pk),
+        "format": inv.obj.format,
+        "filename": inv.obj.filename,
+        "size": inv.obj.size,
+        "responses": inv.obj.total,
+    }
+    return download_plan(inv, preview, render)
+
+
+DOWNLOADS.add(DOWNLOAD_OPERATION)
 
 
 @register_operation(

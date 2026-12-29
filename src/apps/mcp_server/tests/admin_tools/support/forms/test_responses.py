@@ -1,5 +1,7 @@
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.urls import reverse
 
@@ -151,3 +153,28 @@ class ResponseTests(WorkflowTests):
         self.assertTrue(self.apply("forms.retry_export", pk=pk)["retried"])
         self.assertTrue(self.apply("forms.delete_export", pk=pk)["deleted"])
         self.assertFalse(DynamicFormExport.objects.exists())
+
+    def test_private_export_delivery_requires_approval_and_reaudits(self):
+        name = "forms.download_export"
+        pk = self.apply("forms.export", form=str(self.form.pk), format="csv")["export_id"]
+        self.assertIn("incomplete", self.refused(name, pk=pk))
+        export = DynamicFormExport.objects.get(pk=pk)
+        content = b"title\nFixture answer\n"
+        export.file.save("export.csv", ContentFile(content), save=False)
+        export.status = "completed"
+        export.filename = "export.csv"
+        export.size = len(content)
+        export.save()
+        args_for_download = args(name, pk=pk)
+        proposal = self.ok(EXECUTE, args_for_download)
+        self.assertNotIn("Fixture answer", str(proposal))
+        self.assertNotIn("admin_url", proposal)
+        result = self.finish(proposal, EXECUTE, args_for_download)
+        path = urlsplit(result["admin_url"]).path
+        self.client.force_login(admin_user())
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.client.force_login(self.admin)
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), content)
+        self.assertTrue(DynamicFormAuditEvent.objects.filter(action="export_downloaded", target_ref=pk).exists())

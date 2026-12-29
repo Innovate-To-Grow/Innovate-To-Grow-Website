@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1128 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 305 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1124 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 309 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1048 map to MCP tools or named workflows and 80 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 4 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1061 map to MCP tools or named workflows and 63 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 4 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -23,7 +23,7 @@ Of these entries, 1048 map to MCP tools or named workflows and 80 require a sign
 ## Human continuations
 
 * **Admin/assets** — This is a browser asset. Open the Admin page in the browser to render or download it.
-* **Admin/assistant-logs** — Conversation and message logs are private to the signed-in Admin. Open the corresponding log list in System Intelligence. Do not copy prompts or replies into MCP.
+* **Admin/assistant-logs** — Open the log list in System Intelligence to complete the current export workflow.
 * **Admin/attachment** — Private or quarantined bytes need the authenticated download checks. Open the selected record and choose its file in Admin.
 * **Admin/control** — Use the protected records view for status metadata. Only a signed-in Admin can review private arguments and decide approvals.
 * **Admin/credentials** — Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.
@@ -40,12 +40,12 @@ For this server version, compare the authenticated `tools/list` response with `w
 
 | Access | Delivery | Sheet sync | Advertised tools | Named workflows allowed by grant |
 | --- | --- | --- | --- | --- |
-| read | no | no | 27 | 67 |
-| write | no | no | 39 | 67 |
-| full | no | no | 45 | 257 |
-| full | yes | no | 50 | 294 |
-| full | no | yes | 49 | 268 |
-| full | yes | yes | 54 | 305 |
+| read | no | no | 28 | 70 |
+| write | no | no | 40 | 70 |
+| full | no | no | 46 | 261 |
+| full | yes | no | 51 | 298 |
+| full | no | yes | 50 | 272 |
+| full | yes | yes | 55 | 309 |
 
 ## Admin implementation index
 
@@ -170,6 +170,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `mcp_server.McpCallLog.records` | `connection_id`, `actor_id`, `tool`, `access`, `status`, `reversibility`, `duration_ms`, `rolled_back_at`, `created_at`, `updated_at` |
 | `mcp_server.McpConnection.records` | `name`, `owner_id`, `client_name`, `access_level`, `allow_delivery`, `allow_sheet_sync`, `expires_at`, `revoked_at`, `last_used_at`, `created_at`, `updated_at`, `owner_label`, `client_host` |
 | `projects.PastProjectsSheetConfig.records` | `is_active`, `name`, `sheet_id`, `worksheet_name`, `auto_sync_enabled`, `sync_interval_minutes`, `last_synced_at`, `sync_count`, `created_at`, `updated_at` |
+| `system_intelligence.AssistantConversationLog.records` | `source`, `session_id`, `ip_hash`, `user_id`, `message_count`, `total_tokens`, `last_activity_at`, `created_at`, `updated_at` |
+| `system_intelligence.AssistantMessageLog.records` | `conversation_id`, `prompt`, `reply`, `results`, `status`, `model_id`, `token_usage`, `latency_ms`, `created_at`, `updated_at` |
 | `system_intelligence.LLMProviderConfig.records` | `name`, `preset`, `api_format`, `base_url`, `is_enabled`, `request_timeout_seconds`, `key_installed_at`, `created_at`, `updated_at` |
 | `system_intelligence.SystemIntelligenceConfig.records` | `name`, `is_active`, `provider_id`, `model_id`, `public_assistant_enabled`, `public_assistant_log_enabled`, `public_assistant_global_token_limit`, `public_assistant_ip_token_limit`, `public_assistant_ip_token_window_seconds`, `public_assistant_log_retention_days`, `public_assistant_max_context_chars`, `public_assistant_max_estimated_input_tokens`, `public_assistant_max_history_chars`, `public_assistant_max_history_messages`, `public_assistant_max_message_chars`, `public_assistant_max_response_tokens`, `public_assistant_starter_questions`, `public_assistant_system_prompt`, `public_assistant_temperature`, `public_assistant_unavailable_message`, `public_assistant_welcome_message`, `created_at`, `updated_at` |
 | `token_blacklist.BlacklistedToken.records` | `blacklisted_at` |
@@ -613,10 +615,10 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | field filter | projects.Semester | `is_published` | `search_records` |
 | field filter | projects.Semester | `season` | `search_records` |
 | field filter | projects.Semester | `year` | `search_records` |
-| field filter | system_intelligence.AssistantConversationLog | `last_activity_at` | `Admin/assistant-logs` |
-| field filter | system_intelligence.AssistantConversationLog | `source` | `Admin/assistant-logs` |
-| field filter | system_intelligence.AssistantMessageLog | `created_at` | `Admin/assistant-logs` |
-| field filter | system_intelligence.AssistantMessageLog | `status` | `Admin/assistant-logs` |
+| field filter | system_intelligence.AssistantConversationLog | `last_activity_at` | `system_intelligence.AssistantConversationLog.records` |
+| field filter | system_intelligence.AssistantConversationLog | `source` | `system_intelligence.AssistantConversationLog.records` |
+| field filter | system_intelligence.AssistantMessageLog | `created_at` | `system_intelligence.AssistantMessageLog.records` |
+| field filter | system_intelligence.AssistantMessageLog | `status` | `system_intelligence.AssistantMessageLog.records` |
 | field filter | system_intelligence.LLMProviderConfig | `is_enabled` | `system_intelligence.LLMProviderConfig.records` |
 | field filter | system_intelligence.LLMProviderConfig | `preset` | `system_intelligence.LLMProviderConfig.records` |
 | field filter | system_intelligence.SystemIntelligenceConfig | `is_active` | `system_intelligence.SystemIntelligenceConfig.records` |
@@ -691,8 +693,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | history | projects.PastProjectsSheetConfig | `projects_pastprojectssheetconfig_history` | `get_record_history` |
 | history | projects.Project | `projects_project_history` | `get_record_history` |
 | history | projects.Semester | `projects_semester_history` | `get_record_history` |
-| history | system_intelligence.AssistantConversationLog | `system_intelligence_assistantconversationlog_history` | `Admin/assistant-logs` |
-| history | system_intelligence.AssistantMessageLog | `system_intelligence_assistantmessagelog_history` | `Admin/assistant-logs` |
+| history | system_intelligence.AssistantConversationLog | `system_intelligence_assistantconversationlog_history` | `get_record_history` |
+| history | system_intelligence.AssistantMessageLog | `system_intelligence_assistantmessagelog_history` | `get_record_history` |
 | history | system_intelligence.LLMProviderConfig | `system_intelligence_llmproviderconfig_history` | `get_record_history` |
 | history | system_intelligence.SystemIntelligenceConfig | `system_intelligence_systemintelligenceconfig_history` | `get_record_history` |
 | history | token_blacklist.BlacklistedToken | `token_blacklist_blacklistedtoken_history` | `get_record_history` |
@@ -710,7 +712,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | inline | event.Event | `event.Ticket (view, add, change, delete)` | `update_record` |
 | inline | mail.SmsCampaign | `mail.SmsRecipientLog (view)` | `get_record` |
 | inline | projects.Semester | `projects.Project (view, add, change, delete)` | `update_record` |
-| inline | system_intelligence.AssistantConversationLog | `system_intelligence.AssistantMessageLog (view)` | `Admin/assistant-logs` |
+| inline | system_intelligence.AssistantConversationLog | `system_intelligence.AssistantMessageLog (view)` | `system_intelligence.AssistantMessageLog.records` |
 | inline form | authn.Member | `authn.ContactEmail (email_address, email_type, subscribe, verified)` | `member.contacts, member.add_with_contacts` |
 | inline form | authn.Member | `authn.ContactPhone (phone_number, region, subscribe, verified)` | `member.contacts, member.add_with_contacts` |
 | inline form | cms.Sponsor | `cms.SponsorAlias (spelling)` | `update_record` |
@@ -941,8 +943,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | model | projects.Semester | `change` | `update_record` |
 | model | projects.Semester | `delete` | `delete_record` |
 | model | projects.Semester | `view` | `get_record` |
-| model | system_intelligence.AssistantConversationLog | `view` | `Admin/assistant-logs` |
-| model | system_intelligence.AssistantMessageLog | `view` | `Admin/assistant-logs` |
+| model | system_intelligence.AssistantConversationLog | `view` | `system_intelligence.AssistantConversationLog.records` |
+| model | system_intelligence.AssistantMessageLog | `view` | `system_intelligence.AssistantMessageLog.records` |
 | model | system_intelligence.LLMProviderConfig | `add` | `system_intelligence.LLMProviderConfig.add` |
 | model | system_intelligence.LLMProviderConfig | `change` | `system_intelligence.LLMProviderConfig.change` |
 | model | system_intelligence.LLMProviderConfig | `delete` | `system_intelligence.LLMProviderConfig.delete` |
@@ -955,13 +957,13 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | model | token_blacklist.OutstandingToken | `view` | `token_blacklist.OutstandingToken.records` |
 | page | AdminSite | `admin-login` | `Admin/identity` |
 | page | AdminSite | `admin-send-verification-challenge` | `Admin/identity` |
-| page | AdminSite | `app_list` | `list_models` |
+| page | AdminSite | `app_list` | `list_admin_capabilities` |
 | page | AdminSite | `autocomplete` | `search_records` |
 | page | AdminSite | `core_legacy_view_launch` | `Admin/session` |
 | page | AdminSite | `core_request_limits` | `site.limits, site.set_limit` |
 | page | AdminSite | `core_request_limits_status` | `site.limits` |
-| page | AdminSite | `index` | `list_models` |
-| page | AdminSite | `jsi18n` | `Admin/assets` |
+| page | AdminSite | `index` | `list_admin_capabilities` |
+| page | AdminSite | `jsi18n` | `get_admin_javascript_catalog` |
 | page | AdminSite | `login` | `Admin/identity` |
 | page | AdminSite | `logout` | `Admin/identity` |
 | page | AdminSite | `mail_delivery_dashboard` | `monitor.report` |
@@ -1002,7 +1004,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | AdminSite | `mcp_server_preview` | `cms.preview` |
 | page | AdminSite | `password_change` | `Admin/identity` |
 | page | AdminSite | `password_change_done` | `Admin/identity` |
-| page | AdminSite | `search` | `search_records` |
+| page | AdminSite | `search` | `list_admin_capabilities` |
 | page | AdminSite | `system_intelligence_usage_dashboard` | `intelligence.usage` |
 | page | AdminSite | `system_intelligence_usage_data` | `intelligence.usage` |
 | page | AdminSite | `view_on_site` | `Admin/session` |
@@ -1062,7 +1064,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | dynamic_forms.DynamicForm | `dynamic_forms_dynamicform_publish` | `forms.publish` |
 | page | dynamic_forms.DynamicForm | `dynamic_forms_dynamicform_reopen` | `forms.reopen` |
 | page | dynamic_forms.DynamicForm | `dynamic_forms_dynamicform_unarchive` | `forms.unarchive` |
-| page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_download` | `forms.export_status` |
+| page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_download` | `forms.download_export` |
 | page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_request` | `forms.export` |
 | page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_retry` | `forms.retry_export` |
 | page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_status` | `forms.export_status` |
@@ -1084,7 +1086,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | event.EventRegistration | `reg-event-info` | `get_record` |
 | page | event.EventRegistration | `reg-member-info` | `find_members` |
 | page | helpdesk.HelpdeskSettings | `helpdesk_intake` | `helpdesk.intake` |
-| page | helpdesk.Ticket | `helpdesk_ticket_attachment` | `Admin/attachment` |
+| page | helpdesk.Ticket | `helpdesk_ticket_attachment` | `helpdesk.attachment` |
 | page | helpdesk.Ticket | `helpdesk_ticket_note` | `helpdesk.note` |
 | page | helpdesk.Ticket | `helpdesk_ticket_reply` | `helpdesk.reply` |
 | page | mail.EmailCampaign | `mail_emailcampaign_delivery_monitoring_action` | `get_campaign_status` |
@@ -1131,8 +1133,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | search | authn.MemberImportBatch | `file_name` | `authn.MemberImportBatch.records` |
 | search | authn.MemberImportBatch | `file_sha256` | `Admin/private-search` |
 | search | authn.RSAKeypair | `key_id, name` | `search_records` |
-| search | cms.CMSAsset | `file` | `Admin/private-search` |
-| search | cms.CMSAsset | `name` | `search_records` |
+| search | cms.CMSAsset | `file, name` | `search_records` |
 | search | cms.CMSEmbedAllowedHost | `description, hostname` | `search_records` |
 | search | cms.CMSEmbedWidget | `admin_label, app_route, slug` | `search_records` |
 | search | cms.CMSEmbedWidget | `page__route, page__title` | `cms_list_pages, search_records` |
@@ -1168,8 +1169,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | search | event.Event | `location, name` | `search_records` |
 | search | event.EventRegistration | `attendee_email, attendee_first_name, attendee_last_name, attendee_organization, attendee_phone, attendee_secondary_email, event__name, ticket_code` | `search_records` |
 | search | event.RegistrationSheetSyncLog | `error_message, event__name` | `search_records` |
-| search | helpdesk.IngestRecord | `from_address, subject` | `helpdesk.IngestRecord.records` |
-| search | helpdesk.IngestRecord | `internet_message_id` | `Admin/private-search` |
+| search | helpdesk.IngestRecord | `from_address, internet_message_id, subject` | `helpdesk.IngestRecord.records` |
 | search | helpdesk.ResponseTemplate | `body, name` | `helpdesk.ResponseTemplate.records` |
 | search | helpdesk.Ticket | `requester_email, requester_name, subject` | `helpdesk.Ticket.records` |
 | search | helpdesk.TicketCategory | `name` | `helpdesk.TicketCategory.records` |
@@ -1180,17 +1180,15 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | search | mail.SmsOptOut | `note, phone_number` | `mail.SmsOptOut.records` |
 | search | mail.SmsRecipientLog | `phone_number, recipient_name, sns_message_id` | `search_records` |
 | search | mail.TicketSms | `phone_number, registration__ticket_code` | `mail.TicketSms.records` |
-| search | mcp_server.McpApproval | `reason` | `Admin/private-search` |
-| search | mcp_server.McpApproval | `tool` | `mcp_server.McpApproval.records` |
-| search | mcp_server.McpCallLog | `error_message` | `Admin/private-search` |
-| search | mcp_server.McpCallLog | `tool` | `mcp_server.McpCallLog.records` |
+| search | mcp_server.McpApproval | `reason, tool` | `mcp_server.McpApproval.records` |
+| search | mcp_server.McpCallLog | `error_message, tool` | `mcp_server.McpCallLog.records` |
 | search | mcp_server.McpConnection | `client_name, name, owner__contact_emails__email_address` | `mcp_server.McpConnection.records` |
 | search | projects.PastProjectShare | `created_by__contact_emails__email_address, created_by__first_name, created_by__last_name, details_text, name, note` | `search_records` |
 | search | projects.PastProjectSyncLog | `error_message` | `search_records` |
 | search | projects.PastProjectsSheetConfig | `name, sheet_id, worksheet_name` | `projects.PastProjectsSheetConfig.records` |
 | search | projects.Project | `organization, project_title, student_names, team_name` | `search_records` |
-| search | system_intelligence.AssistantConversationLog | `ip_hash, messages__prompt, session_id, user__email` | `Admin/assistant-logs` |
-| search | system_intelligence.AssistantMessageLog | `prompt, reply` | `Admin/assistant-logs` |
+| search | system_intelligence.AssistantConversationLog | `ip_hash, messages__prompt, session_id, user__email` | `system_intelligence.AssistantConversationLog.records` |
+| search | system_intelligence.AssistantMessageLog | `prompt, reply` | `system_intelligence.AssistantMessageLog.records` |
 | search | system_intelligence.LLMProviderConfig | `name` | `system_intelligence.LLMProviderConfig.records` |
 | search | system_intelligence.SystemIntelligenceConfig | `name` | `system_intelligence.SystemIntelligenceConfig.records` |
 | search | token_blacklist.BlacklistedToken | `token__jti, token__user__id` | `Admin/private-search` |
@@ -1461,6 +1459,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `forms.delete_export` | dynamic_forms.DynamicFormExport | view | full | — | Approved MCP call |
 | `forms.delete_responses` | dynamic_forms.DynamicFormResponse | delete | full | — | Approved MCP call |
 | `forms.design` | dynamic_forms.DynamicForm | view | read | — | Read |
+| `forms.download_export` | dynamic_forms.DynamicFormExport | view | full | — | Approved MCP call |
 | `forms.duplicate` | dynamic_forms.DynamicForm | view | full | — | Approved MCP call |
 | `forms.export` | dynamic_forms.DynamicFormResponse | view | full | — | Approved MCP call |
 | `forms.export_status` | dynamic_forms.DynamicFormExport | view | read | — | Read |
@@ -1508,6 +1507,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `helpdesk.TicketCategory.export` | helpdesk.TicketCategory | view | full | — | Approved MCP call |
 | `helpdesk.TicketCategory.list_edit` | helpdesk.TicketCategory | change | full | — | Approved MCP call |
 | `helpdesk.TicketCategory.records` | helpdesk.TicketCategory | view | read | — | Read |
+| `helpdesk.attachment` | helpdesk.Ticket | view | read | — | Read |
 | `helpdesk.intake` | helpdesk.HelpdeskSettings | change | full | allow_delivery | Approved MCP call |
 | `helpdesk.note` | helpdesk.Ticket | change | full | — | Approved MCP call |
 | `helpdesk.reply` | helpdesk.Ticket | change | full | allow_delivery | Approved MCP call |
@@ -1601,6 +1601,8 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `sms.register_qr` | mail.SmsConfig | view | read | — | Read |
 | `sms.sync_opt_outs` | mail.SmsOptOut | view | full | allow_delivery | Approved MCP call |
 | `sponsor.merge` | cms.Sponsor | change | full | — | Approved MCP call |
+| `system_intelligence.AssistantConversationLog.records` | system_intelligence.AssistantConversationLog | view | read | — | Read |
+| `system_intelligence.AssistantMessageLog.records` | system_intelligence.AssistantMessageLog | view | read | — | Read |
 | `system_intelligence.LLMProviderConfig.add` | system_intelligence.LLMProviderConfig | add | full | — | Approved MCP call |
 | `system_intelligence.LLMProviderConfig.change` | system_intelligence.LLMProviderConfig | change | full | — | Approved MCP call |
 | `system_intelligence.LLMProviderConfig.delete` | system_intelligence.LLMProviderConfig | delete | full | — | Approved MCP call |

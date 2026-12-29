@@ -13,10 +13,12 @@ from ...tools.admin.catalog.form_fields import describe_form_field
 from ...tools.core import PermissionDeniedError, ToolError
 from ..framework.dispatch import messages
 from ..framework.registry import PK, TEXT, VALUES, Plan, register_operation
+from ..site.registration_preview import preview_details
 from .forms import DELIVERY
 
 EVENT = "event.Event"
 CELL = {"type": "integer", "minimum": 1}
+OFFSET = {"type": "integer", "minimum": 0}
 ORDER = {"type": "array", "items": TEXT, "minItems": 1, "uniqueItems": True}
 
 
@@ -42,22 +44,32 @@ def validated(inv, config):
     return form
 
 
-def inspect_sheet(event, config, *, tabs=False):
+def inspect_sheet(event, config, *, tabs=False, detail=False):
     try:
         data = sync.inspect_registration_sheet(event, config=config, include_tabs=tabs)
     except sync.RegistrationSyncError as exc:
         raise ToolError(
             "Cannot inspect this registration sheet. Check the saved connection and sheet permissions in Admin."
         ) from exc
-    return {k: v for k, v in data.items() if k not in ("canvas", "legacy_matches", "stale_rows", "layout")}
+    return (
+        data
+        if detail
+        else {k: v for k, v in data.items() if k not in ("canvas", "legacy_matches", "stale_rows", "layout")}
+    )
 
 
 @register_operation(
     "registration.sheet_preview",
     "Inspect connection, column mappings and sync timing without saving. Reuse settings as values for registration.sheet_settings.",
     EVENT,
-    fields={"pk": PK, "values": VALUES},
-    optional=("values",),
+    fields={
+        "pk": PK,
+        "values": VALUES,
+        "details": {"enum": ["canvas", "layout", "migration"]},
+        "offset": OFFSET,
+        "column_offset": OFFSET,
+    },
+    optional=("values", "details", "offset", "column_offset"),
     read=True,
     opt_ins=DELIVERY,
     routes=("event_event_sheet_sync_preview",),
@@ -67,6 +79,10 @@ def preview(inv):
     event = copy(inv.obj)
     form = validated(inv, config)
     form.apply(event, config)
+    if detail := inv.params.get("details"):
+        if not event.registration_sheet_id:
+            raise ToolError("Choose a spreadsheet connection before reading its preview details.")
+        return Plan(preview_details(inv, inspect_sheet(event, config, detail=True), detail))
     editable = {name: field for name, field in form.fields.items() if not field.disabled}
     return Plan(
         {

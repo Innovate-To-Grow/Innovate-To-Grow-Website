@@ -40,15 +40,7 @@ class HistoryTests(WorkflowTests):
 
     def test_history_routes_mirror_admin_and_expose_only_visible_fields(self):
         paths = {r.model for r in inventory() if r.kind == "history" and r.path == "get_record_history"}
-        private = {"system_intelligence.AssistantConversationLog", "system_intelligence.AssistantMessageLog"}
-        self.assertEqual(paths, {model._meta.label for model in admin.site._registry} - private)
-        for label in private:
-            target_log = {"model": label.lower(), "pk": "1"}
-            self.assertIn("I2G Admin", self.fails("get_record_history", target_log))
-            self.assertIn("I2G Admin", self.fails("list_admin_capabilities", target_log))
-            listing = self.ok("list_admin_capabilities", {"model": label})
-            self.assertEqual(listing["operations"], [])
-            self.assertEqual(listing["record_tools"]["history"]["tool"], "I2G Admin")
+        self.assertEqual(paths, {model._meta.label for model in admin.site._registry})
         row = make_semester()
         self.entry(make_semester(2026), "wrong-object")
         label = Semester._meta.get_field("year").verbose_name

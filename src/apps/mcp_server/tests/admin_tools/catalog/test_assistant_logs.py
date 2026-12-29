@@ -1,5 +1,4 @@
-"""D-7: the site assistant's conversation logs (visitors' and members' own chats) never reach an MCP client, not even a
-superuser's: every generic tool refuses both models before any permission check."""
+"""Assistant logs use explicit Admin operations rather than the generic record tools."""
 
 from django.utils import timezone
 
@@ -51,6 +50,22 @@ class AssistantLogTests(AdminToolTestCase):
                     self.assertIn(REFUSED, message)
                     self.assertNotIn(PROMPT, message)
         self.assertEqual(AssistantMessageLog.objects.get().prompt, PROMPT)
+
+    def test_reviewed_operations_read_log_content_and_history(self):
+        conversation_label, message_label = self.logs
+        detail = self.ok(
+            "preview_admin_operation",
+            {
+                "operation": message_label + ".records",
+                "parameters": {"filters": {"conversation_id": str(self.conversation.pk)}, "query": "irrigation"},
+            },
+        )
+        self.assertEqual(detail["records"][0]["prompt"], PROMPT)
+        listing = self.ok("list_admin_capabilities", {"model": message_label, "pk": str(self.message.pk)})
+        self.assertEqual(listing["record_tools"]["view"]["operation"], message_label + ".records")
+        for label in (conversation_label, message_label):
+            history = self.ok("get_record_history", {"model": label, "pk": str(self.logs[label])})
+            self.assertEqual(history["entries"], [])
 
     def test_a_members_record_does_not_lead_to_their_chats(self):
         record = self.ok("get_record", {"model": "authn.Member", "pk": str(self.admin.pk)})
