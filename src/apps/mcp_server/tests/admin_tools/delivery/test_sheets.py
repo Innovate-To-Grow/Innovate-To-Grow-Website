@@ -1,6 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.admin.models import LogEntry
+from django.utils import timezone
 
 from apps.core.models import BackgroundJob
 from apps.event.models import Event, RegistrationSheetSyncConfig
@@ -82,6 +83,20 @@ class SheetTests(DeliveryCase):
         RegistrationSheetSyncConfig.objects.create(event=self.event, state="blocked")
         self.assertIn("data changed", self.fails("sync_registration_sheet", args))
         self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_new_blocked_attempt_or_changed_conflict_count_requires_fresh_review(self):
+        attempted = timezone.now()
+        config = RegistrationSheetSyncConfig.objects.create(
+            event=self.event, state="blocked", last_attempt_at=attempted, last_conflict_count=2
+        )
+        for change in ({"last_attempt_at": attempted + timedelta(minutes=1)}, {"last_conflict_count": 3}):
+            with self.subTest(change=change):
+                args = self.status()["sync_arguments"]
+                decide(self.ok("sync_registration_sheet", args), self.admin)
+                RegistrationSheetSyncConfig.objects.filter(pk=config.pk).update(**change)
+                self.assertIn("data changed", self.fails("sync_registration_sheet", args))
+                self.assertFalse(BackgroundJob.objects.exists())
+        self.assert_queued("sync_registration_sheet", self.status()["sync_arguments"])
 
     def test_blocked_sync_can_be_manually_retried_with_fresh_review(self):
         config = RegistrationSheetSyncConfig.objects.create(

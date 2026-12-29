@@ -57,10 +57,12 @@ def contacts(inv):
 def access(inv):
     # Contact methods identify the account gaining access. A new sign-in address needs fresh review too.
     member = inv.obj
+    grant = inv.params["admin"]
+    if grant and not member.is_active:
+        raise ToolError("Activate this member before requesting Admin access.")
     inv.ctx.bind_rows([*member.contact_emails.all(), *member.contact_phones.all()])
     details = member_details(member)
-    current = "an Admin" if member.is_staff else "a member without Admin access"
-    grant = inv.params["admin"]
+    current = "an Admin" if admin_role(member) == "admin" else "a member without Admin access"
     target = f"{details['name'] or 'No name'} ({details['email'] or 'no primary email'})"
     effect = (
         "This gives the member full access to I2G Admin."

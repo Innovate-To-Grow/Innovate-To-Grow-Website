@@ -270,8 +270,10 @@ With delivery consent and event change permission, set `details` to `canvas`, `l
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
 or uncertain tickets are held from new sends. Phone-only registrations without a destination are skipped.
+Check uncertain delivery in Admin before deciding on a resend.
 To retry the original failed or uncertain background job, use `jobs.retry` with delivery access and type
-`retry with duplicate risk` in Admin. The worker still checks any delivery revision stored on the job.
+`retry with duplicate risk` in Admin. Both the approval and the worker check the reviewed recipients and
+ticket details, including for initial registration emails. A retry cannot replace a stale delivery revision.
 Use the ticket status and send tools to review a new send.
 
 The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the registration form's
