@@ -16,6 +16,7 @@ from ...tools.admin.related.formsets import INLINE_PARAM, edits
 from ...tools.core import ToolError
 from ...tools.core.admin_request import model_admin_for, require_permission
 from ...tools.core.approvals import APPROVER_NOTE
+from ...tools.members.lookup import admin_role
 from ..framework.registry import FLAG, PK, Plan, register_operation
 from .forms import form_plan
 
@@ -56,10 +57,12 @@ def contacts(inv):
 def access(inv):
     # Contact methods identify the account gaining access. A new sign-in address needs fresh review too.
     member = inv.obj
+    grant = inv.params["admin"]
+    if grant and not member.is_active:
+        raise ToolError("Activate this member before requesting Admin access.")
     inv.ctx.bind_rows([*member.contact_emails.all(), *member.contact_phones.all()])
     details = member_details(member)
-    current = "an Admin" if member.is_staff else "a member without Admin access"
-    grant = inv.params["admin"]
+    current = "an Admin" if admin_role(member) == "admin" else "a member without Admin access"
     target = f"{details['name'] or 'No name'} ({details['email'] or 'no primary email'})"
     effect = (
         "This gives the member full access to I2G Admin."
@@ -74,7 +77,16 @@ def access(inv):
         "request": "Grant Admin access" if grant else "Remove Admin access",
         APPROVER_NOTE: note,
     }
-    return Plan(review, plan.commit)
+
+    def commit():
+        saved = plan.commit()
+        member.refresh_from_db(fields=["is_active", "is_staff"])
+        role = admin_role(member)
+        if (role == "admin") != grant:
+            raise ToolError("The saved member did not reach the requested role. Check the account in I2G Admin.")
+        return {"pk": saved["pk"], "admin_role": role}
+
+    return Plan(review, commit)
 
 
 @register_operation(

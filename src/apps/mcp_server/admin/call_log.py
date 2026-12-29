@@ -13,7 +13,7 @@ from unfold.decorators import action, display
 
 from apps.core.admin import ReadOnlyModelAdmin
 from apps.mcp_server.models import McpApproval, McpCallLog
-from apps.mcp_server.services.audit.rollback import RollbackError, rollback_call
+from apps.mcp_server.services.audit.rollback import roll_back_batch
 
 from .display import REVERSIBILITY_COLORS, STATUS_COLORS, WorkflowAuditMixin, admin_link, changes_html, pretty_json_html
 from .rollback_view import rollback_page
@@ -100,17 +100,7 @@ class McpCallLogAdmin(WorkflowAuditMixin, ReadOnlyModelAdmin):
     def roll_back_selected(self, request, queryset):
         """Newest first, so a later call is undone before an earlier one it built on. Conflicting or irreversible
         calls are skipped (and named), never forced: overwriting needs the call's own rollback page."""
-        done, skipped = 0, []
-        for call in queryset.order_by("-created_at"):
-            try:
-                result = rollback_call(call, actor=request.user)
-            except RollbackError as exc:
-                skipped.append(f"{call.tool} at {call.created_at:%Y-%m-%d %H:%M}: {exc}")
-                continue
-            if result["rolled_back"]:
-                done += 1
-            else:
-                skipped.append(f"{call.tool} at {call.created_at:%Y-%m-%d %H:%M}: later changes conflict")
+        done, skipped = roll_back_batch(queryset.order_by("-created_at", "pk"), actor=request.user)
         if done:
             self.message_user(request, f"Rolled back {done} call(s).", messages.SUCCESS)
         if skipped:

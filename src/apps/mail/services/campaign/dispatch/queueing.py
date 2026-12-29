@@ -19,16 +19,15 @@ def _queue_campaign(channel: DeliveryChannel, campaign, *, sent_by, validate_rec
     meanwhile still run first.
     """
     is_retry = channel is EMAIL and bool(getattr(campaign, "retry_source_campaign_id", None))
-    recipients = [] if is_retry else channel.recipients(campaign)
     now = timezone.now()
     available_at = channel.available_at(now)
     with transaction.atomic():
         campaign = channel.campaign_model.objects.select_for_update().get(pk=campaign.pk)
         if campaign.status != "draft":
             raise ValueError(channel.not_draft_message)
+        eligibility = assert_retry_campaign_eligible(campaign) if is_retry else None
+        recipients = channel.recipients(campaign)
         if is_retry:
-            eligibility = assert_retry_campaign_eligible(campaign)
-            recipients = channel.recipients(campaign)
             assert_retry_recipients(campaign, recipients, eligibility=eligibility)
         # A caller can bind approval to the exact resolved audience, even if memberships changed during a send.
         if validate_recipients is not None:
