@@ -1,6 +1,6 @@
 """Browser entry points for steps requiring a signed-in human."""
 
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 
 from ...oauth.urls import issuer
 from ..inventory.policies import HANDOFFS, HUMAN_ROUTES
@@ -33,6 +33,23 @@ def _browser_url(name, obj):
         except NoReverseMatch:
             continue
     return None, instruction
+
+
+def view_on_site_step(model_admin, obj):
+    """Hand off the same-origin framework URL that Admin offers for a record."""
+    if obj is None or not (path := model_admin.get_view_on_site_url(obj)):
+        return None
+    try:
+        if resolve(path).view_name != "admin:view_on_site":
+            return None
+    except Resolver404:
+        return None
+    return {
+        "page": "view_on_site",
+        "reason": HANDOFFS["session"],
+        "browser_url": issuer() + path,
+        "instruction": "Open the public page from a signed-in Admin browser.",
+    }
 
 
 def continuations(routes, obj=None):

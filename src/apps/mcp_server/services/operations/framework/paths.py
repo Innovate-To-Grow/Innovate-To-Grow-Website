@@ -12,7 +12,7 @@ from ...tools.core.admin_request import build_admin_request, require_permission
 from ..inventory.policies import HANDOFFS, HUMAN_MODELS
 from ..inventory.registry import action_path, model_path
 from ..inventory.routing import custom_urls, global_urls, history_name
-from .handoff import continuations
+from .handoff import continuations, view_on_site_step
 from .registry import OPERATIONS
 
 
@@ -111,6 +111,8 @@ def catalog(ctx, label, obj=None, *, app=None, query=None):
     if allowed["view"] and history_name(model, ma):
         paths["history"] = resolution(ctx, "get_record_history")
     steps = list(continuations(custom_urls(model, ma), obj))
+    if allowed["view"] and (step := view_on_site_step(ma, obj)):
+        steps.append(step)
     changelist = issuer() + reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
     if label in HUMAN_MODELS:
         steps.append({"page": label, "reason": HANDOFFS[HUMAN_MODELS[label]], "browser_url": changelist})
