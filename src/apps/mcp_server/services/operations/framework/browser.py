@@ -66,7 +66,7 @@ def submit(approval, request):
     approval.refresh_from_db()
     if approval.status != McpApproval.Status.USED or data.get("operation") != approval.arguments["operation"]:
         raise ToolError("The proposal could not be applied. Check its status in I2G Admin.")
-    # No private role, credentials, raw form inputs or Admin messages enter the receipt.
+    # Only operation-specific, reviewed fields enter the receipt.
     receipt = {
         key: data[key]
         for key in (
@@ -82,6 +82,8 @@ def submit(approval, request):
         )
         if key in data
     }
+    if data["operation"] == "member.access":
+        receipt["admin_role"] = data["admin_role"]
     if data["operation"] == "members.apply":
         receipt.update(status=data["status"], outcomes=data["outcomes"])
     approval.preview = {**approval.preview, "receipt": receipt}

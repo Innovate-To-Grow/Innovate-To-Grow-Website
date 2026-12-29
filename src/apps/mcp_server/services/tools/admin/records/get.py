@@ -4,9 +4,11 @@ from apps.core.services.db_tools.safe_orm import record_repr
 
 from ...core import Tool, register
 from ...core.admin_request import require_permission
+from ...members.lookup import admin_role
 from ..bridge.form_only import ALLOWED_FORM_ONLY, is_listed
 from ..bridge.guard import guarded, int_arg
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
+from ..bridge.members import is_member_model
 from ..bridge.serialize import MAX_INLINE_ROWS, admin_url, computed_data, inline_data, m2m_data, record_data
 
 
@@ -38,11 +40,14 @@ def get_record(ctx, arguments: dict) -> dict:
     start = int_arg(arguments, "m2m_offset", default=0, low=0, high=1000000)
     selections = m2m_data(obj, model_admin, request, offset=start, remaining=remaining)
     ctx.count_rows(1 + sum(len(inline["rows"]) for inline in inlines) + sum(map(len, selections.values())))
+    record = {**record_data(obj, model_admin, request), **computed_data(obj, size=True)}
+    if is_member_model(model):
+        record["admin_role"] = admin_role(obj)
     return {
         "model": model._meta.label,
         "pk": str(obj.pk),
         "repr": record_repr(obj),
-        "record": {**record_data(obj, model_admin, request), **computed_data(obj, size=True)},
+        "record": record,
         "many_to_many": selections,
         "many_to_many_next_offsets": remaining,
         "inlines": inlines,

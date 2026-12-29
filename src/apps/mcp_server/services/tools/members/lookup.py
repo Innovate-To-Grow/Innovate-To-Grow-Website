@@ -1,13 +1,18 @@
 """How a member is described to the AI: identity, organization and contact details, never account secrets.
 
-Only the fields below leave the server. The password hash, Admin and superuser flags, permissions, the base64
+Member lists use the contact fields below. Single-record reads can also include the effective Admin role. The password hash, Admin and superuser flags, permissions, the base64
 profile image and the self-service registration flags are left out on purpose: the AI needs to recognise and reach
 a person, not to see or reason about their account security.
 """
 
 from django.urls import reverse
 
+from apps.core.utils.access import user_is_admin
 from apps.mcp_server.services.oauth.urls import issuer
+
+
+def admin_role(member) -> str:
+    return "admin" if user_is_admin(member) else "member"
 
 
 def serialize_email(contact) -> dict:

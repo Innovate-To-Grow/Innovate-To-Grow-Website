@@ -484,6 +484,10 @@ defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 **Permissions** follow the owner at the time of each call. Generic record tools enforce the shared `safe_orm`
 policy and the registered Admin's queryset, permission, field and form hooks. Permission-specific adapters handle
 protected apps such as Helpdesk and Dynamic Forms. They use explicit output columns and application grants.
+Individual member reads (`get_member` and `get_record` with `authn.Member`) include the effective
+`admin_role` of that member. After the owner applies `member.access` in Admin, `approval.status`
+returns a receipt with the member ID and resulting role on the requesting connection.
+
 Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
 invoke code. The owner submits role changes through `member.access` in I2G Admin. The current role appears
 only in the signed-in review, and changing sign-in contacts invalidates it. Generic saves, selection actions
