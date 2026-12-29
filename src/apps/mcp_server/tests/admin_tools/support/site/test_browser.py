@@ -13,7 +13,7 @@ from apps.event.tests.helpers import make_member
 from apps.mcp_server.models import McpApproval, McpCallLog
 from apps.mcp_server.services.operations.framework.registry import OPERATIONS
 from apps.mcp_server.services.tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
-from apps.mcp_server.tests.helpers import decide, make_admin, make_connection
+from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, make_connection, make_token
 
 from ..workflows import DESCRIBE, EXECUTE, PREVIEW, WorkflowTests, args
 
@@ -69,10 +69,22 @@ class OwnerSubmissionTests(WorkflowTests):
         self.assertTrue(Member.objects.get(pk=self.target.pk).is_staff)
         done = self.inspect("approval.status", approval_id=self.pk)
         self.assertEqual((done["status"], done["execution"]), ("used", "success"))
-        self.assertEqual(done["receipt"], {"pk": str(self.target.pk)})
+        self.assertEqual(done["receipt"], {"pk": str(self.target.pk), "admin_role": "admin"})
+        self.assertEqual(self.ok("get_member", {"member_id": str(self.target.pk)})["admin_role"], "admin")
+        other = McpTestClient(make_token(make_connection(self.admin)))
+        value, error = other.call_json(PREVIEW, args("approval.status", approval_id=self.pk))
+        self.assertTrue(error)
+        self.assertIn("different connection", value)
         only = McpCallLog.objects.get(tool=EXECUTE, status="success")
         self.assertEqual(only.actor, self.admin)
         self.assertEqual(only.client_name, "I2G Admin (owner submission)")
+
+    def test_demotion_receipt_confirms_the_single_member(self):
+        self.submit(self.proposal)
+        target_id = str(self.target.pk)
+        removal = self.ok(EXECUTE, args("member.access", pk=target_id, admin=False))
+        self.assertEqual(self.submit(removal), {"pk": target_id, "admin_role": "member"})
+        self.assertFalse(Member.objects.get(pk=target_id).is_staff)
 
     def test_revocation_substituted_input_and_expiry_never_apply(self):
         self.client.force_login(self.admin)

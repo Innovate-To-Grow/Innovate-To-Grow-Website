@@ -61,6 +61,18 @@ class MemberTests(WorkflowTests):
         self.apply("member.access", **params)
         self.assertEqual(self.inspect("member.access", **params), before)
 
+    def test_inactive_member_cannot_be_proposed_for_admin_access(self):
+        Member.objects.filter(pk=self.member.pk).update(is_active=False)
+        call = args("member.access", pk=str(self.member.pk), admin=True)
+        for tool in (PREVIEW, EXECUTE):
+            self.assertIn("Activate", self.fails(tool, call))
+        self.assertFalse(McpApproval.objects.exists())
+
+    def test_inactive_legacy_staff_review_describes_effective_role(self):
+        Member.objects.filter(pk=self.member.pk).update(is_active=False, is_staff=True)
+        self.ok(EXECUTE, args("member.access", pk=str(self.member.pk), admin=False))
+        self.assertIn("without Admin access", McpApproval.objects.get().preview["approver_note"])
+
     def test_member_change_replays_lockout_rules_and_revokes_demoted_grants(self):
         self.assertIn("not editable", self.refused("member.access", pk=str(self.admin.pk), admin=False))
         pk = str(self.member.pk)

@@ -1,4 +1,5 @@
 from apps.authn.models import Member
+from apps.mcp_server.tests.helpers import make_admin
 
 from ..support import AdminToolTestCase, make_project, make_semester
 
@@ -26,6 +27,13 @@ class GetRecordTests(AdminToolTestCase):
             self.assertNotIn(hidden, data["record"])
         self.assertNotIn("groups", data["many_to_many"])
         self.assertNotIn("user_permissions", data["many_to_many"])
+
+    def test_member_role_uses_effective_access(self):
+        member = make_admin("role@example.com")
+        target = {"model": "authn.Member", "pk": str(member.pk)}
+        self.assertEqual(self.ok("get_record", target)["record"]["admin_role"], "admin")
+        Member.objects.filter(pk=member.pk).update(is_active=False)
+        self.assertEqual(self.ok("get_record", target)["record"]["admin_role"], "member")
 
     def test_missing_and_malformed_pks(self):
         self.assertIn("No semester with pk", self.fails("get_record", {"model": "projects.Semester", "pk": "nope"}))

@@ -16,7 +16,7 @@ COLUMNS = {
     # Never expose bearer material, approval bodies, arguments, results or IPs.
     CONNECTION_MODEL: "name owner client_name access_level allow_delivery allow_sheet_sync expires_at revoked_at last_used_at",
     "mcp_server.McpApproval": "connection tool status expires_at decided_at used_at request_call execution_call",
-    "mcp_server.McpCallLog": "connection tool access status reversibility duration_ms rolled_back_at",
+    "mcp_server.McpCallLog": "connection actor tool access status reversibility duration_ms rolled_back_at",
     "admin.LogEntry": "action_time user content_type object_id action_flag",
     "authn.MemberImportBatch": "created_by status mode file_name file_size row_count expires_at applied_at applied_by sheet_name values_purged_at",
     "authn.MemberSheetSyncConfig": "is_enabled auto_sync_enabled google_sheet_id worksheet_gid synced_at sync_count",

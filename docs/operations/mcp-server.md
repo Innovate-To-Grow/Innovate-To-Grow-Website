@@ -252,7 +252,7 @@ the article page's text and hero image, so the edit belongs at the source.
 
 | Minimum grant | Tool | How to use it |
 |---|---|---|
-| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). A draft's `recipient_limit` is the most recipients one send may queue; a larger audience is `blocked` (see [Recipient limit](#recipient-limit)). |
+| Read | `get_campaign_status` | Supply `channel` (`email` or `sms`) and `campaign_id`. Check eligible and skipped counts, SMS quiet hours or delivery progress (`uncertain` deliveries counted apart from `failed` ones). Draft status reports the full audience (`audience_total`), eligible recipients (`total`) and skipped recipients (`skipped`). |
 | Read | `get_registration_sheet_status` | Supply `event_id` to check the configured destination hint, state, generations, conflicts and the latest sync job (`latest_job`) locally. |
 | Full with delivery | `send_email_campaign` | Queue a saved email draft with the status result's `send_arguments`. An audience over the [recipient limit](#recipient-limit) is refused. |
 | Full with delivery | `send_sms_campaign` | Queue a saved SMS draft the same way. Opt-outs and quiet hours still apply, and so does the recipient limit. |
@@ -262,11 +262,18 @@ the article page's text and hero image, so the edit belongs at the source.
 | Full with delivery | `send_ticket_emails` | Use unchanged `send_arguments` from ticket status. Each accepted registration gets a separate job. |
 | Full with delivery | `send_test_email` | Queue one notification to the calling administrator's current primary address. |
 
+After a worksheet conflict, use `registration.sheet_preview` to review the current sheet. Once the conflict is
+resolved, use fresh `sync_arguments` to request approval for a manual sync. The worker checks the sheet again.
+You can also request a fresh approval to retry an existing failed manual sync job once its conflict is resolved.
+
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
-or uncertain tickets are held. Phone-only registrations without a destination are skipped. Check uncertain
-delivery in Admin before deciding on a resend. Use the ticket status and send tools for a failed ticket, never
-a generic job retry. The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the
+or uncertain tickets are held from new sends. Phone-only registrations without a destination are skipped.
+To retry the original failed or uncertain background job, use `jobs.retry` with delivery access and type
+`retry with duplicate risk` in Admin. Both the approval and the worker check the reviewed recipients and
+ticket details, including for initial registration emails. A retry cannot replace a stale delivery revision.
+Use the ticket status and send tools to review a new send.
+The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the
 registration form's `tickets.create_and_send` and `tickets.save_and_send` controls finish in the owner's browser.
 Sending all requires the event name. These forms also check pending or uncertain delivery.
 
@@ -348,32 +355,31 @@ requests approval. The matrix and `tests/admin_tools/bridge/test_action_review.p
 Outstanding and blacklisted refresh tokens are read-only in Admin and MCP. The protected records tools
 omit the token and JTI. Neither model offers a write or export operation.
 
-### Recipient limit
+### Broadcast audience
 
-One call may queue at most **500 recipients**. A campaign send (`send_email_campaign`, `send_sms_campaign`) counts the
-campaign's eligible recipients: the audience as `get_campaign_status` reports it (`total`), without the addresses left
-out (`skipped`, for example bounced addresses and SMS opt-outs). The campaigns' *resume paused recipients* action, which queues again the recipients the delivery limits held back,
-counts the paused recipients it would queue; a campaign that is still sending is left alone by the action, so its
-paused recipients do not count. `send_ticket_emails` keeps its own bound (at most 100 registrations, and the email
-channel's current batch limit).
+An approved email or SMS send queues the entire eligible audience in the same per-recipient outbox used by Admin.
+The review shows the full audience total, the eligible recipient count and the skipped count, including suppressed
+addresses or opted-out numbers. The signed-in Admin types the campaign name. Recipient previews stay paginated,
+and delivery status reports aggregate progress. If the draft or any part of the audience changes, get a fresh
+status and approval before retrying.
 
-- `get_campaign_status` reports the limit as `recipient_limit`. For a draft over it, the status leaves out
-  `send_arguments` and answers `blocked`, so there is nothing to ask an Admin to approve.
-- A send or resume that still reaches the server over the limit (arguments from before the limit fell, a resume of
-  many campaigns) is refused with the count and the limit **before any approval is requested**.
-- An approved call is checked again when it queues, against the audience or the paused recipients as they are then. An
-  audience that grew past the limit after the approval, or a lowered limit, refuses the call; the campaign stays a
-  draft and the approval is not used up.
-- The approval preview of a resume shows `paused_recipients` and `recipient_limit`.
-- Nothing is cut to fit, so no send ever reaches a part of an audience that no Admin saw. A larger audience is sent
-  from I2G Admin, whose send asks for the campaign's name; a person may also split it into several campaigns, each
-  approved on its own. The AI is told not to split one itself unless the user asks.
+The *resume paused recipients* action reports the count of paused recipients it would resume. After approval, it
+queues those recipients through the same outbox. A change in the reviewed paused recipients requires a new approval.
+Ticket email sends keep their own batch limit. The
+[delivery rates](../integrations/limits/delivery-rates.md) pace queued deliveries per channel and per day.
 
-The limit is the `MCP_MAX_CAMPAIGN_RECIPIENTS` setting (a whole number above 0; anything else is ignored, so a typo
-cannot lift the limit) and 500 when it is not set. 500 is the figure the delivery-rate seeds already use for Microsoft
-Graph's recipients per message and external recipients per hour. It is a ceiling for one call, not a rate: the
-[delivery limits](../integrations/limits/delivery-rates.md) still pace and budget what is queued, per channel and per
-day. The ceiling is the same for email and SMS (`services/limits/recipients.py`).
+## Roll back an MCP call
+
+Use `rollback.calls` through `preview_admin_operation` to find reversible calls visible in your Admin call log.
+Pass a `call_id` to see the affected rows and any conflicts. A full connection can propose `rollback.apply` with
+that ID through `execute_admin_operation`. After approval, repeat the exact request and read the affected record
+again. A partly reversible call restores only the recorded database changes.
+
+Use `rollback.selected` with up to 100 visible call IDs to review and roll them back together, newest first.
+The result reports the calls skipped due to conflicts or lack of reversible effects.
+
+If newer edits conflict, inspect them first. A separate proposal with `overwrite_later_changes: true` requires
+the owner to type **overwrite later changes**. Any further change to the reviewed state requires fresh approval.
 
 ## Google Sheet syncs and background jobs
 
@@ -488,6 +494,10 @@ defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 **Permissions** follow the owner at the time of each call. Generic record tools enforce the shared `safe_orm`
 policy and the registered Admin's queryset, permission, field and form hooks. Permission-specific adapters handle
 protected apps such as Helpdesk and Dynamic Forms. They use explicit output columns and application grants.
+Individual member reads (`get_member` and `get_record` with `authn.Member`) include the effective
+`admin_role` of that member. After the owner applies `member.access` in Admin, `approval.status`
+returns a receipt with the member ID and resulting role on the requesting connection.
+
 Find a named grant with `mcp_server.McpConnection.records`. It uses the Admin connection list and includes
 the displayed owner and client hostname. Propose `connection.revoke` with its `connection_id` or
 `connection.revoke_selected` with a list of `connection_ids`. Review in I2G Admin, type the requested
@@ -516,7 +526,7 @@ registration Sheet, member Sheet and Amplify redirect syncs. Restoring a row can
 Member lookups return at most 50. Other workflows indicate their own page boundaries with `next_offset`.
 Use an approved export for bulk data. File responses go to the authorized browser.
 
-**Campaign sends and resumes** share a [recipient limit](#recipient-limit) of 500 per call by default.
+**Resuming paused campaign recipients** has a [recipient limit](#recipient-limit) of 500 per call by default.
 The server checks the limit before requesting approval and again before queuing the approved call.
 Use I2G Admin for larger audiences.
 

@@ -187,9 +187,7 @@ def inventory():
         if (label, name) in {("event.Event", "copy_from"), ("event.EventRegistration", "_send_ticket_email")}
     )
     for kind in registered_job_kinds():
-        if kind == "event.ticket_email":
-            path = "send_ticket_emails, Admin/uncertain-ticket"
-        elif kind == "dynamic_forms.export_responses":
+        if kind == "dynamic_forms.export_responses":
             path = "forms.retry_export"
         elif kind in jobs.KINDS:
             path = "retry_background_job, jobs.retry"
