@@ -12,7 +12,7 @@ from django.urls import reverse
 from apps.core.utils.access import user_is_admin
 from apps.mail.admin.campaign.views.lookup import confirmation_matches
 from apps.mcp_server.services.operations.framework.browser import browser_step, expire_proposal, submit
-from apps.mcp_server.services.operations.protected.rollback import OVERWRITE_PHRASE, overwrite_requested
+from apps.mcp_server.services.operations.site.rollback import OVERWRITE_PHRASE, overwrite_requested
 from apps.mcp_server.services.tools.core import ToolError, approvals
 
 from ..views.approval_changes import CAMPAIGNS

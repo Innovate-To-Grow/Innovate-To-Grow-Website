@@ -3,7 +3,7 @@
 from ...audit.rollback import open_changes, roll_back_batch
 from ...tools.admin.related.selection import selected_rows
 from ..framework.registry import PKS, Plan, register_operation
-from ..protected.rollback import _state
+from .rollback import _state
 
 MODEL = "mcp_server.McpCallLog"
 
