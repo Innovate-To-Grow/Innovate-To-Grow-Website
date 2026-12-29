@@ -65,10 +65,8 @@ class Operation:
         if self.access == READ or self.name.endswith(".export") or self.name in REPLAYABLE_MEMBER_WRITES:
             return False
         return (
-            (self.model.lower() in READ_ONLY_CONFIG_LABELS and self.name not in REPLAYABLE_SHEET_WRITES)
-            or self.model in {"authn.ContactEmail", "authn.ContactPhone"}
-            or self.name in {"tickets.send", "tickets.create_and_send", "tickets.save_and_send"}
-        )
+            self.model.lower() in READ_ONLY_CONFIG_LABELS and self.name not in REPLAYABLE_SHEET_WRITES
+        ) or self.model in {"authn.ContactEmail", "authn.ContactPhone"}
 
     def allowed(self, connection):
         return connection.allows(FULL if self.opt_ins else self.access) and all(

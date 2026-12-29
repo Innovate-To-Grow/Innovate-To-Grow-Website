@@ -1,5 +1,6 @@
 """Operations whose approved effects are applied through MCP replay."""
 
+TICKET_REPLAY_OPERATIONS = frozenset({"tickets.send", "tickets.create_and_send", "tickets.save_and_send"})
 REPLAYABLE_MEMBER_WRITES = frozenset(
     {
         "authn.ContactEmail.add",
