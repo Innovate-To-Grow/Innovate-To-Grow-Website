@@ -26,13 +26,14 @@ def _affected(name, queryset):
         )
     elif name == "resume_paused_recipients_action":
         from apps.mail.services.campaign.dispatch.channels import EMAIL, PAUSED_STATUS, SMS
+        from apps.mail.services.campaign.dispatch.resume import BUSY_STATUSES
 
         channel = EMAIL if queryset.model == EMAIL.campaign_model else SMS
         yield (
             "paused_recipients",
-            channel.log_model.objects.filter(campaign__in=queryset, status=PAUSED_STATUS).values_list(
-                "pk", "campaign_id", "member_id", channel.address_field, "updated_at"
-            ),
+            channel.log_model.objects.filter(
+                campaign__in=queryset.exclude(status__in=BUSY_STATUSES), status=PAUSED_STATUS
+            ).values_list("pk", "campaign_id", "member_id", channel.address_field, "updated_at"),
         )
     elif name == "restore_revision":
         from apps.cms.models import SiteSettings

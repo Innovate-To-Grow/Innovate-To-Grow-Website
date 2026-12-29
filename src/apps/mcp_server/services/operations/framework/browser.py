@@ -1,20 +1,20 @@
-"""Owner-only final submissions. MCP can propose one but can never submit it or issue an execution credential."""
+"""Owner-only final submissions and scoped receipts for reviewed member and contact writes."""
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.mcp_server.models import McpApproval
 
 from ...tools.core import PermissionDeniedError, ToolError, approvals
 from ...tools.core.runner import run_tool
-from .registry import OPERATIONS, PK, REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES, Plan, register_operation
+from .registry import OPERATIONS, PK, Plan, register_operation
+from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES
 
 EXECUTE = "execute_admin_operation"
 REPLAYABLE_OWNER_WRITES = REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES
 
 
 def expire_proposal(approval):
-    from django.utils import timezone
-
     McpApproval.objects.filter(pk=approval.pk, status=McpApproval.Status.PENDING).update(expires_at=timezone.now())
 
 
@@ -25,6 +25,20 @@ def browser_step(approval):
     return bool(
         op and (op.finish_in_admin or op.name in REPLAYABLE_OWNER_WRITES) and approval.preview.get("finish_in_admin")
     )
+
+
+def replay_requires_typing(approval):
+    if approval.tool != EXECUTE:
+        return False
+    operation = approval.preview.get("operation")
+    return operation in REPLAYABLE_OWNER_WRITES | {
+        "forms.delete_responses",
+        "monitor.address_action",
+        "rollback.selected",
+        "connection.revoke",
+        "connection.revoke_selected",
+        "jobs.retry",
+    }
 
 
 def require_submission(ctx):
@@ -69,6 +83,19 @@ def submit(approval, request):
     approval.refresh_from_db()
     if approval.status != McpApproval.Status.USED or data.get("operation") != approval.arguments["operation"]:
         raise ToolError("The proposal could not be applied. Check its status in I2G Admin.")
+    approval.preview = {**approval.preview, "receipt": _receipt(data)}
+    approval.save(update_fields=["preview", "updated_at"])
+
+
+def record_replay_receipt(ctx, data):
+    if receipt := _receipt(data):
+        McpApproval.objects.filter(pk=ctx.approval_id, execution_call=ctx.call).update(
+            preview={**ctx.approved_preview, "receipt": receipt},
+            updated_at=timezone.now(),
+        )
+
+
+def _receipt(data):
     # Only operation-specific, reviewed fields enter the receipt.
     receipt = {
         key: data[key]
@@ -89,8 +116,7 @@ def submit(approval, request):
         receipt["admin_role"] = data["admin_role"]
     if data["operation"] == "members.apply":
         receipt.update(status=data["status"], outcomes=data["outcomes"])
-    approval.preview = {**approval.preview, "receipt": receipt}
-    approval.save(update_fields=["preview", "updated_at"])
+    return receipt
 
 
 @register_operation(

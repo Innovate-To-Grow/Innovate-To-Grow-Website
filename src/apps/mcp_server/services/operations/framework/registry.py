@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 from ...tools.admin.bridge.lookup import load_object
 from ...tools.core import FULL, READ, PermissionDeniedError, ToolError
 from ...tools.core.admin_request import build_admin_request, model_admin_for, require_permission
+from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES
 
 TEXT = {"type": "string", "minLength": 1}
 PK = {"type": "string", "minLength": 1, "maxLength": 255}
@@ -21,17 +22,6 @@ FILE = {
     "required": ["filename", "content_base64"],
     "additionalProperties": False,
 }
-REPLAYABLE_MEMBER_WRITES = frozenset({"member.access", "member.add_with_contacts", "member.contacts"})
-REPLAYABLE_SHEET_WRITES = frozenset(
-    {
-        "authn.MemberSheetSyncConfig.add",
-        "authn.MemberSheetSyncConfig.change",
-        "authn.MemberSheetSyncConfig.delete_selected",
-        "projects.PastProjectsSheetConfig.add",
-        "projects.PastProjectsSheetConfig.change",
-        "past_projects.auto_sync",
-    }
-)
 
 
 @dataclass(frozen=True)
@@ -39,6 +29,7 @@ class Plan:
     preview: dict
     commit: Callable[[], dict] | None = None
     download: Callable | None = None
+    finish_in_admin: bool = False
 
 
 @dataclass(frozen=True)
@@ -64,26 +55,19 @@ class Operation:
     routes: tuple
     actions: tuple
     authorize: Callable | None
+    conditional_finish_in_admin: bool
 
     @property
     def finish_in_admin(self):
         """These signed-in actions can be proposed over MCP but only submitted in the owner's browser."""
         from ...tools.admin.bridge.exposure import READ_ONLY_CONFIG_LABELS
 
-        if self.access == READ or self.name.endswith(".export"):
+        if self.access == READ or self.name.endswith(".export") or self.name in REPLAYABLE_MEMBER_WRITES:
             return False
         return (
             (self.model.lower() in READ_ONLY_CONFIG_LABELS and self.name not in REPLAYABLE_SHEET_WRITES)
             or self.model in {"authn.ContactEmail", "authn.ContactPhone"}
-            or self.name
-            in {
-                "tickets.send",
-                "tickets.create_and_send",
-                "tickets.save_and_send",
-                "members.apply",
-                "member.switch_primary",
-                "member.normalize_phones",
-            }
+            or self.name in {"tickets.send", "tickets.create_and_send", "tickets.save_and_send"}
         )
 
     def allowed(self, connection):
@@ -132,6 +116,8 @@ class Operation:
         plan = self.prepare(Invocation(ctx, ma, request, obj, params, self.name))
         if (plan.commit is None) != (self.access == READ):
             raise ToolError("Incorrect operation access declaration.")
+        if plan.finish_in_admin and not (self.conditional_finish_in_admin and self.access == FULL):
+            raise ToolError("Incorrect operation submission declaration.")
         return plan
 
 
@@ -151,6 +137,7 @@ def register_operation(
     routes=(),
     actions=(),
     authorize=None,
+    conditional_finish_in_admin=False,
 ):
     """Register a named operation, supplying Django URL names and changelist action names for the coverage check."""
     fields = fields or {}
@@ -177,6 +164,7 @@ def register_operation(
             tuple(routes),
             tuple(actions),
             authorize,
+            conditional_finish_in_admin,
         )
         return handler
 

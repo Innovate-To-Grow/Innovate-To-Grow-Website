@@ -7,7 +7,7 @@ from apps.mcp_server.models import McpApproval
 from apps.mcp_server.tests.helpers import McpTestClient, make_connection, make_token
 from apps.projects.models import PastProjectsSheetConfig
 
-from ..workflows import EXECUTE, WorkflowTests, args
+from ..support.workflows import EXECUTE, WorkflowTests, args
 
 MEMBER = "authn.MemberSheetSyncConfig"
 PAST = "projects.PastProjectsSheetConfig"

@@ -8,6 +8,7 @@ from ...tools.core import FULL, ToolError
 from ...tools.core.admin_request import collected_messages
 from ...tools.core.approvals import for_client
 from .registry import OPERATIONS
+from .replay import REPLAYABLE_MEMBER_WRITES, REPLAYABLE_SHEET_WRITES
 
 
 def prepare(ctx, arguments, *, write):
@@ -32,8 +33,10 @@ def preview(ctx, arguments):
         # Confirmation phrases and acknowledgements depend on this identifier. Service output may
         # include a nested workflow's own operation name, but it cannot select the review policy.
         result = {**plan.preview, "operation": operation.name, "description": operation.title}
-        if operation.finish_in_admin:
+        if operation.finish_in_admin or plan.finish_in_admin:
             result["finish_in_admin"] = True
+        elif operation.access == FULL:
+            result.pop("finish_in_admin", None)
         transaction.set_rollback(True)
     return result if ctx.call.tool == "execute_admin_operation" else for_client(result)
 
@@ -41,7 +44,8 @@ def preview(ctx, arguments):
 @guarded
 def execute(ctx, arguments):
     operation, plan = prepare(ctx, arguments, write=True)
-    if operation.finish_in_admin or ctx.approved_preview.get("finish_in_admin"):
+    browser = operation.finish_in_admin or plan.finish_in_admin or ctx.approved_preview.get("finish_in_admin") is True
+    if browser:
         from .browser import require_submission
 
         require_submission(ctx)
@@ -49,7 +53,12 @@ def execute(ctx, arguments):
     if not ctx.approved:
         raise ToolError("An approval in I2G Admin is required.")
     ctx.note_side_effect(f"{operation.title} This workflow cannot be rolled back from MCP.")
-    return {**plan.commit(), "operation": operation.name}
+    data = {**plan.commit(), "operation": operation.name}
+    if not browser and operation.name in REPLAYABLE_MEMBER_WRITES | REPLAYABLE_SHEET_WRITES:
+        from .browser import record_replay_receipt
+
+        record_replay_receipt(ctx, data)
+    return data
 
 
 def messages(request):
