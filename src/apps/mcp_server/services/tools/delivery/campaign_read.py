@@ -41,13 +41,16 @@ def find_campaign(ctx, arguments, channel, **options):
 
 def campaign_revision(ctx, campaign, recipients, channel):
     # Membership, exclusions and suppressions can change without touching the campaign's updated_at.
-    audience = sorted((row[channel.recipient_address_key], str(row["member_id"])) for row in recipients)
+    def destinations(rows):
+        return sorted((row[channel.recipient_address_key], str(row["member_id"])) for row in rows)
+
     return revision(
         ctx,
         {
             "model": campaign._meta.label,
             "draft": {field.attname: field.value_from_object(campaign) for field in campaign._meta.concrete_fields},
-            "audience": audience,
+            "audience": destinations(recipients),
+            "skipped": destinations(recipients.skipped),
         },
     )
 

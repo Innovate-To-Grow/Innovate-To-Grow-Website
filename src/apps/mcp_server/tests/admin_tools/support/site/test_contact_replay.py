@@ -9,7 +9,7 @@ from apps.event.tests.helpers import make_member
 from apps.mcp_server.models import McpApproval
 from apps.mcp_server.tests.helpers import McpTestClient, make_connection, make_token
 
-from . import EXECUTE, PREVIEW, WorkflowTests, args
+from ..workflows import EXECUTE, PREVIEW, WorkflowTests, args
 
 
 @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)

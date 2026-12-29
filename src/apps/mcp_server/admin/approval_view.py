@@ -13,6 +13,7 @@ from apps.core.utils.access import user_is_admin
 from apps.mail.admin.campaign.views.lookup import confirmation_matches
 from apps.mcp_server.services.operations.framework.browser import browser_step, expire_proposal, submit
 from apps.mcp_server.services.operations.framework.registry import REPLAYABLE_MEMBER_WRITES
+from apps.mcp_server.services.operations.site.rollback import OVERWRITE_PHRASE, overwrite_requested
 from apps.mcp_server.services.tools.core import ToolError, approvals
 
 from ..views.approval_changes import CAMPAIGNS
@@ -21,6 +22,7 @@ from ..views.approval_review import can_decide, ordinary_save, requested_by, rev
 TEMPLATE = "admin/mcp_server/approval.html"
 CONFIRMATION_WORD = "approve"
 WORKFLOW_WORDS = {
+    "connection.revoke_selected": "revoke connections",
     "forms.delete_responses": "DELETE",
     "helpdesk.Ticket.merge_tickets": "MERGE",
     "helpdesk.Ticket.mark_spam": "SPAM",
@@ -35,6 +37,8 @@ TOO_LATE = "This request is no longer open for a decision. Check the current sta
 
 
 def confirmation_word(approval):
+    if overwrite_requested(approval):
+        return OVERWRITE_PHRASE
     if approval.tool == "update_winners_display":
         return approval.preview.get("confirmation_phrase", CONFIRMATION_WORD)
     if approval.tool in CAMPAIGNS:
@@ -72,11 +76,14 @@ def campaign_url(approval):
 def typing_required(approval) -> bool:
     if ordinary_save(approval):
         return False
-    if browser_step(approval):
+    if browser_step(approval) or overwrite_requested(approval):
         return True
     if approval.tool == "execute_admin_operation" and approval.preview.get("operation") in REPLAYABLE_MEMBER_WRITES | {
+        "connection.revoke",
+        "connection.revoke_selected",
         "forms.delete_responses",
         "monitor.address_action",
+        "rollback.selected",
         "jobs.retry",
     }:
         return True
@@ -127,7 +134,8 @@ def _confirmation_error(approval, post):
     typed = post.get("confirmation_word", "").strip()
     word = confirmation_word(approval)
     exact = approval.tool == "execute_admin_operation" and (
-        approval.preview.get("operation") == "forms.delete_responses"
+        overwrite_requested(approval)
+        or approval.preview.get("operation") == "forms.delete_responses"
         or (approval.preview.get("operation") == "tickets.send" and approval.preview.get("event"))
     )
     if approval.tool in CAMPAIGNS:

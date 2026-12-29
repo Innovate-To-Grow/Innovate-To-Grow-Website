@@ -39,6 +39,7 @@ interface CMSPageComponentProps {
 export const CMSPageComponent = ({routeOverride}: CMSPageComponentProps) => {
   const location = useLocation();
   const route = routeOverride || location.pathname;
+  const isHomepage = route === '/' || route === '/home';
   const searchParams = new URLSearchParams(location.search);
   const preview = searchParams.has('cms_preview');
   const hasPreviewToken = searchParams.has('cms_preview_token');
@@ -63,11 +64,11 @@ export const CMSPageComponent = ({routeOverride}: CMSPageComponentProps) => {
         <LivePreviewNotice expiresAt={page?.expires_at} open={showPreviewModal} onOpenChange={setShowPreviewModal} />
       ) : null}
       {page && needsFallbackTitle ? <h1 className="sr-only">{page.title}</h1> : null}
-      <div ref={contentRef} className={cmsPageClassName(page?.page_css_class)}>
+      <div ref={contentRef} className={cmsPageClassName(page?.page_css_class)} data-homepage={isHomepage || undefined}>
         {page && (
           <BlockRenderer
             blocks={page.blocks}
-            prioritizeFirstImage={route === '/' || route === '/home'}
+            prioritizeFirstImage={isHomepage}
             // Every admin preview (live, token, ?cms_preview) is side-effect free: forms there never submit.
             previewMode={isLivePreview || preview || hasPreviewToken}
             pageRoute={page.route}
