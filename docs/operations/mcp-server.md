@@ -120,7 +120,7 @@ For example, an existing semester's project can be changed through its actual in
 }
 ```
 
-Check `describe_model.inlines[].create_fields` for each new row and `get_record.inlines[].rows[].editable_fields` for existing rows. For sign-in contacts, generic inline editing is blocked. Use `member.add_with_contacts` for a new member or `member.contacts` for an existing member, including the same `inlines` object. Only the signed-in owner can apply this form. Administrators may clear a phone's verification. To verify it again, open the phone in Admin and finish the SMS challenge.
+Check `describe_model.inlines[].create_fields` for each new row and `get_record.inlines[].rows[].editable_fields` for existing rows. Use `member.add_with_contacts` for a new member or `member.contacts` for an existing member, including the same `inlines` object. The signed-in connection owner types the confirmation in Admin, then the client repeats the MCP call. Administrators may clear a phone's verification. To verify it again, open the phone in Admin and finish the SMS challenge.
 
 Add a row with `{"values": {...}}`, edit it with `{"pk": "...", "values": {...}}` or remove it with `{"pk": "...", "delete": true}`. Supply `values` on the parent for creation. An update may change only inlines. Deleting a row and changing public rows both require review. The parent owns the relationship. Do not submit management fields. A request accepts up to 100 inline edits. For a standalone related record, pass its parent ID through the registered field on its own add form. The `<model>.list_edit` workflows use the real changelist formset. A deletion involving more than 500 rows, including related rows, exceeds the rollback limit. Review the cascade in the signed-in Admin and either use smaller batches or complete the deletion there. When an edit affects too many rows to roll back, MCP still checks the reviewed dependencies before writing and records the rollback limit in its call log.
 
@@ -495,7 +495,8 @@ defence; `MCP_EXTRA_ALLOWED_ORIGINS` adds more).
 policy and the registered Admin's queryset, permission, field and form hooks. Permission-specific adapters handle
 protected apps such as Helpdesk and Dynamic Forms. They use explicit output columns and application grants.
 Individual member reads (`get_member` and `get_record` with `authn.Member`) include the effective
-`admin_role` of that member. After the owner applies `member.access` in Admin, `approval.status`
+`admin_role` of that member. After the owner approves `member.access` in Admin and the client repeats the call,
+`approval.status`
 returns a receipt with the member ID and resulting role on the requesting connection.
 
 Find a named grant with `mcp_server.McpConnection.records`. It uses the Admin connection list and includes
@@ -505,10 +506,11 @@ confirmation and repeat the same request once. Revoking a connection ends both a
 that grant. If you revoke the grant carrying the request, reconnect before making another MCP call.
 
 Generic records cannot write staff flags, supply passwords, manage OAuth grants, choose an arbitrary URL or
-invoke code. The owner submits role changes through `member.access` in I2G Admin. The current role appears
-only in the signed-in review, and changing sign-in contacts invalidates it. Generic saves, selection actions
+invoke code. The owner types the role-change confirmation in I2G Admin. The signed-in review identifies the
+account gaining or losing access. Changing sign-in contacts invalidates the review. Generic saves, selection actions
 and deletes refuse to deactivate or remove an active Admin. Open **Members** in Admin for those changes.
-The self-lockout and last-Admin protections still apply. Sign-in contact changes also finish in the owner session.
+The self-lockout and last-Admin protections still apply. The primary-address switch and standalone contact
+forms still finish in the owner session.
 
 Four settings models are readable with secret fields suppressed. Changes to `mail.SmsConfig`,
 `authn.MemberSheetSyncConfig`, `projects.PastProjectsSheetConfig` and `core.SendVerificationConfig` finish

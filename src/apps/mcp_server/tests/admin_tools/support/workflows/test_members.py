@@ -3,13 +3,14 @@ from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
+from django.test import Client, override_settings
 from PIL import Image
 
 from apps.authn.models import ContactEmail, ContactPhone, Member
 from apps.event.tests.helpers import make_event, make_member, make_registration, make_ticket
 from apps.mcp_server.models import McpApproval, McpCallLog
 from apps.mcp_server.services.operations.adapters import members
-from apps.mcp_server.tests.helpers import make_connection
+from apps.mcp_server.tests.helpers import McpTestClient, make_connection, make_token
 
 from . import EXECUTE, PREVIEW, WorkflowTests, args, file
 
@@ -20,6 +21,25 @@ class MemberTests(WorkflowTests):
         self.member = make_member()
         self.email = self.member.contact_emails.get()
 
+    def approve_for_replay(self, proposal):
+        approval_id = proposal["approval_id"]
+        path = proposal["approval_url"]
+        browser = Client(enforce_csrf_checks=True)
+        browser.force_login(self.admin)
+        self.assertNotIn("finish_in_admin", proposal["preview"])
+        review = browser.get(path)
+        self.assertContains(review, "Approve")
+        self.assertNotContains(review, "Apply in I2G Admin")
+        payload = {"decision": "approve", "confirmation_word": "approve"}
+        self.assertEqual(browser.post(path, payload).status_code, 403)
+        self.assertEqual(self.inspect("approval.status", approval_id=approval_id)["status"], "pending")
+        csrf = browser.cookies["csrftoken"].value
+        self.assertEqual(browser.post(path, {"decision": "approve", "csrfmiddlewaretoken": csrf}).status_code, 302)
+        self.assertEqual(self.inspect("approval.status", approval_id=approval_id)["status"], "pending")
+        self.assertEqual(browser.post(path, {**payload, "csrfmiddlewaretoken": csrf}).status_code, 302)
+        self.assertEqual(self.inspect("approval.status", approval_id=approval_id)["status"], "approved")
+
+    @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
     def test_add_member_without_password_and_both_inlines(self):
         params = {
             "values": {"first_name": "New", "last_name": "Account", "is_active": True},
@@ -30,12 +50,19 @@ class MemberTests(WorkflowTests):
                 "authn.ContactPhone": [{"values": {"phone_number": "2095550222", "region": "1-US", "subscribe": True}}],
             },
         }
-        result = self.apply("member.add_with_contacts", **params)
+        call = args("member.add_with_contacts", **params)
+        pending = self.ok(EXECUTE, call)
+        self.approve_for_replay(pending)
+        self.assertFalse(Member.objects.filter(first_name="New", last_name="Account").exists())
+        result = self.ok(EXECUTE, call)
         member = Member.objects.get(pk=result["pk"])
         self.assertFalse(member.has_usable_password())
         self.assertTrue(member.contact_emails.get().verified)
         self.assertTrue(member.contact_phones.get().subscribe)
         self.assertNotIn("password", str(result))
+        status = self.inspect("approval.status", approval_id=pending["approval_id"])
+        self.assertEqual((status["status"], status["execution"]), ("used", "success"))
+        self.assertEqual(status["receipt"], {"pk": str(member.pk)})
         self.assertIn(
             "not editable", self.refused("member.add_with_contacts", **dict(params, values={"password2": "never"}))
         )
@@ -55,28 +82,32 @@ class MemberTests(WorkflowTests):
         self.assertIn("full access to I2G Admin", note)
         self.assertNotIn("Removing access", note)
         ContactEmail.objects.filter(pk=self.email.pk).update(email_address="new@example.com")
-        self.assertIn("changed", self.submit(pending, fail=True))
+        self.assertIn("changed", self.finish(pending, EXECUTE, call, fail=True))
         self.member.refresh_from_db()
         self.assertFalse(self.member.is_staff)
         self.apply("member.access", **params)
         self.assertEqual(self.inspect("member.access", **params), before)
 
-    def test_inactive_member_cannot_be_proposed_for_admin_access(self):
-        Member.objects.filter(pk=self.member.pk).update(is_active=False)
-        call = args("member.access", pk=str(self.member.pk), admin=True)
-        for tool in (PREVIEW, EXECUTE):
-            self.assertIn("Activate", self.fails(tool, call))
-        self.assertFalse(McpApproval.objects.exists())
-
-    def test_inactive_legacy_staff_review_describes_effective_role(self):
-        Member.objects.filter(pk=self.member.pk).update(is_active=False, is_staff=True)
-        self.ok(EXECUTE, args("member.access", pk=str(self.member.pk), admin=False))
-        self.assertIn("without Admin access", McpApproval.objects.get().preview["approver_note"])
-
+    @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
     def test_member_change_replays_lockout_rules_and_revokes_demoted_grants(self):
         self.assertIn("not editable", self.refused("member.access", pk=str(self.admin.pk), admin=False))
         pk = str(self.member.pk)
-        self.apply("member.access", pk=pk, admin=True)
+        call = args("member.access", pk=pk, admin=True)
+        pending = self.ok(EXECUTE, call)
+        self.approve_for_replay(pending)
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.is_staff)
+        other = McpTestClient(make_token(make_connection(self.admin)))
+        other_proposal, error = other.call_json(EXECUTE, call)
+        self.assertFalse(error)
+        self.assertNotEqual(other_proposal["approval_id"], pending["approval_id"])
+        self.assertEqual(self.ok(EXECUTE, call)["admin_role"], "admin")
+        status = self.inspect("approval.status", approval_id=pending["approval_id"])
+        self.assertEqual(status["receipt"], {"pk": pk, "admin_role": "admin"})
+        self.assertEqual((status["status"], status["execution"]), ("used", "success"))
+        value, error = other.call_json(PREVIEW, args("approval.status", approval_id=pending["approval_id"]))
+        self.assertTrue(error)
+        self.assertIn("different connection", value)
         self.member.refresh_from_db()
         self.assertTrue(self.member.is_staff)
         self.assertTrue(self.member.is_superuser)

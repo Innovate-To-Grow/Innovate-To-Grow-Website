@@ -6,7 +6,7 @@ from apps.mcp_server.models import McpApproval
 
 from ...tools.core import PermissionDeniedError, ToolError, approvals
 from ...tools.core.runner import run_tool
-from .registry import OPERATIONS, PK, Plan, register_operation
+from .registry import OPERATIONS, PK, REPLAYABLE_MEMBER_WRITES, Plan, register_operation
 
 EXECUTE = "execute_admin_operation"
 
@@ -21,7 +21,9 @@ def browser_step(approval):
     if approval.tool != EXECUTE:
         return False
     op = OPERATIONS.get(approval.arguments.get("operation"))
-    return bool(op and op.finish_in_admin and approval.preview.get("finish_in_admin"))
+    return bool(
+        op and (op.finish_in_admin or op.name in REPLAYABLE_MEMBER_WRITES) and approval.preview.get("finish_in_admin")
+    )
 
 
 def require_submission(ctx):
@@ -105,11 +107,13 @@ def status(inv):
     if row.connection_id != inv.ctx.connection.pk or row.connection.owner_id != inv.ctx.user.pk:
         raise PermissionDeniedError("This decision belongs to a different connection.")
     inv.ctx.count_rows(1)
+    browser = browser_step(row)
+    member_write = row.tool == EXECUTE and row.arguments.get("operation") in REPLAYABLE_MEMBER_WRITES
     return Plan(
         {
             "status": "expired" if row.is_lapsed else row.status,
             "execution": row.execution_call.status if row.execution_call_id else None,
-            "finish_in_admin": browser_step(row),
-            "receipt": row.preview.get("receipt", {}) if browser_step(row) else {},
+            "finish_in_admin": browser,
+            "receipt": row.preview.get("receipt", {}) if browser or member_write else {},
         }
     )

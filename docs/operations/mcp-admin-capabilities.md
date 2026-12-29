@@ -8,7 +8,7 @@ Model rows show the staff baseline. Object permissions, singleton state, per-for
 
 The matrix groups 1128 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 304 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1047 map to MCP tools or named workflows and 81 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 33 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1047 map to MCP tools or named workflows and 81 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 30 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -30,7 +30,7 @@ Of these entries, 1047 map to MCP tools or named workflows and 81 require a sign
 * **Admin/identity** — Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.
 * **Admin/oauth** — Requires browser OAuth consent. Open MCP Connections → Connect an AI client and select the scope of the new connection.
 * **Admin/private-search** — The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.
-* **Admin/roles** — The AI access policy hides staff flags. Use the Account type filter in Admin → Members. Use member.access with the selected member ID. Apply in Admin. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.
+* **Admin/roles** — Use the Account type filter in Admin → Members. To grant or remove Admin access, use member.access with the selected member ID, have the connection owner approve it in Admin, and repeat the MCP call. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.
 * **Admin/session** — Requires an interactive browser session. Sign in and follow this Admin link. No session is shared with MCP.
 * **Admin/workbook** — A password-bearing workbook must be staged in Admin. Choose Members → Import Excel. Resume a saved batch with its ID.
 
@@ -1544,9 +1544,9 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `mcp_server.McpApproval.records` | mcp_server.McpApproval | view | read | — | Read |
 | `mcp_server.McpCallLog.records` | mcp_server.McpCallLog | view | read | — | Read |
 | `mcp_server.McpConnection.records` | mcp_server.McpConnection | view | read | — | Read |
-| `member.access` | authn.Member | change | full | — | Apply in I2G Admin |
-| `member.add_with_contacts` | authn.Member | add | full | — | Apply in I2G Admin |
-| `member.contacts` | authn.Member | change | full | — | Apply in I2G Admin |
+| `member.access` | authn.Member | change | full | — | Approved MCP call |
+| `member.add_with_contacts` | authn.Member | add | full | — | Approved MCP call |
+| `member.contacts` | authn.Member | change | full | — | Approved MCP call |
 | `member.normalize_phones` | authn.ContactPhone | change | full | — | Apply in I2G Admin |
 | `member.switch_primary` | authn.Member | change | full | — | Apply in I2G Admin |
 | `members.apply` | authn.MemberImportBatch | view | full | — | Apply in I2G Admin |

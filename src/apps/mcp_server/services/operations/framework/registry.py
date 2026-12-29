@@ -21,6 +21,7 @@ FILE = {
     "required": ["filename", "content_base64"],
     "additionalProperties": False,
 }
+REPLAYABLE_MEMBER_WRITES = frozenset({"member.access", "member.add_with_contacts", "member.contacts"})
 
 
 @dataclass(frozen=True)
@@ -69,12 +70,9 @@ class Operation:
                 "tickets.send",
                 "tickets.create_and_send",
                 "tickets.save_and_send",
-                "member.access",
                 "members.apply",
                 "member.switch_primary",
                 "member.normalize_phones",
-                "member.contacts",
-                "member.add_with_contacts",
             }
         )
 

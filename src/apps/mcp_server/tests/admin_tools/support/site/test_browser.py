@@ -18,15 +18,40 @@ from apps.mcp_server.tests.helpers import McpTestClient, decide, make_admin, mak
 from ..workflows import DESCRIBE, EXECUTE, PREVIEW, WorkflowTests, args
 
 
+class MemberAccessReviewTests(WorkflowTests):
+    def setUp(self):
+        super().setUp()
+        self.member = make_member()
+
+    def test_inactive_member_cannot_be_proposed_for_admin_access(self):
+        Member.objects.filter(pk=self.member.pk).update(is_active=False)
+        call = args("member.access", pk=str(self.member.pk), admin=True)
+        for tool in (PREVIEW, EXECUTE):
+            self.assertIn("Activate", self.fails(tool, call))
+        self.assertFalse(McpApproval.objects.exists())
+
+    def test_inactive_legacy_staff_review_describes_effective_role(self):
+        Member.objects.filter(pk=self.member.pk).update(is_active=False, is_staff=True)
+        self.ok(EXECUTE, args("member.access", pk=str(self.member.pk), admin=False))
+        self.assertIn("without Admin access", McpApproval.objects.get().preview["approver_note"])
+
+
 class OwnerSubmissionTests(WorkflowTests):
     def setUp(self):
         super().setUp()
         self.target = make_member()
         self.action = args("member.access", pk=str(self.target.pk), admin=True)
-        self.proposal = self.ok(EXECUTE, self.action)
+        self.proposal = self.old_proposal(self.action)
         self.url = urlsplit(self.proposal["approval_url"]).path
         self.pk = self.proposal["approval_id"]
         self.row = McpApproval.objects.get(pk=self.pk)
+
+    def old_proposal(self, arguments):
+        proposal = self.ok(EXECUTE, arguments)
+        row = McpApproval.objects.get(pk=proposal["approval_id"])
+        row.preview["finish_in_admin"] = True
+        row.save(update_fields=["preview"])
+        return proposal
 
     def unchanged(self):
         self.assertFalse(Member.objects.get(pk=self.target.pk).is_staff)
@@ -38,7 +63,7 @@ class OwnerSubmissionTests(WorkflowTests):
                 with self.subTest(name=operation.name):
                     self.assertTrue(operation.finish_in_admin)
                     self.assertTrue(self.ok(DESCRIBE, {"operation": operation.name})["finish_in_admin"])
-        self.assertIn("Do not repeat", self.proposal["next_step"])
+        self.assertIn("Do not repeat", self.ok(EXECUTE, self.action)["next_step"])
         self.assertEqual(self.inspect("approval.status", approval_id=self.pk)["status"], "pending")
         self.assertEqual(self.ok(EXECUTE, self.action)["approval_id"], self.pk)
         self.assertIn(
@@ -82,7 +107,7 @@ class OwnerSubmissionTests(WorkflowTests):
     def test_demotion_receipt_confirms_the_single_member(self):
         self.submit(self.proposal)
         target_id = str(self.target.pk)
-        removal = self.ok(EXECUTE, args("member.access", pk=target_id, admin=False))
+        removal = self.old_proposal(args("member.access", pk=target_id, admin=False))
         self.assertEqual(self.submit(removal), {"pk": target_id, "admin_role": "member"})
         self.assertFalse(Member.objects.get(pk=target_id).is_staff)
 
@@ -107,7 +132,7 @@ class OwnerSubmissionTests(WorkflowTests):
             {"operation": "member.contacts", "pk": str(self.target.pk)},
         ):
             data = self.ok(DESCRIBE, call)
-            self.assertTrue(data["finish_in_admin"])
+            self.assertFalse(data["finish_in_admin"])
             keys = {field["name"] for field in data["fields"]}
             self.assertFalse(keys & {"password", "password1", "password2", "is_staff", "is_superuser"})
             inlines = {item["model"]: item for item in data["inlines"]}

@@ -41,7 +41,7 @@ ACTIONS = {
 HANDOFFS = {
     "assistant-logs": "Conversation and message logs are private to the signed-in Admin. Open the corresponding log list in System Intelligence. Do not copy prompts or replies into MCP.",
     "private-search": "The search would query protected credentials, session data, file paths or private notes. Open the model list in the signed-in Admin and use its search box. Resume with the visible row ID.",
-    "roles": "The AI access policy hides staff flags. Use the Account type filter in Admin → Members. Use member.access with the selected member ID. Apply in Admin. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.",
+    "roles": "Use the Account type filter in Admin → Members. To grant or remove Admin access, use member.access with the selected member ID, have the connection owner approve it in Admin, and repeat the MCP call. To deactivate or delete an active Admin, open that account in Members and follow the lockout checks.",
     "identity": "Requires the user's sign-in session. Open the named Admin page and complete the login, verification or password challenge there.",
     "credentials": "Secret provisioning requires a credential custodian. Open the provider in Admin, install or rotate the material there and return to its metadata view.",
     "control": "Use the protected records view for status metadata. Only a signed-in Admin can review private arguments and decide approvals.",
