@@ -264,6 +264,7 @@ the article page's text and hero image, so the edit belongs at the source.
 
 After a worksheet conflict, use `registration.sheet_preview` to review the current sheet. Once the conflict is
 resolved, use fresh `sync_arguments` to request approval for a manual sync. The worker checks the sheet again.
+You can also request a fresh approval to retry an existing failed manual sync job once its conflict is resolved.
 
 A queued ticket's delivery revision binds the event, ticket, recipient addresses and which addresses may receive
 a sign-in link. A later change stops the worker before issuing links or contacting a provider. Queued, sending
