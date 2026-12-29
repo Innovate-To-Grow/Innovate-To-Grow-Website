@@ -49,16 +49,17 @@ def _prepare(ctx, arguments: dict):
     permission = {"delete_selected": "delete", "restore_revision": "view", "duplicate_campaigns_action": "add"}.get(
         name, "change"
     )
-    pks, queryset = selected_rows(model_admin, request, list_arg(arguments, "pks"), permission=permission)
-    admin_accounts.refuse_action(model, name, pks)
+    _, queryset = selected_rows(model_admin, request, list_arg(arguments, "pks"), permission=permission)
     selected = list(queryset)
+    removal = name in admin_accounts.REMOVAL_ACTIONS and admin_accounts.check_removal(
+        model, request, selected, action=admin_accounts.REMOVAL_ACTIONS[name]
+    )
     if name == "delete_selected":
-        admin_accounts.refuse_admins(model, pks, deleting=True)
         rows, counts = deletion(model_admin, request, selected)
     else:
         rows, counts = snapshot.with_children(selected, snapshot.inline_models(model_admin, request)), {}
     impact = bind_impact(ctx, name, queryset, rows)
-    return model, model_admin, request, available[name], queryset, rows, counts, impact
+    return model, model_admin, request, available[name], queryset, rows, counts, impact, removal
 
 
 @guarded
@@ -67,7 +68,7 @@ def preview_action(ctx, arguments: dict) -> dict:
 
 
 def _preview(prepared):
-    model, _admin, _request, (_func, name, description), queryset, _rows, counts, impact = prepared
+    model, _admin, _request, (_func, name, description), queryset, _rows, counts, impact, removal = prepared
     selected = list(queryset)
     return {
         "action": name,
@@ -78,6 +79,7 @@ def _preview(prepared):
         **({"model_count": counts} if counts else {}),
         **({"impact": impact} if impact else {}),
         **action_review(model, name, selected),
+        **(admin_accounts.deletion_review() if removal and name == "delete_selected" else {}),
         **({"paused_recipients": impact["paused_recipients"]} if "paused_recipients" in impact else {}),
     }
 
@@ -85,7 +87,7 @@ def _preview(prepared):
 @guarded
 def run_admin_action(ctx, arguments: dict) -> dict:
     prepared = _prepare(ctx, arguments)
-    model, model_admin, request, (func, name, _description), queryset, before, _counts, _impact = prepared
+    model, model_admin, request, (func, name, _description), queryset, before, _counts, _impact, removal = prepared
     if needs_approval(model, name):
         ctx.require_approval([APPROVAL_REASON], _preview(prepared))
     selected = list(queryset)
@@ -97,6 +99,8 @@ def run_admin_action(ctx, arguments: dict) -> dict:
     snapshot.finish(ctx, pending, snapshot.fresh_rows(selected, children))
     ctx.mark_partial()
     ctx.note_side_effect(SIDE_EFFECT_NOTE)
+    if removal:
+        ctx.note_side_effect(admin_accounts.REMOVAL_EFFECT)
     result = {"action": name, "affected": len(selected), **feedback}
     created, total = created_summary(model, rows)
     if created:

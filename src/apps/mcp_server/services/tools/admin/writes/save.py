@@ -18,7 +18,6 @@ from apps.core.services.db_tools.safe_orm import record_repr
 
 from ...core import ToolError
 from ...core.admin_request import build_admin_request, require_permission
-from ...members import admin_accounts
 from ...sheets import write_syncs
 from ..bridge.fields import is_name_denied
 from ..bridge.form_data import current_data, form_errors, form_name, to_form_data
@@ -91,8 +90,6 @@ def save_through_admin(ctx, model_admin, obj, values: dict, blank, *, inlines=No
     before = gates.before_values(model_admin.model, obj)
     if not form.is_valid():
         raise ToolError("I2G Admin refused the values: " + json.dumps(form_errors(form), ensure_ascii=False))
-    if change:
-        admin_accounts.refuse_deactivation(model_admin.model, before, form.instance)
     written, formsets = validate_inlines(model_admin, request, form.instance, inlines, change)
     related = {}
     if files or clear or inlines:

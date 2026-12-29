@@ -1,53 +1,33 @@
-"""D-15: no MCP call deactivates or deletes the account of an active Admin.
-
-Deactivating an Admin also removes their Admin access, and reactivating does not bring it back (``Member.save`` and the
-bulk action demote), so it changes ``is_staff`` by another route, and no MCP tool ever changes ``is_staff``. Deleting
-an Admin removes that access with the account, and a rollback could only recreate the account closed. Both stay in
-I2G Admin, under its own lockout rules (never your own account, never the last active Admin). The refusals come before
-any approval is requested: no Admin is asked to approve what MCP will not do.
-"""
+"""Apply the MemberAdmin lockout rules when MCP prepares a destructive selection."""
 
 from django.conf import settings
 
+from apps.authn.services.members.admins import DEACTIVATE, DELETE, admin_removal_refusal
+
 from ..core import PermissionDeniedError
+from ..core.approvals import APPROVER_NOTE
 
-DEACTIVATE = (
-    "Deactivate Admins in I2G Admin: deactivating an Admin also removes their Admin access for good, which no MCP "
-    "call may change."
-)
-DELETE = "Delete Admins in I2G Admin: deleting an Admin removes their Admin access, which no MCP call may change."
-# Admin actions that deactivate the members they select.
-DEACTIVATING_ACTIONS = frozenset({"deactivate_members"})
+REMOVAL = "removes_admin_access"
+REMOVAL_EFFECT = "Rolling back the member record does not restore Admin access, connections or approvals."
+REMOVAL_ACTIONS = {"deactivate_members": DEACTIVATE, "delete_selected": DELETE}
 
 
-def is_member_model(model) -> bool:
+def is_member_model(model):
     return model._meta.label_lower == settings.AUTH_USER_MODEL.lower()
 
 
-def _label(member) -> str:
-    return member.get_full_name() or member.get_primary_email() or member.email or str(member.pk)
-
-
-def refuse_admins(model, pks, *, deleting: bool = False) -> None:
-    """``PermissionDeniedError`` when ``pks`` name the stored account of an active Admin (``model``: the member
-    model; any other model passes)."""
+def check_removal(model, request, selected, *, action):
     if not is_member_model(model):
-        return
-    admins = list(model._default_manager.filter(pk__in=list(pks), is_active=True, is_staff=True).order_by("pk"))
-    if not admins:
-        return
-    names = ", ".join(_label(member) for member in admins)
-    verb = "is an Admin" if len(admins) == 1 else "are Admins"
-    raise PermissionDeniedError(f"Nothing was changed: {names} {verb}. {DELETE if deleting else DEACTIVATE}")
+        return False
+    admins = [member for member in selected if member.is_active and member.is_staff]
+    refusal = admin_removal_refusal(request.user, admins, action=action)
+    if refusal:
+        raise PermissionDeniedError(refusal)
+    return bool(admins)
 
 
-def refuse_deactivation(model, before: dict, instance) -> None:
-    """``update_record``: refuse switching off the account of an active Admin (``before``: the gated stored values)."""
-    if is_member_model(model) and before.get("is_active") and not instance.is_active:
-        refuse_admins(model, [instance.pk])
-
-
-def refuse_action(model, action: str, pks) -> None:
-    """``run_admin_action``: refuse an action that deactivates members when the selection holds an active Admin."""
-    if action in DEACTIVATING_ACTIONS:
-        refuse_admins(model, pks)
+def deletion_review():
+    return {
+        REMOVAL: True,
+        APPROVER_NOTE: "This selection includes an active Admin. Deletion removes the account and its Admin access.",
+    }

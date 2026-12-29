@@ -1,14 +1,9 @@
-"""R2-F-06 a: an approval preview names each member account a call changes, by email when it has no name.
-
-Deactivating an Admin never reaches a preview: D-15 refuses it first (``members.admin_accounts``; its own tests are in
-``dedicated_tools/members/test_admin_accounts.py``). The note only the approving Admin would see in that case
-(``bridge.members``: what deactivating an Admin costs) stays as a second line of defence and is tested directly."""
+"""Approval previews identify affected members and show sensitive details to the signed-in reviewer."""
 
 from apps.authn.models import Member
 from apps.mcp_server.models import McpApproval
 from apps.mcp_server.services.tools.admin.bridge.members import ONE_ADMIN, action_review, update_review
 from apps.mcp_server.services.tools.core.approvals import APPROVER_NOTE
-from apps.mcp_server.services.tools.members.admin_accounts import DEACTIVATE
 
 from ...helpers import make_admin
 from ..support import AdminToolTestCase
@@ -38,14 +33,15 @@ class MemberUpdatePreviewTests(AdminToolTestCase):
         self.assertEqual(answer["preview"]["member"], {"name": None, "email": "nameless@example.com"})
         self.assertNotIn(APPROVER_NOTE, stored_preview(answer))
 
-    def test_a_member_is_named_and_an_admin_is_refused_before_any_preview(self):
+    def test_a_member_is_named_and_the_admin_note_is_visible_only_to_the_reviewer(self):
         robin = make_member("robin@example.com", first_name="Robin", last_name="Lee")
         answer = self.ok("update_record", deactivation(robin))
         self.assertEqual(answer["preview"]["member"], {"name": "Robin Lee", "email": "robin@example.com"})
 
         admin = make_admin("kim@example.com", first_name="Kim", last_name="Ito")
-        self.assertIn("Kim Ito is an Admin. " + DEACTIVATE, self.fails("update_record", deactivation(admin)))
-        self.assertEqual(McpApproval.objects.count(), 1)  # Robin's request only
+        approval = self.ok("update_record", deactivation(admin))
+        self.assertNotIn(APPROVER_NOTE, approval["preview"])
+        self.assertEqual(stored_preview(approval)[APPROVER_NOTE], ONE_ADMIN)
 
 
 class DeactivateActionPreviewTests(AdminToolTestCase):
@@ -60,22 +56,20 @@ class DeactivateActionPreviewTests(AdminToolTestCase):
         self.assertEqual(records[str(nameless.pk)], (None, "nameless@example.com"))
         self.assertNotIn(APPROVER_NOTE, stored_preview(answer))
 
-    def test_a_selection_holding_admins_is_refused_before_any_preview(self):
+    def test_a_selection_holding_admins_names_them_for_the_reviewer(self):
         plain = make_member("sam@example.com", first_name="Sam", last_name="Diaz")
         admins = make_admin("first-admin@example.com"), make_admin("kim@example.com", first_name="Kim", last_name="Ito")
 
-        message = self.fails("run_admin_action", deactivate_action(plain, *admins))
-
-        self.assertIn(" are Admins. " + DEACTIVATE, message)
+        approval = self.ok("run_admin_action", deactivate_action(plain, *admins))
+        self.assertNotIn(APPROVER_NOTE, approval["preview"])
+        message = stored_preview(approval)[APPROVER_NOTE]
+        self.assertIn(" are Admins:", message)
         self.assertIn("first-admin@example.com", message)
         self.assertIn("Kim Ito", message)
         self.assertNotIn("Sam Diaz", message)
-        self.assertFalse(McpApproval.objects.exists())
 
 
 class ApproverNoteTests(AdminToolTestCase):
-    """The approving Admin's note, should a request to deactivate an Admin ever reach the decision page."""
-
     def test_an_update_that_deactivates_an_admin(self):
         admin = make_admin("robin@example.com", first_name="Robin", last_name="Lee")
         off = [{"reason": "Changes whether a member account can sign in", "field": "is_active", "to": False}]

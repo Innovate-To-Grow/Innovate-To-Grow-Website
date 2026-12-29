@@ -2,7 +2,7 @@
 
 from ...audit.rollback import open_changes, roll_back_batch
 from ...tools.admin.related.selection import selected_rows
-from ..framework.registry import PKS, Plan, register_operation
+from ..framework.registry import ADMIN_SELECTION, Plan, register_operation
 from .rollback import _state
 
 MODEL = "mcp_server.McpCallLog"
@@ -13,11 +13,11 @@ MODEL = "mcp_server.McpCallLog"
     "Roll back selected visible calls, newest first. Calls that cannot be undone or conflict are skipped.",
     MODEL,
     permission="view",
-    fields={"pks": PKS},
+    fields={"pks": ADMIN_SELECTION},
     actions=("roll_back_selected",),
 )
 def selected(inv):
-    _, queryset = selected_rows(inv.ma, inv.request, inv.params["pks"], permission="view")
+    _, queryset = selected_rows(inv.ma, inv.request, inv.params["pks"], permission="view", limit=None)
     calls = list(queryset.order_by("-created_at", "pk"))
     reviewed = []
     for call in calls:

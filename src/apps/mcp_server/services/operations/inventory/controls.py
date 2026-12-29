@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from ...tools.admin.bridge.exposure import PRIVATE_LOGS, is_exposed, is_source_field
 from ...tools.admin.bridge.form_only import is_model_field, is_settable
-from ...tools.admin.records.admin_filters import INTERACTIVE, RELATED, allowed, filter_classes
+from ...tools.admin.records.admin_filters import RELATED, allowed, filter_classes
 from ...tools.admin.records.search_fields import safe_search_fields
 from ...tools.admin.related.uploads import is_upload
 from ...tools.admin.related.visibility import visible_columns
@@ -104,9 +104,7 @@ def sidebar(ma, request):
     for cls in filter_classes(ma, request):
         key = cls.parameter_name
         target = ""
-        if (label, key) in INTERACTIVE:
-            target = "Admin/roles"
-        elif key in usable:
+        if key in usable:
             if label in COLUMNS:
                 target = label + ".records"
             elif is_exposed(model):

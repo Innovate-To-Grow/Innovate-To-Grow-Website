@@ -95,9 +95,12 @@ def exportable(ma):
 def download_plan(inv, preview, render):
     def commit():
         path = reverse("admin:mcp_server_download", args=[inv.ctx.call.pk])
+        download = reverse("mcp_server:download", args=[inv.ctx.call.pk])
         return {
             "admin_url": issuer() + path,
-            "next_step": "Sign in as the connection owner to download within ten minutes.",
+            "download_url": issuer() + download,
+            "execution_call_id": str(inv.ctx.call.pk),
+            "next_step": "Use files.read_export or the download link within ten minutes on this OAuth connection.",
         }
 
     return Plan(preview, commit, render)

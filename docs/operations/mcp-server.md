@@ -274,10 +274,11 @@ To retry the original failed or uncertain background job, use `jobs.retry` with 
 `retry with duplicate risk` in Admin. Both the approval and the worker check the reviewed recipients and
 ticket details, including for initial registration emails. A retry cannot replace a stale delivery revision.
 Use the ticket status and send tools to review a new send.
+
 The exact Admin selection or **Send All Tickets** action, `tickets.send`, and the registration form's
 `tickets.create_and_send` and `tickets.save_and_send` controls require the owner's typed review in Admin.
-Repeat the same MCP request to send after commit. Sending all requires the event name.
-These forms also check pending or uncertain delivery.
+Repeat the same MCP request to send after commit. Sending all requires the event name. These forms check
+pending or uncertain delivery before sending.
 
 ### Sheets and worker tools
 

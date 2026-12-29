@@ -19,8 +19,6 @@ SELECTION_FILTERS = {
     "filters": {"type": "object", "minProperties": 1},
 }
 
-# Selecting a role would reveal the admin flag that the shared AI policy withholds.
-INTERACTIVE = {("authn.Member", "account_type")}
 MAX_CHOICES = 100
 
 
@@ -61,7 +59,7 @@ def allowed(ma, request):
         yield CHECK_IN_EVENT, EventFilter
     for cls in filter_classes(ma, request):
         name = cls.parameter_name
-        if (label, name) not in INTERACTIVE and not is_name_denied(ma.model, name):
+        if not is_name_denied(ma.model, name):
             yield name, cls
 
 

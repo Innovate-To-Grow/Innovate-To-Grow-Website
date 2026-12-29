@@ -6,9 +6,10 @@ from ...core.admin_request import collected_messages, require_permission
 MAX_PKS = 100
 
 
-def selected_rows(ma, request, values, *, permission="change"):
-    if not values or len(values) > MAX_PKS or not all(type(v) in (str, int) for v in values):
-        raise ToolError(f"'pks' must list 1 to {MAX_PKS} record pks.")
+def selected_rows(ma, request, values, *, permission="change", limit=MAX_PKS):
+    if not values or (limit is not None and len(values) > limit) or not all(type(v) in (str, int) for v in values):
+        count = f"1 to {limit}" if limit is not None else "one or more"
+        raise ToolError(f"'pks' must list {count} record pks.")
     model = ma.model
     pks = list(dict.fromkeys(str(model._meta.pk.to_python(value)) for value in values))
     list(model._base_manager.select_for_update().filter(pk__in=pks).order_by("pk").values_list("pk", flat=True))

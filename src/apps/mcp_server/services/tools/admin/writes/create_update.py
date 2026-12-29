@@ -4,7 +4,6 @@ from apps.core.services.db_tools.safe_orm import json_safe, record_repr
 
 from ...core import WRITE, Tool, ToolError, register
 from ...core.admin_request import collected_messages, model_admin_for, require_permission
-from ...members import admin_accounts
 from ..bridge.fields import field_value, safe_field_map
 from ..bridge.guard import dict_arg, guarded
 from ..bridge.lookup import MODEL_PARAM, PK_PARAM, load_object, open_admin, pk_arg
@@ -59,8 +58,6 @@ def update_record(ctx, arguments: dict) -> dict:
     values, form = check_values(
         model, model_admin, request, obj, dict_arg(arguments, "values", required=not inlines), allow_empty=bool(inlines)
     )
-    if values.get("is_active") is False:
-        admin_accounts.refuse_admins(model, [obj.pk])
     _check_expected(obj, dict_arg(arguments, "expected"), model_admin, request)
     children = snapshot.inline_models(model_admin, request, obj)
     rows = snapshot.with_children([obj], children)

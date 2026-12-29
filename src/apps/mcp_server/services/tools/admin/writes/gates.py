@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from apps.core.services.db_tools.safe_orm import json_safe, record_repr
 
 from ...core import FULL, WRITE
+from ...members.admin_accounts import REMOVAL, REMOVAL_EFFECT
 from ..bridge.members import update_review
 from ..related.confirmation import REVIEW
 from ..related.publication import prior_publication, publishing_changes
@@ -190,3 +191,6 @@ def require_approval(ctx, model, before: dict, form, *, created: bool, related: 
         preview["form_review"] = confirmation
     reasons = [f"{hit['reason']}." for hit in hits + rows] or [REVIEW]
     ctx.require_approval(reasons, preview, access=FULL if hits or rows else WRITE)
+    if preview.get(REMOVAL):
+        ctx.mark_partial()
+        ctx.note_side_effect(REMOVAL_EFFECT)

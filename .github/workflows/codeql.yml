@@ -18,6 +18,8 @@ on:
       - feat/mcp-apply-member-changes
       - feat/mcp-apply-contact-operations
       - fix/mcp-registration-manual-sync-after-conflict
+      - verify/mcp-round-two-base
+      - 'feat/mcp-round-three-*'
   schedule:
     # Weekly rescan of main (Mondays 03:00 UTC): new CodeQL queries surface
     # alerts even in a week without pushes.

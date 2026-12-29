@@ -6,9 +6,9 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 76 models, 14 inline relationships, 145 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1128 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 304 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1128 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 305 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
-Of these entries, 1047 map to MCP tools or named workflows and 81 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 4 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
+Of these entries, 1048 map to MCP tools or named workflows and 80 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 4 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
 ## Reading the matrix
 
@@ -40,12 +40,12 @@ For this server version, compare the authenticated `tools/list` response with `w
 
 | Access | Delivery | Sheet sync | Advertised tools | Named workflows allowed by grant |
 | --- | --- | --- | --- | --- |
-| read | no | no | 27 | 66 |
-| write | no | no | 39 | 66 |
-| full | no | no | 45 | 256 |
-| full | yes | no | 50 | 293 |
-| full | no | yes | 49 | 267 |
-| full | yes | yes | 54 | 304 |
+| read | no | no | 27 | 67 |
+| write | no | no | 39 | 67 |
+| full | no | no | 45 | 257 |
+| full | yes | no | 50 | 294 |
+| full | no | yes | 49 | 268 |
+| full | yes | yes | 54 | 305 |
 
 ## Admin implementation index
 
@@ -1201,7 +1201,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | sidebar filter | authn.ContactEmail | `verified_status` | `search_records` |
 | sidebar filter | authn.ContactPhone | `account` | `search_records` |
 | sidebar filter | authn.Member | `account` | `search_records` |
-| sidebar filter | authn.Member | `account_type` | `Admin/roles` |
+| sidebar filter | authn.Member | `account_type` | `search_records` |
 | sidebar filter | authn.Member | `newsletter` | `search_records` |
 | sidebar filter | authn.Member | `phone` | `search_records` |
 | sidebar filter | authn.Member | `primary_email` | `search_records` |
@@ -1452,6 +1452,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `event.RegistrationSheetSyncLog.export` | event.RegistrationSheetSyncLog | view | full | — | Approved MCP call |
 | `event.ScheduleSyncLog.export` | event.ScheduleSyncLog | view | full | — | Approved MCP call |
 | `event.copy_template` | event.Event | view | read | — | Read |
+| `files.read_export` | mcp_server.McpCallLog | view | read | — | Read |
 | `forms.access` | dynamic_forms.DynamicForm | view | full | — | Approved MCP call |
 | `forms.answers` | dynamic_forms.DynamicFormResponse | view | read | — | Read |
 | `forms.archive` | dynamic_forms.DynamicForm | view | full | — | Approved MCP call |
