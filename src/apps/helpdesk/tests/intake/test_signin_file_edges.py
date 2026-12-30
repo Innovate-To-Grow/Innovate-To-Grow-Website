@@ -142,7 +142,7 @@ class LinkTests(SimpleTestCase):
         ]
         for markup, expected in cases:
             with self.subTest(markup):
-                self.assertEqual(html(f"<p>See {markup}</p>"), f"<p>See {expected.format(REMOVED)}</p>")
+                self.assertHTMLEqual(html(f"<p>See {markup}</p>"), f"<p>See {expected.format(REMOVED)}</p>")
 
     @SITE_HOSTS
     def test_a_mimecast_link_to_the_sites_own_host_is_no_link(self):
@@ -153,7 +153,7 @@ class LinkTests(SimpleTestCase):
         markup = f'<p><a href="{site}">Sign in</a> <a href="{also}">API</a> <a href="{other}">Docs</a></p>'
 
         kept = f'<a rel="noopener noreferrer" target="_blank" href="{other}">Docs</a>'
-        self.assertEqual(html(markup), f"<p>Sign in {REMOVED} API {REMOVED} {kept}</p>")
+        self.assertHTMLEqual(html(markup), f"<p>Sign in {REMOVED} API {REMOVED} {kept}</p>")
 
 
 class MessageTextTests(TestCase):

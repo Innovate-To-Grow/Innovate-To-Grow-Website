@@ -1,13 +1,26 @@
 """Share notes: length caps and HTML sanitization on create and update. details_text is read-only."""
 
 from apps.projects.models import PastProjectShare
-from apps.projects.serializers.past_project_share import NOTE_MAX_LENGTH
+from apps.projects.serializers.past_project_share import NOTE_MAX_LENGTH, sanitize_details_text
 
 from ..shares.share_helpers import PastProjectShareTestCase, sample_payload, sample_row
 
 
 class PastProjectShareContentTests(PastProjectShareTestCase):
     """Share notes: length caps and HTML sanitization on create and update. details_text is read-only."""
+
+    def test_note_keeps_only_share_markers_and_the_original_link_attributes(self):
+        note = (
+            '<div data-past-project-note-curation="project-summary"><div data-past-project-key="T01">'
+            '<mark>Team</mark><br><a href="/past-projects/project/1">Details</a></div></div>'
+        )
+        cleaned = sanitize_details_text(note.replace("<mark>", '<mark data-past-project-key="wrong">'))
+        self.assertHTMLEqual(cleaned, note)
+        self.assertEqual(sanitize_details_text(cleaned), cleaned)
+
+    def test_note_drops_script_and_style_contents_and_disallowed_link_schemes(self):
+        note = '<script>hidden()</script><style>p{color:red}</style><a href="data:text/plain,hidden">Text</a>'
+        self.assertEqual(sanitize_details_text(note), "<a>Text</a>")
 
     def test_note_optional_blank(self):
         response = self.client.post("/projects/past-shares/", sample_payload(), format="json")
@@ -136,7 +149,7 @@ class PastProjectShareContentTests(PastProjectShareTestCase):
     def test_note_strips_dangerous_attributes_from_allowed_tags(self):
         # The allowlist permits <a href> and <div data-past-project-note-curation>; an event-handler
         # or style on those *allowed* tags must still be stripped (the existing onclick test only
-        # covers a disallowed <span>, which bleach removes wholesale). This pins the tight per-tag
+        # covers a disallowed <span>, which is unwrapped). This pins the tight per-tag
         # attribute allowlist so a future widening of DETAILS_ALLOWED_ATTRIBUTES is caught.
         response = self.client.post(
             "/projects/past-shares/",

@@ -101,7 +101,7 @@ class NormalizeCustomHtmlTest(SimpleTestCase):
 
 
 class SanitizeCustomHtmlTest(TestCase):
-    """The CMS's rich-text sanitizer (bleach, apps.cms.services.sanitization), as the custom HTML uses it."""
+    """The CMS rich-text sanitizer, as used by schedule display HTML."""
 
     def setUp(self):
         cache.clear()

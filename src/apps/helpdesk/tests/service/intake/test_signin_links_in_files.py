@@ -61,7 +61,7 @@ class RemovedLinkTests(SimpleTestCase):
             f'<a href="{DOC}">team document</a></p>'
         )
 
-        self.assertEqual(
+        self.assertHTMLEqual(
             cleaned,
             f"<p>Sign in to I2G {REMOVED}, <b>Outlook</b> {REMOVED}, "
             f'<a rel="noopener noreferrer" target="_blank" href="{DOC}">team document</a></p>',

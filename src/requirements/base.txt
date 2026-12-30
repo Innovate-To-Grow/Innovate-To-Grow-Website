@@ -62,7 +62,7 @@ beautifulsoup4>=4.15.0
 defusedxml>=0.7.1,<1.0
 
 # HTML Sanitization
-bleach>=6.4.0
+nh3>=0.3.8,<0.4
 
 # CSS parsing (stylesheet class audit; later CSS validation)
 tinycss2>=1.5.1,<2

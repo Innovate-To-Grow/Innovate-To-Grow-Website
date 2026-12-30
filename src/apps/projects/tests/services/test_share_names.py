@@ -47,7 +47,7 @@ class DefaultShareNameTests(SimpleTestCase):
         self.assertEqual(
             default_share_name("Spring 2026 finalists<div>Please review by Friday</div>"), "Spring 2026 finalists"
         )
-        # bleach strips non-allowlisted blocks (h1, li) and leaves their text beside the next <div>.
+        # Sanitizing strips non-allowlisted blocks (h1, li) and leaves their text beside the next <div>.
         self.assertEqual(default_share_name("Title<div>body</div>"), "Title")
         self.assertEqual(default_share_name("Pasted first line\nsecond"), "Pasted first line")
 

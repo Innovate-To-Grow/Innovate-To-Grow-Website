@@ -1,4 +1,4 @@
-import bleach
+import nh3
 from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
@@ -9,16 +9,20 @@ from ..services.shares.names import default_share_name
 from ..services.shares.rows import UnknownShareRows, rebuild_share_rows, rows_for_display
 from .past_project_share_row import PastProjectShareRowSerializer
 
-# Allowlist for a share's stored rich text (the note): inline emphasis + line/paragraph structure, no
-# attributes. Defense-in-depth so safety does not rely solely on every client render calling
-# DOMPurify.
-DETAILS_ALLOWED_TAGS = ["br", "div", "p", "b", "strong", "i", "em", "u", "mark", "a"]
+# Share notes keep inline emphasis, paragraph structure, links and project markers.
+DETAILS_ALLOWED_TAGS = {"br", "div", "p", "b", "strong", "i", "em", "u", "mark", "a"}
 DETAILS_ALLOWED_ATTRIBUTES = {
-    "a": ["href"],
+    "a": {"href"},
     # data-past-project-key tags each inserted project so a re-insert can append only new projects;
     # it must survive sanitize. Kept in sync with the frontend RICH_DETAIL_ALLOWED_ATTR.
-    "div": ["data-past-project-note-curation", "data-past-project-key"],
+    "div": {"data-past-project-note-curation", "data-past-project-key"},
 }
+_NOTE_CLEANER = nh3.Cleaner(
+    tags=DETAILS_ALLOWED_TAGS,
+    attributes=DETAILS_ALLOWED_ATTRIBUTES,
+    url_schemes={"http", "https", "mailto"},
+    link_rel=None,  # The stored format and the editor only allow href on links.
+)
 
 # The share-level note is rich text (HTML). Cap well above plain-text length so emphasis tags
 # don't reject a reasonable note.
@@ -38,7 +42,7 @@ def sanitize_details_text(value: str) -> str:
     """Strip any markup outside the rich-detail allowlist from a share's rich text."""
     if not value:
         return value
-    return bleach.clean(value, tags=DETAILS_ALLOWED_TAGS, attributes=DETAILS_ALLOWED_ATTRIBUTES, strip=True)
+    return _NOTE_CLEANER.clean(value)
 
 
 def _share_url(obj, request):

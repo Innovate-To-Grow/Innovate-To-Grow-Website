@@ -6,7 +6,7 @@ Defense-in-depth: the frontend also sanitizes via DOMPurify (SafeHtml component)
 
 from urllib.parse import urlparse
 
-import bleach
+import nh3
 
 from .embed_hosts import InvalidEmbedURL, is_host_allowed, parse_embed_url
 
@@ -87,20 +87,37 @@ def _iframe_attr_filter(tag: str, name: str, value: str) -> bool:
 # content overlay UI chrome (preview banners) or stage CSS-based phishing on
 # public pages.
 ALLOWED_ATTRS = {
-    "a": ["href", "title", "target", "rel"],
-    "img": ["src", "alt", "width", "height", "loading"],
-    "iframe": _iframe_attr_filter,
-    "th": ["colspan", "rowspan", "scope"],
-    "td": ["colspan", "rowspan"],
-    "*": ["class", "id"],
+    "a": {"href", "title", "target", "rel"},
+    "img": {"src", "alt", "width", "height", "loading"},
+    "iframe": _IFRAME_STATIC_ATTRS | {"src"},
+    "th": {"colspan", "rowspan", "scope"},
+    "td": {"colspan", "rowspan"},
+    "*": {"class", "id"},
 }
+
+
+def _attribute_value(tag: str, name: str, value: str) -> str | None:
+    # The generic class/id rule must not extend the iframe policy. Consult the
+    # current Admin host list on each src, even when reusing the cleaner.
+    if tag == "iframe" and not _iframe_attr_filter(tag, name, value):
+        return None
+    return value
+
+
+_CLEANER = nh3.Cleaner(
+    tags=set(ALLOWED_TAGS),
+    attributes=ALLOWED_ATTRS,
+    attribute_filter=_attribute_value,
+    url_schemes=SAFE_URL_SCHEMES,
+    link_rel=None,  # Preserve the editor's explicit rel attribute.
+)
 
 
 def sanitize_html(html: str) -> str:
     """Sanitize an HTML string, stripping disallowed tags and attributes."""
     if not html:
         return html
-    return bleach.clean(html, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=True)
+    return _CLEANER.clean(html)
 
 
 def sanitize_block_data(data):

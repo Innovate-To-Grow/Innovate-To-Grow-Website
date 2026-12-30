@@ -43,7 +43,7 @@ class SanitizeTests(SimpleTestCase):
     def test_links_open_in_a_new_tab_without_opener_or_referrer(self):
         cleaned = clean('<a href="https://example.org/page" target="_self" rel="opener">site</a><a>bare</a>')
 
-        self.assertEqual(
+        self.assertHTMLEqual(
             cleaned,
             '<a rel="noopener noreferrer" target="_blank" href="https://example.org/page">site</a>'
             '<a rel="noopener noreferrer" target="_blank">bare</a>',
@@ -63,7 +63,7 @@ class SanitizeTests(SimpleTestCase):
         cleaned = clean(html)
 
         self.assertIn('colspan="2"', cleaned)
-        self.assertIn("color: red", cleaned)
+        self.assertRegex(cleaned, r"color:\s*red\b")
         self.assertNotIn("position", cleaned)
         self.assertNotIn("url(", cleaned)
         self.assertIn("<b>bold</b>", cleaned)
