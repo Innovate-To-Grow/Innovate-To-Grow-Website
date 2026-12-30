@@ -1,4 +1,4 @@
-import {testSite} from '../components/siteFixture';
+import {testSite} from '../components/fixtures/siteFixture';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 const mocks = vi.hoisted(() => ({

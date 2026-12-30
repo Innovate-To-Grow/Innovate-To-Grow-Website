@@ -3,7 +3,7 @@ import {MemoryRouter} from 'react-router';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {LayoutContext} from '@/hooks/useLayout';
-import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {PresentingTeamsPage} from '@/routes/projects/PresentingTeamsPage/PresentingTeamsPage';
 
 // The real view and grid, over a schedule request that fails or finds nothing.

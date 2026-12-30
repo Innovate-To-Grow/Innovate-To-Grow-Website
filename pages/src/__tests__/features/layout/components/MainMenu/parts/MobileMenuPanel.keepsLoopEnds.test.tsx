@@ -1,4 +1,4 @@
-import {testLinks, testSite} from '../../siteFixture';
+import {testLinks, testSite} from '../../fixtures/siteFixture';
 import {defaultLayoutContext, LayoutContext} from '@/features/layout/components/LayoutProvider/context';
 import {useRef, useState} from 'react';
 import {

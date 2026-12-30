@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.cms.models import EventArchive
 from apps.cms.serializers.event_archive import EventArchiveSerializer
-from apps.core.models.semester import SemesterSeason
+from apps.core.models.academics.semester import SemesterSeason
 from apps.core.utils.http_cache import public_json_response
 
 SEASONS = {entry.name.lower(): entry.value for entry in SemesterSeason}

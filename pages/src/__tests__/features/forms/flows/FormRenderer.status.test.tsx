@@ -2,7 +2,7 @@ import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/reac
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {apiError, definition, guest, memberDefinition, signedIn} from '../fixtures/formFixtures';
 import {LayoutContext} from '@/hooks/useLayout';
-import {testSite} from '@/__tests__/features/layout/components/siteFixture';
+import {testSite} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {EmbeddedView} from '@/features/forms/components/views/EmbeddedView';
 import {renderForm} from '../fixtures/renderForm';
 

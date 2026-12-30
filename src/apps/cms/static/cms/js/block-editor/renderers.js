@@ -137,10 +137,7 @@
     }
 
     function renderEmbedWidgetScheduleField(data, idx) {
-        // Only widgets whose app route is schedule-selectable (see
-        // app_routes.py) can pin a schedule, e.g. a specific event year. The
-        // widget's own schedule is the default; the active schedule is the
-        // final fallback when neither is set.
+        // Only schedule-enabled widgets can override the widget default or active schedule.
         const widget = window.findEmbedWidget ? window.findEmbedWidget(data.slug) : null;
         if (!widget || !widget.supports_schedule) return '';
         const schedules = Array.isArray(window.CMS_SCHEDULES) ? window.CMS_SCHEDULES : [];

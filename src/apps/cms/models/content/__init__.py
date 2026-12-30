@@ -10,7 +10,7 @@ from .cms import (
     RouteRedirect,
     validate_block_data,
 )
-from .event_archive import EventArchive, EventArchiveClass
+from .events.archive import EventArchive, EventArchiveClass
 from .layout import AppPageContent, CustomCssRevision, FooterContent, HeaderLink, Menu, SiteSettings
 from .news import NewsArticle, NewsFeedSource, NewsSyncLog
 from .sponsors import Sponsor, SponsorAlias, SponsorYear

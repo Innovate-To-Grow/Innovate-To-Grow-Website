@@ -2,7 +2,7 @@ import {renderHook} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {LayoutContext} from '@/hooks/useLayout';
 import {useAppPage} from '@/hooks/useAppPage';
 import {compactProjectToGridRow, type CompactPastProjectRow} from '@/features/projects/api';

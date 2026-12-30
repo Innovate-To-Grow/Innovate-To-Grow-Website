@@ -3,7 +3,7 @@ import {createMemoryRouter, Outlet, RouterProvider} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
-import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {RouteDocumentTitle} from '@/app/router/RouteDocumentTitle';
 import {usePageTitle} from '@/hooks/usePageTitle';
 

@@ -1,5 +1,5 @@
 import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
-import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {MemoryRouter} from 'react-router';

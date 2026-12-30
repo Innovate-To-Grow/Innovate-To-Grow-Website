@@ -2,7 +2,7 @@ import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {LayoutContext} from '@/hooks/useLayout';
-import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {PastProjectsBuilder} from '@/features/projects/components/curation/builder/composition/PastProjectsBuilder';
 import type {ProjectGridRow} from '@/features/projects/components/grid/contracts/projectGrid';
 import {

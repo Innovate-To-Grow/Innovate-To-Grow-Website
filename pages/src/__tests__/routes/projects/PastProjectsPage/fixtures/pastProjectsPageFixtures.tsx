@@ -1,5 +1,5 @@
 import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
-import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {render} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {PastProjectsPage} from '@/routes/projects/PastProjectsPage/PastProjectsPage';

@@ -1,7 +1,9 @@
+from urllib.parse import urljoin, urlsplit
+
 from bs4 import BeautifulSoup
 
 from .feed_parser import FEED_REQUEST_HEADERS
-from .url_guard import article_image_url, read_bounded_response, safe_urlopen
+from .url_guard import has_allowed_scheme, read_bounded_response, safe_urlopen
 
 _TIMEOUT = 15
 MAX_ARTICLE_BYTES = 5 * 1024 * 1024
@@ -9,6 +11,20 @@ ARTICLE_REQUEST_HEADERS = {
     **FEED_REQUEST_HEADERS,
     "Accept": "text/html, application/xhtml+xml;q=0.9, */*;q=0.1",
 }
+
+
+def article_image_url(source_url: str, src: str) -> str:
+    """Resolve an image reference against the article that supplied it, including redirects."""
+    if not src or not src.strip() or "\\" in src:
+        return ""
+    try:
+        url = urljoin(source_url, src.strip())
+        parts = urlsplit(url)
+        if has_allowed_scheme(url) and parts.hostname and parts.username is None and parts.password is None:
+            return url
+    except ValueError:
+        pass
+    return ""
 
 
 def scrape_article(url: str) -> dict:

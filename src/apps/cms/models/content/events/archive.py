@@ -5,7 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 
 from apps.core.models import ProjectControlModel
-from apps.core.models.semester import SemesterSeason
+from apps.core.models.academics.semester import SemesterSeason
 
 
 class EventArchive(ProjectControlModel):

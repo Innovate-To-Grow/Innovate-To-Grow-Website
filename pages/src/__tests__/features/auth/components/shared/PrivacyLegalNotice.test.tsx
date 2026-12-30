@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PrivacyLegalNotice } from '@/features/auth/components/shared/PrivacyLegalNotice';
 import { PrivacyTerms } from '@/components/PrivacyTerms/PrivacyTerms';
 import { LayoutContext, useSiteShortName } from '@/hooks/useLayout';
-import { testSite } from '@/__tests__/features/layout/components/siteFixture';
+import { testSite } from '@/__tests__/features/layout/components/fixtures/siteFixture';
 
 const ShortName = () => <p>{useSiteShortName()}</p>;
 

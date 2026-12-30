@@ -13,6 +13,22 @@ from apps.core.admin import BaseModelAdmin
 from ...models import CMSPage, SiteSettings
 from .site_settings_tokens import DesignTokenFormMixin, token_fieldsets, token_form_fields, unknown_tokens
 
+SITE_IDENTITY_FIELDS = (
+    "site_name",
+    "site_short_name",
+    "meta_description",
+    "header_menu",
+    "show_header_date",
+    "site_logo",
+    "compact_logo",
+    "site_icon",
+    "organization_name",
+    "organization_url",
+    "organization_logo",
+    "privacy_page",
+    "organization_privacy_url",
+)
+
 
 class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
     homepage_page = forms.ModelChoiceField(
@@ -28,19 +44,7 @@ class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
         fields = (
             "homepage_page",
             "event_archive_index",
-            "site_name",
-            "site_short_name",
-            "meta_description",
-            "organization_name",
-            "organization_url",
-            "privacy_page",
-            "organization_privacy_url",
-            "organization_logo",
-            "site_logo",
-            "compact_logo",
-            "site_icon",
-            "header_menu",
-            "show_header_date",
+            *SITE_IDENTITY_FIELDS,
             "custom_css",
         )
         widgets = {
@@ -52,14 +56,7 @@ class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        queryset = CMSPage.objects.filter(status="published").order_by("title")
-
-        current_page_id = getattr(self.instance, "homepage_page_id", None)
-        if current_page_id:
-            queryset = queryset | CMSPage.objects.filter(pk=current_page_id)
-
-        self.fields["homepage_page"].queryset = queryset.distinct()
-        for field in ("event_archive_index", "privacy_page"):
+        for field in ("homepage_page", "event_archive_index", "privacy_page"):
             pages = CMSPage.objects.filter(status="published")
             # Keep an existing reference visible if the page was temporarily taken offline.
             current_id = getattr(self.instance, f"{field}_id")
@@ -119,21 +116,7 @@ class SiteSettingsAdmin(BaseModelAdmin):
     header_fieldset = (
         "Site identity and navigation",
         {
-            "fields": (
-                "site_name",
-                "site_short_name",
-                "meta_description",
-                "header_menu",
-                "show_header_date",
-                "site_logo",
-                "compact_logo",
-                "site_icon",
-                "organization_name",
-                "organization_url",
-                "organization_logo",
-                "privacy_page",
-                "organization_privacy_url",
-            ),
+            "fields": SITE_IDENTITY_FIELDS,
             "description": "Choose images from CMS Assets. Edit the links next to the logo under Header Links.",
         },
     )

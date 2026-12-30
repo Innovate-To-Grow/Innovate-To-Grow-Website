@@ -1,7 +1,7 @@
 import {cleanup, render, screen, within} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import type {FooterContentData, FooterContentResponse} from '@/features/layout/api';
+import {makeFooter} from './footerFixtures';
 import {Footer} from '@/features/layout/components/Footer/Footer';
 import {
   LayoutContext,
@@ -18,16 +18,6 @@ vi.mock('@/components/SafeHtml/SafeHtml', () => ({
 
 afterEach(() => {
   cleanup();
-});
-
-const makeFooter = (content: FooterContentData = {}): FooterContentResponse => ({
-  id: 'footer-id',
-  name: 'Footer',
-  slug: 'footer',
-  content,
-  is_active: true,
-  created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-01T00:00:00Z',
 });
 
 const renderFooter = (overrides: Partial<LayoutContextValue> = {}) => {

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {testSite} from '@/__tests__/features/layout/components/siteFixture';
+import {testSite} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {curationBranding} from '@/features/projects/components/curation/merged/note/curationBranding';
 
 describe('curationBranding', () => {

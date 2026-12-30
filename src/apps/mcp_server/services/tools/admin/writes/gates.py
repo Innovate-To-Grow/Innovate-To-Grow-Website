@@ -1,15 +1,8 @@
-"""Which generic writes are destructive: they need full access and an Admin's approval in I2G Admin.
+"""Publication, destructive edits and changes to live settings require full access and Admin approval.
 
-``create_record`` and ``update_record`` run at write access, but a call that would make one of the changes below
-stops before it saves anything and asks for an approval instead (``ToolContext.require_approval``); below full
-access it is refused. Publication and changes to live content are also reviewed, including the
-settings and records that take effect immediately.
-
-A gate compares one stored value (an attname, so a foreign key compares pks) before the admin form ran and after
-it; a gate without a field covers every new record of the model. Gates check changes only, unless ``on_create``
-also checks a new record against the field's default. Deleting records requires full access.
-A member's preview also names the account, and tells only the approving Admin when it is an Admin
-(``bridge.members``).
+Before saving a generic write, compare each gated field's stored value (the PK for a foreign key).
+A gate without a field applies to every creation. With on_create, compare against the field default.
+Deletion always needs full access. Member previews disclose Admin status only to the approving Admin.
 """
 
 from collections.abc import Callable

@@ -2,7 +2,7 @@ import {cleanup, render, screen, within} from '@testing-library/react';
 import {createRef, type ReactNode} from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
 
-import {testSite} from '../../siteFixture';
+import {testSite} from '../../fixtures/siteFixture';
 import type {HeaderLink} from '@/features/layout/api';
 import {HeaderBar} from '@/features/layout/components/MainMenu/header/HeaderBar';
 import {

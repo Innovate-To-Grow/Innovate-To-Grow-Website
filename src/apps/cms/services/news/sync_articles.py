@@ -7,8 +7,9 @@ from django.db import DatabaseError
 from apps.cms.models import NewsArticle
 
 from .feed_parser import extract_image_url, extract_summary
+from .scraper import article_image_url
 from .sync_run import _exception_text, _SyncRun
-from .url_guard import article_image_url, has_allowed_scheme
+from .url_guard import has_allowed_scheme
 
 # The same logger as sync.py, so these records keep the name they were logged under before the split.
 logger = logging.getLogger("apps.cms.services.news.sync")

@@ -4,8 +4,7 @@ from django.test import TestCase
 
 from apps.cms.models import NewsFeedSource
 from apps.cms.services.news.feed_parser import fetch_feed
-from apps.cms.services.news.scraper import scrape_article
-from apps.cms.services.news.url_guard import article_image_url
+from apps.cms.services.news.scraper import article_image_url, scrape_article
 
 
 class ConfiguredSourceTests(TestCase):
