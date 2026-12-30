@@ -1,4 +1,5 @@
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.core.models import ProjectControlModel
@@ -20,7 +21,7 @@ def default_footer_content():
     }
 
 
-FOOTER_CACHE_KEY = "layout.footer_content.active"
+FOOTER_CACHE_KEY = "layout.footer_content.active:v2"
 FOOTER_CACHE_TIMEOUT = 300  # seconds
 
 
@@ -59,6 +60,20 @@ class FooterContent(ProjectControlModel):
     def __str__(self):
         status = " (Active)" if self.is_active else ""
         return f"{self.name}{status}"
+
+    def clean(self):
+        super().clean()
+        if not isinstance(self.content, dict):
+            raise ValidationError({"content": "Footer content must be a JSON object."})
+        columns = self.content.get("columns", [])
+        if not isinstance(columns, list) or not all(isinstance(column, dict) for column in columns):
+            raise ValidationError({"content": "Footer columns must be a list of objects."})
+        for column in columns:
+            for option in ("show_social_links", "hide_title"):
+                if option in column and not isinstance(column[option], bool):
+                    raise ValidationError({"content": f"{option} must be true or false."})
+        if sum(column.get("show_social_links", False) for column in columns) > 1:
+            raise ValidationError({"content": "Select at most one column for social links."})
 
     def save(self, *args, **kwargs):
         # Ensure only one active footer at a time

@@ -2,10 +2,10 @@ import {cleanup, render, screen, within} from '@testing-library/react';
 import {createRef, type ReactNode} from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
 
+import {testSite} from '../../siteFixture';
 import type {HeaderLink} from '@/features/layout/api';
 import {HeaderBar} from '@/features/layout/components/MainMenu/header/HeaderBar';
 import {
-  DEFAULT_HEADER_LINKS,
   defaultLayoutContext,
   LayoutContext,
   type LayoutContextValue,
@@ -26,21 +26,40 @@ const link = (label: string, url: string, open_in_new_tab = true): HeaderLink =>
 
 const renderBar = (value: Partial<LayoutContextValue>) => {
   const wrapper = ({children}: {children: ReactNode}) => (
-    <LayoutContext.Provider value={{...defaultLayoutContext, ...value}}>{children}</LayoutContext.Provider>
+    <LayoutContext.Provider value={{...defaultLayoutContext, site: testSite, ...value}}>{children}</LayoutContext.Provider>
   );
   render(
     <HeaderBar isMobileOpen={false} mobileMenuTriggerRef={createRef()} onToggleMobileMenu={() => {}} />,
     {wrapper},
   );
-  return within(screen.getByRole('navigation', {name: 'UC Merced'})).queryAllByRole('link');
+  const nav = screen.queryByRole('navigation', {name: 'Example Institute'});
+  return nav ? within(nav).queryAllByRole('link') : [];
 };
 
 describe('HeaderBar university links', () => {
-  it('shows the built-in links until the layout has loaded', () => {
-    const links = renderBar({state: 'loading', headerLinks: null});
-    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(
-      DEFAULT_HEADER_LINKS.map((l) => [l.label, l.url]),
-    );
+  it.each(['loading', 'error'] as const)('does not resurrect removed links during %s', (state) => {
+    expect(renderBar({state, headerLinks: null})).toHaveLength(0);
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
+  it('uses the configured organization, home label and logo assets', () => {
+    renderBar({state: 'ready'});
+    const organization = screen.getByRole('link', {name: 'Example Institute'});
+    expect(organization).toHaveAttribute('href', testSite.organization_url);
+    expect(organization).toHaveAttribute('aria-label', testSite.organization_name);
+    expect(organization.querySelector('img')).toHaveAttribute('alt', '');
+    expect(organization.querySelector('img')).toHaveAttribute('src', testSite.organization_logo_url);
+    const home = screen.getByRole('link', {name: 'Learning Lab home'});
+    expect(home.querySelector('img')).toHaveAttribute('src', testSite.site_logo_url);
+    expect(home.querySelector('img')).not.toHaveAttribute('srcset');
+    expect(home.querySelector('source')).toHaveAttribute('srcset', testSite.compact_logo_url);
+    expect(home.querySelector('source')).not.toHaveAttribute('type');
+  });
+
+  it('leaves the wordmark unlinked when the URL is blank or unsafe', () => {
+    renderBar({state: 'ready', site: {...testSite, organization_url: 'javascript:void(0)'}});
+    expect(screen.queryByRole('link', {name: 'Example Institute'})).toBeNull();
+    expect(screen.getByRole('img', {name: 'Example Institute'})).toBeVisible();
   });
 
   it('renders the admin-edited links in order with their new-tab setting', () => {

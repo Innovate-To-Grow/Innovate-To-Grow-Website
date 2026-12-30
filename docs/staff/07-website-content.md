@@ -1,21 +1,17 @@
 # Chapter 7: Website content
 
-How images, sponsor logos and short links (redirects) work on the public website. Pages, menus, footer and the
-home page will be added to this chapter later. [Back to the handbook](README.md).
+How to edit images, sponsors, redirects, pages, navigation and event archives. [Back to the handbook](README.md).
 
 Every task in this chapter is open to every Admin. Forms on pages (the **Dynamic Form** block) have their own
 chapter: [Dynamic forms](09-dynamic-forms.md).
 
 ## 7.1 Images and files
 
-### Two kinds of images
+### Site images and page assets
 
-| Kind | Examples | Where it lives | How to change it |
-|---|---|---|---|
-| **Site images** | The I2G and UC Merced logos in the header and menu, the browser tab icon | Inside the website's code (files such as `/assets/images/i2g-fullname-480.webp`) | Not from the admin. Ask the web developer: it needs a code change and a new release. |
-| **CMS assets** | Sponsor logos, the campus map, photos and PDFs used on pages | **Content Management System → Page Content → Assets** tab | Upload, replace and delete them yourself (below). |
-
-So if you cannot find an image in **Assets**, check whether it is a site image first.
+Upload images and documents in **Content Management System → Page Content → Assets**. In **Site Settings**, select
+the images for the organization wordmark, site logo, compact logo and browser tab icon. A square image works best
+for the compact logo and tab icon. Clear the image selections to use the original site artwork.
 
 ### Uploading an image
 
@@ -53,7 +49,7 @@ then delete the old asset.
 
 Sponsor logos are kept in one list, **Content Management System → Page Content → Sponsors**, and shown on the
 **Partners & Sponsors** page (`/acknowledgement`) by a **Sponsor Wall** block: a section "*Year* Sponsors" for every
-year, newest first. You edit the list, not the page.
+year, newest first. Edit the sponsor list under **Sponsors**. Change the year heading in the **Sponsor Wall** block on the page.
 
 ### What a sponsor has
 
@@ -149,3 +145,27 @@ Because browsers remember redirects, the simplest way to keep `/event` current i
 3. Update `/event` for the next event.
 
 This way you only ever edit one page, and links people saved to `/event` always show the next event.
+
+## 7.4 Choosing the right editor
+
+Open **Content Management System → Page Content**. If a tab is missing on a narrow screen, look in the overflow menu.
+
+| To change | Open |
+|---|---|
+| Which page appears at the home address | **Site Settings** → **Homepage page**. Choose a published page. |
+| The site name, short name, default search description, header logos, organization link or menu date | **Site Settings** → **Site identity and navigation** |
+| The privacy links on account and form screens | **Site Settings** → **Privacy page** for a published CMS notice and **Organization privacy URL** for the external HTTPS statement |
+| The main menu | **Menus** to edit the links, then **Site Settings** → **Header menu** to choose which menu appears |
+| Directory, Apply and Give, including the phone menu | **Header Links**. Clear **Is active** to hide a link. |
+| Footer column titles, social links or copyright | **Footer**. Choose the active footer. Each column can hide its heading. Place social links in one column or in a separate row. Use `{year}` for the current year. |
+| An ordinary page, including Event or Partners & Sponsors | **Pages**. Edit the blocks and preview the page before publishing. |
+| Contact introduction, proposal card labels or annual sponsor headings | **Pages** → the relevant page → **Contact Info**, **Proposal Cards** or **Sponsor Wall** |
+| The heading, opening text or search description on News, the four project lists, registration, schedule or subscriptions | **App Pages**. The interactive controls stay in place. The schedule uses its own event name and description when available. |
+| An empty list message, project search hint, schedule table heading or instructions for signed-in subscribers | **App Pages** → open the matching page and scroll below the search description. Each form shows the fields for that page. |
+| A past presentation grid at an address like `/events/2025-fall` | **Event Archives**. Match each class code to the project catalog and enter one track per line. Enable **Is active** to publish. |
+
+For an app page, use `{site_name}`, `{site_short_name}` and `{organization_name}` below the title to follow site
+settings. Use `{past_projects_title}` for the name of the archive. You can clear the opening paragraph.
+Changes to the site settings, app pages and active archives go live
+when saved. Reload the public page to check your change. See [Content management](../cms-admin/content-management.md)
+for the archive fields and how to assign track numbers.

@@ -139,3 +139,12 @@ describe('ariaCurrentFor', () => {
     expect(ariaCurrentFor(null, {currentPath: '/news', isExact: true})).toBeUndefined();
   });
 });
+
+it('follows the chosen archive index after a CMS route change and still prefers an exact menu entry', () => {
+  const menu = [item('Past Events', '/past-events'), item('History', '/our-history')];
+  const detail = '/events/2029-spring';
+  expect(resolveSection(menu, detail, '/our-history')).toEqual({
+    currentPath: '/our-history', menuIndex: 1, isExact: false,
+  });
+  expect(resolveSection([...menu, item('Spring', detail)], detail, '/our-history').isExact).toBe(true);
+});

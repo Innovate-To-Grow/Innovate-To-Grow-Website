@@ -1,3 +1,4 @@
+import {testSite} from '../components/siteFixture';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -16,7 +17,7 @@ import {
   writeLayoutCache,
 } from '@/features/layout/api';
 
-const KEY = 'itg-layout-v3';
+const KEY = 'itg-layout-v4';
 
 function makeData(overrides: Record<string, unknown> = {}) {
   return {menus: [], footer: null, ...overrides};
@@ -71,6 +72,17 @@ describe('layout api', () => {
   });
 
   describe('writeLayoutCache', () => {
+    it('caches the selected menu, site identity, archive index and app content', async () => {
+      const site = {
+        ...testSite, event_archive_index: {title: 'All years', route: '/years'},
+        app_pages: {'/news': {title: 'Updates', intro: 'Hello', meta_description: ''}},
+      };
+      const data = {...makeData(), site, header_menu_id: 'new-menu'};
+      mocks.get.mockResolvedValueOnce({data});
+      writeLayoutCache(await fetchLayoutData());
+      expect(readLayoutCache()).toEqual(data);
+    });
+
     it('stores a versioned payload', () => {
       const data = makeData({menus: [{id: 'm1'}]});
       writeLayoutCache(data);

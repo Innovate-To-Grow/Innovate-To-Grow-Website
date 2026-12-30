@@ -1,3 +1,5 @@
+import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
+import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
 import {cleanup, render, screen} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import type {ReactNode} from 'react';
@@ -56,7 +58,13 @@ describe('PresentingTeamsPage', () => {
 
     render(
       <MemoryRouter>
-        <PresentingTeamsPage />
+        <LayoutContext.Provider value={pageLayout('/presenting-teams', 'Presenting Teams', 'Edited introduction.', {
+          empty_heading: 'Next showcase',
+          empty_message: 'Check back after the schedule is published.',
+          search_placeholder: 'Find a team',
+        })}>
+          <PresentingTeamsPage />
+        </LayoutContext.Provider>
       </MemoryRouter>,
     );
 
@@ -66,13 +74,13 @@ describe('PresentingTeamsPage', () => {
     expect(viewProps.current).toMatchObject({
       title: 'Presenting Teams',
       namespace: 'presenting-teams',
-      emptyTitle: 'No presenting teams yet',
-      emptyMessage:
-        "Teams appear here once this semester's showcase schedule is published. Older projects are in Past Projects.",
+      emptyTitle: 'Next showcase',
+      emptyMessage: 'Check back after the schedule is published.',
+      searchPlaceholder: 'Find a team',
       countLabel: 'teams',
       classLabels: {CAP: 'Engineering Capstone'},
     });
-    expect(String(viewProps.current?.lede)).toMatch(/^Teams presenting at this semester's Innovate to Grow showcase\./);
+    expect(viewProps.current?.lede).toBe('Edited introduction.');
 
     cleanup();
     render(<MemoryRouter>{viewProps.current?.emptyActions as ReactNode}</MemoryRouter>);

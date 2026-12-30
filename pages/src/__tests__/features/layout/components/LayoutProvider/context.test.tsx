@@ -70,16 +70,17 @@ describe('useLayout', () => {
 });
 
 describe('useMenu', () => {
-  it('prefers the main-nav menu over every fallback', () => {
+  it('uses the selected id even when it is not the first menu', () => {
     const value: LayoutContextValue = {
       ...defaultLayoutContext,
+      headerMenuId: 'menu-main-nav',
       menus: [makeMenu('other'), makeMenu('main-nav'), makeMenu('main')],
     };
     const {result} = renderHook(() => useMenu(), {wrapper: withValue(value)});
     expect(result.current.menu?.name).toBe('main-nav');
   });
 
-  it('falls back to main_nav when main-nav is absent', () => {
+  it('uses the first menu with older layout data', () => {
     const value: LayoutContextValue = {
       ...defaultLayoutContext,
       menus: [makeMenu('main_nav'), makeMenu('main')],
@@ -88,9 +89,10 @@ describe('useMenu', () => {
     expect(result.current.menu?.name).toBe('main_nav');
   });
 
-  it('falls back to main when neither main-nav nor main_nav exist', () => {
+  it('uses the first available menu if the selection becomes inactive', () => {
     const value: LayoutContextValue = {
       ...defaultLayoutContext,
+      headerMenuId: 'inactive',
       menus: [makeMenu('main'), makeMenu('other')],
     };
     const {result} = renderHook(() => useMenu(), {wrapper: withValue(value)});

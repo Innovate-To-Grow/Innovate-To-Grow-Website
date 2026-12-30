@@ -10,6 +10,7 @@ import {MobileMenuPanel} from '../parts/MobileMenuPanel';
 import {formatMenuDate} from '../parts/shared';
 import {useHeaderDateHidden} from '../header/useHeaderDateFit';
 import {useHeaderCondensed, useHeaderMetrics} from '../header/useHeaderScroll';
+import {useLayout, useSiteName} from '../../LayoutProvider/context';
 import {useMainMenuState} from './useMainMenuState';
 
 interface MainMenuProps {
@@ -26,11 +27,15 @@ const skipToMain = (event: MouseEvent<HTMLAnchorElement>) => {
 };
 
 /** The round i2G logo at the front of the menu row: shown only while the condensed row is pinned (menu-row.css). */
-const MenuRowLogo = () => (
-  <a className="site-header-menu-logo" href="/" aria-label="Innovate To Grow home">
-    <ResponsiveBrandImage brand="i2g" alt="" sizes="32px" />
-  </a>
-);
+const MenuRowLogo = () => {
+  const {site} = useLayout();
+  const siteName = useSiteName();
+  return (
+    <a className="site-header-menu-logo" href="/" aria-label={`${siteName} home`}>
+      <ResponsiveBrandImage brand="i2g" imageUrl={site?.compact_logo_url || site?.site_logo_url} alt="" sizes="32px" />
+    </a>
+  );
+};
 
 const headerClassName = (flags: Record<string, boolean>) =>
   ['site-header', ...Object.entries(flags).filter(([, on]) => on).map(([name]) => name)].join(' ');
@@ -85,6 +90,7 @@ const useMemberMenuHandlers = ({
 
 export const MainMenu = ({navigate = (to) => window.location.assign(to)}: MainMenuProps) => {
   const menu = useMainMenuState();
+  const {site} = useLayout();
   const {
     hasMemberIdentity,
     isMemberDropdownOpen,
@@ -100,7 +106,8 @@ export const MainMenu = ({navigate = (to) => window.location.assign(to)}: MainMe
   const headerRef = useRef<HTMLElement>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const pathname = useCurrentPathname();
-  const current = useMemo(() => resolveSection(menuItems, pathname), [menuItems, pathname]);
+  const archiveIndex = site?.event_archive_index?.route;
+  const current = useMemo(() => resolveSection(menuItems, pathname, archiveIndex), [menuItems, pathname, archiveIndex]);
   const {isCondensed, hasMotion} = useHeaderCondensed(headerRef);
   const isDateHidden = useHeaderDateHidden(headerRef);
   useHeaderMetrics(headerRef);
@@ -149,9 +156,9 @@ export const MainMenu = ({navigate = (to) => window.location.assign(to)}: MainMe
           <DesktopMenuNav menu={menu} current={current} />
 
           <div className="site-header-utility">
-            <time className="site-header-date" dateTime={today.iso}>
-              {today.label}
-            </time>
+            {site?.show_header_date !== false && (
+              <time className="site-header-date" dateTime={today.iso}>{today.label}</time>
+            )}
             <MemberMenu
               user={user}
               hasMemberIdentity={hasMemberIdentity}

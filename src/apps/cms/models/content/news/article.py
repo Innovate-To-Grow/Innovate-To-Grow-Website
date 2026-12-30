@@ -2,9 +2,11 @@ from django.db import models
 
 from apps.core.models import ProjectControlModel
 
+from .feed_source import DEFAULT_SOURCE_KEY
+
 
 class NewsArticle(ProjectControlModel):
-    source = models.CharField(max_length=100, default="ucmerced", db_index=True)
+    source = models.CharField(max_length=100, default=DEFAULT_SOURCE_KEY, db_index=True)
     source_guid = models.CharField(max_length=500, unique=True)
     title = models.CharField(max_length=500)
     source_url = models.URLField(max_length=1000)

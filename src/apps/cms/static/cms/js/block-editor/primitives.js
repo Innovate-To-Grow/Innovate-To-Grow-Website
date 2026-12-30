@@ -60,6 +60,10 @@
         return `<div class="cms-block-field"><label for="${escapeAttr(id)}">${escapeHtml(label)}</label><div class="cms-asset-field-control"><input id="${escapeAttr(id)}" type="text" value="${escapeAttr(value)}" ${actionAttrs('updateBlockData', 'input', [blockIdx, dataPath], 'value')}>${picker}</div></div>`;
     }
     function textFieldDirect(label, value, blockIdx, dataPath) { return `<div class="cms-block-field"><label>${escapeHtml(label)}</label><input type="text" value="${escapeAttr(value)}" ${actionAttrs('updateBlockDataDirect', 'input', [blockIdx, dataPath], 'value')}></div>`; }
+    function plainTextField(label, value, blockIdx, dataPath) {
+        const id = fieldId('cms-text-field', blockIdx, dataPath);
+        return `<div class="cms-block-field"><label for="${escapeAttr(id)}">${escapeHtml(label)}</label><textarea id="${escapeAttr(id)}" rows="4" ${actionAttrs('updateBlockData', 'input', [blockIdx, dataPath], 'value')}>${escapeHtml(value)}</textarea></div>`;
+    }
     function htmlField(label, value, blockIdx, dataPath) {
         const id = fieldId('cms-html-field', blockIdx, dataPath);
         return `<div class="cms-block-field"><div class="cms-asset-html-label-row"><label for="${escapeAttr(id)}">${escapeHtml(label)}</label>${assetButton('html', blockIdx, dataPath, 'any', id)}</div><textarea id="${escapeAttr(id)}" class="html-field" ${actionAttrs('updateBlockData', 'input', [blockIdx, dataPath], 'value')}>${escapeHtml(value || '')}</textarea><span class="field-hint">Supports HTML markup</span></div>`;
@@ -122,5 +126,5 @@
         return defaults[blockType + '.' + fieldName] ? defaults[blockType + '.' + fieldName]() : {};
     }
 
-    window.ITGCmsBlockPrimitives = { escapeHtml, escapeAttr, actionAttrs, getTypeLabel, getDefaultData, textField, textFieldDirect, htmlField, selectField, checkboxField, renderJsonSubEditor, renderRepeater, setNestedValue, getRepeaterDefault };
+    window.ITGCmsBlockPrimitives = { escapeHtml, escapeAttr, actionAttrs, getTypeLabel, getDefaultData, textField, textFieldDirect, plainTextField, htmlField, selectField, checkboxField, renderJsonSubEditor, renderRepeater, setNestedValue, getRepeaterDefault };
 })();

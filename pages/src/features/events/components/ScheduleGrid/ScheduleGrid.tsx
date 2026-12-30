@@ -135,7 +135,7 @@ export const ScheduleGrid = ({
 }: ScheduleGridProps) => {
   // Build a lookup: class -> { `${order}-${track}`: SheetRow }
   const cellMap = useMemo(() => {
-    const map: Record<string, Record<string, SheetRow>> = {};
+    const map: Record<string, Record<string, SheetRow>> = Object.create(null);
     for (const row of rows) {
       if (!row.Track || !row.Order) continue;
       const key = `${row.Order}-${row.Track}`;

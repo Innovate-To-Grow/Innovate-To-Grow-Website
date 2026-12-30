@@ -1,4 +1,5 @@
 import type {Page} from '@playwright/test';
+import {shellHeaderLinks, shellSite} from '../../helpers/shell';
 import {expect} from '../../helpers/fixtures';
 import {seedAuthenticatedSession} from '../../helpers';
 
@@ -39,6 +40,8 @@ export async function mockMainMenu(page: Page, items = MAIN_MENU, delayMs = 0) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        site: shellSite,
+        header_links: shellHeaderLinks,
         menus: [{id: 'menu-e2e', name: 'main', display_name: 'Main', items}],
         footer: null,
         homepage_route: '/',

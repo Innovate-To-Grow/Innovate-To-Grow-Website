@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {PHONE_MAX_WIDTH} from '../parts/shared';
 import {useMenu} from '../../LayoutProvider/context';
 import {useAuth} from '@/features/auth';
 import {type MenuItem} from '@/features/layout/api';
@@ -28,7 +29,7 @@ export const useMainMenuState = () => {
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth > 992) setIsMobileOpen(false);
+      if (window.innerWidth > PHONE_MAX_WIDTH) setIsMobileOpen(false);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);

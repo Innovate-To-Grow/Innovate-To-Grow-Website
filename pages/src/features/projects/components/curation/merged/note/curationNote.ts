@@ -1,3 +1,4 @@
+import type {PublicSite} from '@/types/layout';
 import {buildLoginPath} from '@/features/auth/api/navigation/redirects';
 import {draftHandoverHref, isEmbeddedBuilder, PAST_PROJECTS_PATH} from '../../builder/draft/draftHandover';
 import type {ProjectGridRow} from '../../../grid/contracts/projectGrid';
@@ -69,9 +70,10 @@ export function sharedListExportTarget(
   title: string,
   edit: {enabled: boolean; titleDraft: string; noteDraft: string; savedNoteHtml: string},
   rows: readonly ProjectGridRow[],
+  site?: PublicSite,
 ): ExportTarget {
   const sharedTitle = (edit.enabled ? edit.titleDraft : title).trim() || title;
-  const {filePrefix, exportHeading} = curationBranding(rows);
+  const {filePrefix, exportHeading} = curationBranding(rows, site);
   return {
     fileBaseName: getExportFileBaseName(sharedTitle, filePrefix),
     context: {
@@ -91,9 +93,10 @@ export function builderExportTarget(
   title: string,
   draft: {enabled: boolean; nameDraft: string; noteDraft: string},
   rows: readonly ProjectGridRow[],
+  site?: PublicSite,
 ): ExportTarget {
   const typedName = draft.enabled ? draft.nameDraft.trim() : '';
-  const {filePrefix, exportHeading} = curationBranding(rows);
+  const {filePrefix, exportHeading} = curationBranding(rows, site);
   return {
     fileBaseName: getExportFileBaseName(typedName, filePrefix),
     context: {

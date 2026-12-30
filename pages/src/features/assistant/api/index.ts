@@ -83,12 +83,12 @@ const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
  */
 const BUDGET_ERROR_MESSAGE = 'The assistant has reached its usage limit for now. Please try again later.';
 
-/** Hardcoded defaults so the widget still renders if the config fetch fails. */
+/** Fallback content while the assistant configuration is unavailable. */
 export const DEFAULT_ASSISTANT_CONFIG: AssistantConfig = {
   enabled: true,
-  welcome_message: 'Hi! I can help answer questions about Innovate to Grow. What would you like to know?',
+  welcome_message: 'Hi! I can help answer questions about {site_name}. What would you like to know?',
   starter_questions: [
-    'What is Innovate to Grow?',
+    'What is {site_name}?',
     'How do I get involved as a sponsor?',
     'When is the next event?',
   ],

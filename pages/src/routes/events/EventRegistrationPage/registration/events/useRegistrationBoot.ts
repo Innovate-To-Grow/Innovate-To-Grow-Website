@@ -74,8 +74,7 @@ export function useRegistrationBoot({
         if (eventList.length === 0) {
           setSelectedEventSlug('');
           setOptions(null);
-          setError('No event is currently accepting registrations.');
-          setStep('loading');
+          setStep('empty');
           return;
         }
         const nextSlug = bootEventSlug(eventList, eventSlugParam);

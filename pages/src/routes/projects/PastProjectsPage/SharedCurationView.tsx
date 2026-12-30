@@ -1,5 +1,7 @@
 import {useCallback} from 'react';
 import {Link} from 'react-router';
+import {useLayout} from '@/hooks/useLayout';
+import {useAppPage} from '@/hooks/useAppPage';
 import {LoadingIndicator} from '@/components/LoadingIndicator';
 import {MergedResultsTable, SharedPastProjectMergeSearch, type ProjectGridItem} from '@/features/projects';
 import {DEFAULT_PAST_PROJECT_SHARE_NAME, type PastProjectShare, type ProjectGridRow} from '@/features/projects/api';
@@ -16,7 +18,7 @@ interface SharedCurationViewProps {
   /** Arrived from the builder's save. */
   justSaved: boolean;
   /** The builder that saved it, which the saved notice names and links to. Past Projects when not given. */
-  builtOn?: Pick<ProjectCatalog, 'path' | 'title'>;
+  builtOn?: Pick<ProjectCatalog, 'path'>;
   share: PastProjectShare | null;
   items: ProjectGridItem[];
   onUpdateShare: (rows: ProjectGridRow[], name: string, note: string) => Promise<void>;
@@ -42,13 +44,15 @@ const SharedCurationContent = ({
   projects,
   onAddRows,
 }: SharedCurationContentProps) => {
+  const {title: builderTitle} = useAppPage(builtOn.path);
   const canEdit = Boolean(share?.can_edit);
-  const searchLink = curationBranding(share?.rows ?? []).searchLink;
+  const {site} = useLayout();
+  const searchLink = curationBranding(share?.rows ?? [], site).searchLink;
   return (
     <>
       {justSaved && canEdit ? (
         <p className="itg-notice past-projects-saved-notice" role="status">
-          Curation saved. It is listed under My Curations on the <Link to={builtOn.path}>{builtOn.title}</Link> page,
+          Curation saved. It is listed under My Curations on the <Link to={builtOn.path}>{builderTitle}</Link> page,
           and you can keep editing it here.
         </p>
       ) : null}

@@ -1,6 +1,9 @@
-import {cleanup, fireEvent, screen, waitFor} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {apiError, definition, guest, memberDefinition, signedIn} from '../fixtures/formFixtures';
+import {LayoutContext} from '@/hooks/useLayout';
+import {testSite} from '@/__tests__/features/layout/components/siteFixture';
+import {EmbeddedView} from '@/features/forms/components/views/EmbeddedView';
 import {renderForm} from '../fixtures/renderForm';
 
 const api = vi.hoisted(() => ({fetchFormDefinition: vi.fn(), fetchFormMemberContext: vi.fn()}));
@@ -99,6 +102,17 @@ describe('FormRenderer status views', () => {
     expect(screen.queryByText('Tell us what you think.')).toBeNull();
     expect(document.querySelector('section.dynamic-form')).toHaveClass('dynamic-form--wide');
     expect(screen.getByRole('region', {name: 'Feedback form'})).toBeInTheDocument();
+  });
+
+  it('names the configured site in embedded form instructions without changing the destination', () => {
+    render(
+      <LayoutContext.Provider value={{state: 'ready', site: testSite, menus: [], footer: null, error: null}}>
+        <EmbeddedView definition={definition({standalone_url: null})} />
+      </LayoutContext.Provider>,
+    );
+    expect(screen.getByRole('link', {name: /Visit the Learning Lab website/})).toHaveAttribute(
+      'href', window.location.origin + '/',
+    );
   });
 
   it('links to the live form from a third-party frame, never rendering it there', async () => {

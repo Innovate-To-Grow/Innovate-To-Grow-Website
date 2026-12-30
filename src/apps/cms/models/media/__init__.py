@@ -16,6 +16,15 @@ DOCUMENT_ASSET_EXTENSIONS = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
 ALLOWED_ASSET_EXTENSIONS = [*IMAGE_ASSET_EXTENSIONS, *DOCUMENT_ASSET_EXTENSIONS]
 MAX_ASSET_UPLOAD_BYTES = 20 * 1024 * 1024
 
+
+def image_assets():
+    """Restrict asset pickers for logos and other images to supported image files."""
+    query = models.Q()
+    for extension in IMAGE_ASSET_EXTENSIONS:
+        query |= models.Q(file__iendswith=f".{extension}")
+    return query
+
+
 # Magic-byte signatures for allowed file types
 _OFFICE_OOXML_ROOTS = {
     "docx": "word/",
@@ -146,6 +155,11 @@ class CMSAsset(ProjectControlModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def image_url(self):
+        # An asset can be replaced with a document after it was picked for a logo or icon.
+        return self.public_url if _asset_extension(self.file) in IMAGE_ASSET_EXTENSIONS else ""
 
     @property
     def public_url(self):

@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import {useAppPage} from '@/hooks/useAppPage';
 import {useProjectCatalog} from '@/features/projects/catalog/projectCatalog';
 import type {SignInToSave} from '../note/curationNote';
 
@@ -15,7 +16,8 @@ interface SignInToSaveLinkProps {
  * tab, draft included.
  */
 export const SignInToSaveLink = ({signIn, className, children}: SignInToSaveLinkProps) => {
-  const {title} = useProjectCatalog();
+  const {path} = useProjectCatalog();
+  const {title} = useAppPage(path);
   return signIn.inNewTab ? (
     <a className={className} href={signIn.href} target="_blank" rel="noopener">
       {`Continue in ${title}`}

@@ -1,5 +1,5 @@
-from apps.cms.app_routes import APP_ROUTES
-from apps.cms.models import CMSPage
+from apps.cms.models import CMSPage, EventArchive
+from apps.cms.services.routing.page_options import app_page_options
 from apps.core.utils.json_helpers import safe_json
 
 
@@ -9,7 +9,11 @@ def build_route_editor_context():
     The templates print both values inside an inline <script>, so they are serialised with safe_json: a page title
     such as "</script><script>..." must not be able to end the script element.
     """
-    app_routes = list(APP_ROUTES)
+    app_routes = app_page_options()
+    app_routes.extend(
+        {"url": archive.route, "title": archive.title, "embeddable": False}
+        for archive in EventArchive.objects.filter(is_active=True)
+    )
     app_route_urls = {route["url"] for route in app_routes}
     cms_pages = list(CMSPage.objects.filter(status="published").order_by("title").values("route", "title"))
     cms_routes = [

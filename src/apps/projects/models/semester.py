@@ -1,12 +1,11 @@
 from django.db import models
 
 from apps.core.models import ProjectControlModel
+from apps.core.models.semester import SemesterSeason
 
 
 class Semester(ProjectControlModel):
-    class Season(models.IntegerChoices):
-        SPRING = 1, "Spring"
-        FALL = 2, "Fall"
+    Season = SemesterSeason
 
     year = models.PositiveIntegerField(db_index=True)
     season = models.PositiveSmallIntegerField(choices=Season.choices, db_index=True)

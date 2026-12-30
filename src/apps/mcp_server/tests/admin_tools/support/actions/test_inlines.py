@@ -6,7 +6,7 @@ from django.apps import apps
 from django.core.cache import cache
 from django.db import transaction
 
-from apps.cms.models import Sponsor, SponsorAlias
+from apps.cms.models import EventArchive, Sponsor, SponsorAlias
 from apps.core.models import GmailApiProviderConfig, MicrosoftGraphProviderConfig
 from apps.event.models import CurrentProjectSchedule
 from apps.event.tests.helpers import make_event, make_member
@@ -41,6 +41,19 @@ def cases():
             {"title": "Welcome"},
         ),
         "projects.Project": (make_semester(), {"project_title": "Water"}, {"project_title": "Water safety"}),
+        "cms.EventArchiveClass": (
+            EventArchive.objects.create(year=2033, season=1, title="New archive"),
+            {
+                "code": "LAB",
+                "label": "Labs",
+                "start_time": "1:00",
+                "slot_minutes": 30,
+                "order_count": 2,
+                "track_labels": "Science\nEngineering",
+                "display_order": 0,
+            },
+            {"slot_minutes": 25},
+        ),
         "cms.SponsorAlias": (sponsor, {"spelling": "Sample Incorporated"}, {"spelling": "Sample Inc"}),
         "cms.SponsorYear": (sponsor, {"year": 2025}, {"year": 2026}),
         "core.GmailApiSubject": (

@@ -164,11 +164,11 @@ describe('MainMenu header state', () => {
       const inner = container.querySelector('.site-header-menu-inner') as HTMLElement;
       const logo = inner.firstElementChild as HTMLElement;
 
-      expect(logo).toBe(within(inner).getByRole('link', {name: 'Innovate To Grow home'}));
+      expect(logo).toBe(within(inner).getByRole('link', {name: 'Innovate to Grow home'}));
       expect(logo.tagName).toBe('A');
       expect(logo).toHaveClass('site-header-menu-logo');
       expect(logo).toHaveAttribute('href', '/');
-      expect(logo).toHaveAttribute('aria-label', 'Innovate To Grow home');
+      expect(logo).toHaveAttribute('aria-label', 'Innovate to Grow home');
       // A decorative round logo: the link's label names it.
       const image = logo.querySelector('img') as HTMLImageElement;
       expect(image).toHaveAttribute('data-brand', 'i2g');
@@ -180,7 +180,7 @@ describe('MainMenu header state', () => {
       // and the blue bar keeps its own home link.
       expect(header).not.toHaveClass('is-condensed');
       const bar = container.querySelector('.site-header-bar') as HTMLElement;
-      expect(within(bar).getByRole('link', {name: 'Innovate To Grow home'})).not.toBe(logo);
+      expect(within(bar).getByRole('link', {name: 'Innovate to Grow home'})).not.toBe(logo);
     });
   });
 });

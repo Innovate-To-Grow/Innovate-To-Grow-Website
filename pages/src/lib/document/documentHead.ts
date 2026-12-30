@@ -6,10 +6,10 @@
  *
  * Several components can ask for tags at once (the route's defaults, then the page itself), so each
  * request is a claim that is withdrawn on cleanup: the newest page claim wins over route claims, which
- * win over the index.html default, and any claim can mark the page noindex.
+ * win over the site settings and index.html default, and any claim can mark the page noindex.
  */
 
-export type HeadClaimLevel = 'route' | 'page';
+export type HeadClaimLevel = 'site' | 'route' | 'page';
 
 export interface HeadClaim {
   description?: string | null;
@@ -48,7 +48,7 @@ function newestDescription(level: HeadClaimLevel): string | undefined {
 }
 
 function applyClaims(): void {
-  const description = newestDescription('page') ?? newestDescription('route') ?? defaultDescription;
+  const description = newestDescription('page') ?? newestDescription('route') ?? newestDescription('site') ?? defaultDescription;
   upsertMeta('name', 'description', description);
   upsertMeta('property', 'og:description', description);
   upsertMeta('name', 'robots', claims.some((claim) => claim.noindex) ? 'noindex' : null);
@@ -66,6 +66,19 @@ export function claimDocumentHead(claim: HeadClaim, level: HeadClaimLevel): () =
     claims.splice(claims.indexOf(registered), 1);
     applyClaims();
   };
+}
+
+/** A temporary last icon wins over the static fallback. Removing it restores the original HTML untouched. */
+export function installSiteIcon(url: string): () => void {
+  const icon = document.createElement('link');
+  icon.rel = 'icon';
+  icon.href = url;
+  document.head.appendChild(icon);
+  return () => icon.remove();
+}
+
+export function setOpenGraphSiteName(name: string): void {
+  upsertMeta('property', 'og:site_name', name);
 }
 
 /** og:title follows the tab title, without the site name (og:site_name carries that). */

@@ -22,9 +22,6 @@ export interface ProjectCatalogCopy {
   aiPlaceholder: string;
   aiSearching: string;
   aiNoResults: string;
-  /** The AI table's description, and the stack's message once every table is deleted. */
-  aiDescription: string;
-  noTablesMessage: string;
   /** The help's phrases: what "+ Search Table" searches, what an AI table loads, what Refresh Search Table reloads. */
   helpSearchSource: string;
   helpAIResults: string;
@@ -38,11 +35,7 @@ export interface ProjectCatalogCopy {
 export interface ProjectCatalog {
   key: ProjectCatalogKey;
   /** The builder's route: where the widget hands a draft over, and where sign-in and saving continue. */
-  path: string;
-  /** The page's heading and name ("Continue in Past Projects"). */
-  title: string;
-  /** The paragraph under the heading. */
-  lede: string;
+  path: '/past-projects' | '/all-projects';
   /** Every row the search tables search. Stable, so a hook can tell one list's rows from another's. */
   loadRows: (signal?: AbortSignal) => Promise<ProjectGridRow[]>;
   /** The server's search over what the rows leave out (abstracts), for a search table (useRemoteSearchMatches). */

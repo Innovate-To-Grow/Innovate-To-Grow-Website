@@ -107,6 +107,23 @@ describe('Footer', () => {
     expect(screen.getByTestId('safe-html')).toHaveTextContent('Contact us');
   });
 
+  it('places social links in the configured column and leaves the last title visible', () => {
+    renderFooter({footer: makeFooter({
+      columns: [{title: 'Find us', show_social_links: true}, {title: 'Resources'}],
+      social_links: [{href: '/profile', icon_class: '', aria_label: 'Our profile'}],
+      copyright: '© {year} Lab',
+    })});
+    const first = screen.getByRole('heading', {name: 'Find us'}).parentElement!;
+    expect(within(first).getByRole('link', {name: 'Our profile'})).toHaveAttribute('href', '/profile');
+    expect(screen.getByRole('heading', {name: 'Resources'})).not.toHaveClass('sr-only');
+    expect(screen.getByText(`© ${new Date().getFullYear()} Lab`)).toBeInTheDocument();
+  });
+
+  it('can show social links without any columns', () => {
+    renderFooter({footer: makeFooter({social_links: [{href: '/social', icon_class: '', aria_label: 'Connect'}]})});
+    expect(screen.getByRole('link', {name: 'Connect'})).toHaveAttribute('href', '/social');
+  });
+
   it('renders columns with titles, links, body html, and address social links', () => {
     renderFooter({
       footer: makeFooter({
@@ -122,7 +139,7 @@ describe('Footer', () => {
               },
             ],
           },
-          {title: 'Contact', body_html: '<p>Address here</p>'},
+          {title: 'Contact', hide_title: true, show_social_links: true, body_html: '<p>Address here</p>'},
         ],
         social_links: [
           {href: 'https://facebook.com', icon_class: 'fa-facebook', aria_label: 'Facebook'},
@@ -165,7 +182,7 @@ describe('Footer', () => {
       footer: makeFooter({
         columns: [
           {title: 'Academics', links: [{label: 'School of Engineering', href: 'https://engineering.example'}]},
-          {title: 'Contact', body_html: '<p>5200 North Lake Rd.</p>'},
+          {title: 'Contact', hide_title: true, show_social_links: true, body_html: '<p>5200 North Lake Rd.</p>'},
         ],
         social_links: [
           {href: 'https://facebook.com', icon_class: 'fa fa-facebook', aria_label: 'Facebook'},

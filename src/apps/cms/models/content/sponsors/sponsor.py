@@ -1,17 +1,14 @@
 from django.core.validators import URLValidator
 from django.db import models
-from django.db.models import Q
 
-from apps.cms.models.media import IMAGE_ASSET_EXTENSIONS
+from apps.cms.models.media import image_assets as _image_assets
 from apps.core.models import ProjectControlModel
 
 
 def image_assets():
     """Only image CMS assets can be a sponsor logo."""
-    query = Q()
-    for extension in IMAGE_ASSET_EXTENSIONS:
-        query |= Q(file__iendswith=f".{extension}")
-    return query
+    # The original callable is also referenced by migration 0035.
+    return _image_assets()
 
 
 class Sponsor(ProjectControlModel):

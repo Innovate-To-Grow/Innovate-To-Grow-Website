@@ -24,7 +24,7 @@ import http.client
 import ipaddress
 import socket
 import urllib.request
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 _ALLOWED_SCHEMES = frozenset({"http", "https"})
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -37,6 +37,20 @@ class UnsafeUrlError(ValueError):
 def has_allowed_scheme(url: str) -> bool:
     """True when ``url`` uses an http/https scheme (cheap, no DNS lookup)."""
     return urlsplit(url).scheme in _ALLOWED_SCHEMES
+
+
+def article_image_url(source_url: str, src: str) -> str:
+    """Resolve an image reference against the article that supplied it, including redirects."""
+    if not src or not src.strip() or "\\" in src:
+        return ""
+    try:
+        url = urljoin(source_url, src.strip())
+        parts = urlsplit(url)
+        if parts.scheme in _ALLOWED_SCHEMES and parts.hostname and parts.username is None and parts.password is None:
+            return url
+    except ValueError:
+        pass
+    return ""
 
 
 def _ip_is_blocked(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:

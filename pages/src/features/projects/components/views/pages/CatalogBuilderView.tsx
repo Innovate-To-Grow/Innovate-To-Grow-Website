@@ -1,3 +1,4 @@
+import {useAppPage} from '@/hooks/useAppPage';
 import '../../styles/cascade/projects.css';
 import {useMemo} from 'react';
 import {useProjectCatalog} from '@/features/projects/catalog/projectCatalog';
@@ -28,7 +29,8 @@ export const CatalogBuilderView = ({
   onRefreshRows,
   onCreateShare,
 }: CatalogBuilderViewProps) => {
-  const {title, lede} = useProjectCatalog();
+  const {path} = useProjectCatalog();
+  const {title, intro} = useAppPage(path);
   const sinceYear = useMemo(() => getEarliestTermYear(rows), [rows]);
   const meta = rows.length
     ? `${rows.length} ${rows.length === 1 ? 'project' : 'projects'}${sinceYear ? ` since ${sinceYear}` : ''}`
@@ -44,7 +46,7 @@ export const CatalogBuilderView = ({
         <p className="itg-page-meta" aria-hidden={meta ? undefined : true}>
           {meta || '\u00a0'}
         </p>
-        <p className="itg-lead">{lede}</p>
+        {intro && <p className="itg-lead">{intro}</p>}
       </header>
 
       <MyCurationsPanel />

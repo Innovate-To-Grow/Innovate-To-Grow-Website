@@ -13,6 +13,22 @@ describe('resolveProjectBackTarget', () => {
     expect(resolveProjectBackTarget({from}, false)).toEqual({href: from, label, openedFromList: true});
   });
 
+  it('uses the edited title without changing the list address, query, anchor or allowed sources', () => {
+    const pages = {
+      '/current-projects': {title: 'New teams', intro: '', meta_description: ''},
+      '/news': {title: 'Press', intro: '', meta_description: ''},
+    };
+    const from = '/current-projects?search=water#results';
+    expect(resolveProjectBackTarget({from}, false, pages)).toEqual({
+      href: from, label: 'Back to New teams', openedFromList: true,
+    });
+    for (const unrelated of ['/news', 'constructor', 'https://example.org/']) {
+      expect(resolveProjectBackTarget({from: unrelated}, false, pages)).toEqual({
+        href: '/current-projects', label: 'Back to New teams', openedFromList: false,
+      });
+    }
+  });
+
   it('falls back to the list the project belongs to when no known list opened it', () => {
     expect(resolveProjectBackTarget({from: '/news'}, true)).toEqual({
       href: '/past-projects',

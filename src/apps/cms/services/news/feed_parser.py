@@ -6,19 +6,19 @@ from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 
 from defusedxml import ElementTree as ET
+from django.conf import settings
+
+from apps.cms.models.content.news.feed_source import DEFAULT_SOURCE_KEY, NewsFeedSource
 
 from .feed_errors import FeedFetchError, _http_error_details
 from .url_guard import read_bounded_response, safe_urlopen
 
-FEED_URL = "https://news.ucmerced.edu/taxonomy/term/221/all/feed"
 MAX_FEED_BYTES = 2 * 1024 * 1024
-NEWS_SYNC_USER_AGENT = "InnovateToGrow-NewsSync/1.0 (+https://i2g.ucmerced.edu/)"
-NEWS_SYNC_FROM = "i2g@ucmerced.edu"
 FEED_REQUEST_HEADERS = {
     # Identify this as a feed synchronizer instead of impersonating a browser;
     # From provides an operator contact without putting an email in every log's UA.
-    "User-Agent": NEWS_SYNC_USER_AGENT,
-    "From": NEWS_SYNC_FROM,
+    "User-Agent": settings.NEWS_SYNC_USER_AGENT,
+    "From": settings.NEWS_SYNC_FROM,
     "Accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1",
 }
 _DC_NS = "{http://purl.org/dc/elements/1.1/}"
@@ -35,7 +35,15 @@ def _wait_before_retry(attempt: int) -> None:
     time.sleep(_FETCH_RETRY_BASE_SECONDS * (2 ** (attempt - 1)))
 
 
-def fetch_feed(url: str = FEED_URL) -> bytes:
+def fetch_feed(url: str | None = None, *, source_key: str = DEFAULT_SOURCE_KEY) -> bytes:
+    if url is None:
+        url = (
+            NewsFeedSource.objects.filter(source_key=source_key, is_active=True)
+            .values_list("feed_url", flat=True)
+            .first()
+        )
+        if not url:
+            raise ValueError("No active news feed is configured for this source.")
     # ``url`` is admin-configurable (NewsFeedSource.feed_url); fetch it through
     # the SSRF guard so it can't reach internal/loopback hosts or file://.
     for attempt in range(1, _FETCH_MAX_ATTEMPTS + 1):

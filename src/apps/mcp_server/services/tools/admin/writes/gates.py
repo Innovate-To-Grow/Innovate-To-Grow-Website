@@ -78,7 +78,16 @@ GATES: dict[str, tuple[Gate, ...]] = {
         Gate("Empties the public footer", "content", switched_off),
     ),
     "cms.headerlink": (Gate("Takes a header link off the public site", "is_active", switched_off),),
+    "cms.eventarchive": (
+        Gate("Takes an archive off the public site", "is_active", switched_off),
+        Gate("Changes the year of a public event URL", "year", only_if="is_active"),
+        Gate("Changes the season of a public event URL", "season", only_if="is_active"),
+    ),
     "cms.sitesettings": (
+        Gate("Changes which Privacy/Legal Notice visitors see", "privacy_page"),
+        Gate("Changes the external Privacy Statement link", "organization_privacy_url"),
+        Gate("Changes the event archive index", "event_archive_index"),
+        Gate("Changes the site's navigation menu", "header_menu"),
         Gate("Changes which page the site shows at /", "homepage_page"),
         Gate("Changes the site-wide CSS, which can hide any public content", "custom_css"),
     ),

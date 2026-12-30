@@ -38,7 +38,7 @@ class BulkDeleteTests(ActionCase):
 
     @override_settings(ADMIN_REQUIRE_CONFIRMATION=False)
     def create(self, model, values):
-        if model._meta.label == "authn.MemberSheetSyncConfig":
+        if model._meta.label in {"authn.MemberSheetSyncConfig", "cms.AppPageContent"}:
             model.objects.all().delete()
         existing = list(model._base_manager.values_list("pk", flat=True))
         response = submit(self.client, model, None, values)

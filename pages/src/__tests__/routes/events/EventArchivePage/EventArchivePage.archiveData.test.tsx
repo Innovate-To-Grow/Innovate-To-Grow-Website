@@ -5,6 +5,8 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {CompactPastProjectRow} from '@/features/projects/api';
 import {EventArchivePage} from '@/routes/events/EventArchivePage/EventArchivePage';
 
+import {archive} from './archiveFixture';
+
 const mocks = vi.hoisted(() => ({get: vi.fn()}));
 
 // The real usePastProjectsData runs against a mocked HTTP client, so the rows reach the page in the shape the hook
@@ -46,7 +48,7 @@ describe('EventArchivePage with archive data', () => {
 
     it('lists the semester the archive API returns for the event', async () => {
         const results = [archiveRow({}), archiveRow({id: 'p-2', team_number: '102', presentation_order: 2})];
-        mocks.get.mockResolvedValue({data: {count: results.length, next: null, previous: null, results}});
+        mocks.get.mockResolvedValueOnce({data: archive}).mockResolvedValue({data: {count: results.length, next: null, previous: null, results}});
 
         render(
             <MemoryRouter initialEntries={['/events/2025-fall']}>
@@ -59,6 +61,7 @@ describe('EventArchivePage with archive data', () => {
         await waitFor(() => expect(screen.getByTestId('table-rows')).toHaveAttribute('data-loading', 'false'));
         expect(screen.getByTestId('table-rows')).toHaveTextContent('101|102');
         expect(screen.getByTestId('schedule-rows')).toHaveTextContent('101|102');
+        expect(mocks.get).toHaveBeenCalledWith('/cms/event-archives/2025-fall/', expect.any(Object));
         expect(mocks.get).toHaveBeenCalledWith(
             '/projects/archive/',
             expect.objectContaining({params: expect.objectContaining({year: 2025, season: 2})}),

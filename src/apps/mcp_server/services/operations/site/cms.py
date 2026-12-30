@@ -8,9 +8,9 @@ from django.views.decorators.http import require_GET
 
 from apps.cms.admin.analytics.page_view.geo import lookup_ip
 from apps.cms.admin.cms.page_admin.editor.responses import store_preview
-from apps.cms.app_routes import EMBEDDABLE_APP_ROUTES
 from apps.cms.models import CMSPage
 from apps.cms.serializers.cms import CMSPageSerializer
+from apps.cms.services.routing.page_options import app_page_options
 from apps.cms.services.routing.route_redirects import normalize_and_validate_cms_page_route, redirect_mapping_conflicts
 from apps.cms.services.sanitization.sanitize import sanitize_block_data
 
@@ -40,7 +40,7 @@ def require_view(inv):
 def embed(inv):
     require_view(inv)
     if "page_id" not in inv.params:
-        return Plan({"routes": list(EMBEDDABLE_APP_ROUTES)})
+        return Plan({"routes": app_page_options(embed=True)})
     page = load_object(model_admin_for(CMSPage), inv.request, inv.params["page_id"])
     blocks = list(page.blocks.order_by("sort_order").values("sort_order", "block_type", "admin_label"))
     inv.ctx.count_rows(1 + len(blocks))

@@ -155,7 +155,7 @@ describe('PastProjectsPage', () => {
 
         expect(screen.getByRole('heading', {level: 1, name: 'Past Projects'})).toBeInTheDocument();
         expect(screen.getByText('1 project since 2025')).toHaveClass('itg-page-meta');
-        expect(screen.getByText(/^Search past Innovate to Grow projects, check the ones you want/)).toHaveClass('itg-lead');
+        expect(screen.getByText('Browse our archive.')).toHaveClass('itg-lead');
     });
 
     it('keeps the meta line in place while the archive loads, so the lede and builder do not move down', () => {

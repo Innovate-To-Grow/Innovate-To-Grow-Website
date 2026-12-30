@@ -1,6 +1,9 @@
 import copy
 
+from django.core.validators import URLValidator
 from django.db import models
+
+from apps.cms.models.media import image_assets
 
 # The default design tokens (see ``default_design_tokens``).
 _DEFAULT_DESIGN_TOKENS = {
@@ -120,6 +123,115 @@ class SiteSettings(models.Model):
     A single-row settings table does not need those features.
     """
 
+    site_name = models.CharField(
+        max_length=120,
+        blank=True,
+        default="Innovate to Grow",
+        db_default="Innovate to Grow",
+        help_text="Site name for browser tabs, Open Graph and the home link. Blank uses the name in the site HTML.",
+    )
+    site_short_name = models.CharField(
+        max_length=48,
+        blank=True,
+        default="I2G",
+        db_default="I2G",
+        help_text="Short name in sign-in and subscription messages. Blank uses the full site name.",
+    )
+    meta_description = models.CharField(
+        max_length=500,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Default search description for pages without their own. Blank uses the site HTML.",
+    )
+    organization_name = models.CharField(
+        max_length=120,
+        blank=True,
+        default="UC Merced",
+        db_default="UC Merced",
+        help_text="Accessible name of the organization logo and header links.",
+    )
+    organization_url = models.URLField(
+        max_length=500,
+        blank=True,
+        default="https://www.ucmerced.edu",
+        db_default="https://www.ucmerced.edu",
+        validators=[URLValidator(schemes=["http", "https"])],
+        help_text="Where the organization logo links. Leave blank to show the logo without a link.",
+    )
+    privacy_page = models.ForeignKey(
+        "cms.CMSPage",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Published Privacy/Legal Notice linked from account and form screens. Blank uses /privacy.",
+    )
+    organization_privacy_url = models.URLField(
+        max_length=500,
+        blank=True,
+        default="https://www.ucmerced.edu/privacy-statement",
+        db_default="https://www.ucmerced.edu/privacy-statement",
+        validators=[URLValidator(schemes=["https"])],
+        help_text="Organization's HTTPS Privacy Statement. Blank keeps the original privacy statement link.",
+    )
+    organization_logo = models.ForeignKey(
+        "cms.CMSAsset",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        limit_choices_to=image_assets,
+        help_text="Image on the left of the header. Blank uses the bundled wordmark.",
+    )
+    site_logo = models.ForeignKey(
+        "cms.CMSAsset",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        limit_choices_to=image_assets,
+        help_text="Main header image. Blank uses the bundled logo.",
+    )
+    compact_logo = models.ForeignKey(
+        "cms.CMSAsset",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        limit_choices_to=image_assets,
+        help_text="Square logo for phones and the pinned menu. Defaults to the site logo.",
+    )
+    site_icon = models.ForeignKey(
+        "cms.CMSAsset",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        limit_choices_to=image_assets,
+        help_text="Square browser tab icon. Blank uses the bundled icon.",
+    )
+    header_menu = models.ForeignKey(
+        "cms.Menu",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Menu for desktop and phone. If blank or inactive, the first active menu by display name is used.",
+    )
+    show_header_date = models.BooleanField(
+        default=True,
+        db_default=True,
+        help_text="Show the visitor's local date when it fits in the menu bar.",
+    )
+    event_archive_index = models.ForeignKey(
+        "cms.CMSPage",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Published page linked from archive pages. Blank uses /past-events.",
+    )
     homepage_page = models.ForeignKey(
         "cms.CMSPage",
         on_delete=models.SET_NULL,

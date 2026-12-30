@@ -1,5 +1,6 @@
 """Tests for the Menu and FooterContent admin: editor context, items_count, save_model defaults."""
 
+import json
 import re
 
 from django.contrib.admin.sites import AdminSite
@@ -81,6 +82,37 @@ class MenuAdminViewTests(TestCase):
         response = self.client.get(reverse("admin:cms_menu_change", args=[menu.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertIn("cms_routes_json", response.context)
+        self.assertContains(response, 'name="display_name"')
+
+    def test_display_name_is_editable_without_changing_menu_items_or_blank_descriptions(self):
+        for index, description in enumerate((None, "")):
+            with self.subTest(description=description):
+                menu = Menu.objects.create(name=f"nav_{index}", display_name="Primary", description=description)
+                url = reverse("admin:cms_menu_change", args=[menu.pk])
+                data = {
+                    "name": menu.name,
+                    "display_name": "Campus links",
+                    "description": "",
+                    "is_active": "on",
+                    "items": json.dumps(menu.items),
+                }
+                original = menu.items
+                self.assertEqual(self.client.post(url, data).status_code, 302)
+                menu.refresh_from_db()
+                self.assertEqual(menu.display_name, "Campus links")
+                self.assertEqual(menu.description, description)
+                self.assertEqual(menu.items, original)
+
+                # A form opened before the upgrade has no display name input.
+                del data["display_name"]
+                data["description"] = "Student resources"
+                self.assertEqual(self.client.post(url, data).status_code, 302)
+                menu.refresh_from_db()
+                self.assertEqual(menu.display_name, "Campus links")
+                self.assertEqual(menu.description, "Student resources")
+
+    def test_menu_without_a_display_name_has_a_readable_picker_label(self):
+        self.assertEqual(str(Menu(name="campus-menu")), "campus-menu")
 
 
 class FooterContentAdminUnitTests(TestCase):

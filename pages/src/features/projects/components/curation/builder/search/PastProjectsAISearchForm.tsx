@@ -1,5 +1,6 @@
 import {useId, useState, type FormEvent} from 'react';
 import {LoadingIndicator} from '@/components/LoadingIndicator';
+import {useAppPage} from '@/hooks/useAppPage';
 import {useProjectCatalog} from '@/features/projects/catalog/projectCatalog';
 
 interface PastProjectsAISearchFormProps {
@@ -15,7 +16,8 @@ export const PastProjectsAISearchForm = ({
 }: PastProjectsAISearchFormProps) => {
   const inputId = useId();
   // Names what the search looks through: past projects, or every project on All Projects.
-  const {copy} = useProjectCatalog();
+  const {copy, path} = useProjectCatalog();
+  const {search_placeholder} = useAppPage(path);
   const [query, setQuery] = useState('');
   const trimmedQuery = query.trim();
   const formClassName = `project-grid-search-field past-projects-ai-search${loading ? ' is-loading' : ''}`;
@@ -44,7 +46,7 @@ export const PastProjectsAISearchForm = ({
             type="search"
             className="itg-input project-grid-search-input past-projects-ai-search-input"
             value={query}
-            placeholder={copy.aiPlaceholder}
+            placeholder={search_placeholder ?? copy.aiPlaceholder}
             disabled={!isAuthenticated || loading}
             onChange={(event) => setQuery(event.target.value)}
           />

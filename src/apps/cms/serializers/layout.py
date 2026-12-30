@@ -1,10 +1,84 @@
+import re
+
 from rest_framework import serializers
 
+from apps.cms.app_routes import APP_PAGE_ROUTES
+from apps.cms.models.content.layout.app_page_content import APP_PAGE_SECTIONS
+
 from ..models import (
+    AppPageContent,
     FooterContent,
     HeaderLink,
     Menu,
+    SiteSettings,
 )
+
+
+class PublicSiteSerializer(serializers.ModelSerializer):
+    """Only public identity fields. Never expose the rest of the settings row through /layout/."""
+
+    organization_logo_url = serializers.CharField(source="organization_logo.image_url", default="")
+    site_logo_url = serializers.CharField(source="site_logo.image_url", default="")
+    compact_logo_url = serializers.CharField(source="compact_logo.image_url", default="")
+    site_icon_url = serializers.CharField(source="site_icon.image_url", default="")
+    app_pages = serializers.SerializerMethodField()
+    event_archive_index = serializers.SerializerMethodField()
+    privacy_route = serializers.SerializerMethodField()
+
+    def get_privacy_route(self, site):
+        page = site.privacy_page
+        return page.route if page and page.status == "published" else "/privacy"
+
+    def get_app_pages(self, site):
+        defaults = {r["url"]: r["title"] for r in APP_PAGE_ROUTES}
+        pages = {page.route: page for page in AppPageContent.objects.filter(route__in=list(defaults))}
+        site_name = site.site_name or SiteSettings._meta.get_field("site_name").default
+        archive = pages.get("/past-projects")
+        names = {
+            "site_name": site_name,
+            "site_short_name": site.site_short_name or site_name,
+            "organization_name": site.organization_name,
+            "past_projects_title": archive.title if archive else defaults["/past-projects"],
+        }
+
+        def render(text):
+            return re.sub(r"{([a-z_]+)}", lambda match: names.get(match[1], match[0]), text)
+
+        return {
+            route: {
+                "title": page.title,
+                "intro": render(page.intro),
+                "meta_description": render(page.meta_description),
+                **{key: render(getattr(page, key)) for key in APP_PAGE_SECTIONS[route][1]},
+            }
+            for route, page in pages.items()
+        }
+
+    def get_event_archive_index(self, site):
+        page = site.event_archive_index
+        if page and page.status == "published":
+            return {"route": page.route, "title": page.title}
+        return None
+
+    class Meta:
+        model = SiteSettings
+        fields = (
+            "site_name",
+            "site_short_name",
+            "meta_description",
+            "organization_name",
+            "organization_url",
+            "privacy_route",
+            "organization_privacy_url",
+            "organization_logo_url",
+            "site_logo_url",
+            "compact_logo_url",
+            "site_icon_url",
+            "show_header_date",
+            "app_pages",
+            "event_archive_index",
+        )
+        read_only_fields = fields
 
 
 class MenuSerializer(serializers.ModelSerializer):

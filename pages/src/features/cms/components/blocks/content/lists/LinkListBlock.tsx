@@ -31,7 +31,7 @@ export const LinkListBlock = ({ data }: { data: LinkListData }) => {
                 {item.label}
               </a>
             ) : (
-              <Link to={item.url}>{item.label}</Link>
+              <Link to={safeHref(item.url)}>{item.label}</Link>
             )}
             {item.description && <span className="cms-link-list-description"> — {item.description}</span>}
           </li>

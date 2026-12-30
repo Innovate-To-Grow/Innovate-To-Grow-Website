@@ -10,6 +10,12 @@ from .choices import BLOCK_SCHEMAS
 from .dynamic_form import normalize_dynamic_form_block_data, validate_dynamic_form_block
 from .embed import normalize_embed_widget_block_data, validate_embed_block, validate_embed_widget_block
 
+_EDITOR_TEXT_FIELDS = {
+    "contact_info": ("intro",),
+    "proposal_cards": ("background_label", "problem_label", "objectives_label", "expand_label", "collapse_label"),
+    "sponsor_wall": ("year_heading",),
+}
+
 
 def validate_block_data(block_type, data):
     """Validate block data against its type schema."""
@@ -22,6 +28,11 @@ def validate_block_data(block_type, data):
         if field not in data:
             raise ValidationError(f"Block type '{block_type}' requires field '{field}'.")
 
+    for field in _EDITOR_TEXT_FIELDS.get(block_type, ()):
+        if field in data and not isinstance(data[field], str):
+            raise ValidationError(f"Block type '{block_type}': '{field}' must be text.")
+    if block_type == "proposal_cards" and not isinstance(data.get("open_first", True), bool):
+        raise ValidationError("Block type 'proposal_cards': 'open_first' must be true or false.")
     if block_type in ("sponsor_wall", "sponsor_custom_wall") and not isinstance(
         data.get("show_without_logo", True), bool
     ):
@@ -136,7 +147,7 @@ def _validate_contact_info_urls(data):
     if not isinstance(items, list):
         return
     for index, item in enumerate(items):
-        if not isinstance(item, dict) or item.get("type") != "url":
+        if not isinstance(item, dict) or item.get("type") not in ("url", "link"):
             continue
         value = item.get("value", "")
         if value and not validate_safe_url(value):

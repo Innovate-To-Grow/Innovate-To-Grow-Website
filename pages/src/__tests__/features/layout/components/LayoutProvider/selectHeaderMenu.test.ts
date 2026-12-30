@@ -6,20 +6,18 @@ const menu = (name: string, display_name: string): Menu =>
   ({id: name, name, display_name, description: '', items: [], created_at: '', updated_at: ''}) as Menu;
 
 describe('selectHeaderMenu', () => {
-  it('does not pick a footer menu just because it sorts first', () => {
-    const menus = [menu('alumni-footer', 'Alumni Footer'), menu('default', 'Default')];
-    expect(selectHeaderMenu(menus)?.name).toBe('default');
+  it('accepts any menu name and keeps its choice across renames and reordering', () => {
+    const chosen = menu('2027-season', 'Events');
+    const menus = [menu('main-nav', 'Home'), chosen];
+    expect(selectHeaderMenu(menus, chosen.id)).toBe(chosen);
+    chosen.name = 'sidebar-special';
+    expect(selectHeaderMenu([...menus].reverse(), chosen.id)).toBe(chosen);
   });
 
-  it('prefers main-nav over default', () => {
-    const menus = [menu('default', 'Default'), menu('main-nav', 'Main')];
-    expect(selectHeaderMenu(menus)?.name).toBe('main-nav');
-  });
-
-  it('skips footer/sidebar names in the fallback and is order independent', () => {
-    const a = [menu('footer-links', 'A'), menu('site', 'B'), menu('other', 'C')];
-    expect(selectHeaderMenu(a)?.name).toBe('other');
-    expect(selectHeaderMenu([...a].reverse())?.name).toBe('other');
+  it('defers to the server order without a matching id', () => {
+    const menus = [menu('alumni-footer', 'Alumni'), menu('default', 'Default')];
+    expect(selectHeaderMenu(menus, 'missing')).toBe(menus[0]);
+    expect(selectHeaderMenu(menus)).toBe(menus[0]);
   });
 
   it('returns null for no menus', () => {

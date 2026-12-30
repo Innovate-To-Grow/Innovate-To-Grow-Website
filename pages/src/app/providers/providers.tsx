@@ -91,13 +91,15 @@ export function mountApp() {
   }
 
   // Mount the public floating chat assistant to #chatbot-root.
-  // No router/auth providers — the widget is self-contained.
+  // The assistant shares the layout request so its heading follows Site Settings.
   const chatbotRoot = document.getElementById('chatbot-root');
   if (chatbotRoot && !isBlockPreview) {
     createRoot(chatbotRoot).render(
       <StrictMode>
         <ErrorBoundary>
-          <AssistantWidget />
+          <LayoutProvider>
+            <AssistantWidget />
+          </LayoutProvider>
         </ErrorBoundary>
       </StrictMode>,
     );

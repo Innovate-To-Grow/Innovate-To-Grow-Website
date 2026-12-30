@@ -10,6 +10,8 @@ from django.dispatch import receiver
 from apps.event.models import CurrentProjectSchedule
 
 from .models import (
+    AppPageContent,
+    CMSAsset,
     CMSBlock,
     CMSEmbedAllowedHost,
     CMSPage,
@@ -46,13 +48,15 @@ def invalidate_embed_host_policy(sender, instance, **kwargs):
     transaction.on_commit(invalidate_embed_host_cache)
 
 
+@receiver([post_save, post_delete], sender=AppPageContent)
 @receiver([post_save, post_delete], sender=Menu)
+@receiver([post_save, post_delete], sender=CMSAsset)
 @receiver([post_save, post_delete], sender=FooterContent)
 @receiver([post_save, post_delete], sender=HeaderLink)
 @receiver([post_save, post_delete], sender=SiteSettings)
 # noinspection PyUnusedLocal
 def invalidate_layout_cache(sender, instance, **kwargs):
-    """Clear layout caches when Menu, HeaderLink, FooterContent, or SiteSettings change."""
+    """Refresh the layout on edits to menus, links, footers, site settings or logo files."""
 
     def _clear():
         _clear_layout_caches()

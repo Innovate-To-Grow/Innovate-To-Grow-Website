@@ -24,16 +24,16 @@ const FooterLinkItem = ({ link }: { link: FooterLink }) => (
 interface FooterColumnBlockProps {
   column: FooterColumn;
   socialLinks: FooterSocialLink[];
-  isAddressColumn: boolean;
+  hideTitle: boolean;
 }
 
-const FooterColumnBlock = ({ column, socialLinks, isAddressColumn }: FooterColumnBlockProps) => {
+const FooterColumnBlock = ({ column, socialLinks, hideTitle }: FooterColumnBlockProps) => {
   const links = column.links ?? [];
   return (
-    <div className={`footer-column${isAddressColumn ? ' footer-column--address' : ''}`}>
-      {/* The reference's contact block has no visible heading; keep it for the outline. */}
+    <div className={`footer-column${hideTitle ? ' footer-column--address' : ''}`}>
+      {/* A visually hidden title still belongs in the document outline. */}
       {column.title ? (
-        <h2 className={isAddressColumn ? 'footer-column-title sr-only' : 'footer-column-title'}>{column.title}</h2>
+        <h2 className={hideTitle ? 'footer-column-title sr-only' : 'footer-column-title'}>{column.title}</h2>
       ) : null}
       {links.length ? (
         <ul className="footer-links">
@@ -43,7 +43,7 @@ const FooterColumnBlock = ({ column, socialLinks, isAddressColumn }: FooterColum
         </ul>
       ) : null}
       {column.body_html ? <SafeHtml className="footer-column__body" html={column.body_html} /> : null}
-      {isAddressColumn && socialLinks.length ? <SocialLinks links={socialLinks} /> : null}
+      {socialLinks.length ? <SocialLinks links={socialLinks} /> : null}
     </div>
   );
 };
@@ -78,11 +78,12 @@ const FooterCtaArea = ({content}: {content: Content}) => {
   );
 };
 
-/** The grey band: link columns, the last one with the address and social icons. */
+/** Social links appear in the selected column or in their own row. */
 const FooterColumns = ({content}: {content: Content}) => {
   const columns = content.columns ?? [];
   const socialLinks = content.social_links ?? [];
-  if (!columns.length) return null;
+  const socialIndex = columns.findIndex(column => column.show_social_links === true);
+  if (!columns.length && !socialLinks.length) return null;
   return (
     <div className="footer-main">
       <div className="footer-main-inner">
@@ -91,11 +92,12 @@ const FooterColumns = ({content}: {content: Content}) => {
             <FooterColumnBlock
               key={`${column.title || 'column'}-${index}`}
               column={column}
-              socialLinks={socialLinks}
-              isAddressColumn={index === columns.length - 1}
+              socialLinks={index === socialIndex ? socialLinks : []}
+              hideTitle={column.hide_title === true}
             />
           ))}
         </div>
+        {socialIndex < 0 && socialLinks.length > 0 && <SocialLinks links={socialLinks} />}
       </div>
     </div>
   );
@@ -104,12 +106,13 @@ const FooterColumns = ({content}: {content: Content}) => {
 /** The navy bar: copyright and footer links. */
 const FooterBottom = ({content}: {content: Content}) => {
   const footerLinks = content.footer_links ?? [];
-  if (!footerLinks.length && !content.copyright) return null;
+  const copyright = String(content.copyright ?? '').replaceAll('{year}', String(new Date().getFullYear()));
+  if (!footerLinks.length && !copyright) return null;
   return (
     <div className="footer-bottom">
       <div className="footer-container">
         <ul className="footer-meta">
-          {content.copyright ? <li className="footer-meta-copyright">{content.copyright}</li> : null}
+          {copyright ? <li className="footer-meta-copyright">{copyright}</li> : null}
           {footerLinks.map((link, index) => (
             <FooterLinkItem key={`${link.label}-${index}`} link={link} />
           ))}

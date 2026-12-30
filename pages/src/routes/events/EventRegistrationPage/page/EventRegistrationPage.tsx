@@ -1,3 +1,4 @@
+import {useAppPage} from '@/hooks/useAppPage';
 import './EventRegistrationPage.css';
 import {CodeVerificationStep} from '../steps/verification/CodeVerificationStep';
 import {DoneState} from '../steps/status/DoneState';
@@ -6,7 +7,7 @@ import {EventSelectionStep} from '../steps/selection/EventSelectionStep';
 import {formatEventDateRange} from '@/lib/format/eventDates';
 import {LoadingState} from '../steps/status/LoadingState';
 import {RegistrationFormStep} from '../steps/form/RegistrationFormStep';
-import {getRegistrationStepIndex} from './helpers';
+import {getRegistrationStepIndex, NO_OPEN_EVENTS} from './helpers';
 import {RegistrationSteps} from '../steps/status/RegistrationSteps';
 import {useEventRegistration} from './useEventRegistration';
 
@@ -127,13 +128,14 @@ const ActiveStep = ({reg}: {reg: Registration}) => {
 };
 
 export const EventRegistrationPage = () => {
+  const {title, intro, empty_message} = useAppPage('/event-registration');
   const reg = useEventRegistration();
   const stepIndex = getRegistrationStepIndex(reg.step);
 
   if (reg.step === 'done' && reg.registration) {
     return (
       <div className="event-reg-page">
-        <h1 className="itg-page-title event-reg-title">Event Registration</h1>
+        <h1 className="itg-page-title event-reg-title">{title}</h1>
         {stepIndex !== null ? <RegistrationSteps current={stepIndex} /> : null}
         <DoneState
           registration={reg.registration}
@@ -144,7 +146,9 @@ export const EventRegistrationPage = () => {
     );
   }
 
-  // Fatal: no event payload and we only have an error (e.g. no live event for authenticated bootstrap)
+  if (reg.step === 'empty') return <LoadingState error={empty_message || NO_OPEN_EVENTS} />;
+
+  // The request failed before we had any event details.
   if (reg.step === 'loading' && reg.error && !reg.options) {
     return <LoadingState error={reg.error} />;
   }
@@ -154,8 +158,9 @@ export const EventRegistrationPage = () => {
 
   return (
     <div className="event-reg-page">
-      <h1 className="itg-page-title event-reg-title">Event Registration</h1>
+      <h1 className="itg-page-title event-reg-title">{title}</h1>
 
+      {intro && <p className="itg-lead">{intro}</p>}
       {stepIndex !== null ? <RegistrationSteps current={stepIndex} /> : null}
 
       {reg.options ? <EventInfo options={reg.options} /> : null}

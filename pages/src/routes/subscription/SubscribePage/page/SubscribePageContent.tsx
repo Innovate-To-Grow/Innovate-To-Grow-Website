@@ -1,3 +1,4 @@
+import {useAppPage} from '@/hooks/useAppPage';
 import '../styles/SubscribePage.css';
 import {useEffect, useState} from 'react';
 import {useSearchParams} from 'react-router';
@@ -14,21 +15,20 @@ import {useSubscriberProfile} from '../subscription/useSubscriberProfile';
 import {useSubscriptionPreferences} from '../subscription/useSubscriptionPreferences';
 
 /** The lead line, and on the manage step what these settings do not cover. */
-const SubscribeIntro = ({step}: {step: SubscribeWizardStep}) => (
-  <div className="subscribe-info">
-    <p className="itg-lead subscribe-lead">
-      {step === 'manage'
-        ? 'Manage your email and text message subscription preferences below.'
-        : 'Subscribe to receive updates and announcements from Innovate to Grow.'}
-    </p>
-    {step === 'manage' ? (
-      <p className="subscribe-info-note">
-        These settings do not affect I2G event emails or account-related notifications—you will still receive those
-        when applicable.
-      </p>
-    ) : null}
-  </div>
-);
+const SubscribeIntro = ({step}: {step: SubscribeWizardStep}) => {
+  const {intro, section_intro, section_note} = useAppPage('/subscribe');
+  const lead = step === 'manage'
+    ? section_intro ?? 'Manage your email and text message subscription preferences below.'
+    : intro;
+  const note = step === 'manage' && section_note;
+  if (!lead && !note) return null;
+  return (
+    <div className="subscribe-info">
+      {lead && <p className="itg-lead subscribe-lead">{lead}</p>}
+      {note && <p className="subscribe-info-note">{note}</p>}
+    </div>
+  );
+};
 
 /** The profile form once the profile has loaded, else its loading / failed state. */
 const ProfilePanel = ({profileForm}: {profileForm: ReturnType<typeof useSubscriberProfile>}) =>
@@ -86,6 +86,7 @@ const ManagePanel = ({preferences, profile, message}: ManagePanelProps) =>
  * needed, then manage each address's opt-ins. The steps' state lives in `subscription/` hooks.
  */
 export const SubscribePageContent = () => {
+  const {title} = useAppPage('/subscribe');
   const [searchParams] = useSearchParams();
   const {isAuthenticated, isLoading, clearError} = useAuth();
   const shouldStartInProfile = searchParams.get('step') === 'profile';
@@ -141,7 +142,7 @@ export const SubscribePageContent = () => {
 
   return (
     <div className="subscribe-page">
-      <h1 className="itg-page-title subscribe-title">Subscriptions</h1>
+      <h1 className="itg-page-title subscribe-title">{title}</h1>
 
       <SubscribeIntro step={step} />
 

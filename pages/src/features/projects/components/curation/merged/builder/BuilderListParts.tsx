@@ -1,3 +1,4 @@
+import {useLayout} from '@/hooks/useLayout';
 import {type ReactNode} from 'react';
 import {builderExportTarget, type SignInToSave} from '../note/curationNote';
 import {CurationSaveSection} from './CurationSaveSection';
@@ -27,6 +28,7 @@ export const BuilderListToolbar = ({
   onUndoRows,
   onResetRows,
 }: BuilderListToolbarProps) => {
+  const {site} = useLayout();
   const {table, visibleRows, setStatusMessage} = list;
   const {isSharing} = curation;
   // Rows checked under an earlier search stay checked when the search changes. Removing acts only on the
@@ -50,6 +52,7 @@ export const BuilderListToolbar = ({
             title,
             {enabled: canShare, nameDraft: curation.nameDraft, noteDraft: curation.noteDraft},
             visibleRows,
+            site,
           )
         }
         onStatus={setStatusMessage}

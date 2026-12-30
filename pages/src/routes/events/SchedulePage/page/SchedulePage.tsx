@@ -1,3 +1,4 @@
+import {useAppPage} from '@/hooks/useAppPage';
 import '@/features/events/schedule/scheduleShared.css';
 import '../styles/SchedulePage.css';
 import {useEffect, useMemo, type ReactNode} from 'react';
@@ -26,9 +27,9 @@ interface SchedulePageProps {
 }
 
 /** The page while its schedule loads (a status line) or after it fails (an alert). */
-const ScheduleMessage = ({children, isError = false}: {children: ReactNode; isError?: boolean}) => (
+const ScheduleMessage = ({children, title, isError = false}: {children: ReactNode; title: string; isError?: boolean}) => (
   <div className="schedule-page">
-    <h1 className="itg-page-title schedule-page-title">Event Schedule</h1>
+    <h1 className="itg-page-title schedule-page-title">{title}</h1>
     <p
       className={`schedule-page-state ${isError ? 'schedule-page-state-error' : 'schedule-page-state-loading'}`}
       role={isError ? 'alert' : 'status'}
@@ -53,47 +54,49 @@ interface ScheduleProjectsSectionProps {
 }
 
 /** The searchable list of presenting projects; the team buttons above search it. */
-const ScheduleProjectsSection = ({items, table}: ScheduleProjectsSectionProps) => (
-  <section id="projects" className="schedule-page-section" data-embed-section="schedule-projects">
-    <h2 className="itg-section-title schedule-page-section-title">Projects &amp; Teams</h2>
-    <p className="schedule-page-section-text">
-      Click a team number above or search by title, organization, class, or track below.
-    </p>
-    <ProjectGridTable
-      columns={PROJECT_GRID_COLUMNS}
-      noResultsHeadingLevel={3}
-      rows={items}
-      pagedRows={table.pagedRows}
-      filteredCount={table.filteredRows.length}
-      totalCount={items.length}
-      search={table.search}
-      sortField={table.sortField}
-      sortDirection={table.sortDirection}
-      onSearchChange={table.setSearch}
-      onSortChange={table.toggleSort}
-      expandedKeys={table.expandedKeys}
-      onToggleExpanded={table.toggleExpanded}
-      onToggleAllDetails={table.toggleAllDetails}
-      allDetailsExpanded={table.allDetailsExpanded}
-      page={table.page}
-      totalPages={table.totalPages}
-      onPageChange={table.setPage}
-      pageSize={table.pageSize}
-      pageSizeOptions={table.pageSizeOptions}
-      onPageSizeChange={table.setPageSize}
-      loading={false}
-      error={null}
-      emptyMessage="No projects available."
-      countLabel="projects"
-    />
-  </section>
-);
+const ScheduleProjectsSection = ({items, table}: ScheduleProjectsSectionProps) => {
+  const {section_heading, section_intro, empty_message} = useAppPage('/schedule');
+  return (
+    <section id="projects" className="schedule-page-section" data-embed-section="schedule-projects">
+      <h2 className="itg-section-title schedule-page-section-title">{section_heading || 'Projects & Teams'}</h2>
+      {section_intro && <p className="schedule-page-section-text">{section_intro}</p>}
+      <ProjectGridTable
+        columns={PROJECT_GRID_COLUMNS}
+        noResultsHeadingLevel={3}
+        rows={items}
+        pagedRows={table.pagedRows}
+        filteredCount={table.filteredRows.length}
+        totalCount={items.length}
+        search={table.search}
+        sortField={table.sortField}
+        sortDirection={table.sortDirection}
+        onSearchChange={table.setSearch}
+        onSortChange={table.toggleSort}
+        expandedKeys={table.expandedKeys}
+        onToggleExpanded={table.toggleExpanded}
+        onToggleAllDetails={table.toggleAllDetails}
+        allDetailsExpanded={table.allDetailsExpanded}
+        page={table.page}
+        totalPages={table.totalPages}
+        onPageChange={table.setPage}
+        pageSize={table.pageSize}
+        pageSizeOptions={table.pageSizeOptions}
+        onPageSizeChange={table.setPageSize}
+        loading={false}
+        error={null}
+        emptyMessage={empty_message || 'No projects available.'}
+        countLabel="projects"
+      />
+    </section>
+  );
+};
 
 /**
  * The event schedule: winners, the expo agenda, each class's presentation grid, the awards agenda and
  * a searchable list of presenting projects. Clicking a team in the grid searches that list.
  */
 export const SchedulePage = ({scheduleId}: SchedulePageProps = {}) => {
+  const {title, intro} = useAppPage('/schedule');
   const [searchParams, setSearchParams] = useSearchParams();
   // An explicit prop (even null) wins: the embed page has already resolved the
   // block/widget/active precedence and validated the value. Only the standalone
@@ -138,21 +141,21 @@ export const SchedulePage = ({scheduleId}: SchedulePageProps = {}) => {
 
   if (loading) {
     return (
-      <ScheduleMessage>
+      <ScheduleMessage title={title}>
         <LoadingIndicator label="Loading schedule…" />
       </ScheduleMessage>
     );
   }
   if (error || !data) {
-    return <ScheduleMessage isError>{error || 'Event schedule is unavailable.'}</ScheduleMessage>;
+    return <ScheduleMessage title={title} isError>{error || 'Event schedule is unavailable.'}</ScheduleMessage>;
   }
 
   return (
     <div className="schedule-page">
       <header className="schedule-page-header" data-embed-section="schedule-header">
-        <h1 className="itg-page-title schedule-page-title">{data.event.name}</h1>
+        <h1 className="itg-page-title schedule-page-title">{data.event.name || title}</h1>
         <ScheduleMeta event={data.event} />
-        {data.event.description ? <p className="itg-lead schedule-page-text">{data.event.description}</p> : null}
+        {(data.event.description || intro) && <p className="itg-lead schedule-page-text">{data.event.description || intro}</p>}
       </header>
 
       {showsWinnersSection(data, orderedSections, winnersDisplay) && (

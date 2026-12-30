@@ -1,5 +1,6 @@
 import '@/features/auth/components/styles/base/auth.css';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useSiteShortName} from '@/hooks/useLayout';
 import {useAuth} from '@/features/auth';
 import {clearAuthCallbackParams} from '@/features/auth/api/navigation/callbackParams';
 import {isSafeMessage} from '@/features/auth/components/context/shared';
@@ -52,6 +53,7 @@ interface LoginLinkFallbackProps {
  * for a mistyped address.
  */
 export function LoginLinkFallback({kind, returnTo, onRetry}: LoginLinkFallbackProps) {
+  const shortName = useSiteShortName();
   const {requestLoginCode, error, isLoading, clearError} = useAuth();
   const emailInputRef = useRef<HTMLInputElement>(null);
 
@@ -131,7 +133,7 @@ export function LoginLinkFallback({kind, returnTo, onRetry}: LoginLinkFallbackPr
   return (
     <div className="auth-page">
       <header className="auth-page-header">
-        <h1 className="itg-page-title auth-page-title">Sign in to I2G</h1>
+        <h1 className="itg-page-title auth-page-title">{`Sign in to ${shortName}`}</h1>
       </header>
       <div className="itg-panel auth-page-card">
         <FallbackAlerts kind={kind} onRetry={onRetry} isLoading={isLoading} message={message} />

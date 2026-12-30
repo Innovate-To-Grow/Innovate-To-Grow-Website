@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.db import DatabaseError
 
 from apps.cms.models import NewsArticle
+from apps.cms.models.content.news.feed_source import DEFAULT_SOURCE_KEY
 
 from .feed_parser import fetch_feed, parse_feed_items, parse_pub_date
 from .scraper import scrape_article
@@ -144,10 +145,10 @@ def _scrape_articles(run: _SyncRun) -> None:
             _apply_scrape_result(article_id, scraped, scrape_warning, run)
 
 
-def sync_news(feed_url: str | None = None, source_key: str = "ucmerced") -> dict:
+def sync_news(feed_url: str | None = None, source_key: str = DEFAULT_SOURCE_KEY) -> dict:
     """Fetch an RSS feed and upsert articles, separating failures from warnings."""
     try:
-        xml_bytes = fetch_feed(feed_url) if feed_url else fetch_feed()
+        xml_bytes = fetch_feed(feed_url, source_key=source_key)
         items = parse_feed_items(xml_bytes)
     except Exception as exc:  # noqa: BLE001
         logger.exception("Failed to fetch/parse RSS feed")

@@ -1,6 +1,8 @@
 import {VerificationFlowError} from '@/features/auth/verification/types';
 
-export type EventRegistrationStep = 'loading' | 'select' | 'email' | 'code' | 'form' | 'done';
+export const NO_OPEN_EVENTS = 'No event is currently accepting registrations.';
+
+export type EventRegistrationStep = 'loading' | 'empty' | 'select' | 'email' | 'code' | 'form' | 'done';
 
 const STEP_INDEX: Partial<Record<EventRegistrationStep, number>> = {
   select: 0,

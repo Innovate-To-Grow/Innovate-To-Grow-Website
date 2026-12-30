@@ -5,6 +5,7 @@ import { useParams, Link } from 'react-router';
 import { fetchNewsDetail, type NewsArticle } from '@/features/news';
 import {SafeHtml} from '@/components/SafeHtml/SafeHtml';
 import { safeHref } from '@/lib/security';
+import { useAppPage } from '@/hooks/useAppPage';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 /**
@@ -13,9 +14,9 @@ import { usePageTitle } from '@/hooks/usePageTitle';
  */
 const isBylineName = (author: string | undefined): author is string => Boolean(author && /\S\s+\S/.test(author.trim()));
 
-const BackToNews = () => (
+const BackToNews = ({title}: {title: string}) => (
   <Link to="/news" className="itg-back-link news-detail-back">
-    <span aria-hidden="true">‹&nbsp;</span>Back to News
+    <span aria-hidden="true">‹&nbsp;</span>{`Back to ${title}`}
   </Link>
 );
 
@@ -24,7 +25,8 @@ export const NewsDetailPage = () => {
   const [article, setArticle] = useState<NewsArticle | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  usePageTitle(article?.title || 'News');
+  const {title} = useAppPage('/news');
+  usePageTitle(article?.title || title);
   // The hero is hot-linked from the news source; one that fails to load is left out.
   const [failedHero, setFailedHero] = useState<string | null>(null);
 
@@ -57,7 +59,7 @@ export const NewsDetailPage = () => {
   if (loading) {
     return (
       <div className="news-detail">
-        <BackToNews />
+        <BackToNews title={title} />
         <p className="news-state" role="status">Loading...</p>
       </div>
     );
@@ -66,7 +68,7 @@ export const NewsDetailPage = () => {
   if (error || !article) {
     return (
       <div className="news-detail">
-        <BackToNews />
+        <BackToNews title={title} />
         <p className="news-state news-error itg-error" role="alert">{error || 'Article not found.'}</p>
       </div>
     );
@@ -80,7 +82,7 @@ export const NewsDetailPage = () => {
 
   return (
     <article className="news-detail">
-      <BackToNews />
+      <BackToNews title={title} />
 
       <header className="news-detail-header">
         <h1 className="itg-page-title news-detail-title">{article.title}</h1>

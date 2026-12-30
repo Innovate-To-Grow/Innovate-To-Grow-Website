@@ -2,6 +2,7 @@ import React, {Suspense, type ReactElement} from 'react';
 import {createBrowserRouter, Navigate, type DataRouter, type RouteObject} from 'react-router';
 import {LoadingIndicator} from '@/components/LoadingIndicator';
 import {Layout} from '@/features/layout';
+import {APP_PAGE_TITLES, type AppPageRoute} from '@/hooks/useAppPage';
 import {CMSPageComponent} from '@/features/cms';
 import {HomepageResolver} from './HomepageResolver';
 import {BlockPreviewPage} from '@/features/cms/components/preview/BlockPreviewPage';
@@ -34,14 +35,7 @@ const titled = (title: string, meta: Omit<RouteHandle, 'title'> = {}): {handle: 
 // and stack trace, and no way back). Top-level routes replace the whole of #root on error.
 const topLevelError = {errorElement: <RouteErrorPage inShell={false}/>};
 
-const CURRENT_PROJECTS_DESCRIPTION =
-    "This semester's Innovate to Grow student projects at UC Merced's School of Engineering: teams, partner organizations and abstracts.";
-const PRESENTING_TEAMS_DESCRIPTION =
-    "The student teams presenting at this semester's Innovate to Grow showcase at UC Merced, with their projects and partner organizations.";
-const PAST_PROJECTS_DESCRIPTION =
-    'Search the archive of past Innovate to Grow student projects at UC Merced, and collect them into lists to save, share or export.';
-const ALL_PROJECTS_DESCRIPTION =
-    "Search every Innovate to Grow student project at UC Merced, this semester's teams and the archive, and collect them into lists to save, share or export.";
+const appPage = (route: AppPageRoute) => titled(APP_PAGE_TITLES[route], {appPage: route});
 
 // Auth pages (lazy)
 const LoginPage = React.lazy(() => import('@/features/auth/components/pages/signin/LoginPage').then(m => ({default: m.LoginPage})));
@@ -76,43 +70,43 @@ const DynamicFormPage = React.lazy(() => import('@/routes/forms/DynamicFormPage'
 // Every page inside the site layout (menu, footer, content column).
 const pageRoutes = (): RouteObject[] => [
     // support rout pointer for support old url
-    {path: 'membership/events', element: lazyRoute(<EventRegistrationPage/>), ...titled('Event Registration')},
+    {path: 'membership/events', element: lazyRoute(<EventRegistrationPage/>), ...appPage('/event-registration')},
 
     // homepage — resolved dynamically from SiteSettings.homepage_route
     {index: true, element: <HomepageResolver/>},
 
     // news pages
-    {path: 'news', element: lazyRoute(<NewsPage/>), ...titled('News')},
+    {path: 'news', element: lazyRoute(<NewsPage/>), ...appPage('/news')},
     {path: 'news/:id', element: lazyRoute(<NewsDetailPage/>)},
 
     // project pages (plain CMS routes like /projects, /sample-proposals
     {
         path: 'current-projects',
         element: lazyRoute(<ProjectsPage/>),
-        ...titled('Current Projects', {description: CURRENT_PROJECTS_DESCRIPTION}),
+        ...appPage('/current-projects'),
     },
     {
         path: 'presenting-teams',
         element: lazyRoute(<PresentingTeamsPage/>),
-        ...titled('Presenting Teams', {description: PRESENTING_TEAMS_DESCRIPTION}),
+        ...appPage('/presenting-teams'),
     },
     {
         path: 'past-projects',
         element: lazyRoute(<PastProjectsPage/>),
-        ...titled('Past Projects', {description: PAST_PROJECTS_DESCRIPTION}),
+        ...appPage('/past-projects'),
     },
     {path: 'past-projects/project/:id', element: lazyRoute(<ProjectDetailPage/>)},
     // Shared curations are visitors' own lists (names and notes): kept out of search indexes.
     {
         path: 'past-projects/:shareId',
         element: lazyRoute(<PastProjectsPage/>),
-        ...titled('Past Projects', {noindex: true}),
+        ...titled(APP_PAGE_TITLES['/past-projects'], {noindex: true}),
     },
     // Past Projects' builder over every project; its curations open at past-projects/:shareId too.
     {
         path: 'all-projects',
         element: lazyRoute(<AllProjectsPage/>),
-        ...titled('All Projects', {description: ALL_PROJECTS_DESCRIPTION}),
+        ...appPage('/all-projects'),
     },
     {path: 'projects/:id', element: lazyRoute(<ProjectDetailPage/>)},
     // Legacy-site path still linked from CMS pages (/judges, /about-engsl).
@@ -120,12 +114,12 @@ const pageRoutes = (): RouteObject[] => [
 
     // event pages (plain CMS routes like /event, /past-events are served
     // by the catch-all CMS route below)
-    {path: 'event-registration', element: lazyRoute(<EventRegistrationPage/>), ...titled('Event Registration')},
+    {path: 'event-registration', element: lazyRoute(<EventRegistrationPage/>), ...appPage('/event-registration')},
     {path: 'events/:eventSlug', element: lazyRoute(<EventArchivePage/>)},
-    {path: 'schedule', element: lazyRoute(<SchedulePage/>), ...titled('Event Schedule')},
+    {path: 'schedule', element: lazyRoute(<SchedulePage/>), ...appPage('/schedule')},
 
     // Subscribe
-    {path: 'subscribe', element: lazyRoute(<SubscribePage/>), ...titled('Subscriptions')},
+    {path: 'subscribe', element: lazyRoute(<SubscribePage/>), ...appPage('/subscribe')},
     {path: 'forms/:formSlug', element: lazyRoute(<DynamicFormPage/>), ...titled('Form', {noindex: true})},
 
     // Auto-login from email links

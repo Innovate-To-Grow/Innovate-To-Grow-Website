@@ -1,3 +1,5 @@
+import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
+import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
 import {cleanup, render, screen} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import type {ReactNode} from 'react';
@@ -58,7 +60,13 @@ describe('ProjectsPage', () => {
 
     render(
       <MemoryRouter>
-        <ProjectsPage />
+        <LayoutContext.Provider value={pageLayout('/current-projects', 'Current Projects', 'Edited introduction.', {
+          empty_heading: 'Next showcase',
+          empty_message: 'Check back after the schedule is published.',
+          search_placeholder: 'Find a team',
+        })}>
+          <ProjectsPage />
+        </LayoutContext.Provider>
       </MemoryRouter>,
     );
 
@@ -70,12 +78,12 @@ describe('ProjectsPage', () => {
       loading: false,
       error: null,
       namespace: 'current-projects',
-      emptyTitle: 'No current projects yet',
-      emptyMessage:
-        "This semester's projects appear here once the schedule is published. Older projects are in Past Projects.",
+      emptyTitle: 'Next showcase',
+      emptyMessage: 'Check back after the schedule is published.',
+      searchPlaceholder: 'Find a team',
       countLabel: 'projects',
     });
-    expect(String(viewProps.current?.lede)).toMatch(/^Browse this semester's Innovate to Grow projects\./);
+    expect(viewProps.current?.lede).toBe('Edited introduction.');
   });
 
   it('offers Past Projects as the one outline action of the empty state', () => {

@@ -8,12 +8,14 @@ describe('ContactInfoBlock', () => {
     cleanup();
   });
 
-  it('renders the section wrapper and the fixed intro copy', () => {
-    const {container} = render(<ContactInfoBlock data={{items: []}} />);
-    expect(container.querySelector('.cms-contact-info')).not.toBeNull();
-    expect(container.textContent).toContain(
-      'For any questions, comments, or inquiries about the Innovate to Grow program',
-    );
+  it('renders only the supplied intro as plain text and allows clearing it', () => {
+    const {container, rerender} = render(<ContactInfoBlock data={{intro: '<b>Questions?</b>', items: []}} />);
+    expect(container.querySelector('.cms-contact-info-intro')).toHaveTextContent('<b>Questions?</b>');
+    expect(container.querySelector('b')).toBeNull();
+    rerender(<ContactInfoBlock data={{intro: ' ', items: []}} />);
+    expect(container.querySelector('.cms-contact-info-intro')).toBeNull();
+    rerender(<ContactInfoBlock data={{items: []}} />);
+    expect(container.querySelector('.cms-contact-info')).toBeEmptyDOMElement();
   });
 
   it('renders a heading only when provided', () => {

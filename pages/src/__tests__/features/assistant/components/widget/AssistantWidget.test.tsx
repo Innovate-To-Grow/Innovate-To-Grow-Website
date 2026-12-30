@@ -1,6 +1,8 @@
 import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {LayoutContext} from '@/hooks/useLayout';
+import {testSite} from '@/__tests__/features/layout/components/siteFixture';
 import type {AssistantChatResult, AssistantConfig} from '@/features/assistant/api';
 
 const hoisted = vi.hoisted(() => {
@@ -51,6 +53,23 @@ describe('AssistantWidget', () => {
     cleanup();
     vi.unstubAllGlobals();
     sessionStorage.clear();
+  });
+
+  it('uses the CMS name in the heading and expands only explicit placeholders in assistant settings', async () => {
+    const site = {...testSite, site_name: 'Design $& Build'};
+    mocks.fetchAssistantConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG, welcome_message: 'Welcome to {site_name}', starter_questions: ['What is {site_name}?', 'About us'],
+    });
+    render(
+      <LayoutContext.Provider value={{state: 'ready', site, menus: [], footer: null, error: null}}>
+        <AssistantWidget />
+      </LayoutContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: /open chat assistant/i}));
+    expect(screen.getByRole('heading', {name: 'Ask Design $& Build'})).toBeVisible();
+    expect(await screen.findByText('Welcome to Design $& Build')).toBeVisible();
+    expect(screen.getByRole('button', {name: 'What is Design $& Build?'})).toBeVisible();
+    expect(screen.getByRole('button', {name: 'About us'})).toBeVisible();
   });
 
   it('renders the launcher button', () => {

@@ -7,7 +7,8 @@ import axios, {type AxiosAdapter} from 'axios';
 import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-vi.mock('@/lib/security', () => ({
+vi.mock('@/lib/security', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/security')>()),
   clearKeyCache: vi.fn(),
   encryptPasswordWithCurrentKey: async (password: string) => ({
     encryptedPassword: `encrypted:${password}`,

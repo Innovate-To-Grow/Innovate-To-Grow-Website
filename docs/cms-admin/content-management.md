@@ -26,11 +26,17 @@ Each page contains ordered `CMSBlock` records. Each block has:
 
 | Field | Purpose |
 |-------|---------|
-| `block_type` | Type identifier (e.g., `hero`, `text`, `image`, `cta`, `cards`) |
+| `block_type` | Type identifier such as `hero`, `rich_text`, `image_text` or `cta_group` |
 | `data` | JSON object conforming to the block type's schema |
-| `order` | Display position within the page |
+| `sort_order` | Display position within the page |
 
 Block data is validated by `validate_block_data()` against type-specific JSON schemas.
+
+### Editable block text
+
+- **Contact Info** shows the optional plain-text `intro` between the heading and contact list. Clear it to omit the paragraph. Both `url` and the legacy `link` contact type create links.
+- **Proposal Cards** has separate labels for Background, Problem, Objectives, Read and Hide. Clear a section label to leave only its paragraph. Turn off **Expand the first proposal initially** to load with all cards closed.
+- **Sponsor Wall** uses `{year}` in the year heading. For example, `Partners in {year}` renders as *Partners in 2025*. Clear the heading to show only sponsor cards under the main heading.
 
 ### Embed widget blocks and schedule selection
 
@@ -236,35 +242,71 @@ cd src && python manage.py sync_news --settings=config.settings.environments.loc
 3. Review imported articles in Django admin → CMS → News Articles
 4. Articles appear automatically on the `/news` frontend route
 
+News sync resolves relative image paths using the article URL, including its final URL after redirects. Configure each active source and its unique key in **Feed Sources**. The server settings `NEWS_SYNC_USER_AGENT` and `NEWS_SYNC_FROM` identify the operator to the remote site.
+
 ## Site settings
 
-`SiteSettings` is a singleton model managing global configuration:
+**Page Content → Site Settings** (`/admin/cms/sitesettings/`) holds the site-wide settings. Open the existing row, or add it on an empty installation.
 
-| Field | Purpose |
-|-------|---------|
-| `homepage_route` | Which CMS page route to use as the homepage |
-| Site title, logo | Branding elements |
-| Other global config | As needed |
+| Setting | What visitors see |
+|---|---|
+| Homepage page | The published page at `/`. A blank or unavailable selection falls back to the published root page. The SPA loads it through `/cms/homepage/`. |
+| Site name and meta description | The site name in browser tabs, the chat heading and embedded form instructions. The site description applies when a page supplies none. Static HTML still supplies the initial tags for clients that never run JavaScript. |
+| Site short name | The name on the sign-in page and in subscription messages. Clear it to use the full name. |
+| Organization name, URL and logo | The wordmark and its accessible name. Clear the URL to show the image without a link. |
+| Privacy page and organization privacy URL | Account and form screens link to a published CMS notice and the organization's HTTPS statement. An empty or unpublished page selection uses `/privacy`. Clearing the external URL restores the original UC Merced statement. |
+| Site logo, compact logo and site icon | The main logo, the small logo on phones and the pinned menu, and the browser tab icon. Choose images from **Assets**. The small logo uses the main logo if only that is set. Empty image settings preserve the bundled artwork. |
+| Header menu and Show header date | One menu for desktop and mobile. The date is shown only when enabled and space permits. |
+| Event archive index | A published CMS page for the return link and menu highlight on interactive past events. An empty or unpublished selection falls back to `/past-events`. |
 
-The frontend's `HomepageResolver` reads `homepage_route` from the layout API to determine which page to load at `/`.
+The public assistant keeps its own welcome message and starter questions in System Intelligence. Use `{site_name}` in either to reflect the current site name.
+
+The theme and custom CSS stay in [Site Settings](theme-and-custom-css.md).
+
+## Interactive pages
+
+**Page Content → App Pages** (`/admin/cms/apppagecontent/`) edits the heading, opening paragraph and search description of News, Current Projects, Presenting Teams, Past Projects, All Projects, Event Registration, Event Schedule and Subscriptions. Each row belongs to a fixed application URL. The form saves directly to the public site. Search, registration and subscription controls keep their existing behavior.
+
+Use `{site_name}`, `{site_short_name}` and `{organization_name}` below the page title to follow Site Settings. Clear the introduction to omit it. A blank search description uses the site default. The active schedule's event name and description take precedence on its page. The registration form at `/membership/events` shares the `/event-registration` copy.
+
+Open an existing row to edit the additional fields for that page. When restoring a deleted row, first select its URL and save it, then open the row again.
+
+| Page | Additional fields |
+|---|---|
+| News and Event Registration | The message when there are no articles or no open events |
+| Current Projects and Presenting Teams | Search box hint, empty list heading and message. Use `{past_projects_title}` to refer to the archive by its current title. |
+| Past Projects and All Projects | AI search hint and instructions, and the message when the visitor has closed all the search tables |
+| Schedule | Heading, instructions and empty message for the projects table |
+| Subscriptions | The instructions and note above the signed-in member's preferences |
+
+Clearing optional instructions or a note hides that paragraph. When a heading or status message is necessary to explain an empty screen, leaving it blank restores the short fallback. Changing a message has no effect on registration availability or account settings.
+
+Use **Pages** for content such as `/event` and `/acknowledgement`. Their published titles appear in menu and footer pickers. Editing a page title leaves labels already saved on individual links unchanged.
+
+## Event archives
+
+Open **Page Content → Event Archives** (`/admin/cms/eventarchive/`) for interactive pages at `/events/YYYY-spring` and `/events/YYYY-fall`. The year and semester select the public address and published project rows. Changing either changes the URL. Each term has one archive.
+
+1. Enter the title and the headings for the schedule and project sections.
+2. Add one presentation class per course. Use the class code in the project catalog, the display label, a 12-hour start time such as `1:00`, minutes per slot, the number of slots and one track label per line.
+3. Set **Display order** to match the track numbering across classes. Two tracks in the first class mean the next class starts with track 3. No classes gives a projects-only page.
+4. Enable **Is active** to publish. Active terms appear in the sitemap and menu and footer pickers. Deactivate a term to withdraw it. Check any existing links to it.
+
+[Legacy event pages](legacy-event-pages-cms-html.md) are separate CMS pages that can link to an interactive archive.
 
 ## Menus, header links and footer
 
-### Menu
+**Menus** stores ordered navigation trees. Edit **Display name** to change the name shown in the admin picker without changing the labels visitors see. Choose the header menu by record in Site Settings. Renaming it keeps the selection. A blank or inactive selection uses the first active menu ordered by display name and then internal name.
 
-The `Menu` model defines navigation structure. Menus are organized by type (header, footer) with ordered links.
+**Header Links** (`/admin/cms/headerlink/`) controls the links next to the wordmark and at the bottom of the phone menu. Each has a label, URL, sort order, new-tab option and active flag. The first installation starts with Directory, Apply and Give. Deactivating all links leaves this area empty.
 
-### HeaderLink
+**Footer** edits the active version's buttons, contact text, columns, social links and bottom bar. Select **Visually hide title** to leave a column heading available to screen readers only. Select **Show social links here** on one column, or leave every column unchecked to show the links in a separate row. A social link can use a platform icon or a display name. In the copyright field, `{year}` follows the visitor's calendar. A year entered as digits stays as written.
 
-The university links at the right of the header's blue bar, repeated at the bottom of the phone menu (Directory, Apply and Give when first seeded by migration `cms/0034`). Edit them in **Admin → Content Management (Page Content) → Header Links** — the tab between *Menus* and *Footer* (`/admin/cms/headerlink/`). Each link has a label, a URL (`https://`, `http://`, `mailto:` or a site path starting with `/`), an order (lowest first; editable from the list), *Open in new tab* and *Active*. Only active links are served; deleting every link leaves the area empty. Until the layout loads, or if it cannot load, the site shows the three seeded links.
+### Upgrade and caching
 
-### FooterContent
+Apply CMS migrations `0038`–`0046` before switching the SPA to the new archive API. They preserve the previous header selection, contact introduction, proposal labels, sponsor headings and footer placement. They seed 11 terms with 29 presentation classes and the original eight app pages, including their secondary sections and empty list messages. They retain the existing sign-in name and privacy links. Project records and existing page URLs stay intact.
 
-Customizable HTML content for the site footer. Loaded as part of the layout API response.
-
-### Layout API
-
-`GET /layout/` returns menus, header links, and footer in a single response. The frontend's `LayoutProvider` caches this in `sessionStorage` and revalidates periodically.
+The public page, menu, footer and assistant share [the layout response](../api/cms-and-news.md#get-layout). They reuse a session cache on navigation and refresh when the layout mounts. Reload an open tab after saving changes in admin.
 
 ## Media assets
 
@@ -272,7 +314,7 @@ Customizable HTML content for the site footer. Loaded as part of the layout API 
 
 SVG uploads are parsed and rejected (never cleaned) when they hold anything that could run script once the file is opened on the media origin: `<script>`, `<foreignObject>` and similar elements in any namespace spelling, XHTML or other non-SVG elements (Inkscape, Illustrator, RDF/CC/DC editor metadata is allowed), `on*` event handlers, `javascript:`/`vbscript:` URLs, `data:` URLs other than embedded PNG/JPEG/GIF/WebP images, animated `href`s, `xml-stylesheet` instructions and DTD entity or attribute declarations. Re-export such a file as plain SVG, or upload a PNG.
 
-Editors upload and pick assets from the block editor (**Select Asset** / **Insert Asset**, served by the page admin's `assets/` and `assets/upload/` views) or from the **Assets** tab beside **Pages**. Files are stored as `cms/assets/<uuid>/asset.<ext>`, so the asset name is the only human-readable label, and blocks store plain URLs: nothing records where an asset is used. The `ckeditor5/` upload URL is still mounted, but no CMS form uses a CKEditor widget. Staff-facing guide: [Website content](../staff/07-website-content.md).
+Editors upload and pick assets from the block editor (**Select Asset** / **Insert Asset**, served by the page admin's `assets/` and `assets/upload/` views) or from the **Assets** tab beside **Pages**. Files are stored as `cms/assets/<uuid>/asset.<ext>`, so the asset name is the only human-readable label, and blocks store plain URLs. Site Settings and sponsor logos use asset references. The `ckeditor5/` upload URL is still mounted, but no CMS form uses a CKEditor widget. Staff-facing guide: [Website content](../staff/07-website-content.md).
 
 ## Related pages
 

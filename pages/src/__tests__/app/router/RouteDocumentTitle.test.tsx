@@ -2,6 +2,8 @@ import {act, cleanup, render} from '@testing-library/react';
 import {createMemoryRouter, Outlet, RouterProvider} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
+import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
+import {pageLayout} from '@/__tests__/features/layout/components/siteFixture';
 import {RouteDocumentTitle} from '@/app/router/RouteDocumentTitle';
 import {usePageTitle} from '@/hooks/usePageTitle';
 
@@ -24,7 +26,7 @@ const buildRouter = (initialPath: string) =>
           </>
         ),
         children: [
-          {path: 'news', element: <p>news</p>, handle: {title: 'News'}},
+          {path: 'news', element: <p>news</p>, handle: {title: 'News', appPage: '/news'}},
           {path: 'story', element: <NamedFromData title="A story" />, handle: {title: 'News'}},
           {path: 'loading', element: <NamedFromData title={null} />},
           {path: 'cms', element: <p>cms</p>},
@@ -48,6 +50,44 @@ describe('RouteDocumentTitle', () => {
   });
 
   afterEach(cleanup);
+
+  it('uses the current site and app page after the layout loads and retains page-specific metadata', async () => {
+    const router = buildRouter('/news');
+    const {rerender} = render(<LayoutContext.Provider value={pageLayout('/news', 'News', '')}>
+      <RouterProvider router={router} />
+    </LayoutContext.Provider>);
+    const layout = pageLayout('/news', 'Newsroom', 'Our stories');
+    layout.site.site_name = 'Campus Lab';
+    layout.site.app_pages['/news'].meta_description = 'Campus reports';
+    rerender(<LayoutContext.Provider value={layout}><RouterProvider router={router} /></LayoutContext.Provider>);
+    expect(document.title).toBe('Newsroom | Campus Lab');
+    expect(meta('meta[property="og:site_name"]')).toBe('Campus Lab');
+    expect(meta('meta[property="og:title"]')).toBe('Newsroom');
+    expect(meta('meta[name="description"]')).toBe('Campus reports');
+    await act(() => router.navigate('/project'));
+    expect(meta('meta[name="description"]')).toBe('A drone that plants trees.');
+    expect(document.title).toBe('A project | Campus Lab');
+    await act(() => router.navigate('/cms'));
+    expect(meta('meta[property="og:description"]')).toBe('Learn by doing.');
+  });
+
+  it('replaces and restores the HTML tab icon on a layout refresh', () => {
+    document.head.innerHTML = '<link rel="icon" type="image/png" href="/default.png">';
+    const layout = pageLayout('/news', 'News', '');
+    const router = buildRouter('/news');
+    const icon = (url: string) => (
+      <LayoutContext.Provider value={{...layout, site: {...layout.site, site_icon_url: url}}}>
+        <RouterProvider router={router} />
+      </LayoutContext.Provider>
+    );
+    const {rerender} = render(icon('/media/icon.svg'));
+    const icons = () => [...document.querySelectorAll('link[rel="icon"]')].map(el => el.getAttribute('href'));
+    expect(icons()).toEqual(['/default.png', '/media/icon.svg']);
+    rerender(icon('/new.png'));
+    expect(icons()).toEqual(['/default.png', '/new.png']);
+    rerender(icon(''));
+    expect(icons()).toEqual(['/default.png']);
+  });
 
   it('names the tab after the matched route', () => {
     render(<RouterProvider router={buildRouter('/news')} />);

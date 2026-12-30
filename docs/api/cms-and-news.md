@@ -4,7 +4,7 @@ Content management pages, news articles, page view analytics, and layout data.
 
 ## Overview
 
-The CMS serves dynamic pages built from ordered content blocks. News articles are synced from external RSS feeds. The layout endpoint provides menu and footer data shared across all three React roots.
+The CMS serves pages built from ordered blocks, copy for interactive pages and archived event schedules. News articles sync from configured RSS feeds. The layout endpoint supplies the public site identity, navigation, app page copy and footer.
 
 ## Code locations
 
@@ -110,6 +110,36 @@ Public payload for a `CMSEmbedWidget`, rendered by the SPA at `/_embed/{slug}` i
 prefers that query value over the payload's `schedule_id`, then falls back to the active schedule. Hidden
 sections travel the same way (`hidden_sections` in the payload, `?hide-sections=` on the URL).
 
+### `GET /cms/event-archives/{slug}/`
+
+An active archive at `/events/2025-fall` uses `/cms/event-archives/2025-fall/`. This public endpoint accepts a
+four-digit year followed by `-spring` or `-fall`. Malformed, missing and inactive terms return 404. A shortened
+response with one class looks like this.
+
+```json
+{
+  "year": 2025,
+  "season": 2,
+  "title": "Fall 2025 Event",
+  "schedule_heading": "Presentation Schedule",
+  "projects_heading": "Projects & Teams",
+  "classes": [
+    {
+      "code": "CAP",
+      "label": "Engineering Capstone",
+      "start_time": "1:00",
+      "slot_minutes": 30,
+      "order_count": 6,
+      "track_labels": ["AgTech", "FoodTech"]
+    }
+  ]
+}
+```
+
+`season` is 1 for spring and 2 for fall. The page requests project rows separately from `/projects/archive/`
+using the returned `year` and `season`. Class order and track labels determine the grid columns. A term with
+no classes shows only the project list. This endpoint supports `ETag` and `If-None-Match`.
+
 ## Key CMS models
 
 | Model | Purpose |
@@ -119,10 +149,13 @@ sections travel the same way (`hidden_sections` in the payload, `?hide-sections=
 | `CMSBlock` | Ordered content block within a page (JSON data by type) |
 | `CMSEmbedWidget` | Iframe-embeddable widget: page blocks or an app route, with an optional default schedule |
 | `CMSAsset` | Uploaded media files (images, PDFs) |
-| `SiteSettings` | Global settings including `homepage_route` |
+| `SiteSettings` | Public identity, logos, header menu, date visibility, `homepage_page`, archive index and theme |
+| `AppPageContent` | Title, introduction, meta description and page-specific section text for each editable application route |
+| `EventArchive` | Publication status, term, title and section headings of an interactive archive |
+| `EventArchiveClass` | Ordered classes with time slots and track labels within an archive |
 | `Menu` | Navigation menu structure (header, footer) |
 | `HeaderLink` | University links in the header's blue bar and the phone menu (active ones, by `sort_order`) |
-| `FooterContent` | Customizable footer HTML content |
+| `FooterContent` | Structured buttons, contact HTML, columns, social links, copyright and footer links |
 
 **Route validation:** Route segments must be alphanumeric with hyphens and underscores only. The `route` field is unique.
 
@@ -232,20 +265,58 @@ rows recorded without one.
 
 ### `GET /layout/`
 
-Returns combined menu, header-link and footer data. Consumed by all three React roots.
+Returns the public settings and active layout. The example shows a site with no active menus or footer and a
+single app page entry for brevity.
 
 **Response:**
 ```json
 {
-  "menus": [...],
+  "site": {
+    "site_name": "Innovate to Grow",
+    "site_short_name": "I2G",
+    "meta_description": "",
+    "organization_name": "UC Merced",
+    "organization_url": "https://www.ucmerced.edu",
+    "privacy_route": "/privacy",
+    "organization_privacy_url": "https://www.ucmerced.edu/privacy-statement",
+    "organization_logo_url": "",
+    "site_logo_url": "",
+    "compact_logo_url": "",
+    "site_icon_url": "",
+    "show_header_date": true,
+    "event_archive_index": null,
+    "app_pages": {
+      "/news": {"title": "News", "intro": "", "meta_description": "", "empty_message": "No news articles available."}
+    }
+  },
+  "header_menu_id": null,
+  "menus": [],
   "header_links": [
     {"id": "…", "label": "Directory", "url": "https://directory.ucmerced.edu/", "open_in_new_tab": true, "created_at": "…", "updated_at": "…"}
   ],
-  "footer": { "content": "..." }
+  "footer": null
 }
 ```
 
-**Frontend caching:** `LayoutProvider` caches this in `sessionStorage` (versioned `v1` key), revalidating every 60 seconds or on window focus.
+- The server expands `{site_name}`, `{site_short_name}`, `{organization_name}` and `{past_projects_title}` in app page text except for the title.
+  Each entry includes only the extra fields relevant to [that page](../cms-admin/content-management.md#interactive-pages).
+  These can include `empty_heading`, `empty_message`, `search_placeholder`, `section_heading`, `section_intro` and `section_note`.
+- Site artwork uses CMS asset URLs.
+  Empty image URLs select the bundled artwork. A compact logo can also inherit the selected site logo.
+- Sign-in and subscription messages use `site_short_name`, or the full name when blank. `privacy_route`
+  follows the selected published CMS page and falls back to `/privacy`. The organization statement link
+  accepts HTTPS URLs and uses the original statement when blank.
+- `event_archive_index` contains the linked page's `route` and `title` only while published. Otherwise it is
+  `null` and the frontend uses `/past-events`.
+- `header_menu_id` selects an active entry in `menus`. If the configured menu is unavailable, the first active
+  menu by display name and name is selected. With no active menus the ID is `null`. Empty `header_links`
+  removes all header shortcuts.
+- The active footer exposes `content.columns[].hide_title` and `show_social_links`. At most one column can
+  host the social links. With none selected, the links appear below the columns. The frontend expands
+  `{year}` in `content.copyright`.
+- Django caches the layout for up to 600 seconds and clears it after relevant edits commit. The HTTP response
+  includes an `ETag`, `max-age=60` and `stale-while-revalidate=300`. `LayoutProvider` reads `itg-layout-v4`
+  from `sessionStorage` and requests fresh layout data on mount. The theme remains separate at `/layout/theme.css`.
 
 ## Related pages
 

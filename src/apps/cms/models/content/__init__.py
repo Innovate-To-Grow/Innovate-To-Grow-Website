@@ -10,7 +10,8 @@ from .cms import (
     RouteRedirect,
     validate_block_data,
 )
-from .layout import CustomCssRevision, FooterContent, HeaderLink, Menu, SiteSettings
+from .event_archive import EventArchive, EventArchiveClass
+from .layout import AppPageContent, CustomCssRevision, FooterContent, HeaderLink, Menu, SiteSettings
 from .news import NewsArticle, NewsFeedSource, NewsSyncLog
 from .sponsors import Sponsor, SponsorAlias, SponsorYear
 
@@ -20,8 +21,11 @@ __all__ = [
     "HeaderLink",
     "Menu",
     "SiteSettings",
+    "AppPageContent",
     "CustomCssRevision",
     # CMS
+    "EventArchive",
+    "EventArchiveClass",
     "CMSPage",
     "RouteRedirect",
     "CMSBlock",

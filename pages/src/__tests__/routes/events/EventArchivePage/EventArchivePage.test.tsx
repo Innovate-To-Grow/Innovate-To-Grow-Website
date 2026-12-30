@@ -4,7 +4,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EventArchivePage} from '@/routes/events/EventArchivePage/EventArchivePage';
 
+import {archive} from './archiveFixture';
+
 const mockUsePastProjectsData = vi.fn();
+vi.mock('@/features/cms/api', () => ({
+    fetchEventArchive: async () => archive,
+}));
 
 vi.mock('@/features/projects/hooks/data/usePastProjectsData', () => ({
     usePastProjectsData: (query: unknown) => mockUsePastProjectsData(query),
@@ -53,7 +58,7 @@ describe('EventArchivePage', () => {
         });
     });
 
-    it('filters archive rows to the selected event semester', () => {
+    it('filters archive rows to the selected event semester', async () => {
         render(
             <MemoryRouter initialEntries={['/events/2025-fall']}>
                 <Routes>
@@ -62,14 +67,14 @@ describe('EventArchivePage', () => {
             </MemoryRouter>,
         );
 
-        expect(screen.getByTestId('schedule-rows')).toHaveTextContent('2025-2 Fall');
+        expect(await screen.findByTestId('schedule-rows')).toHaveTextContent('2025-2 Fall');
         expect(screen.getByTestId('table-rows')).toHaveTextContent('2025-2 Fall');
         expect(screen.getByTestId('schedule-rows')).not.toHaveTextContent('2025-1 Spring');
         expect(screen.getByTestId('table-rows')).not.toHaveTextContent('2025-1 Spring');
         expect(mockUsePastProjectsData).toHaveBeenCalledWith({year: 2025, season: 2});
     });
 
-    it.each(['2025 Fall', 'Fall 2025'])('keeps rows labelled "%s" for /events/2025-fall', (label) => {
+    it.each(['2025 Fall', 'Fall 2025'])('keeps rows labelled "%s" for /events/2025-fall', async (label) => {
         mockUsePastProjectsData.mockReturnValue({
             rows: [
                 {'Year-Semester': label, Class: 'CAP', Order: '1', Track: '1', 'Team#': '101'},
@@ -87,7 +92,7 @@ describe('EventArchivePage', () => {
             </MemoryRouter>,
         );
 
-        expect(screen.getByTestId('table-rows')).toHaveTextContent(label);
+        expect(await screen.findByTestId('table-rows')).toHaveTextContent(label);
         expect(screen.getByTestId('table-rows')).not.toHaveTextContent('2025 Spring');
         expect(screen.getByTestId('schedule-rows')).toHaveTextContent(label);
     });

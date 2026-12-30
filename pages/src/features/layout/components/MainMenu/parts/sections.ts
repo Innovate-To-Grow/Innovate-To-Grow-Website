@@ -32,12 +32,13 @@ interface PathCandidate {
  * are also All Projects', and so is a curation's shared page (All Projects saves its curations there too), so a menu
  * that lists only All Projects still marks them.
  */
+const ARCHIVE_DETAIL = /^\/events\/[^/]+$/;
 const DETAIL_ROUTE_RULES: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
   [/^\/projects\/[^/]+$/, ['/current-projects', '/all-projects']],
   [/^\/past-projects\/project\/[^/]+$/, ['/past-projects', '/all-projects']],
   [/^\/past-projects\/[^/]+$/, ['/past-projects', '/all-projects']],
   [/^\/news\/[^/]+$/, ['/news']],
-  [/^\/events\/[^/]+$/, ['/past-events', '/event', '/events']],
+  [ARCHIVE_DETAIL, ['/past-events', '/event', '/events']],
   [/^\/membership\/events$/, ['/event-registration']],
 ];
 
@@ -71,10 +72,13 @@ export const menuItemPath = (item: Pick<MenuItem, 'url'>): string | null => {
 const hasDescendantPath = (items: MenuItem[] | undefined, path: string): boolean =>
   (items ?? []).some((child) => menuItemPath(child) === path || hasDescendantPath(child.children, path));
 
-const candidatePaths = (path: string): PathCandidate[] => {
+const candidatePaths = (path: string, archiveIndex?: string): PathCandidate[] => {
   const candidates: PathCandidate[] = [{path, exact: true}];
   for (const [pattern, targets] of DETAIL_ROUTE_RULES) {
     if (pattern.test(path)) {
+      if (archiveIndex && pattern === ARCHIVE_DETAIL) {
+        candidates.push({path: normalizePath(archiveIndex), exact: false});
+      }
       candidates.push(...targets.map((target) => ({path: target, exact: false})));
       break;
     }
@@ -94,13 +98,13 @@ const findMenuIndex = (items: MenuItem[], path: string): number | null => {
   return parent >= 0 ? parent : null;
 };
 
-export const resolveSection = (items: MenuItem[] | null | undefined, pathname: string): SectionMatch => {
+export const resolveSection = (items: MenuItem[] | null | undefined, pathname: string, archiveIndex?: string): SectionMatch => {
   const path = normalizePath(pathname);
   const menuItems = items ?? [];
   if (path === '/') {
     return {menuIndex: findMenuIndex(menuItems, '/'), currentPath: '/', isExact: true};
   }
-  for (const candidate of candidatePaths(path)) {
+  for (const candidate of candidatePaths(path, archiveIndex)) {
     const menuIndex = findMenuIndex(menuItems, candidate.path);
     if (menuIndex === null) continue;
     return {menuIndex, currentPath: candidate.path, isExact: candidate.exact};

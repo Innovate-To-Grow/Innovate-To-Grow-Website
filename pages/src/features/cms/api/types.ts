@@ -89,3 +89,20 @@ export interface CMSSponsor {
 export interface CMSSponsorsResponse {
   years: Array<{year: number; sponsors: CMSSponsor[]}>;
 }
+
+/** Layout of an interactive event archive. Projects are queried separately for this term. */
+export interface EventArchiveResponse {
+  title: string;
+  year: number;
+  season: 1 | 2;
+  schedule_heading: string;
+  projects_heading: string;
+  classes: Array<{
+    code: string;
+    label: string;
+    start_time: string;
+    slot_minutes: number;
+    order_count: number;
+    track_labels: string[];
+  }>;
+}
