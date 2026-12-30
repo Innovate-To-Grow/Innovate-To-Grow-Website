@@ -42,13 +42,15 @@ const MissingArchive = ({slug}: {slug: string}) => {
 const ArchiveContent = ({archive}: {archive: EventArchiveResponse}) => {
   const {year, season, title} = archive;
   const seasonName = season === 1 ? 'Spring' : 'Fall';
+  // Keep the semester in a single text run to preserve the legacy spacing of the year.
+  const semesterLabel = `${seasonName} ${year}`;
   const siteName = useSiteName();
   usePageTitle(title);
   const {rows, loading, error} = usePastProjectsData({year, season});
   const filteredRows = useMemo(() => {
-    const allowed = new Set([`${year} ${seasonName}`, `${seasonName} ${year}`]);
+    const allowed = new Set([`${year} ${seasonName}`, semesterLabel]);
     return rows.filter(row => allowed.has(formatSemesterLabel(String(row['Year-Semester'] || '').trim())));
-  }, [year, seasonName, rows]);
+  }, [year, seasonName, semesterLabel, rows]);
   const classes = useMemo(() => archive.classes.map(cls => ({
     code: cls.code,
     label: cls.label,
@@ -70,7 +72,7 @@ const ArchiveContent = ({archive}: {archive: EventArchiveResponse}) => {
       <header className="ea-header">
         <BackLink />
         <h1 className="itg-page-title ea-title">{title}</h1>
-        <p className="itg-page-meta ea-subtitle">{seasonName} {year} · {siteName}</p>
+        <p className="itg-page-meta ea-subtitle">{semesterLabel}{` · ${siteName}`}</p>
       </header>
 
       {classes.length > 0 && (

@@ -59,6 +59,7 @@ describe('EventArchivePage with archive data', () => {
         );
 
         await waitFor(() => expect(screen.getByTestId('table-rows')).toHaveAttribute('data-loading', 'false'));
+        expect(screen.getByText('Fall 2025 · Innovate to Grow')).toBeVisible();
         expect(screen.getByTestId('table-rows')).toHaveTextContent('101|102');
         expect(screen.getByTestId('schedule-rows')).toHaveTextContent('101|102');
         expect(mocks.get).toHaveBeenCalledWith('/cms/event-archives/2025-fall/', expect.any(Object));
