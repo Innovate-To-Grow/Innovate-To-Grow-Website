@@ -1,5 +1,39 @@
 import type {Page} from '@playwright/test';
 
+export const shellSite = {
+  site_name: 'Innovate to Grow',
+  organization_name: 'UC Merced',
+  organization_url: 'https://www.ucmerced.edu',
+  meta_description: '',
+  organization_logo_url: '',
+  site_logo_url: '',
+  compact_logo_url: '',
+  site_icon_url: '',
+  show_header_date: true,
+  event_archive_index: null,
+  app_pages: {
+    '/current-projects': {
+      title: 'Current Projects', intro: '', meta_description: '',
+      empty_heading: 'No current projects yet',
+      empty_message: "This semester's projects appear here once the schedule is published. Older projects are in Past Projects.",
+    },
+    '/presenting-teams': {
+      title: 'Presenting Teams', intro: '', meta_description: '',
+      empty_heading: 'No presenting teams yet',
+      empty_message: "Teams appear here once this semester's showcase schedule is published. Older projects are in Past Projects.",
+    },
+    '/all-projects': {
+      title: 'All Projects',
+      intro: "Search this semester's teams and the archive.",
+      meta_description: '',
+    },
+  },
+};
+
+export const shellHeaderLinks = ['Directory', 'Apply', 'Give'].map(label => ({
+  id: label, label, url: `https://example.edu/${label.toLowerCase()}`, open_in_new_tab: true,
+}));
+
 /**
  * Neutralizes the third-party + infrastructure noise the app fires on every
  * load so mocked specs are deterministic and never depend on external CDNs or
@@ -53,9 +87,11 @@ export async function mockHealthyAppShell(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        site: shellSite,
+        header_menu_id: null,
+        header_links: shellHeaderLinks,
         menus: [],
         footer: null,
-        homepage_route: '/',
       }),
     });
   });

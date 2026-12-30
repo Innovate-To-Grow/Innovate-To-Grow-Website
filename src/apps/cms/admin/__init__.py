@@ -14,9 +14,11 @@ from .cms import (
     CMSEmbedAllowedHostAdmin,
     CMSEmbedWidgetAdmin,
     CMSPageAdmin,
+    EventArchiveAdmin,
     RouteRedirectAdmin,
     SponsorAdmin,
 )
+from .layout.app_page_content import AppPageContentAdmin
 from .layout.custom_css_revision import CustomCssRevisionAdmin
 from .layout.footer_content import FooterContentAdmin
 from .layout.header_link import HeaderLinkAdmin
@@ -30,9 +32,11 @@ __all__ = [
     "FooterContentAdmin",
     "HeaderLinkAdmin",
     "SiteSettingsAdmin",
+    "AppPageContentAdmin",
     "CustomCssRevisionAdmin",
     # CMS
     "CMSPageAdmin",
+    "EventArchiveAdmin",
     "RouteRedirectAdmin",
     "CMSAssetAdmin",
     "CMSEmbedAllowedHostAdmin",

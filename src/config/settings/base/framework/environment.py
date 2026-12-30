@@ -27,6 +27,12 @@ load_dotenv(BASE_DIR / ".env")
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "")
 BACKEND_URL = os.environ.get("BACKEND_URL", "")
 
+# Public operator identity sent to RSS feeds and their article pages.
+NEWS_SYNC_USER_AGENT = os.environ.get(
+    "NEWS_SYNC_USER_AGENT", "InnovateToGrow-NewsSync/1.0 (+https://i2g.ucmerced.edu/)"
+)
+NEWS_SYNC_FROM = os.environ.get("NEWS_SYNC_FROM", "i2g@ucmerced.edu")
+
 # ---------------------------------------------------------------------------
 # AWS SES optional features (env-only; SES credentials live in EmailServiceConfig)
 # ---------------------------------------------------------------------------

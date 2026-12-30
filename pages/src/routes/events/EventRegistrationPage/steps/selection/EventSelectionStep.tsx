@@ -1,5 +1,7 @@
 import type {EventRegistrationSummary} from '@/features/events/api';
 import {formatEventDateRange} from '@/lib/format/eventDates';
+import {useAppPage} from '@/hooks/useAppPage';
+import {NO_OPEN_EVENTS} from '../../page/helpers';
 import './eventSelection.css';
 
 interface EventSelectionStepProps {
@@ -9,8 +11,9 @@ interface EventSelectionStepProps {
 }
 
 export const EventSelectionStep = ({events, selectedEventSlug, onSelect}: EventSelectionStepProps) => {
+  const {empty_message} = useAppPage('/event-registration');
   if (events.length === 0) {
-    return <p className="event-reg-loading">No event is currently accepting registrations.</p>;
+    return <p className="event-reg-loading">{empty_message || NO_OPEN_EVENTS}</p>;
   }
 
   return (

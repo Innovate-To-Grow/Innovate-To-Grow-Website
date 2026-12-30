@@ -1,4 +1,5 @@
 import {useId, useState} from 'react';
+import {useAppPage} from '@/hooks/useAppPage';
 import {useProjectCatalog} from '@/features/projects/catalog/projectCatalog';
 import {AISearchLoginDialog} from '../search/AISearchLoginDialog';
 import {PastProjectsActionBar} from '../search/PastProjectsActionBar';
@@ -71,7 +72,7 @@ export const BuilderSearchSection = ({
                               }: BuilderSearchSectionProps) => {
     const [isAISearchLoginDialogOpen, setIsAISearchLoginDialogOpen] = useState(false);
     const headingId = useId();
-    const {copy} = useProjectCatalog();
+    const {section_intro, empty_message} = useAppPage(useProjectCatalog().path);
     // A failed refresh keeps the archive it had, and the table that asked reports it; only a first load that
     // failed leaves nothing to search.
     const archiveUnavailable = Boolean(error) && !rows.length;
@@ -116,7 +117,10 @@ export const BuilderSearchSection = ({
                     isAuthenticated={isAuthenticated}
                     canRefresh={Boolean(onRefreshRows)}
                     cardProps={cardProps}
-                    copy={{aiDescription: copy.aiDescription, noTablesMessage: copy.noTablesMessage}}
+                    copy={{
+                        aiDescription: section_intro ?? '',
+                        noTablesMessage: empty_message || 'No search tables are open.',
+                    }}
                 />
             ) : null}
         </section>

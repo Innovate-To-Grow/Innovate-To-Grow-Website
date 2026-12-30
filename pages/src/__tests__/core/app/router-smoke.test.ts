@@ -103,13 +103,13 @@ describe('Router', () => {
         });
     });
 
-    it('titles All Projects and describes it for search engines', async () => {
+    it('connects All Projects to its editable heading and search description', async () => {
         const {createAppRouter} = await import('@/app/router');
         const route = findRoute(createAppRouter().routes, 'all-projects');
 
         expect(route?.handle).toEqual({
             title: 'All Projects',
-            description: expect.stringMatching(/^Search every Innovate to Grow student project at UC Merced/),
+            appPage: '/all-projects',
         });
         expect(route?.handle).not.toHaveProperty('noindex');
     });

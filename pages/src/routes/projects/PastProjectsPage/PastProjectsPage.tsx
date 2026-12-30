@@ -1,3 +1,4 @@
+import {useAppPage} from '@/hooks/useAppPage';
 import {useMemo, useState} from 'react';
 import {NavigationType, useLocation, useNavigate, useNavigationType, useParams, useSearchParams} from 'react-router';
 import {useAuth} from '@/features/auth';
@@ -85,7 +86,8 @@ export const PastProjectsPage = () => {
   );
   // A shared list is named after the share (its message pages name themselves). The builder names itself too: both
   // routes have the same route title, so coming back from a curation would otherwise keep that curation's title.
-  usePageTitle(sharedMode ? activeShare && shareDisplayTitle(activeShare) : 'Past Projects');
+  const {title} = useAppPage(PAST_PROJECTS_CATALOG.path);
+  usePageTitle(sharedMode && activeShare ? shareDisplayTitle(activeShare) : title);
   // A list is only needed to search: the builder searches the archive, and the owner adding to a shared list searches
   // every project, which holds whatever either builder saved.
   const archive = usePastProjectGridData(!sharedMode);

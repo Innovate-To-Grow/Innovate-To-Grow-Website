@@ -34,7 +34,7 @@ MENU_ITEM_TEXT_FIELDS = ("type", "title", "url", "icon")
 def validate_menu_items(items, parent=None):
     """Raise ``ValidationError`` unless ``items`` is a list of menu-item objects, ``children`` nested alike.
 
-    The public ``/layout/`` endpoint serves every active menu to all three React roots, so a shape it cannot
+    The public ``/layout/`` endpoint serves every active menu to the frontend, so a shape it cannot
     read (a bare string item, an object where ``children`` should be a list) is refused when it is written.
     """
     if not isinstance(items, list):
@@ -82,7 +82,7 @@ class Menu(ProjectControlModel):
     # ------------------------------ Methods ------------------------------
 
     def __str__(self) -> str:
-        return self.display_name
+        return self.display_name or self.name
 
     def clean(self):
         super().clean()

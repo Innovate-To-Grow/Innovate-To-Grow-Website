@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from apps.cms.app_routes import SITEMAP_APP_ROUTES
-from apps.cms.models import CMSPage, SiteSettings
+from apps.cms.models import CMSPage, EventArchive, SiteSettings
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +71,9 @@ def _sitemap_entries():
         if homepage is not None:
             entries.insert(0, ("/", _sitemap_lastmod(homepage)))
     entries.extend((route, "") for route in SITEMAP_APP_ROUTES if route not in cms_routes)
+    for archive in EventArchive.objects.filter(is_active=True):
+        if archive.route not in cms_routes:
+            entries.append((archive.route, ""))
     entries.extend(_provided_entries())
     return entries
 

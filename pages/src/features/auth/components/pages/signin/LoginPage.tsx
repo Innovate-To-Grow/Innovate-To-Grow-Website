@@ -1,10 +1,12 @@
 import '../../styles/base/auth.css';
 import { Navigate, useSearchParams } from 'react-router';
+import { useSiteShortName } from '@/hooks/useLayout';
 import { buildCompleteProfilePath, getSafeInternalRedirectPath } from '@/features/auth/api/navigation/redirects';
 import { useAuth } from '../../AuthContext';
 import { LoginForm } from '../../forms/LoginForm';
 
 export const LoginPage = () => {
+  const shortName = useSiteShortName();
   const { isAuthenticated, requiresProfileCompletion } = useAuth();
   const [searchParams] = useSearchParams();
   const returnTo = getSafeInternalRedirectPath(searchParams.get('returnTo'));
@@ -21,7 +23,7 @@ export const LoginPage = () => {
   return (
     <div className="auth-page">
       <header className="auth-page-header">
-        <h1 className="itg-page-title auth-page-title">Welcome to I2G</h1>
+        <h1 className="itg-page-title auth-page-title">{`Welcome to ${shortName}`}</h1>
         <p className="itg-page-meta auth-page-subtitle">Enter your email or phone number to sign in or create your account</p>
       </header>
       <div className="itg-panel auth-page-card">

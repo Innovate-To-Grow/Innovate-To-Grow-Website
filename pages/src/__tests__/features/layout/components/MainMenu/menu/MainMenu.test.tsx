@@ -1,3 +1,5 @@
+import {testLinks, testSite} from '../../fixtures/siteFixture';
+import {defaultLayoutContext, LayoutContext} from '@/features/layout/components/LayoutProvider/context';
 import {cleanup, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -70,7 +72,7 @@ vi.mock('@/features/layout/components/MainMenu/parts/MobileMenuPanel', () => ({
 }));
 
 vi.mock('@/components/ResponsiveBrandImage/ResponsiveBrandImage', () => ({
-  ResponsiveBrandImage: () => null,
+  ResponsiveBrandImage: ({alt}: {alt: string}) => <img alt={alt} />,
 }));
 
 describe('MainMenu', () => {
@@ -89,15 +91,19 @@ describe('MainMenu', () => {
     vi.useFakeTimers({toFake: ['Date']});
     vi.setSystemTime(new Date(2026, 8, 20, 10, 30));
     useMainMenuState.mockReturnValue(makeState());
-    const {container} = render(<MainMenu navigate={vi.fn()} />);
+    const {container} = render(
+      <LayoutContext.Provider value={{...defaultLayoutContext, site: testSite, headerLinks: testLinks}}>
+        <MainMenu navigate={vi.fn()} />
+      </LayoutContext.Provider>,
+    );
 
     expect(screen.getByRole('banner')).toBeInTheDocument();
     const bar = container.querySelector('.site-header-bar') as HTMLElement;
-    const ucm = within(bar).getByRole('link', {name: 'UC Merced'});
-    expect(ucm).toHaveAttribute('href', 'https://www.ucmerced.edu');
-    expect(within(bar).getByRole('link', {name: 'Innovate To Grow home'})).toHaveAttribute('href', '/');
+    const ucm = within(bar).getByRole('link', {name: 'Example Institute'});
+    expect(ucm).toHaveAttribute('href', testSite.organization_url);
+    expect(within(bar).getByRole('link', {name: 'Learning Lab home'})).toHaveAttribute('href', '/');
 
-    const university = within(bar).getByRole('navigation', {name: 'UC Merced'});
+    const university = within(bar).getByRole('navigation', {name: 'Example Institute'});
     expect(within(university).getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Directory',
       'Apply',

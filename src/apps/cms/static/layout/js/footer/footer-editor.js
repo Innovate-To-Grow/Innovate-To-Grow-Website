@@ -44,14 +44,19 @@
     window.removeColumn = idx => updateAndRender(() => footerData.columns.splice(idx, 1), true);
     window.addColumnLink = colIdx => updateAndRender(() => { (footerData.columns[colIdx].links ||= []).push({ label: 'New Link', href: '#', target: '_blank', rel: 'noopener' }); }, true);
     window.removeColumnLink = (colIdx, linkIdx) => updateAndRender(() => footerData.columns[colIdx].links.splice(linkIdx, 1), true);
-    window.updateColumn = (idx, field, value) => updateAndRender(() => { footerData.columns[idx][field] = value; });
+    window.updateColumn = (idx, field, value) => updateAndRender(() => {
+        if (field === 'show_social_links' && value) {
+            footerData.columns.forEach(column => { column.show_social_links = false; });
+        }
+        footerData.columns[idx][field] = value;
+    }, field === 'show_social_links');
     window.updateColumnLink = (colIdx, linkIdx, field, value) => updateAndRender(() => { footerData.columns[colIdx].links[linkIdx][field] = value; });
     window.addSocialLink = () => updateAndRender(() => footerData.social_links.push({ href: '#', icon_class: 'fa fa-facebook', aria_label: 'Facebook', target: '_blank', rel: 'noopener' }), true);
     window.removeSocialLink = idx => updateAndRender(() => footerData.social_links.splice(idx, 1), true);
     window.updateSocialLink = (idx, field, value) => updateAndRender(() => { footerData.social_links[idx][field] = value; });
     window.updateSocialPlatform = (idx, value, label) => updateAndRender(() => {
         footerData.social_links[idx].icon_class = value;
-        footerData.social_links[idx].aria_label = label;
+        if (value) footerData.social_links[idx].aria_label = label;
     }, true);
     window.addFooterLink = type => updateAndRender(() => footerData.footer_links.push({ type: type || 'external', label: 'New Link', href: ['app', 'cms'].includes(type) ? '' : '#', target: type === 'external' ? '_blank' : '', rel: type === 'external' ? 'noopener' : '' }), true);
     window.removeFooterLink = idx => updateAndRender(() => footerData.footer_links.splice(idx, 1), true);

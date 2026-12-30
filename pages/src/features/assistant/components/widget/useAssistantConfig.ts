@@ -1,13 +1,15 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 
 import {DEFAULT_ASSISTANT_CONFIG, fetchAssistantConfig, type AssistantConfig} from '@/features/assistant/api';
+import {useSiteName} from '@/hooks/useLayout';
 import {isIsolatedRoute} from '@/lib/preview/isolatedRoute';
 
 /**
  * The assistant's public config, fetched once the visitor first interacts (or the browser is idle);
- * the hardcoded defaults stand until then, and if the request fails.
+ * the fallback copy remains available until then and if the request fails.
  */
 export function useAssistantConfig(): AssistantConfig {
+  const siteName = useSiteName();
   const [config, setConfig] = useState<AssistantConfig>(DEFAULT_ASSISTANT_CONFIG);
   const configStartedRef = useRef(false);
 
@@ -25,7 +27,7 @@ export function useAssistantConfig(): AssistantConfig {
       cleanupInteractionListeners();
       void fetchAssistantConfig()
         .then((cfg) => {
-          if (!cancelled) setConfig(cfg);
+          if (!cancelled) setConfig({...DEFAULT_ASSISTANT_CONFIG, ...cfg});
         })
         .catch(() => {
           /* keep DEFAULT_ASSISTANT_CONFIG */
@@ -46,5 +48,12 @@ export function useAssistantConfig(): AssistantConfig {
     };
   }, []);
 
-  return config;
+  return useMemo(() => {
+    const expand = (text: string) => text.replaceAll('{site_name}', () => siteName);
+    return {
+      ...config,
+      welcome_message: expand(config.welcome_message),
+      starter_questions: config.starter_questions.map(expand),
+    };
+  }, [config, siteName]);
 }

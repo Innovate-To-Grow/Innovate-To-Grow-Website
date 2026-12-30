@@ -9,20 +9,21 @@ from apps.cms.app_routes import widget_supports_schedule
 from apps.cms.services.embed.widget_refs import widget_blocks
 from apps.core.utils.http_cache import public_json_response
 
-from ..models import CMSEmbedWidget, FooterContent, HeaderLink, Menu
+from ..models import CMSEmbedWidget, FooterContent, HeaderLink, Menu, SiteSettings
 from ..serializers import (
     CMSBlockSerializer,
     FooterContentSerializer,
     HeaderLinkSerializer,
     MenuSerializer,
 )
+from ..serializers.layout import PublicSiteSerializer
 
 LAYOUT_CACHE_KEY = "layout:data"
 LAYOUT_CACHE_TIMEOUT = 600
 
 
 class LayoutAPIView(APIView):
-    """Unified endpoint for menu, header-link and footer data with caching."""
+    """Cache the public identity, interactive page text, navigation and footer together."""
 
     rate_limit_scope = "public-read"
 
@@ -32,11 +33,21 @@ class LayoutAPIView(APIView):
     # noinspection PyMethodMayBeStatic
     def get(self, request, *args, **kwargs):
         cached_data = cache.get(LAYOUT_CACHE_KEY)
-        if cached_data is not None:
+        # Ignore cached responses from before the site identity and app pages were editable.
+        if cached_data is not None and "site" in cached_data:
             return public_json_response(request, cached_data)
 
-        menus = Menu.objects.filter(is_active=True).order_by("display_name")
+        menus = list(Menu.objects.filter(is_active=True).order_by("display_name", "name"))
         menu_serializer = MenuSerializer(menus, many=True)
+        site = (
+            SiteSettings.objects.select_related(
+                "site_logo", "compact_logo", "site_icon", "organization_logo", "event_archive_index", "privacy_page"
+            )
+            .filter(pk=1)
+            .first()
+        )
+        site = site or SiteSettings()
+        selected = next((menu for menu in menus if menu.pk == site.header_menu_id), menus[0] if menus else None)
 
         footer = FooterContent.get_active()
         footer_data = None
@@ -47,6 +58,8 @@ class LayoutAPIView(APIView):
         header_links = HeaderLink.objects.filter(is_active=True).order_by("sort_order", "created_at")
 
         data = {
+            "site": PublicSiteSerializer(site).data,
+            "header_menu_id": str(selected.pk) if selected else None,
             "menus": menu_serializer.data,
             "header_links": HeaderLinkSerializer(header_links, many=True).data,
             "footer": footer_data,

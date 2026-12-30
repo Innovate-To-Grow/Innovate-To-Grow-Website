@@ -1,3 +1,5 @@
+import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {render} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {PastProjectsPage} from '@/routes/projects/PastProjectsPage/PastProjectsPage';
@@ -22,6 +24,8 @@ export const shareFixture = (
 export const renderPage = () =>
     render(
         <MemoryRouter initialEntries={['/past-projects']}>
-            <PastProjectsPage/>
+            <LayoutContext.Provider value={pageLayout('/past-projects', 'Past Projects', 'Browse our archive.')}>
+                <PastProjectsPage/>
+            </LayoutContext.Provider>
         </MemoryRouter>,
     );

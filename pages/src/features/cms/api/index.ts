@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 import {
   type CMSEmbedResponse,
+  type EventArchiveResponse,
   type CMSKnownBlock,
   type CMSPageRedirectResponse,
   type CMSPageResponse,
@@ -123,3 +124,9 @@ export async function fetchCMSSponsors(signal?: AbortSignal): Promise<CMSSponsor
 // Re-exported so '@/features/cms/api' keeps its public surface.
 export type {CMSBlock, CMSEmbedResponse, CMSEmbedWidgetType, CMSKnownBlock, CMSPageRedirectResponse, CMSPageResponse, CMSSponsor, CMSSponsorsResponse, CMSUnknownBlock} from './types';
 export {normalizeCMSRoute} from './routes';
+
+export type {EventArchiveResponse} from './types';
+
+export function fetchEventArchive(slug: string, signal?: AbortSignal) {
+  return getWithOneRetry<EventArchiveResponse>(`/cms/event-archives/${encodeURIComponent(slug)}/`, {signal});
+}

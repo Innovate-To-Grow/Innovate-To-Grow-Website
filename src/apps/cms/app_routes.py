@@ -1,14 +1,14 @@
 """
 Frontend app routes available for the admin menu editor.
 
-Only includes routes backed by dedicated React components (not CMS pages).
-CMS pages are loaded dynamically from the database in the menu editor.
+The embed and login registries retain legacy CMS paths. The menu editor uses
+APP_PAGE_ROUTES and loads published CMS pages from the database.
 
 `embeddable=False` marks routes that exist in the React router but cannot be
 rendered standalone inside `/_embed/:embedSlug` — they have no entry in the
 frontend `EMBED_APP_ROUTE_COMPONENTS` registry. Embed-widget admin and
-validation use `EMBEDDABLE_APP_ROUTES`; the menu editor and login redirects
-use the full `APP_ROUTES`.
+validation use `EMBEDDABLE_APP_ROUTES`. Login redirects retain the full
+`APP_ROUTES`.
 
 `schedule_selectable=True` marks embeddable routes whose embed can pin a
 `CurrentProjectSchedule` (widget-level `schedule` FK and block-level
@@ -76,6 +76,11 @@ PUBLIC_APP_ROUTES = [
     {"url": "/account", "title": "Account"},
     {"url": "/account/past-project-curation-shared-links", "title": "Shared Project Curations"},
 ]
+
+# Menu destinations whose headings and introductions belong to a React page. The embed-only aliases for
+# CMS content (/event and /acknowledgement) use the actual published page in the menu editor.
+_PUBLIC_URLS = {entry["url"] for entry in PUBLIC_APP_ROUTES}
+APP_PAGE_ROUTES = [entry for entry in APP_ROUTES if entry["url"] in _PUBLIC_URLS]
 
 # Public content routes owned by React components, listed in /sitemap.xml next to the published CMS pages. Sign-in,
 # account and link-handling routes are not content and stay out.

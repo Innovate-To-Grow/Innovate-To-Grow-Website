@@ -4,7 +4,7 @@ import {type User} from '@/features/auth/api/contracts/types';
 import {formatE164ForDisplay} from '@/lib/format/phoneInput';
 import {Icon} from '@/components/Icon/Icon';
 import {type SectionMatch} from '@/features/layout/components/MainMenu/parts/sections';
-import {type LayoutLoadState, useHeaderLinks} from '../../LayoutProvider/context';
+import {type LayoutLoadState, useHeaderLinks, useLayout} from '../../LayoutProvider/context';
 import {MobileMenuTree} from './MobileMenuTree';
 import {MENU_BAR_SKELETON_WIDTHS_PX, headerLinkAttrs, memberDisplayName} from './shared';
 import {useMenuFocusLoop} from './useMenuFocusLoop';
@@ -101,6 +101,7 @@ export const MobileMenuPanel = ({
 
   useMenuFocusLoop(panelRef, isMobileOpen, onClose, triggerRef);
   const headerLinks = useHeaderLinks();
+  const {site} = useLayout();
 
   return (
     <div
@@ -128,15 +129,17 @@ export const MobileMenuPanel = ({
         onLogoutClick={onLogoutClick}
       />
 
-      <ul className="header-mobile-actions" aria-label="UC Merced links">
-        {headerLinks.map((link) => (
-          <li key={link.id}>
-            <a {...headerLinkAttrs(link)} className="header-mobile-university-link">
-              {link.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {headerLinks.length > 0 && (
+        <ul className="header-mobile-actions" aria-label={`${site?.organization_name || 'Organization'} links`}>
+          {headerLinks.map((link) => (
+            <li key={link.id}>
+              <a {...headerLinkAttrs(link)} className="header-mobile-university-link">
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

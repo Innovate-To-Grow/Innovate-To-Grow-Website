@@ -22,7 +22,7 @@ interface LayoutProviderProps {
 // Note: the site's CSS ships with the bundle (src/styles/contract and the components' own CSS);
 // the render-blocking <link rel="stylesheet" href="/api/layout/theme.css"> in index.html adds the
 // Site Settings design tokens and custom CSS.
-// React only handles menus/footer data — it no longer injects CSS into the DOM.
+// The public layout payload contains identity, page copy, navigation and footer data.
 
 function getInitialLayoutFromStorage(): { data: LayoutData | null; state: LayoutLoadState } {
   const cached = readLayoutCache();
@@ -97,6 +97,8 @@ export const LayoutProvider = ({ children }: LayoutProviderProps) => {
   const value: LayoutContextValue = useMemo(() => ({
     state,
     menus: layoutData?.menus ?? [],
+    site: layoutData?.site,
+    headerMenuId: layoutData?.header_menu_id,
     headerLinks: layoutData?.header_links ?? null,
     footer: layoutData?.footer ?? null,
     error,

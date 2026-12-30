@@ -4,6 +4,8 @@ import {LoadingIndicator} from '@/components/LoadingIndicator';
 import {ProjectsMessagePage} from '@/features/projects/components/views/pages/ProjectsMessagePage';
 import {useCopyLink} from '@/hooks/useCopyLink';
 import {useProjectDetail, type ProjectDetailError} from '@/features/projects/hooks/data/useProjectDetail';
+import {useLayout} from '@/hooks/useLayout';
+import {useAppPage} from '@/hooks/useAppPage';
 import {usePageTitle} from '@/hooks/usePageTitle';
 import {ProjectDetailBody} from './ProjectDetailBody';
 import {ProjectBackLink} from './ProjectBackLink';
@@ -23,6 +25,8 @@ interface ProjectLoadFailedProps {
  * never leaves one of them alone on a line under the other two.
  */
 const ProjectLoadFailed = ({error, backLink, retry}: ProjectLoadFailedProps) => {
+  const {title: currentTitle} = useAppPage('/current-projects');
+  const {title: pastTitle} = useAppPage('/past-projects');
   const notFound = error !== 'failed';
   // Neither state belongs in search results; the mark goes with this message (a retry that loads the project).
   usePageTitle(null, {noindex: true});
@@ -35,10 +39,10 @@ const ProjectLoadFailed = ({error, backLink, retry}: ProjectLoadFailedProps) => 
         notFound ? (
           <>
             <Link className="itg-btn itg-btn-primary" to="/past-projects">
-              Search Past Projects
+              {`Search ${pastTitle}`}
             </Link>
             <Link className="itg-link" to="/current-projects">
-              Current Projects
+              {currentTitle}
             </Link>
           </>
         ) : (
@@ -48,10 +52,10 @@ const ProjectLoadFailed = ({error, backLink, retry}: ProjectLoadFailedProps) => 
             </button>
             <div className="project-detail-error-links">
               <Link className="itg-link" to="/past-projects">
-                Search Past Projects
+                {`Search ${pastTitle}`}
               </Link>
               <Link className="itg-link" to="/current-projects">
-                Current Projects
+                {currentTitle}
               </Link>
             </div>
           </>
@@ -118,7 +122,10 @@ export const ProjectDetailPage = () => {
   // /projects/:id is linked from Current Projects and Presenting Teams by this semester's schedule ids, and by
   // older links to archive projects: it looks in the current schedule first. Past-project pages read the archive.
   const {result, loading, error, retry} = useProjectDetail(id, !isPastProjectDetail);
-  const backTarget = resolveProjectBackTarget(location.state, isPastProjectDetail || result?.source === 'archive');
+  const {site} = useLayout();
+  const backTarget = resolveProjectBackTarget(
+    location.state, isPastProjectDetail || result?.source === 'archive', site?.app_pages,
+  );
   usePageTitle(pageTitleFor(result?.project.project_title, error));
 
   useEffect(() => {

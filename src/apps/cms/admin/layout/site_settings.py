@@ -13,6 +13,22 @@ from apps.core.admin import BaseModelAdmin
 from ...models import CMSPage, SiteSettings
 from .site_settings_tokens import DesignTokenFormMixin, token_fieldsets, token_form_fields, unknown_tokens
 
+SITE_IDENTITY_FIELDS = (
+    "site_name",
+    "site_short_name",
+    "meta_description",
+    "header_menu",
+    "show_header_date",
+    "site_logo",
+    "compact_logo",
+    "site_icon",
+    "organization_name",
+    "organization_url",
+    "organization_logo",
+    "privacy_page",
+    "organization_privacy_url",
+)
+
 
 class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
     homepage_page = forms.ModelChoiceField(
@@ -25,7 +41,12 @@ class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
     class Meta:
         model = SiteSettings
         # design_tokens is edited through one field per token (site_settings_tokens.py), folded back in clean().
-        fields = ("homepage_page", "custom_css")
+        fields = (
+            "homepage_page",
+            "event_archive_index",
+            *SITE_IDENTITY_FIELDS,
+            "custom_css",
+        )
         widgets = {
             # code-editor-field: the admin's Material enhancer leaves the field alone (CodeMirror takes it over).
             "custom_css": forms.Textarea(
@@ -35,13 +56,18 @@ class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        queryset = CMSPage.objects.filter(status="published").order_by("title")
-
-        current_page_id = getattr(self.instance, "homepage_page_id", None)
-        if current_page_id:
-            queryset = queryset | CMSPage.objects.filter(pk=current_page_id)
-
-        self.fields["homepage_page"].queryset = queryset.distinct()
+        for field in ("homepage_page", "event_archive_index", "privacy_page"):
+            pages = CMSPage.objects.filter(status="published")
+            # Keep an existing reference visible if the page was temporarily taken offline.
+            current_id = getattr(self.instance, f"{field}_id")
+            if current_id:
+                pages = pages | CMSPage.objects.filter(pk=current_id)
+            self.fields[field].queryset = pages.order_by("title")
+        menus = self.fields["header_menu"].queryset
+        active = menus.filter(is_active=True)
+        if self.instance.header_menu_id:
+            active = active | menus.filter(pk=self.instance.header_menu_id)
+        self.fields["header_menu"].queryset = active.order_by("display_name", "name")
         # Match Unfold styling of other form controls (e.g., Title input)
         self.fields["homepage_page"].widget.attrs.update(
             {
@@ -85,11 +111,20 @@ class SiteSettingsAdmin(BaseModelAdmin):
     change_form_template = "admin/cms/sitesettings/change_form.html"
     list_display = ("__str__", "homepage_page_display", "homepage_route_display")
     readonly_fields = ("homepage_route_display", "other_design_tokens")
+    autocomplete_fields = ("organization_logo", "site_logo", "compact_logo", "site_icon")
+
+    header_fieldset = (
+        "Site identity and navigation",
+        {
+            "fields": SITE_IDENTITY_FIELDS,
+            "description": "Choose images from CMS Assets. Edit the links next to the logo under Header Links.",
+        },
+    )
 
     homepage_fieldset = (
         "Homepage",
         {
-            "fields": ("homepage_page", "homepage_route_display"),
+            "fields": ("homepage_page", "homepage_route_display", "event_archive_index"),
             "description": (
                 "Choose which published CMS page visitors see at the root URL (/). "
                 'If nothing is selected, the published "/" page is used as the fallback homepage.'
@@ -110,7 +145,7 @@ class SiteSettingsAdmin(BaseModelAdmin):
     )
 
     def get_fieldsets(self, request, obj=None):
-        fieldsets = [self.homepage_fieldset, *token_fieldsets()]
+        fieldsets = [self.homepage_fieldset, self.header_fieldset, *token_fieldsets()]
         if obj is not None and unknown_tokens(obj.design_tokens):
             fieldsets.append(("Other design tokens", {"fields": ("other_design_tokens",)}))
         fieldsets.append(self.custom_css_fieldset)

@@ -110,7 +110,14 @@
     window.toggleCollapse = function (idx) { collapsedSet.has(idx) ? collapsedSet.delete(idx) : collapsedSet.add(idx); renderAll(); };
     window.toggleBlockPreview = function (idx) { previewSet.has(idx) ? previewSet.delete(idx) : previewSet.add(idx); renderAll(); };
     window.updateBlockProp = function (idx, prop, value) { blocks[idx][prop] = value; renderAll(); syncToJson(); };
-    window.updateBlockData = function (idx, dataPath, value) { P.setNestedValue(blocks[idx].data, dataPath, value); syncToJson(); };
+    window.updateBlockData = function (idx, dataPath, value) {
+        const block = blocks[idx];
+        P.setNestedValue(block.data, dataPath, value);
+        // An editor clearing an old CTA must not resurrect its legacy URL.
+        const cta = block.block_type === 'cta_group' && /^items\.(\d+)\.href$/.exec(dataPath);
+        if (cta) delete block.data.items[cta[1]].url;
+        syncToJson();
+    };
     window.updateBlockDataDirect = function (idx, dataPath, value) { P.setNestedValue(blocks[idx].data, dataPath, value); syncToJson(); };
     window.updateBlockDataJson = function (idx, fieldName, jsonStr) { try { const parsed = JSON.parse(jsonStr); if (fieldName) blocks[idx].data[fieldName] = parsed; else blocks[idx].data = parsed; syncToJson(); } catch (e) {} };
     window.updateEmbedWidgetSlug = function (idx, value) { blocks[idx].data.slug = value; normalizeEmbedWidgetHiddenSections(blocks[idx].data); normalizeEmbedWidgetSchedule(blocks[idx].data); renderAll(); syncToJson(); };

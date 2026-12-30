@@ -33,5 +33,6 @@ describe('addMinutes', () => {
 
   it('handles multiple hour wraps', () => {
     expect(addMinutes('11:00', 120)).toBe('1:00');
+    expect(addMinutes('11:45', 24 * 60 + 30)).toBe('12:15');
   });
 });

@@ -22,10 +22,6 @@ const searchPastRows: ProjectCatalog['searchRemote'] = (query, signal) => search
 export const PAST_PROJECTS_CATALOG: ProjectCatalog = {
   key: 'past',
   path: '/past-projects',
-  title: 'Past Projects',
-  lede:
-    'Search past Innovate to Grow projects, check the ones you want, and collect them into a curation. Save it to ' +
-    'keep it and share it with a link, or export it.',
   loadRows: loadPastRows,
   searchRemote: searchPastRows,
   aiScope: 'past',
@@ -40,10 +36,6 @@ export const PAST_PROJECTS_CATALOG: ProjectCatalog = {
     aiPlaceholder: 'Ask about past projects…',
     aiSearching: 'Searching past projects with AI…',
     aiNoResults: 'AI search did not find matching past projects.',
-    aiDescription:
-      'Use AI to load matching past projects into this table, then check the projects you want and click Add to ' +
-      'Curation.',
-    noTablesMessage: 'No search tables are open. Add a new table to start searching past projects.',
     helpSearchSource: 'the same past-project archive',
     helpAIResults: 'matching past projects',
     helpRefreshSource: 'the archive',
@@ -62,10 +54,6 @@ const searchAllRows: ProjectCatalog['searchRemote'] = (query, signal) => searchA
 export const ALL_PROJECTS_CATALOG: ProjectCatalog = {
   key: 'all',
   path: '/all-projects',
-  title: 'All Projects',
-  lede:
-    "Search every Innovate to Grow project, this semester's teams and the archive, check the ones you want, and " +
-    'collect them into a curation. Save it to keep it and share it with a link, or export it.',
   loadRows: loadAllRows,
   searchRemote: searchAllRows,
   aiScope: 'all',
@@ -80,9 +68,6 @@ export const ALL_PROJECTS_CATALOG: ProjectCatalog = {
     aiPlaceholder: 'Ask about projects…',
     aiSearching: 'Searching projects with AI…',
     aiNoResults: 'AI search did not find matching projects.',
-    aiDescription:
-      'Use AI to load matching projects into this table, then check the projects you want and click Add to Curation.',
-    noTablesMessage: 'No search tables are open. Add a new table to start searching projects.',
     helpSearchSource: 'the same project list',
     helpAIResults: 'matching projects',
     helpRefreshSource: 'the project list',

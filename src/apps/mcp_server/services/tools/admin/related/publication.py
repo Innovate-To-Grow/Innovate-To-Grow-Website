@@ -2,8 +2,8 @@
 
 from ...core import PermissionDeniedError
 
-LIVE = {"cms.headerlink", "cms.menu", "cms.footercontent", "event.currentprojectschedule"}
-ALWAYS_VISIBLE = {"cms.newsarticle", "cms.sitesettings", "cms.cmsembedwidget"}
+LIVE = {"cms.eventarchive", "cms.headerlink", "cms.menu", "cms.footercontent", "event.currentprojectschedule"}
+ALWAYS_VISIBLE = {"cms.apppagecontent", "cms.newsarticle", "cms.sitesettings", "cms.cmsembedwidget"}
 
 
 def affects_public(model, before, instance):

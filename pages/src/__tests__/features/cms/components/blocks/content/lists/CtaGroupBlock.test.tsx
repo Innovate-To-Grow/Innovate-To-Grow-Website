@@ -95,11 +95,13 @@ describe('CtaGroupBlock', () => {
   it('falls back to a url field and skips items without a label', () => {
     renderItems([
       {label: 'Legacy shape', url: '/schedule'},
+      {label: 'Legacy fallback', href: '', url: '/news'},
       {label: '   ', href: '/hidden'},
       {href: '/no-label'} as unknown as CtaItem,
       null as unknown as CtaItem,
     ]);
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByRole('link', {name: 'Legacy fallback'})).toHaveAttribute('href', '/news');
     expect(screen.getByRole('link', {name: 'Legacy shape'})).toHaveAttribute('href', '/schedule');
   });
 

@@ -5,6 +5,7 @@ import { useSponsorWall } from './useSponsorWall';
 
 export interface SponsorWallBlockData {
   heading?: string;
+  year_heading?: string;
   /** Defaults to true: sponsors without a logo get a first-letter placeholder card. */
   show_without_logo?: boolean;
 }
@@ -31,6 +32,7 @@ function toWallYears(response: CMSSponsorsResponse | null, showWithoutLogo: bool
 export const SponsorWallBlock = ({ data }: { data: SponsorWallBlockData }) => {
   const response = useSponsorWall();
   const heading = typeof data?.heading === 'string' ? data.heading.trim() : '';
+  const yearHeading = typeof data?.year_heading === 'string' ? data.year_heading.trim() : '{year} Sponsors';
   const years = toWallYears(response, data?.show_without_logo !== false);
 
   if (years.length === 0) {
@@ -43,7 +45,7 @@ export const SponsorWallBlock = ({ data }: { data: SponsorWallBlockData }) => {
       {years.map(({ year, sponsors }) => (
         <SponsorSection
           key={year}
-          title={`${year} Sponsors`}
+          title={yearHeading.replaceAll('{year}', () => year)}
           sponsors={sponsors}
           titleLevel={heading ? 3 : 2}
         />

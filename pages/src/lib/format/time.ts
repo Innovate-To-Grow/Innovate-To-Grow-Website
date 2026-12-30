@@ -13,9 +13,7 @@ export const addMinutes = (time: string, minutes: number): string => {
     hours += 1;
     mins -= 60;
   }
-  if (hours > 12) {
-    hours -= 12;
-  }
+  if (hours > 12) hours = ((hours - 1) % 12) + 1;
   const pad = mins < 10 ? `0${mins}` : `${mins}`;
   return `${hours}:${pad}`;
 };

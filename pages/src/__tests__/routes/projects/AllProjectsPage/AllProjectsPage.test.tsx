@@ -1,3 +1,5 @@
+import {LayoutContext} from '@/features/layout/components/LayoutProvider/context';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {MemoryRouter} from 'react-router';
@@ -83,7 +85,9 @@ const SHARE: PastProjectShare = {
 const renderPage = (entry = '/all-projects') =>
     render(
         <MemoryRouter initialEntries={[entry]}>
-            <AllProjectsPage/>
+            <LayoutContext.Provider value={pageLayout('/all-projects', 'All Projects', 'Search both collections.')}>
+                <AllProjectsPage/>
+            </LayoutContext.Provider>
         </MemoryRouter>,
     );
 
@@ -106,12 +110,7 @@ describe('AllProjectsPage', () => {
 
         expect(screen.getByRole('heading', {level: 1, name: 'All Projects'})).toBeInTheDocument();
         expect(screen.getByText('2 projects since 2019')).toHaveClass('itg-page-meta');
-        expect(
-            screen.getByText(
-                "Search every Innovate to Grow project, this semester's teams and the archive, check the ones you " +
-                    'want, and collect them into a curation. Save it to keep it and share it with a link, or export it.',
-            ),
-        ).toHaveClass('itg-lead');
+        expect(screen.getByText('Search both collections.')).toHaveClass('itg-lead');
         // The embed widget's "Section titles and page header" hides it.
         expect(container.querySelector('header[data-embed-section="page-header"] h1')).toHaveTextContent('All Projects');
         // The chat launcher tucks away over the whole page, its text and cards included (useLauncherYield).

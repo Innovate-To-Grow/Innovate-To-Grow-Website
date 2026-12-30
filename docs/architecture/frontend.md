@@ -8,7 +8,7 @@ The HTML shell (`pages/index.html`) defines four mount points:
 
 | Root | Mount point | Content | Has router? |
 |------|-------------|---------|-------------|
-| Main app | `#root` | Full SPA with page routing | Yes (BrowserRouter) |
+| Main app | `#root` | Full SPA with page routing | Yes (`createBrowserRouter`) |
 | Menu | `#menu-root` | `MainMenu` component only | No |
 | Footer | `#footer-root` | `Footer` component only | No |
 | Assistant | `#chatbot-root` | Public floating assistant widget | No |
@@ -23,7 +23,7 @@ Each root is created with `createRoot()` and wrapped in the appropriate provider
 #root:        HealthCheckProvider → AuthProvider → LayoutProvider → RouterProvider
 #menu-root:   AuthProvider → LayoutProvider → MainMenu
 #footer-root: LayoutProvider → Footer
-#chatbot-root: AssistantWidget
+#chatbot-root: LayoutProvider → AssistantWidget
 ```
 
 ### Cross-root auth sync
@@ -58,11 +58,12 @@ Defined in `pages/src/app/router/router.tsx`. All page components are lazy-loade
 
 | Pattern | Component | Notes |
 |---------|-----------|-------|
-| `/` | `HomepageResolver` | Dynamically loads homepage from `SiteSettings.homepage_route` |
+| `/` | `HomepageResolver` | Loads `/cms/homepage/`, which resolves the published page selected in Site Settings or the published root page |
 | `/login`, `/register`, `/account`, etc. | Auth pages | Under `features/auth/components/pages/` |
 | `/news`, `/news/:id` | News list and detail | |
 | `/current-projects`, `/past-projects`, `/all-projects`, `/projects/:id` | Project pages | `/all-projects` is the Past Projects builder over every project (`/projects/all/`); both pages share the curation draft, My Curations and the `/past-projects/:shareId` pages |
-| `/event-registration`, `/events/:eventSlug`, `/schedule` | Event pages | |
+| `/event-registration`, `/membership/events`, `/schedule` | Event pages | Both registration paths use the same App Pages entry. The schedule uses the selected event's name and description when available. |
+| `/events/:eventSlug` | `EventArchivePage` | Loads the published term and its class schedule from `/cms/event-archives/:eventSlug/` and the corresponding projects from the archive catalog. |
 | `/login-link` (legacy aliases `/magic-login`, `/ticket-login`) | Auto-login from email links | |
 | `/unsubscribe-login` | Retired: `<Navigate to="/account" replace/>` | Old unsubscribe emails. Drops the token (query and fragment) and calls no API; newsletter unsubscribe links point at the backend page `/mail/unsubscribe/{token}/` |
 | `/subscribe` | Newsletter subscription | Signs in through the email or phone code flows (`source=subscribe`), then edits the per-address `subscribe` flags; there is no subscribe endpoint |
@@ -105,9 +106,9 @@ Two cases do not get the fallback straight away. An already-used link in a brows
 
 `src/features/layout/components/LayoutProvider/LayoutProvider.tsx`
 
-- Fetches menus and footer from `/layout/` endpoint
-- Caches in `sessionStorage` with version key (`v1`)
-- Revalidates every 60 seconds or on window focus/visibility change
+- The four roots share any in-flight request for [`/layout/`](../api/cms-and-news.md#get-layout). The response includes public site settings, app page copy, the selected menu, header links and footer.
+- Each provider reads `itg-layout-v4` from `sessionStorage` at startup and refreshes the data when it mounts. A failed refresh preserves any cached content.
+- `useAppPage` reads the [interactive page](../cms-admin/content-management.md#interactive-pages) entry for a fixed route. `RouteDocumentTitle` uses the same entry for the browser tab and search description. Individual articles and projects supply their own titles.
 
 ## Feature modules
 
@@ -117,7 +118,7 @@ Each feature under `pages/src/features/` is a vertical slice (`api/`, `component
 |---------|--------|-------------|
 | `assistant` | `api/`, `utils/` | `fetchAssistantConfig()`, `sendAssistantMessage()`, visitor-token storage |
 | `auth` | `api/` | Token storage, refresh flow, login/register/email/password flows, contacts, profile, sessions |
-| `cms` | `api/` | `fetchCMSPage()`, `fetchCMSPreview()`, `fetchCMSLivePreview()` |
+| `cms` | `api/` | `fetchCMSPage()`, `fetchCMSHomepage()`, `fetchEventArchive()` |
 | `events` | `api/` | Registration, tickets, schedules, phone verification |
 | `layout` | `api/` | `fetchLayoutData()` with session caching |
 | `news` | `api/` | `fetchNews()`, `fetchLatestNews()`, `fetchNewsDetail()` |

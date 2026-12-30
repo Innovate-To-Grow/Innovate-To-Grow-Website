@@ -2,6 +2,9 @@ import {renderHook} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
+import {LayoutContext} from '@/hooks/useLayout';
+import {useAppPage} from '@/hooks/useAppPage';
 import {compactProjectToGridRow, type CompactPastProjectRow} from '@/features/projects/api';
 import {ALL_PROJECTS_CATALOG, PAST_PROJECTS_CATALOG} from '@/features/projects/catalog/catalogs';
 import {ProjectCatalogContext, useProjectCatalog} from '@/features/projects/catalog/projectCatalog';
@@ -61,6 +64,19 @@ describe('useProjectCatalog', () => {
   });
 });
 
+it.each([PAST_PROJECTS_CATALOG, ALL_PROJECTS_CATALOG])('uses the CMS title for the $key catalog', catalog => {
+  const layout = pageLayout(catalog.path, 'Community projects', 'Explore the collection.');
+  const wrapper = ({children}: {children: ReactNode}) => (
+    <LayoutContext.Provider value={layout}>
+      <ProjectCatalogContext.Provider value={catalog}>{children}</ProjectCatalogContext.Provider>
+    </LayoutContext.Provider>
+  );
+
+  const {result} = renderHook(() => useAppPage(useProjectCatalog().path), {wrapper});
+
+  expect(result.current).toMatchObject({title: 'Community projects', intro: 'Explore the collection.'});
+});
+
 describe('PAST_PROJECTS_CATALOG', () => {
   it('loads the whole published archive as grid rows', async () => {
     mockFetchAllPastProjectArchive.mockResolvedValue([archiveRow]);
@@ -82,7 +98,7 @@ describe('PAST_PROJECTS_CATALOG', () => {
   it('names the list as the Past Projects page does', () => {
     const {copy} = PAST_PROJECTS_CATALOG;
 
-    expect(PAST_PROJECTS_CATALOG).toMatchObject({key: 'past', path: '/past-projects', title: 'Past Projects', aiScope: 'past'});
+    expect(PAST_PROJECTS_CATALOG).toMatchObject({key: 'past', path: '/past-projects', aiScope: 'past'});
     expect(copy.refreshed(1)).toBe('Search table refreshed from the latest past-project archive.');
     expect(copy.refreshed(2)).toBe('Search tables refreshed from the latest past-project archive.');
     expect(copy.handoverMissing(1)).toBe('1 project from the Past Projects widget is no longer in the archive.');
@@ -136,7 +152,7 @@ describe('ALL_PROJECTS_CATALOG', () => {
   it('names the All Projects page and asks AI search for every project', () => {
     const {copy} = ALL_PROJECTS_CATALOG;
 
-    expect(ALL_PROJECTS_CATALOG).toMatchObject({key: 'all', path: '/all-projects', title: 'All Projects', aiScope: 'all'});
+    expect(ALL_PROJECTS_CATALOG).toMatchObject({key: 'all', path: '/all-projects', aiScope: 'all'});
     expect(copy.loading).toBe('Loading projects…');
     expect(copy.aiPlaceholder).toBe('Ask about projects…');
     expect(copy.handoverMissing(2)).toBe('2 projects from the All Projects widget are no longer listed.');

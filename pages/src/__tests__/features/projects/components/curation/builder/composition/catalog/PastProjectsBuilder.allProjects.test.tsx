@@ -1,6 +1,8 @@
 import {act, cleanup, fireEvent, render, screen, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {LayoutContext} from '@/hooks/useLayout';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {PastProjectsBuilder} from '@/features/projects/components/curation/builder/composition/PastProjectsBuilder';
 import type {ProjectGridRow} from '@/features/projects/components/grid/contracts/projectGrid';
 import {
@@ -130,14 +132,16 @@ describe('PastProjectsBuilder on All Projects', () => {
     it('asks AI search to rank every project and loads a current project that links to its own page', async () => {
       let answer!: (value: unknown) => void;
       mockSearchPastProjectsWithAI.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-      render(builder());
+      const layout = pageLayout('/all-projects', 'All Projects', '', {
+        section_intro: 'Describe a topic, then select the projects you want.',
+        search_placeholder: 'Ask about the collection…',
+      });
+      render(<LayoutContext.Provider value={layout}>{builder()}</LayoutContext.Provider>);
 
       fireEvent.click(screen.getByRole('button', {name: '+ AI Search Table'}));
       const aiTable = searchTable('AI Search Table');
-      expect(aiTable).toHaveTextContent(
-        'Use AI to load matching projects into this table, then check the projects you want and click Add to Curation.',
-      );
-      fireEvent.change(within(aiTable).getByPlaceholderText('Ask about projects…'), {
+      expect(aiTable).toHaveTextContent('Describe a topic, then select the projects you want.');
+      fireEvent.change(within(aiTable).getByPlaceholderText('Ask about the collection…'), {
         target: {value: 'irrigation'},
       });
       fireEvent.click(within(aiTable).getByRole('button', {name: 'Search'}));

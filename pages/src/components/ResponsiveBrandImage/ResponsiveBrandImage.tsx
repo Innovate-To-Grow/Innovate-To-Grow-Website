@@ -30,36 +30,38 @@ export type BrandImageName = keyof typeof BRAND_IMAGES;
 export interface BrandImageArtDirection {
     media: string;
     brand: BrandImageName;
+    imageUrl?: string;
     sizes?: string;
 }
 
 interface ResponsiveBrandImageProps
     extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet' | 'width' | 'height'> {
     brand: BrandImageName;
+    imageUrl?: string;
     artDirection?: BrandImageArtDirection;
 }
 
-export const ResponsiveBrandImage = ({brand, alt, sizes = '100vw', artDirection, ...props}: ResponsiveBrandImageProps) => {
+export const ResponsiveBrandImage = ({brand, imageUrl, alt, sizes = '100vw', artDirection, ...props}: ResponsiveBrandImageProps) => {
     const image = BRAND_IMAGES[brand];
     const directed = artDirection ? BRAND_IMAGES[artDirection.brand] : null;
     return (
         <picture>
             {artDirection && directed ? (
                 <source
-                    type="image/webp"
+                    type={artDirection.imageUrl ? undefined : 'image/webp'}
                     media={artDirection.media}
-                    srcSet={directed.srcSet}
-                    sizes={artDirection.sizes ?? sizes}
+                    srcSet={artDirection.imageUrl || directed.srcSet}
+                    sizes={artDirection.imageUrl ? undefined : artDirection.sizes ?? sizes}
                     width={directed.width}
                     height={directed.height}
                 />
             ) : null}
-            <source type="image/webp" srcSet={image.srcSet} sizes={sizes}/>
+            {!imageUrl && <source type="image/webp" srcSet={image.srcSet} sizes={sizes}/>}
             <img
                 {...props}
-                src={image.src}
-                srcSet={image.srcSet}
-                sizes={sizes}
+                src={imageUrl || image.src}
+                srcSet={imageUrl ? undefined : image.srcSet}
+                sizes={imageUrl ? undefined : sizes}
                 width={image.width}
                 height={image.height}
                 alt={alt ?? image.alt}

@@ -17,7 +17,7 @@ test('ContactInfoBlock renders contact items', async ({page}) => {
   await mockCmsPage(page, 'contact', cmsPageResponse({
     slug: 'contact', route: '/contact', title: 'Contact',
     blocks: [{block_type: 'contact_info', sort_order: 0, data: {
-      heading: 'Get in Touch',
+      heading: 'Get in Touch', intro: 'Our office is open on weekdays.',
       items: [
         {label: 'Email', value: 'hello@example.com', type: 'email'},
         {label: 'Phone', value: '(209) 555-0123', type: 'phone'},
@@ -26,6 +26,7 @@ test('ContactInfoBlock renders contact items', async ({page}) => {
   }));
   await page.goto('/contact', {waitUntil: 'networkidle'});
   await expect(page.getByRole('heading', {name: 'Get in Touch'})).toBeVisible();
+  await expect(page.locator('.cms-contact-info-intro')).toHaveText('Our office is open on weekdays.');
 });
 
 test('FaqListBlock renders questions', async ({page}) => {

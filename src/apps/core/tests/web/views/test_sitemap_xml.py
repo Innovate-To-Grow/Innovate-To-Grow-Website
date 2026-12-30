@@ -5,7 +5,7 @@ from xml.etree import ElementTree
 from django.test import RequestFactory, TestCase
 from django.test.utils import override_settings
 
-from apps.cms.models import CMSBlock, CMSPage
+from apps.cms.models import CMSBlock, CMSPage, EventArchive
 from apps.core.tests.web.views.test_core_views import APP_ROUTE_LOCATIONS, SITEMAP_NS
 from apps.core.views import custom_404
 from apps.projects.models import Project, Semester
@@ -14,8 +14,9 @@ from apps.projects.models import Project, Semester
 @override_settings(FRONTEND_URL="https://i2g.ucmerced.edu")
 class SitemapXmlTest(TestCase):
     def setUp(self):
-        # Migration cms.0023 seeds the /acknowledgement page; these tests start from no CMS pages.
+        # These tests supply their own published content, independent of data seeded by cms.0023 and cms.0041.
         CMSPage.objects.all().delete()
+        EventArchive.objects.all().delete()
 
     def sitemap_locations(self, response):
         root = ElementTree.fromstring(response.content)
@@ -51,6 +52,12 @@ class SitemapXmlTest(TestCase):
         response = self.client.get("/sitemap.xml")
 
         self.assertEqual(self.sitemap_locations(response), ["https://i2g.ucmerced.edu/published", *APP_ROUTE_LOCATIONS])
+
+    def test_lists_only_active_event_archives_alongside_app_routes(self):
+        EventArchive.objects.create(year=2025, season=2, title="Fall event", is_active=True)
+        EventArchive.objects.create(year=2026, season=1, title="Spring preview", is_active=False)
+        locations = self.sitemap_locations(self.client.get("/sitemap.xml"))
+        self.assertEqual(locations, [*APP_ROUTE_LOCATIONS, "https://i2g.ucmerced.edu/events/2025-fall"])
 
     def test_uses_latest_block_update_for_lastmod(self):
         old = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)

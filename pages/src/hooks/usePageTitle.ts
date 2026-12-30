@@ -1,10 +1,10 @@
 import {useEffect} from 'react';
 import {claimDocumentHead, setOpenGraphTitle, type HeadClaimLevel} from '@/lib/document/documentHead';
 
-/** The site name every page title ends with, after the page's own name. */
-export const SITE_NAME = 'Innovate to Grow';
+import {DEFAULT_SITE_NAME, useSiteName} from '@/hooks/useLayout';
 
-export const formatDocumentTitle = (pageTitle: string): string => `${pageTitle} | ${SITE_NAME}`;
+export const formatDocumentTitle = (pageTitle: string, siteName = DEFAULT_SITE_NAME): string =>
+  `${pageTitle} | ${siteName}`;
 
 export interface PageMetaOptions {
   /** One or two sentences for search results; blank keeps the route's or the site's description. */
@@ -19,12 +19,13 @@ export function useDocumentHead(
   {description, noindex = false}: PageMetaOptions,
   level: HeadClaimLevel,
 ): void {
+  const siteName = useSiteName();
   useEffect(() => {
     const trimmed = pageTitle?.trim();
     if (!trimmed) return;
-    document.title = formatDocumentTitle(trimmed);
+    document.title = formatDocumentTitle(trimmed, siteName);
     setOpenGraphTitle(trimmed);
-  }, [pageTitle]);
+  }, [pageTitle, siteName]);
 
   useEffect(() => {
     if (!description?.trim() && !noindex) return;

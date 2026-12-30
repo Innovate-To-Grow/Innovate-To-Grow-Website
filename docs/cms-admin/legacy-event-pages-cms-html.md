@@ -1,5 +1,9 @@
 # Legacy Event Pages CMS HTML
 
+For an interactive archive at `/events/YYYY-season`, edit **Page Content → Event Archives**. The
+[content management guide](content-management.md) covers the term, class and track settings. Use the HTML
+below for static CMS pages with their own routes.
+
 This document contains CMS page fields and copy-paste HTML for migrating the legacy Innovate to Grow event pages into CMS-managed pages. It reuses the classes the site styles on every page (see [CSS contract](css-contract.md)) and avoids inline CSS, scripts, Bootstrap layout classes, and DataTables-only behavior.
 
 ## Shared CSS/Class Rules

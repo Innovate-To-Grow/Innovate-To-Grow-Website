@@ -1,6 +1,7 @@
 // Mobile-only responsive behavior. These run on the mobile/tablet projects
 // (grep /@mobile-only/) and use touch taps. The off-canvas drawer is
 // MobileMenuPanel (#mobile-menu); the hamburger lives in #menu-root.
+import {shellHeaderLinks, shellSite} from '../../helpers/shell';
 import {test, expect} from '../../helpers/fixtures';
 import {expectSignedOut, seedAuthenticatedSession} from '../../helpers';
 
@@ -29,6 +30,8 @@ test('phone and tablet header: one blue bar, a cross while open, a one-size-smal
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
+        site: shellSite,
+        header_links: shellHeaderLinks,
         menus: [{id: 'menu-e2e', name: 'main', display_name: 'Main', items: [link('Home', '/'), link('Events', '/event', ['Schedule']), link('News', '/news')]}],
         footer: null,
         homepage_route: '/',

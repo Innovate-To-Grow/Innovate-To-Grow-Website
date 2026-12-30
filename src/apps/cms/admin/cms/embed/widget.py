@@ -7,7 +7,7 @@ from django.utils.html import format_html
 from unfold.widgets import UnfoldAdminSelectWidget
 
 from apps.cms.admin.cms.page_admin.editor import _safe_json
-from apps.cms.app_routes import EMBEDDABLE_APP_ROUTES, widget_supports_schedule
+from apps.cms.app_routes import widget_supports_schedule
 from apps.cms.models import CMSBlock, CMSEmbedWidget, CMSPage
 from apps.cms.services.embed import (
     hidden_section_choices,
@@ -16,14 +16,13 @@ from apps.cms.services.embed import (
 )
 from apps.cms.services.embed.block_refs import ids_for_sort_orders
 from apps.cms.services.embed.widget_refs import widget_sort_orders
+from apps.cms.services.routing.page_options import app_page_options
 from apps.core.admin import BaseModelAdmin
 
 
 class CMSEmbedWidgetAdminForm(forms.ModelForm):
     app_route = forms.ChoiceField(
         required=False,
-        choices=[("", "— select an app route —")]
-        + [(r["url"], f"{r['title']} ({r['url']})") for r in EMBEDDABLE_APP_ROUTES],
         label="App route",
         help_text="The interactive app page to embed.",
         widget=UnfoldAdminSelectWidget,
@@ -55,6 +54,9 @@ class CMSEmbedWidgetAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["app_route"].choices = [("", "— select an app route —")] + [
+            (r["url"], f"{r['title']} ({r['url']})") for r in app_page_options(embed=True)
+        ]
         self.fields["slug"].widget.attrs["placeholder"] = "e.g. homepage-hero-banner"
         if self.instance and self.instance.app_route:
             self.fields["app_route"].initial = self.instance.app_route
@@ -144,7 +146,7 @@ class CMSEmbedWidgetAdmin(BaseModelAdmin):
         # Custom URLs re-check the ModelAdmin's permission hook.
         if not self.has_view_permission(request):
             raise PermissionDenied("You do not have permission to access embed widgets.")
-        return JsonResponse({"routes": list(EMBEDDABLE_APP_ROUTES)})
+        return JsonResponse({"routes": app_page_options(embed=True)})
 
     def page_blocks_view(self, request):
         if not self.has_view_permission(request):

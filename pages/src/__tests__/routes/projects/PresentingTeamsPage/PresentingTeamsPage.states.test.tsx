@@ -2,6 +2,8 @@ import {cleanup, render, screen} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
+import {LayoutContext} from '@/hooks/useLayout';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {PresentingTeamsPage} from '@/routes/projects/PresentingTeamsPage/PresentingTeamsPage';
 
 // The real view and grid, over a schedule request that fails or finds nothing.
@@ -18,7 +20,12 @@ const httpError = (status: number) =>
 const renderPage = () =>
   render(
     <MemoryRouter initialEntries={['/presenting-teams']}>
-      <PresentingTeamsPage />
+      <LayoutContext.Provider value={pageLayout('/presenting-teams', 'Presenting Teams', '', {
+        empty_heading: 'No presenting teams yet',
+        empty_message: "Teams appear here once this semester's showcase schedule is published. Older projects are in Past Projects.",
+      })}>
+        <PresentingTeamsPage />
+      </LayoutContext.Provider>
     </MemoryRouter>,
   );
 

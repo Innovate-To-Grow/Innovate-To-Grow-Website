@@ -36,7 +36,7 @@ export const NavigationGridBlock = ({ data }: { data: NavigationGridData }) => {
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 ) : (
-                  <Link to={item.url} className="projects-hub-link">
+                  <Link to={safeHref(item.url)} className="projects-hub-link">
                     {item.title}
                   </Link>
                 )}

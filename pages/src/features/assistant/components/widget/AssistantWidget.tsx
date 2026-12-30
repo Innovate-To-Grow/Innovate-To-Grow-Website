@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState, type KeyboardEvent} from 'react';
 
+import {useSiteName} from '@/hooks/useLayout';
 import type {AssistantConfig} from '@/features/assistant/api';
 
 import {MessageInput} from '../chat/MessageInput';
@@ -23,6 +24,7 @@ interface AssistantPanelProps {
 }
 
 const AssistantPanel = ({config, chat, onClose}: AssistantPanelProps) => {
+  const siteName = useSiteName();
   const {state, disabled, send, handleRetry, handleNewConversation} = chat;
   const unavailableMessage = !config.enabled ? config.unavailable_message : state.unavailable;
   const showStarters = state.messages.length === 0 && config.starter_questions.length > 0;
@@ -54,7 +56,7 @@ const AssistantPanel = ({config, chat, onClose}: AssistantPanelProps) => {
       onKeyDown={handleKeyDown}
     >
       <div className="itg-assistant__header">
-        <h2 className="itg-assistant__title">Ask Innovate to Grow</h2>
+        <h2 className="itg-assistant__title">Ask {siteName}</h2>
         <div className="itg-assistant__header-actions">
           <button
             type="button"

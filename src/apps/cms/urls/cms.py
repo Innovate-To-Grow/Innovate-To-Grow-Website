@@ -8,6 +8,7 @@ from apps.cms.views.cms import (
     CMSPreviewFetchView,
     SponsorWallView,
 )
+from apps.cms.views.event_archive import EventArchiveView
 from apps.cms.views.layout import EmbedBlockView
 
 urlpatterns = [
@@ -15,6 +16,7 @@ urlpatterns = [
     path("live-preview/<uuid:page_id>/", CMSLivePreviewView.as_view(), name="cms-live-preview"),
     path("preview/<str:token>/", CMSPreviewFetchView.as_view(), name="cms-preview-fetch"),
     path("sponsors/", SponsorWallView.as_view(), name="cms-sponsor-wall"),
+    path("event-archives/<slug:slug>/", EventArchiveView.as_view(), name="cms-event-archive"),
     path("homepage/", CMSHomepageView.as_view(), name="cms-homepage"),
     path("pages/", CMSPageView.as_view(), {"route_path": ""}, name="cms-page-root"),
     path("pages/<path:route_path>/", CMSPageView.as_view(), name="cms-page"),

@@ -1,3 +1,4 @@
+import {useLayout} from '@/hooks/useLayout';
 import type {ProjectGridItem, ProjectGridRow} from '../../../grid/contracts/projectGrid';
 import {curationBranding} from '../note/curationBranding';
 import {sharedListExportTarget} from '../note/curationNote';
@@ -39,6 +40,7 @@ export const SharedMergedList = ({
   canUndoRows,
   onUndoRows,
 }: SharedMergedListProps) => {
+  const {site} = useLayout();
   const canEdit = editable && Boolean(onUpdateShare);
   const list = useMergedList(rows);
   const {table, allRows, headingId, setStatusMessage} = list;
@@ -65,6 +67,7 @@ export const SharedMergedList = ({
           title,
           {enabled: canEdit, titleDraft: editor.titleDraft, noteDraft: editor.noteDraft, savedNoteHtml: noteHtml},
           allRows,
+          site,
         )
       }
       onStatus={setStatusMessage}
@@ -80,7 +83,7 @@ export const SharedMergedList = ({
     >
       <SharedListHeader
         headingId={headingId}
-        eyebrow={curationBranding(allRows).eyebrow}
+        eyebrow={curationBranding(allRows, site).eyebrow}
         title={title}
         rowCount={rows.length}
         sharedAt={sharedAt}

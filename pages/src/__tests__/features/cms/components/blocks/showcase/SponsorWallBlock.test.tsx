@@ -54,6 +54,16 @@ describe('SponsorWallBlock', () => {
     expect(sections[1].querySelector('.cms-sponsor-name')?.textContent).toBe('Gamma');
   });
 
+  it('renders the custom year format and permits hiding year headings', async () => {
+    fetchCMSSponsorsMock.mockResolvedValue(RESPONSE);
+    const {container, rerender} = render(<SponsorWallBlock data={{year_heading: 'Partners of {year}'}} />);
+    await screen.findByText('Partners of 2025');
+    expect(yearTitles(container)).toEqual(['Partners of 2025', 'Partners of 2024']);
+    rerender(<SponsorWallBlock data={{year_heading: ''}} />);
+    expect(yearTitles(container)).toEqual([]);
+    expect(screen.getByText('Acme')).toBeInTheDocument();
+  });
+
   it('renders the heading once and demotes year titles to h3', async () => {
     fetchCMSSponsorsMock.mockResolvedValue(RESPONSE);
     const {container} = render(<SponsorWallBlock data={{heading: ' Our Sponsors '}} />);

@@ -1,5 +1,6 @@
 import {useId, useMemo, type ReactNode} from 'react';
 import {Link} from 'react-router';
+import {useAppPage} from '@/hooks/useAppPage';
 import {useProjectGridFilters} from '../../../hooks/list/useProjectGridFilters';
 import {useListScrollPosition} from '../../../hooks/list/useListScrollPosition';
 import {
@@ -33,6 +34,7 @@ interface CurrentProjectsViewProps {
   /** Key prefix for the grid rows. */
   namespace: string;
   /** The empty state's heading, text and action, when the schedule has no rows (ProjectGridTable). */
+  searchPlaceholder?: string;
   emptyTitle: string;
   emptyMessage: string;
   emptyActions?: ReactNode;
@@ -61,8 +63,10 @@ const CurrentProjectsGrid = ({
   onRetry,
   classLabels,
   countLabel = 'projects',
+  searchPlaceholder,
   ...emptyState
 }: CurrentProjectsGridProps) => {
+  const {title: pastTitle} = useAppPage('/past-projects');
   const initial = useInitialProjectListUrlState();
   const selectIds = {class: useId(), industry: useId()};
   const filters = useProjectGridFilters(items, classLabels, initial);
@@ -107,7 +111,7 @@ const CurrentProjectsGrid = ({
       filteredCount={table.filteredRows.length}
       totalCount={items.length}
       search={table.search}
-      searchPlaceholder="Project, team, organization, student…"
+      searchPlaceholder={searchPlaceholder ?? 'Project, team, organization, student…'}
       filterControls={<CurrentProjectsFilters filters={filters} changeFilter={changeFilter} selectIds={selectIds} />}
       toolbar={
         filters.filterChips.length ? (
@@ -127,12 +131,12 @@ const CurrentProjectsGrid = ({
       onSortChange={table.toggleSort}
       onSortSelect={table.setSort}
       onClearFilters={filters.clear}
-      noResultsHint="Older projects are in Past Projects."
+      noResultsHint={`Older projects are in ${pastTitle}.`}
       noResultsHeadingLevel={2}
       noResultsActions={
         query ? (
           <Link className="itg-link" to={`/past-projects?value=${encodeURIComponent(query)}`}>
-            {`Search Past Projects for “${query}”`}
+            {`Search ${pastTitle} for “${query}”`}
           </Link>
         ) : null
       }
@@ -174,7 +178,7 @@ export const CurrentProjectsView = ({title, lede, rows, namespace, ...gridProps}
       <p className="itg-page-meta" data-embed-section="page-header" aria-hidden={meta ? undefined : true}>
         {meta || '\u00a0'}
       </p>
-      <p className="itg-lead" data-embed-section="page-header">{lede}</p>
+      {lede && <p className="itg-lead" data-embed-section="page-header">{lede}</p>}
       <CurrentProjectsGrid key={gridKey} tableLabel={title} items={items} ready={ready} {...gridProps} />
     </div>
   );

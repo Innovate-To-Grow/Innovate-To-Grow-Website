@@ -7,6 +7,7 @@ from django.db import DatabaseError
 from apps.cms.models import NewsArticle
 
 from .feed_parser import extract_image_url, extract_summary
+from .scraper import article_image_url
 from .sync_run import _exception_text, _SyncRun
 from .url_guard import has_allowed_scheme
 
@@ -25,7 +26,7 @@ def _feed_defaults(item: dict, published_at, source_key: str, raw: str | None) -
         "title": item["title"][:500],
         "source_url": safe_link,
         "summary": extract_summary(item["description"]),
-        "image_url": extract_image_url(item["description"])[:1000],
+        "image_url": article_image_url(safe_link, extract_image_url(item["description"]))[:1000],
         "content": item["description"],
         "author": item["creator"][:255],
         "published_at": published_at,

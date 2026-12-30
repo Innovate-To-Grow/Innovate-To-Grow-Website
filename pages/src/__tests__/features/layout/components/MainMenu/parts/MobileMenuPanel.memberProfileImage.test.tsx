@@ -1,3 +1,5 @@
+import {testLinks, testSite} from '../../fixtures/siteFixture';
+import {defaultLayoutContext, LayoutContext} from '@/features/layout/components/LayoutProvider/context';
 import {useRef, useState} from 'react';
 import {
   cleanup,
@@ -72,8 +74,12 @@ describe('MobileMenuPanel', () => {
   });
 
   it('lists the UC Merced links at the bottom', () => {
-    render(<Harness initiallyOpen />);
-    const links = within(screen.getByRole('list', {name: 'UC Merced links'})).getAllByRole('link');
+    render(
+      <LayoutContext.Provider value={{...defaultLayoutContext, site: testSite, headerLinks: testLinks}}>
+        <Harness initiallyOpen />
+      </LayoutContext.Provider>,
+    );
+    const links = within(screen.getByRole('list', {name: 'Example Institute links'})).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual(['Directory', 'Apply', 'Give']);
     links.forEach((link) => expect(link).toHaveAttribute('target', '_blank'));
   });

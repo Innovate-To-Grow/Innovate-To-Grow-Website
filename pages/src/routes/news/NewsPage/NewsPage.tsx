@@ -1,3 +1,4 @@
+import {useAppPage} from '@/hooks/useAppPage';
 import './news.css';
 import './NewsPage.css';
 import { useState, useEffect, useRef } from 'react';
@@ -69,6 +70,7 @@ const NewsCard = ({ article }: { article: NewsArticle }) => {
 };
 
 export const NewsPage = () => {
+  const {title, intro, empty_message} = useAppPage('/news');
   const [data, setData] = useState<PaginatedResponse<NewsArticle> | null>(null);
   // The page lives in the URL so Back from an article returns to the same page.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -110,7 +112,7 @@ export const NewsPage = () => {
   } else if (error) {
     body = <p className="news-state news-error itg-error" role="alert">{error}</p>;
   } else if (!data || data.results.length === 0) {
-    body = <p className="news-state">No news articles available.</p>;
+    body = <p className="news-state">{empty_message || 'No news articles available.'}</p>;
   } else {
     const totalPages = Math.ceil(data.count / PAGE_SIZE);
     body = (
@@ -171,7 +173,8 @@ export const NewsPage = () => {
 
   return (
     <div className="news-page">
-      <h1 className="itg-page-title news-page-title" tabIndex={-1} ref={titleRef}>News</h1>
+      <h1 className="itg-page-title news-page-title" tabIndex={-1} ref={titleRef}>{title}</h1>
+      {intro && <p className="itg-lead">{intro}</p>}
       {body}
     </div>
   );

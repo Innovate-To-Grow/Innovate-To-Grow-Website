@@ -130,7 +130,7 @@ class PairedFormTests(WorkflowTests):
             with self.subTest(model=label), transaction.atomic():
                 cache.clear()
                 model = apps.get_model(label)
-                if label in {"cms.SiteSettings", "core.SiteMaintenanceControl"}:
+                if label in {"cms.AppPageContent", "cms.SiteSettings", "core.SiteMaintenanceControl"}:
                     model.objects.all().delete()
                 obj = self.paired_submit(model, None, add)
                 obj = self.paired_submit(model, obj.pk, change)

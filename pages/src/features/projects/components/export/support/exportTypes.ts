@@ -1,3 +1,5 @@
+import {APP_PAGE_TITLES} from '@/hooks/useAppPage';
+import {DEFAULT_SITE_NAME} from '@/hooks/useLayout';
 import type {ProjectGridRow} from '../../grid/contracts/projectGrid';
 
 export type {ProjectGridRow};
@@ -72,8 +74,8 @@ export type ProjectRowsExporter = (
 
 export const normalizeProjectRowsExportContext = (context: ProjectRowsExportContext = {}) => ({
   note: (context.note ?? '').trim(),
-  title: context.title?.trim() || 'Past Projects',
-  heading: context.heading?.trim() || 'Innovate to Grow Past Projects',
+  title: context.title?.trim() || APP_PAGE_TITLES['/past-projects'],
+  heading: context.heading?.trim() || `${DEFAULT_SITE_NAME} ${APP_PAGE_TITLES['/past-projects']}`,
 });
 
 export const toDisplayValue = (value: string | number | null | undefined) => String(value ?? '').trim();

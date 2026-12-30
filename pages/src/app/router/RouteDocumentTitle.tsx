@@ -1,10 +1,15 @@
 import {useEffect} from 'react';
 import {useLocation, useMatches} from 'react-router';
-import {setCanonicalUrl} from '@/lib/document/documentHead';
+import {useLayout, useSiteName} from '@/hooks/useLayout';
+import type {AppPageRoute} from '@/hooks/useAppPage';
+import {installSiteIcon, setCanonicalUrl, setOpenGraphSiteName} from '@/lib/document/documentHead';
+import {safeHref} from '@/lib/security';
 import {useDocumentHead} from '@/hooks/usePageTitle';
 
 export interface RouteHandle {
-  /** Fixed name of the page, shown in the browser tab as "<title> | Innovate to Grow". */
+  /** CMS copy for an interactive page, including its alternate URL if it has one. */
+  appPage?: AppPageRoute;
+  /** Browser tab title while the layout loads or for routes without editable copy. */
   title?: string;
   /** The page's meta description, until the page states its own. */
   description?: string;
@@ -19,9 +24,20 @@ export interface RouteHandle {
  * from its data (CMS pages, news stories, projects) still has the last word.
  */
 export const RouteDocumentTitle = () => {
+  const {site} = useLayout();
+  const siteName = useSiteName();
+  const iconUrl = safeHref(site?.site_icon_url);
+  useEffect(() => {
+    if (iconUrl !== '#') return installSiteIcon(iconUrl);
+  }, [iconUrl]);
+  useEffect(() => setOpenGraphSiteName(siteName), [siteName]);
+  useDocumentHead(null, {description: site?.meta_description}, 'site');
+
   const handles = useMatches().map((match) => match.handle as RouteHandle | undefined);
-  const title = handles.map((handle) => handle?.title).filter(Boolean).at(-1);
-  const description = handles.map((handle) => handle?.description).filter(Boolean).at(-1);
+  const appPage = handles.map((handle) => handle?.appPage).filter(Boolean).at(-1);
+  const copy = appPage && site?.app_pages?.[appPage];
+  const title = copy?.title ?? handles.map((handle) => handle?.title).filter(Boolean).at(-1);
+  const description = copy?.meta_description ?? handles.map((handle) => handle?.description).filter(Boolean).at(-1);
   const noindex = handles.some((handle) => handle?.noindex);
   useDocumentHead(title, {description, noindex}, 'route');
 

@@ -27,6 +27,8 @@ def form_cases():
     member = make_member()
     return {
         "authn.Member": ({"first_name": "Carmen", "last_name": "Garcia"}, {"title": "Professor"}),
+        "cms.AppPageContent": ({"route": "/news", "title": "Press"}, {"intro": "Stories"}),
+        "cms.EventArchive": ({"year": 2032, "season": 1, "title": "Expo"}, {"title": "Open House"}),
         "cms.CMSAsset": ({"name": "Syllabus", "file": file("demo.pdf", b"%PDF-1.4\n%%EOF")}, {"name": "Handout"}),
         "cms.CMSEmbedAllowedHost": ({"hostname": "example.org"}, {"description": "Partner"}),
         "cms.CMSEmbedWidget": (

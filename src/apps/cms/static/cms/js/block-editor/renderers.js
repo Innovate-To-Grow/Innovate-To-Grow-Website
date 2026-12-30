@@ -53,14 +53,37 @@
     function renderRichTextField(data, idx) { return '<div class="cms-block-field-row">' + P.textField('Heading', data.heading, idx, 'heading') + P.selectField('Heading Level', data.heading_level, idx, 'heading_level', [['', 'Default'], ['1', 'H1'], ['2', 'H2'], ['3', 'H3'], ['4', 'H4'], ['5', 'H5'], ['6', 'H6']]) + '</div>' + P.htmlField('Body HTML', data.body_html, idx, 'body_html'); }
     function renderFaqListFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.renderRepeater('FAQ Items', data.items || [], idx, 'items', (item, itemIdx) => P.textField('Question', item.question, idx, 'items.' + itemIdx + '.question') + P.htmlField('Answer HTML', item.answer_html, idx, 'items.' + itemIdx + '.answer_html')); }
     function renderLinkListFields(data, idx) { return '<div class="cms-block-field-row">' + P.textField('Heading', data.heading, idx, 'heading') + P.selectField('Style', data.style, idx, 'style', [['list', 'List'], ['grid', 'Grid'], ['inline', 'Inline']]) + '</div>' + P.renderRepeater('Links', data.items || [], idx, 'items', (item, itemIdx) => '<div class="cms-block-field-row">' + P.textField('Label', item.label, idx, 'items.' + itemIdx + '.label') + P.textField('URL', item.url, idx, 'items.' + itemIdx + '.url', {asset: 'any'}) + '</div><div class="cms-block-field-row">' + P.textField('Description', item.description, idx, 'items.' + itemIdx + '.description') + '</div>' + P.checkboxField('External link', item.is_external, idx, 'items.' + itemIdx + '.is_external')); }
-    function renderCtaGroupFields(data, idx) { return P.renderRepeater('CTA Buttons', data.items || [], idx, 'items', (item, itemIdx) => '<div class="cms-block-field-row">' + P.textField('Label', item.label, idx, 'items.' + itemIdx + '.label') + P.textField('URL', item.href, idx, 'items.' + itemIdx + '.href', {asset: 'any'}) + P.textField('Style', item.style, idx, 'items.' + itemIdx + '.style') + '</div>'); }
-    function renderImageTextFields(data, idx) { return '<div class="cms-block-field-row">' + P.textField('Heading', data.heading, idx, 'heading') + P.selectField('Image Position', data.image_position, idx, 'image_position', [['top', 'Top'], ['left', 'Left'], ['right', 'Right']]) + '</div><div class="cms-block-field-row">' + P.textField('Image URL', data.image_url, idx, 'image_url', {asset: 'image'}) + P.textField('Image Alt', data.image_alt, idx, 'image_alt') + '</div>' + P.htmlField('Body HTML', data.body_html, idx, 'body_html'); }
+    function renderCtaGroupFields(data, idx) { return P.renderRepeater('CTA Buttons', data.items || [], idx, 'items', (item, itemIdx) => '<div class="cms-block-field-row">' + P.textField('Label', item.label, idx, 'items.' + itemIdx + '.label') + P.textField('URL', item.href || item.url, idx, 'items.' + itemIdx + '.href', {asset: 'any'}) + P.textField('Style', item.style, idx, 'items.' + itemIdx + '.style') + '</div>'); }
+    function renderImageTextFields(data, idx) { return '<div class="cms-block-field-row">' + P.textField('Heading', data.heading, idx, 'heading') + P.selectField('Image Position', data.image_position || 'right', idx, 'image_position', [['top', 'Top'], ['left', 'Left'], ['right', 'Right']]) + '</div><div class="cms-block-field-row">' + P.textField('Image URL', data.image_url, idx, 'image_url', {asset: 'image'}) + P.textField('Image Alt', data.image_alt, idx, 'image_alt') + '</div>' + P.htmlField('Body HTML', data.body_html, idx, 'body_html'); }
     function renderNoticeFields(data, idx) { return '<div class="cms-block-field-row">' + P.textField('Heading', data.heading, idx, 'heading') + P.selectField('Style', data.style, idx, 'style', [['info', 'Info'], ['warning', 'Warning'], ['success', 'Success']]) + '</div>' + P.htmlField('Body HTML', data.body_html, idx, 'body_html'); }
-    function renderContactInfoFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.renderRepeater('Contacts', data.items || [], idx, 'items', (item, itemIdx) => '<div class="cms-block-field-row">' + P.textField('Label', item.label, idx, 'items.' + itemIdx + '.label') + P.textField('Value', item.value, idx, 'items.' + itemIdx + '.value') + P.selectField('Type', item.type, idx, 'items.' + itemIdx + '.type', [['email', 'Email'], ['phone', 'Phone'], ['url', 'URL'], ['text', 'Text']]) + '</div>'); }
+    function renderContactInfoFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.textField('Introduction (optional)', data.intro, idx, 'intro') + P.renderRepeater('Contacts', data.items || [], idx, 'items', (item, itemIdx) => '<div class="cms-block-field-row">' + P.textField('Label', item.label, idx, 'items.' + itemIdx + '.label') + P.textField('Value', item.value, idx, 'items.' + itemIdx + '.value') + P.selectField('Type', item.type === 'link' ? 'url' : item.type, idx, 'items.' + itemIdx + '.type', [['email', 'Email'], ['phone', 'Phone'], ['url', 'URL'], ['text', 'Text']]) + '</div>'); }
     function renderSectionGroupFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.renderRepeater('Sections', data.sections || [], idx, 'sections', (section, sectionIdx) => '<div class="cms-block-field-row">' + P.textField('Section Heading', section.heading, idx, 'sections.' + sectionIdx + '.heading') + P.selectField('Heading Level', section.heading_level, idx, 'sections.' + sectionIdx + '.heading_level', [['', 'Default'], ['2', 'H2'], ['3', 'H3'], ['4', 'H4'], ['5', 'H5']]) + '</div>' + P.htmlField('Body HTML', section.body_html, idx, 'sections.' + sectionIdx + '.body_html')); }
     function renderTableFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.renderRepeater('Columns', data.columns || [], idx, 'columns', (col, colIdx) => P.textFieldDirect('Column Name', col, idx, 'columns.' + colIdx)) + P.renderJsonSubEditor({ rows: data.rows || [] }, idx, 'rows', 'Rows (JSON)'); }
     function renderNumberedListFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.htmlField('Preamble HTML', data.preamble_html, idx, 'preamble_html') + P.renderRepeater('Items', data.items || [], idx, 'items', (item, itemIdx) => P.textFieldDirect('Item Text', item, idx, 'items.' + itemIdx)); }
-    function renderProposalCardsFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.htmlField('Footer HTML', data.footer_html, idx, 'footer_html') + P.renderRepeater('Proposals', data.proposals || [], idx, 'proposals', (proposal, proposalIdx) => '<div class="cms-block-field-row">' + P.textField('Type', proposal.type, idx, 'proposals.' + proposalIdx + '.type') + P.textField('Title', proposal.title, idx, 'proposals.' + proposalIdx + '.title') + P.textField('Organization', proposal.organization, idx, 'proposals.' + proposalIdx + '.organization') + '</div>' + P.htmlField('Background', proposal.background, idx, 'proposals.' + proposalIdx + '.background') + P.htmlField('Problem', proposal.problem, idx, 'proposals.' + proposalIdx + '.problem') + P.htmlField('Objectives', proposal.objectives, idx, 'proposals.' + proposalIdx + '.objectives')); }
+    function renderProposalCardsFields(data, idx) {
+        return P.textField('Heading', data.heading, idx, 'heading')
+            + '<div class="cms-block-field-row">'
+            + P.textField('Background label', data.background_label ?? 'Background', idx, 'background_label')
+            + P.textField('Problem label', data.problem_label ?? 'Problem', idx, 'problem_label')
+            + P.textField('Objectives label', data.objectives_label ?? 'Objectives', idx, 'objectives_label')
+            + '</div><div class="cms-block-field-row">'
+            + P.textField('Expand label', data.expand_label ?? 'Read', idx, 'expand_label')
+            + P.textField('Collapse label', data.collapse_label ?? 'Hide', idx, 'collapse_label')
+            + '</div>'
+            + P.checkboxField('Expand the first proposal initially', data.open_first !== false, idx, 'open_first')
+            + P.htmlField('Footer HTML', data.footer_html, idx, 'footer_html')
+            + P.renderRepeater('Proposals', data.proposals || [], idx, 'proposals', (proposal, i) => {
+                const path = 'proposals.' + i + '.';
+                return '<div class="cms-block-field-row">'
+                    + P.textField('Type', proposal.type, idx, path + 'type')
+                    + P.textField('Title', proposal.title, idx, path + 'title')
+                    + P.textField('Organization', proposal.organization, idx, path + 'organization')
+                    + '</div>'
+                    + P.plainTextField('Background', proposal.background, idx, path + 'background')
+                    + P.plainTextField('Problem', proposal.problem, idx, path + 'problem')
+                    + P.plainTextField('Objectives', proposal.objectives, idx, path + 'objectives');
+            });
+    }
     function renderNavigationGridFields(data, idx) { return P.textField('Heading', data.heading, idx, 'heading') + P.renderRepeater('Grid Items', data.items || [], idx, 'items', (item, itemIdx) => '<div class="cms-block-field-row">' + P.textField('Title', item.title, idx, 'items.' + itemIdx + '.title') + P.textField('URL', item.url, idx, 'items.' + itemIdx + '.url', {asset: 'any'}) + '</div>' + P.textField('Description', item.description, idx, 'items.' + itemIdx + '.description') + P.checkboxField('External link', item.is_external, idx, 'items.' + itemIdx + '.is_external')); }
     function renderEmbedFields(data, idx) {
         const allowedHosts = Array.isArray(window.CMS_EMBED_ALLOWED_HOSTS) ? window.CMS_EMBED_ALLOWED_HOSTS : [];
@@ -114,10 +137,7 @@
     }
 
     function renderEmbedWidgetScheduleField(data, idx) {
-        // Only widgets whose app route is schedule-selectable (see
-        // app_routes.py) can pin a schedule, e.g. a specific event year. The
-        // widget's own schedule is the default; the active schedule is the
-        // final fallback when neither is set.
+        // Only schedule-enabled widgets can override the widget default or active schedule.
         const widget = window.findEmbedWidget ? window.findEmbedWidget(data.slug) : null;
         if (!widget || !widget.supports_schedule) return '';
         const schedules = Array.isArray(window.CMS_SCHEDULES) ? window.CMS_SCHEDULES : [];
@@ -168,6 +188,7 @@
 
     function renderSponsorWallFields(data, idx) {
         return P.textField('Heading (optional)', data.heading, idx, 'heading')
+            + P.textField('Year heading (use {year} for the year)', data.year_heading ?? '{year} Sponsors', idx, 'year_heading')
             + P.checkboxField('Show sponsors that have no logo yet (as their first letter)', data.show_without_logo !== false, idx, 'show_without_logo')
             + '<div class="cms-block-field"><span class="field-hint">Shows every year of the sponsor wall, newest first. Edit the sponsors, their logos and years under CMS &gt; Sponsors. To show only some years or sponsors, use a Customized Sponsor Wall block.</span></div>';
     }

@@ -1,3 +1,4 @@
+import {useAppPage} from '@/hooks/useAppPage';
 import {useNavigate, useSearchParams} from 'react-router';
 import {createPastProjectShare, type ProjectGridRow} from '@/features/projects/api';
 import {ALL_PROJECTS_CATALOG} from '@/features/projects/catalog/catalogs';
@@ -15,7 +16,8 @@ import {usePageTitle} from '@/hooks/usePageTitle';
 export const AllProjectsPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  usePageTitle(ALL_PROJECTS_CATALOG.title);
+  const {title} = useAppPage(ALL_PROJECTS_CATALOG.path);
+  usePageTitle(title);
   const {rows, loading, error, refetch} = useAllProjectGridData();
 
   const handleCreateShare = async (shareRows: ProjectGridRow[], name: string, note: string) => {

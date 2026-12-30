@@ -1,97 +1,13 @@
 import { api } from '@/lib/api';
 
-// ======================== Footer ========================
+import type {LayoutData} from '@/types/layout';
 
-export interface FooterLink {
-  label: string;
-  href: string;
-  target?: string | null;
-  rel?: string | null;
-}
-
-export interface FooterCTAButton {
-  label: string;
-  href: string;
-  style?: 'blue' | 'gold';
-}
-
-export interface FooterColumn {
-  title?: string;
-  body_html?: string | null;
-  links?: FooterLink[];
-}
-
-export interface FooterSocialLink {
-  href: string;
-  icon_class: string;
-  aria_label?: string | null;
-  target?: string | null;
-  rel?: string | null;
-}
-
-export interface FooterContentData {
-  cta_buttons?: FooterCTAButton[];
-  contact_html?: string | null;
-  columns?: FooterColumn[];
-  social_links?: FooterSocialLink[];
-  copyright?: string | null;
-  footer_links?: FooterLink[];
-}
-
-export interface FooterContentResponse {
-  id: string;
-  name: string;
-  slug: string;
-  content: FooterContentData;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-// ======================== Header links ========================
-
-/** A university link in the header's blue bar and the phone menu (Admin → Content Management → Header Links). */
-export interface HeaderLink {
-  id: string;
-  label: string;
-  url: string;
-  open_in_new_tab: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-// ======================== Menu Types ========================
-
-export interface MenuItem {
-  type: 'external' | 'app' | 'home';
-  title: string;
-  url: string;
-  icon?: string | null;
-  open_in_new_tab: boolean;
-  children: MenuItem[];
-}
-
-export interface Menu {
-  id: string;
-  name: string;
-  display_name: string;
-  description: string | null;
-  items: MenuItem[];
-  created_at: string;
-  updated_at: string;
-}
-
-export interface LayoutData {
-  menus: Menu[];
-  /** Absent from a backend older than the Header Links admin; the header then shows its built-in defaults. */
-  header_links?: HeaderLink[];
-  footer: FooterContentResponse | null;
-}
+export type * from '@/types/layout';
 
 /** Bump when cached JSON shape is incompatible. */
-export const LAYOUT_CACHE_VERSION = 3;
+export const LAYOUT_CACHE_VERSION = 4;
 
-const LAYOUT_CACHE_STORAGE_KEY = 'itg-layout-v3';
+const LAYOUT_CACHE_STORAGE_KEY = `itg-layout-v${LAYOUT_CACHE_VERSION}`;
 
 interface StoredLayoutPayload {
   v: number;
@@ -133,12 +49,16 @@ export function writeLayoutCache(data: LayoutData): void {
     if (!storage) return;
     const payload: StoredLayoutPayload = {
       v: LAYOUT_CACHE_VERSION,
-      data: {menus: data.menus, header_links: data.header_links, footer: data.footer},
+      data: publicLayout(data),
     };
     storage.setItem(LAYOUT_CACHE_STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // QuotaExceededError or private mode — ignore
   }
+}
+
+function publicLayout({menus, header_links, footer, site, header_menu_id}: LayoutData): LayoutData {
+  return {menus, header_links, footer, site, header_menu_id};
 }
 
 /** In-flight dedupe: multiple LayoutProvider roots share one network request. */
@@ -148,11 +68,7 @@ export const fetchLayoutData = async (): Promise<LayoutData> => {
   if (!layoutFetchInFlight) {
     layoutFetchInFlight = api
       .get<LayoutData>('/layout/')
-      .then((response) => ({
-        menus: response.data.menus,
-        header_links: response.data.header_links,
-        footer: response.data.footer,
-      }))
+      .then((response) => publicLayout(response.data))
       .finally(() => {
         layoutFetchInFlight = null;
       });

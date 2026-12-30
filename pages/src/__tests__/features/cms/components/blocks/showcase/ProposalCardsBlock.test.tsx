@@ -52,6 +52,18 @@ describe('ProposalCardsBlock', () => {
     expect(screen.getByText('Objectives text')).toBeInTheDocument();
   });
 
+  it('uses editorial labels and can start fully collapsed', () => {
+    const {container} = render(<ProposalCardsBlock data={{
+      proposals: [proposal], open_first: false, background_label: 'Context', problem_label: '',
+      objectives_label: 'Aims', expand_label: 'Explore', collapse_label: 'Close',
+    }} />);
+    expect(container.querySelector('details')?.open).toBe(false);
+    expect(container.querySelector('summary')).toHaveTextContent('Explore ▾');
+    expect(container.querySelector('summary')).toHaveTextContent('Close ▴');
+    expect(Array.from(container.querySelectorAll('h3'), el => el.textContent)).toEqual(['Context', 'Aims']);
+    expect(container).toHaveTextContent('Problem text');
+  });
+
   it('opens only the first proposal and draws an open/close indicator', () => {
     const {container} = render(
       <ProposalCardsBlock data={{proposals: [proposal, {...proposal, type: 'Design', title: 'Second'}]}} />,

@@ -1,3 +1,5 @@
+import {testLinks, testSite} from '../../fixtures/siteFixture';
+import {defaultLayoutContext, LayoutContext} from '@/features/layout/components/LayoutProvider/context';
 import {useRef, useState} from 'react';
 import {
   cleanup,
@@ -25,7 +27,7 @@ const Harness = ({
   const [open, setOpen] = useState(initiallyOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (
-    <>
+    <LayoutContext.Provider value={{...defaultLayoutContext, site: testSite, headerLinks: testLinks}}>
       {withTrigger ? (
         <button
           ref={triggerRef}
@@ -49,7 +51,7 @@ const Harness = ({
         onLoginClick={handlers.onLoginClick ?? vi.fn()}
         onLogoutClick={handlers.onLogoutClick ?? vi.fn()}
       />
-    </>
+    </LayoutContext.Provider>
   );
 };
 

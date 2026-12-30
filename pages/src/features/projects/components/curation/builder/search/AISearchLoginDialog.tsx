@@ -1,4 +1,6 @@
 import {buildLoginPath} from '@/features/auth/api/navigation/redirects';
+import {useAppPage} from '@/hooks/useAppPage';
+import {useSiteName} from '@/hooks/useLayout';
 import {useProjectCatalog} from '@/features/projects/catalog/projectCatalog';
 import type {ProjectGridRow} from '../../../grid/contracts/projectGrid';
 import {PastProjectsDialog} from '../dialog/PastProjectsDialog';
@@ -16,7 +18,9 @@ interface AISearchLoginDialogProps {
  * full builder page (Past Projects or All Projects) in a new tab, with the draft (draftHandover.ts).
  */
 export const AISearchLoginDialog = ({draftRows = [], onClose}: AISearchLoginDialogProps) => {
-  const {path, title} = useProjectCatalog();
+  const {path} = useProjectCatalog();
+  const {title} = useAppPage(path);
+  const siteName = useSiteName();
   return isEmbeddedBuilder() ? (
     <PastProjectsDialog
       title="Sign in required"
@@ -28,7 +32,7 @@ export const AISearchLoginDialog = ({draftRows = [], onClose}: AISearchLoginDial
       onConfirm={() => window.setTimeout(onClose)}
     >
       <p>
-        AI search needs you to sign in on the Innovate to Grow site. {title} opens in a new tab, with your curation
+        AI search needs you to sign in on the {siteName} site. {title} opens in a new tab, with your curation
         draft, where you can sign in and use it.
       </p>
     </PastProjectsDialog>
