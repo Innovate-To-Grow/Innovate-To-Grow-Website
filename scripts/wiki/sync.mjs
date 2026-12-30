@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rewriteLinks } from './links.mjs';
+import { annotateTutorialTables, applyWarningAbovePlayer, collectTutorialStaleness } from './staleness.mjs';
 
 const generated = '<!-- Managed by the docs-to-wiki workflow. -->\n';
 const categories = new Map([
@@ -83,18 +84,20 @@ function homePage(url, groups, intro) {
   return generated + lines.join('\n');
 }
 
-function renderPages(repository) {
+function renderPages(repository, staleness) {
   const results = new Map();
   const groups = new Map();
   let intro;
   for (const [source, page] of repository.pages) {
     const markdown = readFileSync(source, 'utf8');
-    const rendered = rewriteLinks(markdown, source, repository);
-    results.set(page + '.md', generated + rendered);
+    let rendered = rewriteLinks(markdown, source, repository);
     if (source === 'docs/admin-tutorials/README.md') {
+      rendered = applyWarningAbovePlayer(rendered, staleness.get('tour-of-the-admin'));
       const boundary = rendered.indexOf('<!-- End of Wiki home introduction -->');
       if (boundary > 0) intro = rendered.slice(0, boundary).trim();
+      rendered = annotateTutorialTables(rendered, staleness);
     }
+    results.set(page + '.md', generated + rendered);
 
     const category = source.split('/')[2] ? source.split('/')[1] : 'General';
     const links = groups.get(category) ?? [];
@@ -110,7 +113,21 @@ function renderPages(repository) {
   return results;
 }
 
-function updateWiki(wikiDirectory, results) {
+function updateTutorialPages(wikiDirectory, existing, staleness) {
+  for (const entry of existing) {
+    if (!entry.isFile()) continue;
+    const filePath = join(wikiDirectory, entry.name);
+    const slug = entry.name.match(/^Admin-Tutorial--(.+)\.md$/)?.[1];
+    if (entry.name !== 'Admin-Video-Tutorials.md' && !(slug && staleness.has(slug))) continue;
+    const current = readFileSync(filePath, 'utf8');
+    const updated = entry.name === 'Admin-Video-Tutorials.md'
+      ? annotateTutorialTables(current, staleness)
+      : applyWarningAbovePlayer(current, staleness.get(slug));
+    if (updated !== current) writeFileSync(filePath, updated);
+  }
+}
+
+function updateWiki(wikiDirectory, results, staleness) {
   const existing = readdirSync(wikiDirectory, { withFileTypes: true });
   const managed = new Set(existing.filter(entry => entry.isFile() && /^docs--.*\.md$/.test(entry.name))
     .filter(entry => readFileSync(join(wikiDirectory, entry.name), 'utf8').startsWith(generated))
@@ -127,15 +144,17 @@ function updateWiki(wikiDirectory, results) {
   for (const stale of managed) {
     if (!results.has(stale)) unlinkSync(join(wikiDirectory, stale));
   }
+  updateTutorialPages(wikiDirectory, existing, staleness);
 }
 
-export function syncWiki(wikiDirectory, repositoryUrl) {
+export function syncWiki(wikiDirectory, repositoryUrl, stalenessOptions = {}) {
   const repository = loadRepository(repositoryUrl);
-  const results = renderPages(repository);
+  const staleness = collectTutorialStaleness(repositoryUrl, stalenessOptions);
+  const results = renderPages(repository, staleness);
   if (repository.missing.size) {
     throw new Error('Broken repository links in docs/:\n' + [...repository.missing].join('\n'));
   }
-  updateWiki(wikiDirectory, results);
+  updateWiki(wikiDirectory, results, staleness);
   return repository.pages.size;
 }
 

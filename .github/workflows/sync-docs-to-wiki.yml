@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'src/apps/**'
       - 'scripts/wiki/**'
       - '.github/workflows/sync-docs-to-wiki.yml'
   workflow_dispatch:
@@ -29,6 +30,7 @@ jobs:
         with:
           # A queued or rerun job publishes the current main, even if its event is older.
           ref: refs/heads/main
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Node
@@ -40,7 +42,7 @@ jobs:
       - name: Install the Markdown parser and test the generator
         run: |
           npm ci --prefix scripts/wiki --ignore-scripts
-          node --test scripts/wiki/sync.test.mjs
+          node --test scripts/wiki/*.test.mjs
 
       - name: Generate Wiki pages
         run: |
