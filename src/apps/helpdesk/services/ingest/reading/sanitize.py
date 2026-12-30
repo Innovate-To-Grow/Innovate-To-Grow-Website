@@ -8,8 +8,8 @@ tracking pixels never load). Sanitizing keeps text formatting, lists, tables and
   ``object``, ``embed``, ``form``, ``svg``, ``math``, ``base``, ``meta``, ``link``, media and form controls);
 - images are replaced by a text placeholder (remote ones would track, inline ``cid:`` ones are listed as
   attachments);
-- bleach keeps only the allow-listed tags, attributes and ``http``/``https``/``mailto``/``tel`` links (no event
-  handlers, ``javascript:`` URLs or ``srcset``), and its CSS sanitizer only harmless style properties;
+- nh3 keeps only the allow-listed tags, attributes, style properties and ``http``/``https``/``mailto``/``tel`` links
+  (no event handlers, ``javascript:`` URLs or ``srcset``);
 - every link opens in a new tab with ``rel="noopener noreferrer"``;
 - personal sign-in links are scrubbed (``core``'s inbound ``scrub``), also one that inline formatting (``<span>``,
   ``<code>``, ``<a>``, any phrasing element kept) splits, wherever it is cut (inside its scheme too), and a link to
@@ -24,8 +24,7 @@ HTML only is summarized.
 import re
 from urllib.parse import parse_qs, urlsplit
 
-import bleach
-from bleach.css_sanitizer import CSSSanitizer
+import nh3
 from bs4 import BeautifulSoup, Comment
 
 from apps.core.services.email.inbound import LINK_PLACEHOLDER, is_sensitive_url, scrub_links, scrub_personal_links
@@ -44,8 +43,15 @@ from .message import HTML_TO_TEXT_MAX_CHARS, html_to_text
 IMAGE_PLACEHOLDER = "[image]"
 # Most of a received HTML body that is parsed at all (a longer one is cut first, then sanitized and capped).
 INPUT_MAX_CHARS = 4 * 1024 * 1024
-_CSS = CSSSanitizer(allowed_css_properties=ALLOWED_CSS_PROPERTIES)
-_LINK_ATTRS = '<a rel="noopener noreferrer" target="_blank"'
+_CLEANER = nh3.Cleaner(
+    tags=ALLOWED_TAGS,
+    attributes={tag: set(names) for tag, names in ALLOWED_ATTRIBUTES.items()},
+    url_schemes=ALLOWED_PROTOCOLS,
+    filter_style_properties=ALLOWED_CSS_PROPERTIES,
+    # Sender-supplied rel and target are excluded, including on a second pass after clipping.
+    link_rel="noopener noreferrer",
+    set_tag_attribute_values={"a": {"target": "_blank"}},
+)
 # Room kept for the closing tags when a long body is cut.
 _CLOSING_ROOM = 2048
 # The sandboxed document's own look; an inline style attribute (the admin CSP allows those, never <style>).
@@ -119,31 +125,17 @@ def _unlink(anchor) -> None:
     anchor.unwrap()
 
 
-def _clean(html: str) -> str:
-    cleaned = bleach.clean(
-        html,
-        tags=ALLOWED_TAGS,
-        attributes=ALLOWED_ATTRIBUTES,
-        protocols=ALLOWED_PROTOCOLS,
-        css_sanitizer=_CSS,
-        strip=True,
-        strip_comments=True,
-    )
-    # bleach writes every kept anchor as "<a" + allow-listed attributes, which never include rel or target.
-    return cleaned.replace("<a ", f"{_LINK_ATTRS} ").replace("<a>", f"{_LINK_ATTRS}>")
-
-
 def sanitize_html(html: str, *, max_chars: int) -> tuple[str, bool]:
     """The sanitized, scrubbed HTML of a message body (at most ``max_chars``), and whether it was cut."""
     if not html or not html.strip():
         return "", False
     cut = len(html) > INPUT_MAX_CHARS
-    cleaned = _scrubbed(_clean(_prepare(html)))
+    cleaned = _scrubbed(_CLEANER.clean(_prepare(html)))
     if len(cleaned) > max_chars:
-        # Cut with room to spare, then sanitize again: bleach re-parses the cut markup, drops a tag cut in half (so no
+        # Cut with room to spare, then sanitize again. The cleaner drops a tag cut in half (so no
         # link is cut into a different one) and closes whatever it left open; the closing tags fit in the room left.
         room = max_chars - min(_CLOSING_ROOM, max_chars // 10)
-        cleaned, cut = _trim(_scrubbed(_clean(cleaned[:room])), max_chars), True
+        cleaned, cut = _trim(_scrubbed(_CLEANER.clean(cleaned[:room])), max_chars), True
     return cleaned.strip(), cut
 
 

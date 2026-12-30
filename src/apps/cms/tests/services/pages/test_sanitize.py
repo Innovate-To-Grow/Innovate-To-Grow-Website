@@ -50,6 +50,21 @@ class IframeAttrFilterTests(SimpleTestCase):
 
 
 class SanitizeHtmlForRenderTests(SimpleTestCase):
+    def test_homepage_image_links_and_table_markup_survive_repeated_cleaning(self):
+        html = (
+            '<div class="peh-hero" id="intro"><img class="peh-hero-img" src="/assets/images/home_img.jpg" '
+            'loading="eager" width="1440" alt="Showcase"></div>'
+            '<a href="/projects?year=2026&amp;tab=all" rel="noopener" target="_blank">Projects</a>'
+            '<table><thead><tr><th scope="col" colspan="2">Teams</th></tr></thead></table>'
+        )
+        cleaned = sanitize_html(html)
+        self.assertHTMLEqual(cleaned, html)
+        self.assertEqual(sanitize_html(cleaned), cleaned)
+
+    def test_removes_active_content_without_linking_plain_addresses(self):
+        html = "<script>hidden()</script><style>p{color:red}</style><p>team@example.org</p>"
+        self.assertEqual(sanitize_html(html), "<p>team@example.org</p>")
+
     def test_returns_safe_sanitized_cms_html(self):
         html = '<p>Hello <strong>CMS</strong></p><script>alert("xss")</script><a href="javascript:evil()">bad</a>'
 
@@ -78,6 +93,21 @@ class SanitizeIframeAllowlistTests(TestCase):
     def test_iframe_with_allowlisted_https_host_is_kept(self):
         html = '<iframe src="https://www.youtube.com/embed/abc"></iframe>'
         self.assertIn("https://www.youtube.com/embed/abc", sanitize_html(html))
+
+    def test_iframe_attributes_stay_restricted_and_host_changes_take_effect(self):
+        host = CMSEmbedAllowedHost.objects.create(hostname="video.example.org", is_active=True)
+        html = (
+            '<iframe src="https://video.example.org/embed/abc" width="640" allowfullscreen '
+            'srcdoc="untrusted" onload="untrusted" class="cover" id="unsafe"></iframe>'
+        )
+        self.assertHTMLEqual(
+            sanitize_html(html),
+            '<iframe src="https://video.example.org/embed/abc" width="640" allowfullscreen></iframe>',
+        )
+        host.is_active = False
+        host.save()
+        embed_hosts.invalidate_cache()
+        self.assertHTMLEqual(sanitize_html(html), '<iframe width="640" allowfullscreen></iframe>')
 
     def test_iframe_with_unlisted_host_loses_src(self):
         html = '<iframe src="https://evil.example.com/x"></iframe>'
