@@ -13,7 +13,7 @@ from apps.dynamic_forms.tests.helpers import make_form, make_member, make_page, 
 
 class DefinitionTests(FormApiTestCase):
     def test_open_form_returns_the_published_version_and_public_settings(self):
-        form, version = self.publish(settings={"allow_save_resume": False})
+        form, version = self.publish(settings={"confirmation": {"type": "message", "message": "For respondents only"}})
         form.description = "Tell us about it."
         form.save()
 

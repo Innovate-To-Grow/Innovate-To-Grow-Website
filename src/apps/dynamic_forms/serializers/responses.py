@@ -24,4 +24,5 @@ class UpdateResponseSerializer(serializers.Serializer):
 
 class SaveDraftSerializer(serializers.Serializer):
     version_id = serializers.UUIDField()
+    submission_key = serializers.UUIDField(required=False)
     answers = AnswersField()

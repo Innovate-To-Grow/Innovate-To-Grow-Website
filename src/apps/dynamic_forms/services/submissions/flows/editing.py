@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.dynamic_forms.constants import AuditAction, EditorKind, ResponseStatus
 from apps.dynamic_forms.services.answers import build_answers_snapshot, document_entries, snapshot_files
 from apps.dynamic_forms.services.lifecycle import record
+from apps.dynamic_forms.services.schema import get_field_type
 from apps.dynamic_forms.services.submissions.answers.context import AnswerContext
 from apps.dynamic_forms.services.submissions.answers.validate import validate_answers
 from apps.dynamic_forms.services.submissions.common.errors import conflict, not_found
@@ -25,7 +26,13 @@ from apps.dynamic_forms.services.submissions.common.gate import (
     require_version,
 )
 from apps.dynamic_forms.services.submissions.common.principal import principal_for_request
-from apps.dynamic_forms.services.submissions.common.results import can_edit, limit_key, respondent_label, result_body
+from apps.dynamic_forms.services.submissions.common.results import (
+    can_edit,
+    limit_key,
+    respondent_label,
+    response_availability,
+    result_body,
+)
 from apps.dynamic_forms.services.submissions.common.versions import (
     iso,
     version_items,
@@ -77,18 +84,20 @@ def encoded_answers(response, member) -> dict:
             contact_id = _account_contact_id(member, entry) if value is not None else None
             if value is None or contact_id is not None:
                 answers[entry["id"]] = {"contact_id": contact_id}
-        elif entry.get("source") != "member_profile" and value is not None:
-            answers[entry["id"]] = value
+        elif entry.get("source") != "member_profile":
+            # Preserve blanks even if the publisher added a default after this response was submitted.
+            field_type = get_field_type(entry.get("type"))
+            if value is not None or (field_type and field_type.supports_default):
+                answers[entry["id"]] = value
     return answers
 
 
 def own_response_body(request, slug, response_id) -> dict:
-    """``{"id", "number", "answers", "verified_fields", "files", "version", "editable_until", "can_edit"}`` (``version`` = the
-    response's). ``files`` maps each answered file question to its current files' ``upload_id``, ``name``, ``size``
-    and ``content_type`` (from the snapshot), so the editor can show real file names."""
+    """Return the response's version and file metadata alongside current form and edit availability."""
     form = find_form(slug)
     response = _own_response(form, request.user, response_id)
     settings = version_settings(current_version(form))
+    form_open, editable = response_availability(form, response, settings)
     return {
         "id": str(response.pk),
         "number": response.number,
@@ -101,7 +110,8 @@ def own_response_body(request, slug, response_id) -> dict:
         "files": snapshot_files(response.answers),
         "version": version_ref(response.version),
         "editable_until": iso(response.edit_until),
-        "can_edit": can_edit(form, response, settings),
+        "can_edit": editable,
+        "form_open": form_open,
     }
 
 
@@ -157,4 +167,4 @@ def update_own_response(request, slug, response_id, data: dict) -> tuple[dict, i
             target_ref=response.pk,
             details={"revision": response.revision, "editor": EditorKind.RESPONDENT.value},
         )
-    return result_body(response), 200
+        return result_body(form, response), 200

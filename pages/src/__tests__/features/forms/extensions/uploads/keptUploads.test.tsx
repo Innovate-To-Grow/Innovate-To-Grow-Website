@@ -1,6 +1,5 @@
 import {act, cleanup, fireEvent, screen} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {forgetKeptFiles, rememberKeptFiles} from '@/features/forms/components/uploads/uploadEntries';
 import {question} from '../../fixtures/formFixtures';
 import {answerOf, renderExtension} from '../../fixtures/renderExtension';
 
@@ -28,7 +27,6 @@ describe('FileUploadField with files of an earlier response', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-    forgetKeptFiles();
   });
 
   it("lists an earlier response's files, keeps them when another is added, and removes one locally", async () => {
@@ -53,11 +51,13 @@ describe('FileUploadField with files of an earlier response', () => {
   });
 
   it("shows the real names the own response sent, falling back to the old label without metadata", async () => {
-    rememberKeptFiles({
-      files: [{upload_id: 'old-1', name: 'Budget v2.pdf', size: 2048, content_type: 'application/pdf'}],
-      other: [{upload_id: '', name: 'ignored.pdf', size: 1, content_type: ''}],
+    renderExtension({
+      item: item(), value: ['old-1', 'old-2'],
+      attachedFiles: {
+        files: [{upload_id: 'old-1', name: 'Budget v2.pdf', size: 2048, content_type: 'application/pdf'}],
+        other: [{upload_id: 'old-2', name: 'ignored.pdf', size: 1, content_type: ''}],
+      },
     });
-    renderExtension({item: item(), value: ['old-1', 'old-2']});
     expect(screen.getByText('Budget v2.pdf')).toBeInTheDocument();
     expect(screen.getByText('Previously uploaded file 1')).toBeInTheDocument();
     expect(screen.queryByText('ignored.pdf')).toBeNull();

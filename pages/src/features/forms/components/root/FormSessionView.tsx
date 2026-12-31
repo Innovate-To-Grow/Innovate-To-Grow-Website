@@ -4,6 +4,7 @@ import {focusTargetId} from '../state/model/formState';
 import type {SessionSetup} from '../state/session/sessionSetup';
 import {writeStash} from '../state/session/stash';
 import {useFormSession} from '../state/session/useFormSession';
+import {FileAnswersContext} from '../uploads/uploadEntries';
 import {SignInPrompt} from '../views/AccessGate';
 import {ConfirmationView} from '../views/ConfirmationView';
 import {ExistingResponse} from '../views/FormNotices';
@@ -37,14 +38,16 @@ export const FormSessionView = ({setup, prefix, showProgress, sectionLevel, sign
   const multiple = definition.settings.submission_limit_mode !== 'one_per_account';
   if (state.phase === 'submitted' && state.result) {
     const result = state.result;
+    const open = result.form_open !== false && !(progress.status.kind === 'error' && progress.status.denied === 'form');
     return (
       <ConfirmationView
         result={result}
         preview={preview}
         focusId={focusTargetId(prefix, 'result')}
-        canEdit={progress.canEdit && Boolean(result.editable_until)}
+        progress={progress.status}
+        canEdit={open && progress.canEdit && Boolean(result.editable_until)}
         onEdit={() => void progress.editResponse(result.id)}
-        onAnother={preview || (multiple && !state.editingResponseId) ? session.startOver : null}
+        onAnother={preview || (open && multiple && !state.editingResponseId) ? session.startOver : null}
       />
     );
   }
@@ -66,7 +69,7 @@ export const FormSessionView = ({setup, prefix, showProgress, sectionLevel, sign
       submittedAt={existing.submitted_at}
       limited={!multiple}
       canEdit={existing.can_edit && progress.canEdit}
-      busy={progress.status.kind === 'busy'}
+      busy={progress.status.kind === 'busy' || state.phase === 'submitting'}
       onEdit={() => void progress.editResponse(existing.id)}
     />
   ) : null;
@@ -79,13 +82,15 @@ export const FormSessionView = ({setup, prefix, showProgress, sectionLevel, sign
     );
   }
   return (
-    <FormPageView
-      session={session}
-      setup={setup}
-      prefix={prefix}
-      showProgress={showProgress}
-      sectionLevel={sectionLevel}
-      existing={existingView}
-    />
+    <FileAnswersContext.Provider value={state}>
+      <FormPageView
+        session={session}
+        setup={setup}
+        prefix={prefix}
+        showProgress={showProgress}
+        sectionLevel={sectionLevel}
+        existing={existingView}
+      />
+    </FileAnswersContext.Provider>
   );
 };

@@ -1,5 +1,6 @@
 """Submitting is refused by the form's CURRENT status, re-checked on every request."""
 
+import uuid
 from datetime import timedelta
 
 from django.utils import timezone
@@ -7,6 +8,7 @@ from django.utils import timezone
 from apps.dynamic_forms.constants import LifecycleState
 from apps.dynamic_forms.models import DynamicForm, DynamicFormResponse
 from apps.dynamic_forms.tests.api.support import FormApiTestCase
+from apps.dynamic_forms.tests.helpers import make_member
 
 ANSWERS = {"q_title": "Solar bikes"}
 
@@ -40,6 +42,8 @@ class StatusTests(FormApiTestCase):
         last = self.submit(form, version, ANSWERS)
         over = self.submit(form, version, ANSWERS)
         self.assertEqual((first.status_code, last.status_code), (201, 201))
+        self.assertTrue(first.data["form_open"])
+        self.assertFalse(last.data["form_open"])
         self.assertEqual(last.data["number"], 2)
         self.assertEqual(over.status_code, 409)
         self.assertEqual(over.data["code"], "form_full")
@@ -47,9 +51,30 @@ class StatusTests(FormApiTestCase):
         form.refresh_from_db()
         self.assertEqual(form.next_number, 3)
 
-    def test_drafts_do_not_take_capacity(self):
-        from apps.dynamic_forms.tests.helpers import make_member
+    def test_last_slot_and_replays_report_current_availability_without_erasing_the_edit_window(self):
+        form, version = self.publish(
+            access_mode="login_required", max_responses=1, settings={"allow_response_editing": True}
+        )
+        self.client.force_authenticate(make_member(email="kim@example.com"))
+        key = uuid.uuid4()
+        result = self.submit(form, version, ANSWERS, key=key)
+        self.assertEqual(result.status_code, 201)
+        self.assertFalse(result.data["form_open"])
+        self.assertIsNone(result.data["editable_until"])
+        url = self.url(form, f"responses/{result.data['id']}/")
+        own = self.client.get(url).data
+        self.assertFalse(own["can_edit"])
+        self.assertFalse(own["form_open"])
+        self.assertEqual(self.submit(form, version, ANSWERS, key=key).data, result.data)
 
+        DynamicForm.objects.filter(pk=form.pk).update(max_responses=2)
+        replay = self.submit(form, version, ANSWERS, key=key)
+        self.assertEqual(replay.status_code, 200)
+        self.assertTrue(replay.data["form_open"])
+        self.assertIsNotNone(replay.data["editable_until"])
+        self.assertTrue(self.client.get(url).data["can_edit"])
+
+    def test_drafts_do_not_take_capacity(self):
         form, version = self.publish(max_responses=1)
         DynamicFormResponse.objects.create(
             form=form, version=version, status="draft", member=make_member(email="d@example.com")

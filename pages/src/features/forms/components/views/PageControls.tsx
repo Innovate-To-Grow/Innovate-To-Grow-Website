@@ -46,7 +46,7 @@ export const PageControls = (props: PageControlsProps) => {
         <button
           type="submit"
           className="itg-btn itg-btn-primary"
-          disabled={submitting || props.needsApproval}
+          disabled={busy || submitting || props.needsApproval}
           aria-busy={submitting || undefined}
         >
           {submitLabel}

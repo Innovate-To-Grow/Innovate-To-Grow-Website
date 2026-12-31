@@ -1,13 +1,17 @@
 import {useCallback, useState, type Dispatch} from 'react';
 import {deleteDraft, fetchOwnResponse, saveDraft} from '@/features/forms/api';
-import {rememberKeptFiles} from '../../uploads/uploadEntries';
+import {pendingWorkError} from '../../extensions/extensionRules';
 import {decodeAnswers, initialAnswers} from '../model/answers';
 import {encodeDraftAnswers} from '../model/encode';
 import type {FormAction, FormState} from '../model/formState';
+import {questionsOf} from '../model/items';
 import {NETWORK_MESSAGE, parseFormError} from './errors';
 import type {SessionSetup} from './sessionSetup';
 
-export type ProgressStatus = {kind: 'idle'} | {kind: 'busy'} | {kind: 'error'; message: string};
+export type ProgressStatus =
+  | {kind: 'idle'}
+  | {kind: 'busy'}
+  | {kind: 'error'; message: string; denied?: 'edit' | 'form'};
 
 const IDLE: ProgressStatus = {kind: 'idle'};
 
@@ -24,20 +28,33 @@ export function useSavedProgress(setup: SessionSetup, state: FormState, dispatch
   const {definition, member, slug} = setup;
   const signedIn = !setup.preview && Boolean(member);
   const canSaveDraft = signedIn && definition.settings.allow_save_resume && !state.editingResponseId;
+  const canEdit = signedIn && definition.settings.allow_response_editing && !(status.kind === 'error' && status.denied);
+  const clearStatus = useCallback(() => setStatus(IDLE), []);
 
   const save = useCallback(async () => {
+    for (const item of questionsOf(definition.items)) {
+      if (item.type !== 'file_upload') continue;
+      const message = pendingWorkError(item, state.answers[item.id]);
+      if (message) {
+        setStatus({kind: 'error', message});
+        return;
+      }
+    }
     setStatus({kind: 'busy'});
     try {
-      await saveDraft(slug, {
+      const draft = await saveDraft(slug, {
         version_id: definition.version.id,
+        submission_key: state.submissionKey,
         answers: encodeDraftAnswers(definition.items, state.answers, member),
       });
       setStatus(IDLE);
-      dispatch({type: 'notice', notice: 'draft_saved'});
+      dispatch({type: 'notice', notice: 'draft_saved', clearedQuestions: draft.unavailable_file_fields});
     } catch (error: unknown) {
-      setStatus(progressError(error, "We couldn't save your progress. Please try again."));
+      setStatus(parseFormError(error).code === 'already_submitted'
+        ? {kind: 'error', message: 'This response has already been submitted. Reload the page to view it.'}
+        : progressError(error, "We couldn't save your progress. Please try again."));
     }
-  }, [definition, dispatch, member, slug, state.answers]);
+  }, [definition, dispatch, member, slug, state.answers, state.submissionKey]);
 
   const discard = useCallback(async () => {
     setStatus({kind: 'busy'});
@@ -54,8 +71,15 @@ export function useSavedProgress(setup: SessionSetup, state: FormState, dispatch
     setStatus({kind: 'busy'});
     try {
       const response = await fetchOwnResponse(slug, responseId);
+      if (response.form_open === false) {
+        setStatus({kind: 'error', denied: 'form', message: 'This form is no longer accepting responses or edits.'});
+        return;
+      }
+      if (!response.can_edit) {
+        setStatus({kind: 'error', denied: 'edit', message: 'This response can no longer be edited.'});
+        return;
+      }
       const sameVersion = response.version?.id === definition.version.id;
-      rememberKeptFiles(response.files);
       const answers = decodeAnswers(definition.items, response.answers ?? {}, member, {
         keepProofs: false,
         keepFiles: true,
@@ -70,5 +94,5 @@ export function useSavedProgress(setup: SessionSetup, state: FormState, dispatch
     }
   }, [definition, dispatch, member, slug]);
 
-  return {status, canSaveDraft, canEdit: signedIn && definition.settings.allow_response_editing, save, discard, editResponse};
+  return {status, canSaveDraft, canEdit, clearStatus, save, discard, editResponse};
 }

@@ -8,6 +8,25 @@ import {apiBaseUrl} from './adminFixtures';
 export const formsListUrl = `${apiBaseUrl}/admin/dynamic_forms/dynamicform/`;
 export const responsesListUrl = `${apiBaseUrl}/admin/dynamic_forms/dynamicformresponse/`;
 
+/** Submit the unsaved preview, then restore the fixture's confirmation before saving the builder. */
+export async function checkDraftPreview(page: Page, newLabel: string, previewMessage: string): Promise<void> {
+  await page.locator('[data-df-tab="settings"]').click();
+  const confirmation = page.locator('#id_confirmation_message');
+  const savedMessage = await confirmation.inputValue();
+  await confirmation.fill(previewMessage);
+  await page.locator('[data-df-tab="preview"]').click();
+  const preview = page.frameLocator('iframe.df-preview__iframe');
+  await expect(preview.getByText(newLabel)).toBeVisible({timeout: 20_000});
+  await preview.getByLabel(/^Project title/).fill('Preview only');
+  await preview.getByRole('checkbox', {name: 'I agree'}).check();
+  await preview.getByRole('button', {name: 'Submit', exact: true}).click();
+  await expect(preview.getByText('Preview — nothing was submitted.')).toBeVisible();
+  await expect(preview.getByText(previewMessage, {exact: true})).toBeVisible();
+
+  await page.locator('[data-df-tab="settings"]').click();
+  await confirmation.fill(savedMessage);
+}
+
 /** Completes the core admin's typed confirmation (ADMIN_REQUIRE_CONFIRMATION) when a save or action asks for it. */
 export async function confirmTypedIfRequired(page: Page): Promise<void> {
   if (!/\/confirm-(change|action)\//.test(page.url())) return;

@@ -29,6 +29,7 @@ def public_settings(settings) -> dict:
     confirmation = merged["confirmation"] if isinstance(merged["confirmation"], dict) else {}
     return {
         "confirmation_type": confirmation.get("type") or "message",
+        "confirmation_message": confirmation.get("message") or "",
         "allow_save_resume": merged["allow_save_resume"] is True,
         "allow_response_editing": merged["allow_response_editing"] is True,
         "edit_window_hours": merged["edit_window_hours"],

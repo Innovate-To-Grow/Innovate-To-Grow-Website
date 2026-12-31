@@ -7,7 +7,7 @@ import {useFormExtension} from './extensionContext';
 
 // Work a question still has in progress is kept in its answer as a marker, so the form's own validation (which only
 // sees answers) refuses to move on or submit until it is done. A submission never carries one (its page cannot be
-// left and the form cannot be submitted), and a restored draft or stash never brings file or account answers back.
+// left and the form cannot be submitted). Only completed uploads checked by the server can return with a draft.
 
 /** An upload still in flight (`pending:<local key>`) or one that failed (`failed:<local key>`), in a file answer. */
 export const PENDING_UPLOAD = 'pending:';

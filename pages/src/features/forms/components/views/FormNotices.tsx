@@ -15,21 +15,28 @@ interface FormNoticeProps {
   /** Offered with a restored draft: start over from an empty form (deletes the saved progress). */
   onDiscardDraft?: () => void;
   discardBusy?: boolean;
-  /** With `stale`: questions whose files or verification the update cleared. */
+  /** Questions whose files or verification could not be kept. */
   cleared?: string[];
+  hasUploads?: boolean;
 }
 
 /** One line about what just happened to the answers (restored, saved, the form changed...). */
-export const FormNotice = ({kind, focusId, onDiscardDraft, discardBusy = false, cleared = []}: FormNoticeProps) => (
+export const FormNotice = ({kind, focusId, onDiscardDraft, discardBusy = false, cleared = [], hasUploads}: FormNoticeProps) => (
   <div
     id={focusId}
     tabIndex={-1}
     role="status"
-    className={`itg-notice dynamic-form-notice${kind === 'stale' ? ' itg-notice-warning' : ''}`}
+    className={`itg-notice dynamic-form-notice${kind === 'stale' || cleared.length ? ' itg-notice-warning' : ''}`}
   >
     <p>{NOTICE_TEXT[kind]}</p>
     {kind === 'stale' && cleared.length ? (
       <p>Files and verifications could not be kept. Add them again for: {cleared.join(', ')}.</p>
+    ) : null}
+    {(kind === 'draft_saved' || kind === 'draft_restored') && cleared.length ? (
+      <p>Some files are unavailable. Please upload them again for {cleared.join(', ')}.</p>
+    ) : null}
+    {(kind === 'draft_saved' || kind === 'draft_restored') && hasUploads ? (
+      <p>Files in a draft expire 24 hours after upload. Saving again does not extend this time.</p>
     ) : null}
     {kind === 'draft_restored' && onDiscardDraft ? (
       <button type="button" className="itg-btn itg-btn-text" onClick={onDiscardDraft} disabled={discardBusy}>

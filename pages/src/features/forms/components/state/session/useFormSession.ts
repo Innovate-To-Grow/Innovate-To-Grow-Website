@@ -47,6 +47,7 @@ export function useFormSession(setup: SessionSetup) {
 
   const submission = useSubmission(setup, state, dispatch, pageIndex);
   const progress = useSavedProgress(setup, state, dispatch);
+  const {clearStatus, status} = progress;
 
   const change = useCallback((id: string, value: FieldValue) => dispatch({type: 'change', id, value}), []);
   const back = useCallback(() => dispatch({type: 'go_to_page', page: Math.max(0, page - 1)}), [page]);
@@ -60,18 +61,20 @@ export function useFormSession(setup: SessionSetup) {
   }, [clientErrors, page, pages]);
 
   const submit = useCallback(() => {
-    if (state.phase === 'submitting') return;
+    if (state.phase !== 'editing' || status.kind === 'busy') return;
+    clearStatus();
     const failing = Object.keys(clientErrors);
     if (failing.length) {
       dispatch({type: 'invalid', page: firstPageWith(failing, pageIndex) ?? page, pages: pages.map((_, index) => index)});
       return;
     }
     void submission.send();
-  }, [clientErrors, page, pageIndex, pages, state.phase, submission]);
+  }, [clearStatus, clientErrors, page, pageIndex, pages, status.kind, state.phase, submission]);
 
   const startOver = useCallback(() => {
+    clearStatus();
     dispatch({type: 'reset', answers: initialAnswers(items, member), submissionKey: newSubmissionKey()});
-  }, [items, member]);
+  }, [clearStatus, items, member]);
 
   return {state, dispatch, pages, page, errors, change, back, next, submit, startOver, progress};
 }

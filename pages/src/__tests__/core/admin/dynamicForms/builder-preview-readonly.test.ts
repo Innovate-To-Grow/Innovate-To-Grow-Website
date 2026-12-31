@@ -39,7 +39,7 @@ describe('live preview', () => {
   });
 
   it('answers only its own frame, origin and nonce, posting the draft to the frontend origin', () => {
-    const settings = {confirmation: {type: 'redirect', redirect_url: '/thanks'}, allow_save_resume: true,
+    const settings = {confirmation: {type: 'redirect', message: 'Custom thanks!', redirect_url: '/thanks'}, allow_save_resume: true,
       submission_limit: {mode: 'one_per_email', field_id: 'q_aaaaaaaa'}, edit_window_hours: 24};
     const b = mountBuilder({settings, accessMode: 'login_required', items: [shortText('q_aaaaaaaa', 'Email'),
       choice('q_cccccccc', 'Track', [['opt_aaaaaa', 'A']])]});
@@ -64,7 +64,8 @@ describe('live preview', () => {
         status: 'open', status_reason: '', opens_at: null, closes_at: null, closed_message: '',
         access: {mode: 'login_required', requires_login: true, allowed_email_domains: []},
         version: {id: 'preview', number: 0}, items: b.items(), standalone_url: null,
-        settings: {confirmation_type: 'redirect', allow_save_resume: true, allow_response_editing: false, edit_window_hours: 24,
+        settings: {confirmation_type: 'redirect', confirmation_message: 'Custom thanks!',
+          allow_save_resume: true, allow_response_editing: false, edit_window_hours: 24,
           max_total_upload_mb: 50, submission_limit_mode: 'one_per_email', submission_limit_field_id: 'q_aaaaaaaa'},
       },
     }}});
@@ -126,6 +127,7 @@ describe('preview inputs', () => {
       '<input type="number" name="max_total_upload_mb" id="id_max_total_upload_mb" value="50">',
       '<input type="number" id="id_edit_window_hours" value="12">',
       '<select id="id_confirmation_type"><option value="redirect">Redirect</option></select>',
+      '<textarea id="id_confirmation_message">Unsaved thanks!</textarea>',
       '<input type="checkbox" id="id_allow_save_resume"><input type="checkbox" id="id_allow_response_editing" checked>',
       '<input id="id_limit_mode" value="one_per_email"><input id="id_limit_field_id" value="q_mail">',
       '<input id="id_allowed_email_domains" value="@Example.org, EXAMPLE.org school.edu">',
@@ -134,7 +136,7 @@ describe('preview inputs', () => {
     const {post} = readyPreview(b);
     expect(post.mock.calls[0][0]).toMatchObject({block: {data: {preview_definition: {
       access: {allowed_email_domains: ['example.org', 'school.edu']},
-      settings: {max_total_upload_mb: 1, edit_window_hours: 12, confirmation_type: 'redirect',
+      settings: {max_total_upload_mb: 1, edit_window_hours: 12, confirmation_type: 'redirect', confirmation_message: 'Unsaved thanks!',
         allow_save_resume: false, allow_response_editing: true, submission_limit_mode: 'one_per_email',
         submission_limit_field_id: 'q_mail'},
     }}}});

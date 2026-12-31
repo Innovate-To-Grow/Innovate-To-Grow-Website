@@ -53,10 +53,12 @@ export interface SubmitResult {
   number: number;
   submitted_at: string;
   confirmation: {type: 'message' | 'redirect'; message: string; redirect_url: string};
+  /** Availability after this write, including the last response slot. Absent on older servers. */
+  form_open?: boolean;
   editable_until: string | null;
 }
 
-/** One current file of a file question in an own response (from the stored snapshot). */
+/** A current attachment in the member's own response, or a verified temporary file of their draft. */
 export interface OwnResponseFile {
   upload_id: string;
   name: string;
@@ -75,17 +77,22 @@ export interface OwnResponse {
   files?: Record<string, OwnResponseFile[]>;
   version: FormVersionRef;
   editable_until: string | null;
+  form_open?: boolean;
   can_edit: boolean;
 }
 
 export interface FormDraft {
   answers: FormAnswersPayload;
   updated_at: string;
-  version_id: string;
+  version_id?: string;
+  files?: Record<string, OwnResponseFile[]>;
+  /** Labels of questions with uploads that could not be restored, including removed questions. */
+  unavailable_file_fields?: string[];
 }
 
 export interface SaveDraftPayload {
   version_id: string;
+  submission_key?: string;
   answers: FormAnswersPayload;
 }
 

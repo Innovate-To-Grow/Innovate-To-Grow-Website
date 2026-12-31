@@ -19,7 +19,10 @@ class SubmitTests(FormApiTestCase):
         response = self.submit(form, version, ANSWERS)
 
         self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(set(response.data), {"id", "number", "submitted_at", "confirmation", "editable_until"})
+        self.assertEqual(
+            set(response.data), {"id", "number", "submitted_at", "confirmation", "editable_until", "form_open"}
+        )
+        self.assertTrue(response.data["form_open"])
         self.assertEqual(response.data["number"], 1)
         self.assertEqual(response.data["confirmation"], {"type": "message", "message": "Thanks!", "redirect_url": ""})
         self.assertIsNone(response.data["editable_until"])

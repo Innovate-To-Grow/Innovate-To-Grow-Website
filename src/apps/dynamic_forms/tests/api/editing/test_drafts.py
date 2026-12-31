@@ -1,6 +1,7 @@
 """``GET|PUT|DELETE /dynamic-forms/<slug>/draft/``: a member's saved progress (DESIGN 5.5)."""
 
 import json
+import uuid
 
 from rest_framework.test import APIClient
 
@@ -86,6 +87,26 @@ class DraftTests(FormApiTestCase):
         self.put({"q_count": 2})
         self.assertEqual(DynamicFormResponse.objects.filter(status=ResponseStatus.DRAFT).count(), 1)
         self.assertEqual(self.client.get(self.draft_url).data["answers"], {"q_count": 2})
+
+    def test_only_explicit_clears_of_known_typed_questions_are_retained(self):
+        response = self.put({"q_title": None, "q_tags": None, "q_org": None, "q_unknown": None, "q_count": {"bad": 1}})
+        expected = {"q_title": None, "q_tags": None}
+        self.assertEqual(response.data["answers"], expected)
+        self.assertEqual(self.client.get(self.url(self.form, "me/")).data["draft"]["answers"], expected)
+
+    def test_late_save_cannot_restore_a_submitted_draft_or_overwrite_the_next_attempt(self):
+        key = uuid.uuid4()
+        stale = {"version_id": str(self.version.pk), "submission_key": str(key), "answers": {"q_title": "Draft"}}
+        self.assertEqual(self.client.put(self.draft_url, stale, format="json").status_code, 200)
+        result = self.submit(self.form, self.version, {"q_title": "Final", "q_org": {"expected": "UCM"}}, key=key)
+        self.assertEqual(result.status_code, 201, result.data)
+        late = self.client.put(self.draft_url, stale, format="json")
+        self.assertEqual((late.status_code, late.data["code"]), (409, "already_submitted"))
+        self.assertIsNone(self.client.get(self.url(self.form, "me/")).data["draft"])
+        fresh = {**stale, "submission_key": str(uuid.uuid4()), "answers": {"q_title": "New"}}
+        self.assertEqual(self.client.put(self.draft_url, fresh, format="json").status_code, 200)
+        self.assertEqual(self.client.put(self.draft_url, stale, format="json").status_code, 409)
+        self.assertEqual(self.client.get(self.draft_url).data["answers"], fresh["answers"])
 
     def test_get_and_delete(self):
         self.assertEqual(self.client.get(self.draft_url).status_code, 404)

@@ -64,8 +64,12 @@ export const FormPageView = ({session, setup, prefix, showProgress, sectionLevel
           kind={state.notice}
           focusId={focusTargetId(prefix, 'notice')}
           onDiscardDraft={progress.canSaveDraft ? () => void progress.discard() : undefined}
-          discardBusy={progress.status.kind === 'busy'}
+          discardBusy={progress.status.kind === 'busy' || state.phase === 'submitting'}
           cleared={state.clearedQuestions}
+          hasUploads={[...fileQuestions].some((id) => {
+            const value = state.answers[id];
+            return Array.isArray(value) && value.length > 0;
+          })}
         />
       ) : null}
       {existing}
