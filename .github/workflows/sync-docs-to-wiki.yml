@@ -6,6 +6,7 @@ on:
     paths:
       - 'docs/**'
       - 'src/apps/**'
+      - 'src/config/settings/base/integrations/admin/**'
       - 'scripts/wiki/**'
       - '.github/workflows/sync-docs-to-wiki.yml'
   workflow_dispatch:
@@ -31,6 +32,7 @@ jobs:
           # A queued or rerun job publishes the current main, even if its event is older.
           ref: refs/heads/main
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
       - name: Set up Node
@@ -45,11 +47,14 @@ jobs:
           node --test scripts/wiki/*.test.mjs
 
       - name: Generate Wiki pages
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          ignored_prs="$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --label 'wiki:no-video-impact' --limit 500 --json number --jq '[.[].number] | join(",")' 2>/dev/null || true)"
           wiki_checkout="$RUNNER_TEMP/documentation-wiki"
           git clone --depth=1 "$repo_url.wiki.git" "$wiki_checkout"
-          node scripts/wiki/sync.mjs "$wiki_checkout" "$repo_url"
+          WIKI_IGNORED_PRS="$ignored_prs" node scripts/wiki/sync.mjs "$wiki_checkout" "$repo_url"
 
       - name: Publish to the Wiki
         working-directory: ${{ runner.temp }}/documentation-wiki

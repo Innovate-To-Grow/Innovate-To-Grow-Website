@@ -1,109 +1,970 @@
 {
+  "ignorePrs": [],
   "tutorials": {
-    "add-a-link-in-an-email": { "apps": ["mail"] },
-    "add-a-member": { "apps": ["authn"] },
-    "add-an-image-or-attachment-to-an-email": { "apps": ["cms", "mail"] },
-    "add-and-manage-registrations-by-hand": { "apps": ["event"] },
-    "add-everyday-blocks-to-a-page": { "apps": ["cms"] },
-    "admin-access-password-and-photo": { "apps": ["authn"] },
-    "admin-log": { "apps": ["core"] },
-    "amazon-ses-dashboard": { "apps": ["core", "mail"] },
-    "approve-revoke-and-roll-back-mcp-calls": { "apps": ["mcp_server"] },
-    "bounce-reports": { "apps": ["mail"] },
-    "bounced-addresses": { "apps": ["mail"] },
-    "bounced-addresses-filters-and-bulk-actions": { "apps": ["mail"] },
-    "bounced-addresses-member-fixes": { "apps": ["mail", "authn"] },
-    "broadcast-sms": { "apps": ["mail"] },
-    "campaign-delivery-monitoring": { "apps": ["mail"] },
-    "change-your-password": { "apps": ["authn", "mcp_server"] },
-    "check-in-summary-undo-and-export": { "apps": ["event"] },
-    "choose-event-and-staff-audiences": { "apps": ["mail"] },
-    "choose-the-audience": { "apps": ["mail"] },
-    "clean-up-emails-and-phones-in-bulk": { "apps": ["authn"] },
-    "copy-an-earlier-event": { "apps": ["event"] },
-    "create-a-form": { "apps": ["dynamic_forms"] },
-    "create-a-page": { "apps": ["cms"] },
-    "create-an-event": { "apps": ["event"] },
-    "current-projects-and-schedule": { "apps": ["event"] },
-    "customize-the-winners-display": { "apps": ["event"] },
-    "deactivate-or-delete-a-member": { "apps": ["authn"] },
-    "delivery-rates-and-notification-delivery": { "apps": ["mail"] },
-    "duplicate-and-retry-a-campaign": { "apps": ["mail"] },
-    "duplicate-export-and-import-a-form": { "apps": ["dynamic_forms"] },
-    "edit-a-page": { "apps": ["cms"] },
-    "edit-an-event-and-close-registration": { "apps": ["event"] },
-    "email-log": { "apps": ["mail"] },
-    "email-log-and-login-links": { "apps": ["mail"] },
-    "email-monitoring-overview": { "apps": ["mail"] },
-    "email-sending-method": { "apps": ["mail"] },
-    "emails-and-phones": { "apps": ["authn"] },
-    "embed-and-sponsor-wall-blocks": { "apps": ["cms"] },
-    "embed-widgets": { "apps": ["cms"] },
-    "event-check-in": { "apps": ["event"] },
-    "event-registrations": { "apps": ["event"] },
-    "export-form-responses-in-every-format": { "apps": ["dynamic_forms"] },
-    "export-members": { "apps": ["authn"] },
-    "filter-and-export-selected-members": { "apps": ["authn"] },
-    "find-and-edit-a-member": { "apps": ["authn"] },
-    "find-duplicate-and-export-pages": { "apps": ["cms"] },
-    "form-access-and-audit-log": { "apps": ["dynamic_forms"] },
-    "form-layout-and-page-breaks": { "apps": ["dynamic_forms"] },
-    "form-question-types": { "apps": ["dynamic_forms"] },
-    "form-responses-and-exports": { "apps": ["dynamic_forms"] },
-    "form-settings-and-closing": { "apps": ["dynamic_forms"] },
-    "gmail-api-key-install-and-check": { "apps": ["core"] },
-    "graph-certificate-and-access-checks": { "apps": ["core"] },
-    "helpdesk-queue-and-tickets": { "apps": ["helpdesk"] },
-    "helpdesk-settings": { "apps": ["helpdesk"] },
-    "home-page-settings": { "apps": ["cms"] },
-    "import-export-pages-and-custom-css": { "apps": ["cms"] },
-    "import-gmail-html-into-a-campaign": { "apps": ["mail"] },
-    "import-members": { "apps": ["authn"] },
-    "inbox": { "apps": ["mail"] },
-    "invite-an-admin": { "apps": ["authn"] },
-    "login-as-a-member": { "apps": ["authn"] },
-    "maintenance-mode": { "apps": ["core"] },
-    "mcp-connections": { "apps": ["mcp_server"] },
-    "member-emails-and-flags": { "apps": ["authn"] },
-    "member-sheet-sync": { "apps": ["authn"] },
-    "menus-header-links-and-footer": { "apps": ["cms"] },
-    "merge-duplicate-sponsors": { "apps": ["cms"] },
-    "merge-spam-and-delete-tickets": { "apps": ["helpdesk"] },
-    "news-articles-and-feeds": { "apps": ["cms"] },
-    "news-feeds-and-sync-logs": { "apps": ["cms"] },
-    "page-analytics": { "apps": ["cms"] },
-    "personalize-an-email": { "apps": ["mail"] },
-    "project-resources": { "apps": ["projects"] },
-    "projects-and-semesters": { "apps": ["projects"] },
-    "publish-a-form": { "apps": ["dynamic_forms"] },
-    "publish-semesters-and-edit-projects": { "apps": ["projects"] },
-    "put-a-form-on-a-page": { "apps": ["cms", "dynamic_forms"] },
-    "registration-sheet-sync": { "apps": ["event"] },
-    "rename-archive-or-delete-a-page": { "apps": ["cms"] },
-    "reply-to-a-ticket": { "apps": ["helpdesk"] },
-    "request-limits": { "apps": ["core"] },
-    "resolve-close-and-reopen-tickets": { "apps": ["helpdesk"] },
-    "resume-or-discard-a-member-import": { "apps": ["authn"] },
-    "resume-sending-after-a-pause": { "apps": ["mail"] },
-    "retry-one-bounced-address": { "apps": ["mail"] },
-    "review-a-member-import": { "apps": ["authn"] },
-    "review-and-delete-form-responses": { "apps": ["dynamic_forms"] },
-    "route-redirects": { "apps": ["cms"] },
-    "send-a-broadcast-email": { "apps": ["mail"] },
-    "send-a-test-email": { "apps": ["mail"] },
-    "send-an-sms-campaign-end-to-end": { "apps": ["mail"] },
-    "send-tickets-and-export-registrations": { "apps": ["event"] },
-    "service-credentials": { "apps": ["core"] },
-    "set-up-a-schedule-for-an-event": { "apps": ["event"] },
-    "sign-in-to-the-admin": { "apps": ["authn", "core"] },
-    "sms-settings-and-opt-outs": { "apps": ["mail"] },
-    "sponsors": { "apps": ["cms"] },
-    "structured-page-blocks": { "apps": ["cms"] },
-    "switch-primary-email": { "apps": ["authn"] },
-    "system-intelligence": { "apps": ["system_intelligence"] },
-    "tour-of-the-admin": { "apps": ["core", "authn"] },
-    "upload-and-use-assets": { "apps": ["cms"] },
-    "verify-a-phone-by-sms-code": { "apps": ["authn"] },
-    "winners": { "apps": ["event"] }
+    "add-a-link-in-an-email": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/admin/display.py",
+        "src/apps/mail/admin/campaign/admin/inlines.py",
+        "src/apps/mail/admin/campaign/forms/",
+        "src/apps/mail/admin/campaign/views/",
+        "src/apps/mail/static/mail/js/body_"
+      ]
+    },
+    "add-a-member": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/",
+        "src/apps/authn/admin/members/inlines/",
+        "src/apps/authn/templates/admin/authn/member/change_form.html"
+      ]
+    },
+    "add-an-image-or-attachment-to-an-email": {
+      "apps": ["cms", "mail"],
+      "paths": [
+        "src/apps/cms/admin/cms/cms_asset/",
+        "src/apps/mail/admin/campaign/admin/display.py",
+        "src/apps/mail/admin/campaign/forms/",
+        "src/apps/mail/admin/campaign/views/preview.py",
+        "src/apps/mail/static/mail/js/body_"
+      ]
+    },
+    "add-and-manage-registrations-by-hand": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/registration/admin.py",
+        "src/apps/event/admin/registration/changelist.py",
+        "src/apps/event/admin/registration/forms.py",
+        "src/apps/event/static/event/css/event_admin/registration_changelist.css",
+        "src/apps/event/static/event/js/event_admin/registration_changelist_toolbar.js",
+        "src/apps/event/static/event/js/event_admin/registration_detail_panels.js",
+        "src/apps/event/templates/admin/event/eventregistration/"
+      ]
+    },
+    "add-everyday-blocks-to-a-page": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/page_admin/editor/",
+        "src/apps/cms/models/content/cms/block_types/",
+        "src/apps/cms/static/cms/css/block-editor/editor/",
+        "src/apps/cms/static/cms/css/block-editor/preview/",
+        "src/apps/cms/static/cms/js/block-editor/",
+        "src/apps/cms/templates/admin/cms/cmspage/change_form.html"
+      ]
+    },
+    "admin-access-password-and-photo": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/",
+        "src/apps/authn/templates/admin/authn/member/base64_image.html",
+        "src/apps/authn/templates/admin/authn/member/change_form.html"
+      ]
+    },
+    "admin-log": {
+      "apps": ["core"],
+      "paths": [
+        "src/apps/core/admin/registrations/log_entry.py"
+      ]
+    },
+    "amazon-ses-dashboard": {
+      "apps": ["core", "mail"],
+      "paths": [
+        "src/apps/core/admin/service_credentials/aws_smtp/",
+        "src/apps/mail/admin/email_monitoring/ses.py",
+        "src/apps/mail/admin/email_monitoring/views.py",
+        "src/apps/mail/static/mail/js/email-monitoring-ses.js",
+        "src/apps/mail/templates/admin/mail/email_monitoring/pages/ses.html",
+        "src/config/settings/base/integrations/admin/tabs/service_credentials.py"
+      ]
+    },
+    "approve-revoke-and-roll-back-mcp-calls": {
+      "apps": ["mcp_server"],
+      "paths": [
+        "src/apps/mcp_server/admin/approval_view.py",
+        "src/apps/mcp_server/admin/approvals.py",
+        "src/apps/mcp_server/admin/call_log.py",
+        "src/apps/mcp_server/admin/display.py",
+        "src/apps/mcp_server/admin/rollback_view.py",
+        "src/apps/mcp_server/admin/urls.py",
+        "src/apps/mcp_server/static/mcp_server/approval",
+        "src/apps/mcp_server/templates/admin/mcp_server/approval",
+        "src/apps/mcp_server/templates/admin/mcp_server/changes.html",
+        "src/apps/mcp_server/templates/admin/mcp_server/rollback.html",
+        "src/apps/mcp_server/views/approval_"
+      ]
+    },
+    "bounce-reports": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/bounce_processing.py",
+        "src/apps/mail/admin/email_monitoring/controls.py",
+        "src/apps/mail/admin/email_monitoring/views.py",
+        "src/apps/mail/templates/admin/mail/email_monitoring/pages/bounces.html",
+        "src/apps/mail/templates/admin/mail/email_monitoring/shared/_bounce_"
+      ]
+    },
+    "bounced-addresses": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/address",
+        "src/apps/mail/static/mail/css/email-monitoring-bounced.css",
+        "src/apps/mail/templates/admin/mail/email_monitoring/addresses/",
+        "src/apps/mail/templates/admin/mail/email_monitoring/address_parts/"
+      ]
+    },
+    "bounced-addresses-filters-and-bulk-actions": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/address_actions.py",
+        "src/apps/mail/admin/email_monitoring/address_confirm.py",
+        "src/apps/mail/admin/email_monitoring/addresses.py",
+        "src/apps/mail/static/mail/css/email-monitoring-bounced.css",
+        "src/apps/mail/static/mail/css/email-monitoring-filters.css",
+        "src/apps/mail/templates/admin/mail/email_monitoring/addresses/"
+      ]
+    },
+    "bounced-addresses-member-fixes": {
+      "apps": ["mail", "authn"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/address_detail.py",
+        "src/apps/mail/admin/email_monitoring/address_actions.py",
+        "src/apps/mail/templates/admin/mail/email_monitoring/addresses/address_detail.html",
+        "src/apps/mail/templates/admin/mail/email_monitoring/address_parts/_address_member.html",
+        "src/apps/authn/admin/members/primary_switch/",
+        "src/apps/authn/admin/members/member/deletion.py"
+      ]
+    },
+    "broadcast-sms": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/sms_campaign/",
+        "src/apps/mail/static/mail/js/sms-composer.js"
+      ]
+    },
+    "campaign-delivery-monitoring": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/views.py",
+        "src/apps/mail/templates/admin/mail/email_monitoring/pages/campaign.html",
+        "src/apps/mail/templates/admin/mail/email_monitoring/shared/_meter_list.html"
+      ]
+    },
+    "change-your-password": {
+      "apps": ["authn", "mcp_server"],
+      "paths": [
+        "src/apps/authn/forms/admin_auth.py",
+        "src/apps/authn/views/account/change_password.py",
+        "src/apps/core/templates/unfold/helpers/userlinks.html",
+        "src/apps/mcp_server/admin/connections.py"
+      ]
+    },
+    "check-in-summary-undo-and-export": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/registration/checkin.py",
+        "src/apps/event/views/checkin/",
+        "src/apps/event/static/event/css/checkin_change_summary/",
+        "src/apps/event/static/event/js/checkin/checkin_change_summary.js",
+        "src/apps/event/templates/admin/event/checkin/change_form.html"
+      ]
+    },
+    "choose-event-and-staff-audiences": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/admin/display.py",
+        "src/apps/mail/admin/campaign/forms/",
+        "src/apps/mail/admin/campaign/views/lookup.py",
+        "src/apps/mail/admin/campaign/views/preview.py"
+      ]
+    },
+    "choose-the-audience": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/admin/display.py",
+        "src/apps/mail/admin/campaign/forms/",
+        "src/apps/mail/admin/campaign/views/preview.py"
+      ]
+    },
+    "clean-up-emails-and-phones-in-bulk": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/contact/email",
+        "src/apps/authn/admin/members/contact/normalization",
+        "src/apps/authn/admin/members/contact/phone.py",
+        "src/apps/authn/templates/admin/authn/contactphone/change_list.html",
+        "src/apps/authn/templates/admin/authn/contactphone/normalize_preview.html"
+      ]
+    },
+    "copy-an-earlier-event": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/event/copy_template.py",
+        "src/apps/event/admin/event/admin.py",
+        "src/apps/event/templates/admin/event/event/change_form.html"
+      ]
+    },
+    "create-a-form": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/form_admin/",
+        "src/apps/dynamic_forms/admin/form_views/endpoints.py",
+        "src/apps/dynamic_forms/static/dynamic_forms/css/builder/",
+        "src/apps/dynamic_forms/static/dynamic_forms/js/builder",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicform/change_form.html",
+        "src/config/settings/base/integrations/admin/sections/dynamic_forms.py"
+      ]
+    },
+    "create-a-page": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/cms_page/",
+        "src/apps/cms/admin/cms/page_admin/editor/",
+        "src/apps/cms/static/cms/js/block-editor/",
+        "src/apps/cms/templates/admin/cms/cmspage/change_form.html"
+      ]
+    },
+    "create-an-event": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/event/admin.py",
+        "src/apps/event/admin/event/forms.py",
+        "src/apps/event/admin/event/inlines.py",
+        "src/apps/event/static/event/css/event_admin/event_admin.css",
+        "src/apps/event/static/event/js/event_admin/event_admin.js",
+        "src/apps/event/templates/admin/event/event/change_form.html",
+        "src/apps/event/templates/admin/event/event/_form_notices.html"
+      ]
+    },
+    "current-projects-and-schedule": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/schedule/current_projects.py",
+        "src/apps/event/admin/schedule/project_schedule.py",
+        "src/apps/event/admin/schedule/sheet_pull.py",
+        "src/apps/event/admin/schedule/sync_log.py",
+        "src/apps/event/templates/admin/event/currentprojectschedule/_schedule_tables.html",
+        "src/apps/event/templates/admin/event/currentprojectschedule/_sync_panel.html",
+        "src/apps/event/templates/admin/event/currentprojectschedule/change_list.html",
+        "src/config/settings/base/integrations/admin/tabs/event.py"
+      ]
+    },
+    "customize-the-winners-display": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/schedule/winners_",
+        "src/apps/event/static/event/css/schedule_admin/",
+        "src/apps/event/static/event/js/schedule_admin/",
+        "src/apps/event/templates/admin/event/currentprojectschedule/winners_display.html",
+        "src/apps/event/templates/admin/event/currentprojectschedule/_winners_custom_html"
+      ]
+    },
+    "deactivate-or-delete-a-member": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/actions.py",
+        "src/apps/authn/admin/members/member/deletion.py",
+        "src/apps/authn/admin/members/member/lockout.py",
+        "src/apps/authn/admin/members/member/views.py"
+      ]
+    },
+    "delivery-rates-and-notification-delivery": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/settings/providers/",
+        "src/apps/mail/admin/settings/rates/",
+        "src/apps/mail/static/mail/css/delivery-rates.css",
+        "src/config/settings/base/integrations/admin/tabs/mail.py"
+      ]
+    },
+    "duplicate-and-retry-a-campaign": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/views/duplicate.py",
+        "src/apps/mail/admin/campaign/views/send.py",
+        "src/apps/mail/admin/campaign/views/status.py"
+      ]
+    },
+    "duplicate-export-and-import-a-form": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/form_views/copies.py",
+        "src/apps/dynamic_forms/admin/form_views/delete.py",
+        "src/apps/dynamic_forms/admin/form_admin/changelist.py",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicform/import.html",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicform/change_list.html"
+      ]
+    },
+    "edit-a-page": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/cms_page/",
+        "src/apps/cms/admin/cms/page_admin/editor/",
+        "src/apps/cms/static/cms/js/block-editor/",
+        "src/apps/cms/templates/admin/cms/cmspage/change_form.html"
+      ]
+    },
+    "edit-an-event-and-close-registration": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/event/admin.py",
+        "src/apps/event/admin/event/confirmation.py",
+        "src/apps/event/admin/event/forms.py",
+        "src/apps/event/templates/admin/event/event/change_form.html"
+      ]
+    },
+    "email-log": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/views.py",
+        "src/apps/mail/templates/admin/mail/email_monitoring/pages/emails.html",
+        "src/apps/mail/templates/admin/mail/email_monitoring/pages/email_detail.html"
+      ]
+    },
+    "email-log-and-login-links": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/admin/login_link.py",
+        "src/apps/mail/admin/campaign/admin/recipient_log.py",
+        "src/config/settings/base/integrations/admin/tabs/mail.py"
+      ]
+    },
+    "email-monitoring-overview": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/views.py",
+        "src/apps/mail/static/mail/css/email-monitoring",
+        "src/apps/mail/static/mail/js/email-monitoring.js",
+        "src/apps/mail/templates/admin/mail/email_monitoring/pages/overview.html",
+        "src/apps/mail/templates/admin/mail/email_monitoring/pages/base.html",
+        "src/config/settings/base/integrations/admin/tabs/mail.py"
+      ]
+    },
+    "email-sending-method": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/settings/admin/",
+        "src/apps/core/templates/admin/core/test_send/"
+      ]
+    },
+    "emails-and-phones": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/contact/email.py",
+        "src/apps/authn/admin/members/contact/phone.py",
+        "src/apps/authn/templates/admin/authn/contactphone/change_list.html",
+        "src/config/settings/base/integrations/admin/tabs/authn.py"
+      ]
+    },
+    "embed-and-sponsor-wall-blocks": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/page_admin/editor/",
+        "src/apps/cms/models/content/cms/block_types/",
+        "src/apps/cms/static/cms/css/block-editor/editor/sponsor-picker.css",
+        "src/apps/cms/static/cms/js/block-editor/sponsor-picker.js",
+        "src/apps/cms/static/cms/js/block-editor/renderers.js"
+      ]
+    },
+    "embed-widgets": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/embed/",
+        "src/apps/cms/static/cms/css/embed-widget/",
+        "src/apps/cms/static/cms/js/embed-widget/",
+        "src/apps/cms/templates/admin/cms/cmsembedwidget/"
+      ]
+    },
+    "event-check-in": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/registration/checkin.py",
+        "src/apps/event/views/checkin/",
+        "src/apps/event/static/event/css/checkin_console/",
+        "src/apps/event/static/event/js/checkin/",
+        "src/apps/event/templates/admin/event/checkin/scanner.html"
+      ]
+    },
+    "event-registrations": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/registration/admin.py",
+        "src/apps/event/admin/registration/changelist.py",
+        "src/apps/event/admin/registration/exports.py",
+        "src/apps/event/admin/registration/ticket_emails.py",
+        "src/apps/event/templates/admin/event/eventregistration/",
+        "src/config/settings/base/integrations/admin/tabs/event.py"
+      ]
+    },
+    "export-form-responses-in-every-format": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/exports/",
+        "src/apps/dynamic_forms/admin/responses/actions.py",
+        "src/apps/dynamic_forms/static/dynamic_forms/js/exports/",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicformexport/",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicformresponse/export_selected.html"
+      ]
+    },
+    "export-members": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/actions.py",
+        "src/apps/authn/admin/members/member/admin.py",
+        "src/apps/authn/templates/admin/authn/member/change_list.html",
+        "src/apps/core/admin/mixins/data_export.py",
+        "src/apps/core/templates/admin/core/data_export/"
+      ]
+    },
+    "filter-and-export-selected-members": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/actions.py",
+        "src/apps/authn/admin/members/shared/filters.py",
+        "src/apps/core/admin/mixins/data_export.py",
+        "src/apps/core/templates/admin/core/data_export/"
+      ]
+    },
+    "find-and-edit-a-member": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/",
+        "src/apps/authn/admin/members/shared/",
+        "src/apps/authn/templates/admin/authn/member/"
+      ]
+    },
+    "find-duplicate-and-export-pages": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/cms_page/actions.py",
+        "src/apps/cms/admin/cms/cms_page/views.py",
+        "src/apps/cms/admin/cms/page_admin/import_export/",
+        "src/apps/cms/templates/admin/cms/cmspage/change_list.html"
+      ]
+    },
+    "form-access-and-audit-log": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/audit/",
+        "src/apps/dynamic_forms/admin/form_views/access_plan.py",
+        "src/apps/dynamic_forms/admin/form_views/grants.py",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicform/access.html"
+      ]
+    },
+    "form-layout-and-page-breaks": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/form_admin/builder.py",
+        "src/apps/dynamic_forms/static/dynamic_forms/css/builder/",
+        "src/apps/dynamic_forms/static/dynamic_forms/js/builder-cards/",
+        "src/apps/dynamic_forms/static/dynamic_forms/js/builder-panels/"
+      ]
+    },
+    "form-question-types": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/form_admin/builder.py",
+        "src/apps/dynamic_forms/static/dynamic_forms/js/builder-cards/",
+        "src/apps/dynamic_forms/static/dynamic_forms/js/builder-panels/palette.js"
+      ]
+    },
+    "form-responses-and-exports": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/attachments/",
+        "src/apps/dynamic_forms/admin/exports/",
+        "src/apps/dynamic_forms/admin/responses/",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicformexport/",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicformresponse/"
+      ]
+    },
+    "form-settings-and-closing": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/form_admin/admin.py",
+        "src/apps/dynamic_forms/admin/form_admin/forms.py",
+        "src/apps/dynamic_forms/admin/form_admin/saving.py",
+        "src/apps/dynamic_forms/static/dynamic_forms/js/builder-panels/definition.js",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicform/change_form.html"
+      ]
+    },
+    "gmail-api-key-install-and-check": {
+      "apps": ["core"],
+      "paths": [
+        "src/apps/core/admin/service_credentials/gmail_api/",
+        "src/apps/core/templates/admin/core/gmailapiproviderconfig/"
+      ]
+    },
+    "graph-certificate-and-access-checks": {
+      "apps": ["core"],
+      "paths": [
+        "src/apps/core/admin/service_credentials/microsoft_graph/",
+        "src/apps/core/templates/admin/core/microsoftgraphproviderconfig/"
+      ]
+    },
+    "helpdesk-queue-and-tickets": {
+      "apps": ["helpdesk"],
+      "paths": [
+        "src/apps/helpdesk/admin/tickets/",
+        "src/apps/helpdesk/static/helpdesk/css/helpdesk",
+        "src/apps/helpdesk/static/helpdesk/js/",
+        "src/apps/helpdesk/templates/admin/helpdesk/ticket/",
+        "src/config/settings/base/integrations/admin/sections/helpdesk.py"
+      ]
+    },
+    "helpdesk-settings": {
+      "apps": ["helpdesk"],
+      "paths": [
+        "src/apps/helpdesk/admin/intake/",
+        "src/apps/helpdesk/static/helpdesk/css/helpdesk-intake.css",
+        "src/apps/helpdesk/templates/admin/helpdesk/intake/",
+        "src/config/settings/base/integrations/admin/sections/helpdesk.py"
+      ]
+    },
+    "home-page-settings": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/layout/site_settings.py",
+        "src/apps/cms/admin/layout/site_settings_tokens.py",
+        "src/apps/cms/templates/admin/cms/sitesettings/",
+        "src/config/settings/base/integrations/admin/tabs/cms.py"
+      ]
+    },
+    "import-export-pages-and-custom-css": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/page_admin/import_export/",
+        "src/apps/cms/admin/layout/custom_css_revision.py",
+        "src/apps/cms/admin/layout/site_settings.py",
+        "src/apps/cms/static/cms/js/field-editors/custom-css-editor.js",
+        "src/apps/cms/templates/admin/cms/cmspage/import_form.html",
+        "src/apps/cms/templates/admin/cms/sitesettings/"
+      ]
+    },
+    "import-gmail-html-into-a-campaign": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/views/gmail.py",
+        "src/apps/mail/admin/campaign/views/preview.py"
+      ]
+    },
+    "import-members": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/import_/",
+        "src/apps/authn/templates/admin/authn/member_import/"
+      ]
+    },
+    "inbox": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/inbox/",
+        "src/apps/mail/static/mail/inbox/"
+      ]
+    },
+    "invite-an-admin": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/security/invitation.py",
+        "src/apps/authn/forms/invitation.py",
+        "src/apps/authn/views/admin/invitation/",
+        "src/apps/authn/templates/authn/invitation/"
+      ]
+    },
+    "login-as-a-member": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/views.py",
+        "src/apps/authn/admin/members/member/admin.py",
+        "src/apps/authn/templates/admin/authn/member/change_form.html"
+      ]
+    },
+    "maintenance-mode": {
+      "apps": ["core"],
+      "paths": [
+        "src/apps/core/admin/registrations/maintenance.py"
+      ]
+    },
+    "mcp-connections": {
+      "apps": ["mcp_server"],
+      "paths": [
+        "src/apps/mcp_server/admin/approvals.py",
+        "src/apps/mcp_server/admin/call_log.py",
+        "src/apps/mcp_server/admin/connect_clients.py",
+        "src/apps/mcp_server/admin/connections.py",
+        "src/apps/mcp_server/admin/display.py",
+        "src/apps/mcp_server/admin/urls.py",
+        "src/apps/mcp_server/templates/admin/mcp_server/connect.html",
+        "src/config/settings/base/integrations/admin/sections/mcp_server.py"
+      ]
+    },
+    "member-emails-and-flags": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/inlines/",
+        "src/apps/authn/admin/members/member/admin.py",
+        "src/apps/authn/admin/members/member/forms.py",
+        "src/apps/authn/templates/admin/authn/member/change_form.html"
+      ]
+    },
+    "member-sheet-sync": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/member/actions.py",
+        "src/apps/authn/admin/members/member/admin.py",
+        "src/apps/authn/models/member_sheet_sync/",
+        "src/config/settings/base/integrations/admin/tabs/authn.py"
+      ]
+    },
+    "menus-header-links-and-footer": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/layout/footer_content.py",
+        "src/apps/cms/admin/layout/header_link.py",
+        "src/apps/cms/admin/layout/menu.py",
+        "src/apps/cms/static/layout/",
+        "src/apps/cms/templates/admin/cms/footer_content/",
+        "src/apps/cms/templates/admin/cms/menu/",
+        "src/config/settings/base/integrations/admin/tabs/cms.py"
+      ]
+    },
+    "merge-duplicate-sponsors": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/sponsors/",
+        "src/apps/cms/templates/admin/sponsors/merge.html",
+        "src/apps/cms/templates/admin/sponsors/change_list.html"
+      ]
+    },
+    "merge-spam-and-delete-tickets": {
+      "apps": ["helpdesk"],
+      "paths": [
+        "src/apps/helpdesk/admin/tickets/actions.py",
+        "src/apps/helpdesk/admin/tickets/admin.py",
+        "src/apps/helpdesk/admin/tickets/views.py"
+      ]
+    },
+    "news-articles-and-feeds": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/news/article.py",
+        "src/apps/cms/admin/news/feed_source.py",
+        "src/apps/cms/admin/news/sync_log.py"
+      ]
+    },
+    "news-feeds-and-sync-logs": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/news/feed_source.py",
+        "src/apps/cms/admin/news/feed_source_diagnostics.py",
+        "src/apps/cms/admin/news/sync_log.py"
+      ]
+    },
+    "page-analytics": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/analytics/",
+        "src/apps/cms/static/cms/css/analytics/",
+        "src/apps/cms/templates/admin/cms/pageview/",
+        "src/apps/cms/templates/admin/cms/pageview_dashboard/",
+        "src/apps/core/static/admin/css/components/ip-geo-popup.css"
+      ]
+    },
+    "personalize-an-email": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/admin/display.py",
+        "src/apps/mail/admin/campaign/forms/",
+        "src/apps/mail/admin/campaign/views/preview.py"
+      ]
+    },
+    "project-resources": {
+      "apps": ["projects"],
+      "paths": [
+        "src/apps/projects/admin/past_project_share.py",
+        "src/apps/projects/admin/past_project_sync_log.py",
+        "src/apps/projects/admin/past_projects_sheet_config.py",
+        "src/apps/projects/templates/admin/projects/pastprojectssheetconfig_changelist.html",
+        "src/config/settings/base/integrations/admin/tabs/projects.py"
+      ]
+    },
+    "projects-and-semesters": {
+      "apps": ["projects"],
+      "paths": [
+        "src/apps/projects/admin/project.py",
+        "src/apps/projects/admin/semester.py",
+        "src/apps/projects/templates/admin/projects/import_csv.html",
+        "src/apps/projects/templates/admin/projects/semester_changelist.html",
+        "src/config/settings/base/integrations/admin/tabs/projects.py"
+      ]
+    },
+    "publish-a-form": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/form_admin/changelist.py",
+        "src/apps/dynamic_forms/admin/form_views/lifecycle.py",
+        "src/apps/dynamic_forms/admin/form_views/tools.py",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicform/confirm.html"
+      ]
+    },
+    "publish-semesters-and-edit-projects": {
+      "apps": ["projects"],
+      "paths": [
+        "src/apps/projects/admin/project.py",
+        "src/apps/projects/admin/semester.py",
+        "src/apps/projects/templates/admin/projects/semester_changelist.html"
+      ]
+    },
+    "put-a-form-on-a-page": {
+      "apps": ["cms", "dynamic_forms"],
+      "paths": [
+        "src/apps/cms/admin/cms/page_admin/editor/",
+        "src/apps/cms/static/cms/js/block-pickers/dynamic-form-picker.js",
+        "src/apps/dynamic_forms/admin/form_admin/changelist.py",
+        "src/apps/dynamic_forms/admin/common/pages.py"
+      ]
+    },
+    "registration-sheet-sync": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/registration_sheet/",
+        "src/apps/event/static/event/css/event_admin/registration_sheet_sync",
+        "src/apps/event/static/event/js/event_admin/registration_sheet_sync",
+        "src/apps/event/templates/admin/event/event/sheet_sync.html",
+        "src/apps/event/templates/admin/event/event/_sheet_sync"
+      ]
+    },
+    "rename-archive-or-delete-a-page": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/cms_page/",
+        "src/apps/cms/admin/cms/route_redirect/",
+        "src/apps/cms/templates/admin/cms/cmspage/"
+      ]
+    },
+    "reply-to-a-ticket": {
+      "apps": ["helpdesk"],
+      "paths": [
+        "src/apps/helpdesk/admin/tickets/form.py",
+        "src/apps/helpdesk/admin/tickets/page.py",
+        "src/apps/helpdesk/admin/tickets/timeline.py",
+        "src/apps/helpdesk/static/helpdesk/js/ticket-",
+        "src/apps/helpdesk/templates/admin/helpdesk/ticket/"
+      ]
+    },
+    "request-limits": {
+      "apps": ["core"],
+      "paths": [
+        "src/apps/core/admin/request_limits/",
+        "src/apps/core/static/admin/css/components/request-limits.css",
+        "src/apps/core/templates/admin/core/request_limits/"
+      ]
+    },
+    "resolve-close-and-reopen-tickets": {
+      "apps": ["helpdesk"],
+      "paths": [
+        "src/apps/helpdesk/admin/tickets/actions.py",
+        "src/apps/helpdesk/admin/tickets/admin.py",
+        "src/apps/helpdesk/admin/tickets/queue.py",
+        "src/apps/helpdesk/admin/tickets/views.py",
+        "src/apps/helpdesk/templates/admin/helpdesk/ticket/resolve.html"
+      ]
+    },
+    "resume-or-discard-a-member-import": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/import_/",
+        "src/apps/authn/templates/admin/authn/member_import/",
+        "src/apps/authn/templates/admin/authn/member_import_review/",
+        "src/config/settings/base/integrations/admin/tabs/authn.py"
+      ]
+    },
+    "resume-sending-after-a-pause": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/controls.py",
+        "src/apps/mail/admin/settings/rates/"
+      ]
+    },
+    "retry-one-bounced-address": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/email_monitoring/address_detail.py",
+        "src/apps/mail/admin/email_monitoring/address_actions.py",
+        "src/apps/mail/templates/admin/mail/email_monitoring/addresses/address_detail.html"
+      ]
+    },
+    "review-a-member-import": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/import_/",
+        "src/apps/authn/templates/admin/authn/member_import/import_review.html",
+        "src/apps/authn/templates/admin/authn/member_import/import_confirm.html",
+        "src/apps/authn/templates/admin/authn/member_import_review/",
+        "src/config/settings/base/integrations/admin/tabs/authn.py"
+      ]
+    },
+    "review-and-delete-form-responses": {
+      "apps": ["dynamic_forms"],
+      "paths": [
+        "src/apps/dynamic_forms/admin/attachments/",
+        "src/apps/dynamic_forms/admin/responses/",
+        "src/apps/dynamic_forms/templates/admin/dynamic_forms/dynamicformresponse/"
+      ]
+    },
+    "route-redirects": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/route_redirect/",
+        "src/apps/cms/static/cms/css/field-editors/cms-route-editor.css",
+        "src/apps/cms/static/cms/js/field-editors/cms-route-editor.js",
+        "src/apps/cms/static/cms/js/field-editors/route-redirect-admin.js",
+        "src/apps/cms/templates/admin/cms/routeredirect/"
+      ]
+    },
+    "send-a-broadcast-email": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/admin/display.py",
+        "src/apps/mail/admin/campaign/forms/",
+        "src/apps/mail/admin/campaign/views/preview.py",
+        "src/apps/mail/admin/campaign/views/send.py",
+        "src/apps/mail/admin/campaign/views/status.py",
+        "src/apps/mail/static/mail/js/body_"
+      ]
+    },
+    "send-a-test-email": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/campaign/views/duplicate.py",
+        "src/apps/mail/admin/campaign/views/preview.py",
+        "src/apps/mail/admin/campaign/views/send.py"
+      ]
+    },
+    "send-an-sms-campaign-end-to-end": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/sms_campaign/",
+        "src/apps/mail/static/mail/js/sms-composer.js"
+      ]
+    },
+    "send-tickets-and-export-registrations": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/registration/exports.py",
+        "src/apps/event/admin/registration/ticket_emails.py",
+        "src/apps/event/templates/admin/event/eventregistration/send_all_ticket_emails.html"
+      ]
+    },
+    "service-credentials": {
+      "apps": ["core"],
+      "paths": [
+        "src/apps/core/admin/service_credentials/",
+        "src/apps/core/templates/admin/core/test_send/",
+        "src/config/settings/base/integrations/admin/tabs/service_credentials.py"
+      ]
+    },
+    "set-up-a-schedule-for-an-event": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/schedule/agenda.py",
+        "src/apps/event/admin/schedule/project_schedule.py",
+        "src/apps/event/static/event/css/sheet_editor/",
+        "src/apps/event/static/event/js/sheet_editor/"
+      ]
+    },
+    "sign-in-to-the-admin": {
+      "apps": ["authn", "core"],
+      "paths": [
+        "src/apps/authn/admin/security/send_verification.py",
+        "src/apps/authn/forms/admin_login.py",
+        "src/apps/authn/views/admin/login/",
+        "src/apps/core/static/admin/js/login-mode.js",
+        "src/apps/core/static/admin/js/material-web-text-field.js",
+        "src/apps/core/static/admin/js/send-verification.js",
+        "src/apps/core/templates/admin/login.html",
+        "src/apps/core/templates/admin/includes/",
+        "src/apps/core/templates/admin/widgets/material_password_widget.html"
+      ]
+    },
+    "sms-settings-and-opt-outs": {
+      "apps": ["mail"],
+      "paths": [
+        "src/apps/mail/admin/sms_settings/",
+        "src/config/settings/base/integrations/admin/tabs/mail.py"
+      ]
+    },
+    "sponsors": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/sponsors/",
+        "src/apps/cms/templates/admin/sponsors/change_list.html"
+      ]
+    },
+    "structured-page-blocks": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/page_admin/editor/",
+        "src/apps/cms/models/content/cms/block_types/",
+        "src/apps/cms/static/cms/css/block-editor/editor/",
+        "src/apps/cms/static/cms/js/block-editor/"
+      ]
+    },
+    "switch-primary-email": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/primary_switch/",
+        "src/apps/authn/templates/admin/authn/member/switch_primary.html"
+      ]
+    },
+    "system-intelligence": {
+      "apps": ["system_intelligence"],
+      "paths": [
+        "src/apps/system_intelligence/admin/",
+        "src/apps/system_intelligence/static/system_intelligence/",
+        "src/apps/system_intelligence/templates/admin/system_intelligence/",
+        "src/config/settings/base/integrations/admin/sections/system_intelligence.py"
+      ]
+    },
+    "tour-of-the-admin": {
+      "apps": ["core", "authn"],
+      "paths": [
+        "src/apps/core/admin/confirmation/",
+        "src/apps/core/static/admin/css/",
+        "src/apps/core/static/admin/js/i2g-admin-theme-runtime.js",
+        "src/apps/core/static/admin/js/sidebar-scroll.js",
+        "src/apps/core/templates/admin/actions.html",
+        "src/apps/core/templates/admin/base_site.html",
+        "src/apps/core/templates/admin/index.html",
+        "src/apps/core/templates/admin/core/confirmation/",
+        "src/apps/core/templates/unfold/",
+        "src/apps/authn/admin/members/member/admin.py",
+        "src/config/settings/base/integrations/admin/layout/"
+      ]
+    },
+    "upload-and-use-assets": {
+      "apps": ["cms"],
+      "paths": [
+        "src/apps/cms/admin/cms/cms_asset/",
+        "src/apps/cms/static/cms/css/block-editor/assets/",
+        "src/apps/cms/static/cms/js/block-editor/asset"
+      ]
+    },
+    "verify-a-phone-by-sms-code": {
+      "apps": ["authn"],
+      "paths": [
+        "src/apps/authn/admin/members/contact/phone.py",
+        "src/apps/authn/admin/members/contact/phone_verification.py",
+        "src/apps/authn/templates/admin/authn/contactphone/verify_by_code.html"
+      ]
+    },
+    "winners": {
+      "apps": ["event"],
+      "paths": [
+        "src/apps/event/admin/schedule/winners_display.py",
+        "src/apps/event/admin/schedule/winners_form.py",
+        "src/apps/event/admin/schedule/winners_reveal.py",
+        "src/apps/event/templates/admin/event/currentprojectschedule/winners_display.html"
+      ]
+    }
   }
 }
