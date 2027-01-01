@@ -1,7 +1,8 @@
+import {createContext} from 'react';
 import type {OwnResponseFile} from '@/features/forms/api';
 import {FAILED_UPLOAD, PENDING_UPLOAD} from '../extensions/extensionRules';
 import type {InstanceStore} from '../extensions/extensionContext';
-import type {FieldValue} from '../state/model/formState';
+import type {FieldValue, FormState} from '../state/model/formState';
 import {errorStatus} from '../verification/requestErrors';
 
 export type UploadStatus = 'uploading' | 'done' | 'failed' | 'removing';
@@ -41,14 +42,39 @@ export function answerToken(entry: UploadEntry): string {
 export const sameList = (left: string[], right: FieldValue): boolean =>
   Array.isArray(right) && left.length === right.length && left.every((token, index) => token === right[index]);
 
-/** Bytes held by every file question of this form instance (failed uploads hold none). */
-export function heldBytes(store: InstanceStore): number {
+type FileAnswers = Pick<FormState, 'answers' | 'attachedFiles' | 'draftFiles'>;
+
+/** Metadata belongs to this form instance only, and is reset with the answers. */
+export const FileAnswersContext = createContext<FileAnswers | null>(null);
+
+function uncountedBytes(saved: FileAnswers | null, counted: Set<string>): number {
+  if (!saved) return 0;
   let total = 0;
-  for (const [key, value] of store.values) {
-    if (!key.startsWith(STORE_PREFIX)) continue;
-    for (const entry of value as UploadEntry[]) if (entry.status !== 'failed') total += entry.size;
+  for (const [id, files] of Object.entries(saved.draftFiles ?? saved.attachedFiles ?? {})) {
+    const answer = saved.answers[id];
+    if (!Array.isArray(answer)) continue;
+    for (const file of files) {
+      if (!counted.has(file.upload_id) && answer.includes(file.upload_id)) total += file.size;
+    }
   }
   return total;
+}
+
+/** Include restored files on unvisited pages, without counting an upload twice. */
+export function heldBytes(store: InstanceStore, saved: FileAnswers | null): number {
+  let total = 0;
+  const counted = new Set<string>();
+  for (const [key, value] of store.values) {
+    if (!key.startsWith(STORE_PREFIX)) continue;
+    const answer = saved?.answers[key.slice(STORE_PREFIX.length)];
+    for (const entry of value as UploadEntry[]) {
+      if (entry.status === 'failed') continue;
+      if (saved && (!Array.isArray(answer) || !answer.includes(answerToken(entry)))) continue;
+      total += entry.size;
+      if (entry.uploadId) counted.add(entry.uploadId);
+    }
+  }
+  return total + uncountedBytes(saved, counted);
 }
 
 /** A failed upload worth retrying: the network, a busy server or a rate limit (not a refused file). */
@@ -57,46 +83,20 @@ export const retryableError = (error: unknown): boolean => {
   return status === null || status === 429 || status >= 500;
 };
 
-/** Most kept-file descriptions remembered at once (only the member's own response files are ever added). */
-const KEPT_LIMIT = 200;
-const keptFiles = new Map<string, OwnResponseFile>();
-
-/**
- * Remembers the names and sizes of an own response's files (from `GET …/responses/<id>/`), so the response's kept
- * files show their real names when it is edited. Only metadata the server sent for the signed-in owner.
- */
-export function rememberKeptFiles(files: Record<string, OwnResponseFile[]> | undefined): void {
-  for (const list of Object.values(files ?? {})) {
-    for (const file of Array.isArray(list) ? list : []) {
-      if (!file || typeof file.upload_id !== 'string' || !file.upload_id) continue;
-      keptFiles.delete(file.upload_id);
-      keptFiles.set(file.upload_id, file);
-    }
-  }
-  while (keptFiles.size > KEPT_LIMIT) keptFiles.delete(keptFiles.keys().next().value as string);
-}
-
-/** Forgets every remembered kept-file description (tests; a visitor change). */
-export const forgetKeptFiles = (): void => keptFiles.clear();
-
-/**
- * Upload ids in the answer that no entry stands for, as kept files: an earlier response loaded for editing brings
- * its files back as ids only. Listing them lets the member see, count and remove them, and keeps them in the answer
- * when another file is added.
- */
-export function keptEntries(value: FieldValue, entries: UploadEntry[]): UploadEntry[] {
+/** List restored uploads alongside new ones. Only submitted attachments are removed locally. */
+export function restoredEntries(value: FieldValue, entries: UploadEntry[], files?: OwnResponseFile[], temporary = false): UploadEntry[] {
   const known = new Set(entries.map(answerToken));
   const ids = [...new Set(Array.isArray(value) ? value : [])].filter((id) => !known.has(id) && !MARKER.test(id));
   const already = entries.filter((entry) => entry.kept).length;
   let unnamed = already;
   return ids.map((id) => {
-    const meta = keptFiles.get(id);
+    const meta = files?.find((file) => file.upload_id === id);
     const name = typeof meta?.name === 'string' && meta.name.trim() ? meta.name : `Previously uploaded file ${(unnamed += 1)}`;
-    return keptEntry(id, name, meta);
+    return restoredEntry(id, name, meta, temporary);
   });
 }
 
-function keptEntry(id: string, name: string, meta: OwnResponseFile | undefined): UploadEntry {
+function restoredEntry(id: string, name: string, meta: OwnResponseFile | undefined, temporary: boolean): UploadEntry {
   return {
     key: `kept-${id}`,
     name,
@@ -108,6 +108,6 @@ function keptEntry(id: string, name: string, meta: OwnResponseFile | undefined):
     error: null,
     retryable: false,
     file: null,
-    kept: true,
+    kept: !temporary,
   };
 }

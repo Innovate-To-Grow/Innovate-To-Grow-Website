@@ -13,7 +13,8 @@ import uuid
 from django.db import transaction
 
 from apps.dynamic_forms.constants import ResponseStatus
-from apps.dynamic_forms.services.submissions.common.errors import FormApiError, invalid_request, not_found
+from apps.dynamic_forms.services.submissions.answers.files import restore_draft_files
+from apps.dynamic_forms.services.submissions.common.errors import FormApiError, conflict, invalid_request, not_found
 from apps.dynamic_forms.services.submissions.common.gate import (
     current_version,
     find_form,
@@ -89,8 +90,11 @@ def clean_draft_answers(items, answers) -> dict:
     cleaned = {}
     for item_id, raw in answers.items():
         item = questions.get(item_id)
-        value = _draft_value(item, raw) if item is not None else None
-        if value is not None:
+        if item is None:
+            continue
+        value = _draft_value(item, raw)
+        # An explicit null clears a default. Missing questions and malformed values get no entry.
+        if value is not None or (raw is None and not is_member_profile(item)):
             cleaned[item_id] = value
     if len(json.dumps(cleaned, ensure_ascii=False).encode()) > MAX_DRAFT_BYTES:
         raise FormApiError("draft_too_large", TOO_LARGE_DETAIL)
@@ -103,15 +107,22 @@ def draft_values(draft) -> dict:
     return dict(values) if isinstance(values, dict) else {}
 
 
-def draft_body(draft) -> dict:
-    return {"answers": draft_values(draft), "updated_at": iso(draft.updated_at), "version_id": str(draft.version_id)}
+def draft_body(form, draft) -> dict:
+    answers = draft_values(draft)
+    files, unavailable = restore_draft_files(form, draft, answers)
+    body = {"answers": answers, "updated_at": iso(draft.updated_at), "version_id": str(draft.version_id)}
+    if files:
+        body["files"] = files
+    if unavailable:
+        body["unavailable_file_fields"] = unavailable
+    return body
 
 
 def find_draft(form, member, *, lock: bool = False):
     from apps.dynamic_forms.models import DynamicFormResponse
 
     queryset = DynamicFormResponse.objects.filter(form=form, member=member, status=ResponseStatus.DRAFT)
-    return (queryset.select_for_update() if lock else queryset).first()
+    return (queryset.select_for_update() if lock else queryset.select_related("version")).first()
 
 
 def _draft_form(request, slug):
@@ -128,11 +139,11 @@ def get_draft(request, slug) -> dict:
     draft = find_draft(form, principal.member)
     if draft is None:
         raise not_found("No progress has been saved for this form.")
-    return draft_body(draft)
+    return draft_body(form, draft)
 
 
 def save_draft(request, slug, data: dict) -> dict:
-    """Create or replace the member's draft with the current version; ``data``: ``version_id``, ``answers``."""
+    """Create or replace the member's draft unless this submission attempt already succeeded."""
     from apps.dynamic_forms.models import DynamicFormResponse
 
     form, principal = _draft_form(request, slug)
@@ -142,6 +153,12 @@ def save_draft(request, slug, data: dict) -> dict:
         require_open(form)
         require_access(form, principal)
         version = require_version(form, data["version_id"])
+        # Submission deletes the draft under this same lock. A delayed save must not recreate it or
+        # overwrite a later attempt. Older clients may omit the key.
+        if (key := data.get("submission_key")) and DynamicFormResponse.objects.filter(
+            form=form, member=member, status=ResponseStatus.SUBMITTED, submission_key=key
+        ).exists():
+            raise conflict("already_submitted", "This response has already been submitted.")
         document = {"format": DRAFT_FORMAT, "values": clean_draft_answers(version_items(version), data["answers"])}
         draft = find_draft(form, member, lock=True)
         if draft is None:
@@ -157,7 +174,7 @@ def save_draft(request, slug, data: dict) -> dict:
             draft.version = version
             draft.answers = document
             draft.save(update_fields=["version", "answers", "updated_at"])
-    return draft_body(draft)
+    return draft_body(form, draft)
 
 
 def delete_draft(request, slug) -> None:

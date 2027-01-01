@@ -1,12 +1,13 @@
-import {useCallback, useEffect, useMemo} from 'react';
+import {useCallback, useContext, useEffect, useMemo} from 'react';
 import {deleteFormUpload, uploadFormFile, type FormQuestionItem} from '@/features/forms/api';
 import {useFormExtension, useInstanceState} from '../extensions/extensionContext';
 import type {FieldValue} from '../state/model/formState';
 import {errorStatus, isCancelled, requestErrorMessage} from '../verification/requestErrors';
 import {
   answerToken,
+  FileAnswersContext,
   heldBytes,
-  keptEntries,
+  restoredEntries,
   retryableError,
   sameList,
   STORE_PREFIX,
@@ -26,6 +27,9 @@ let sequence = 0;
  */
 export function useUploads(item: FormQuestionItem, value: FieldValue, onChange: (value: FieldValue) => void) {
   const {slug, versionId, preview, store, available, maxTotalUploadMb} = useFormExtension();
+  const saved = useContext(FileAnswersContext);
+  const attached = saved?.attachedFiles?.[item.id];
+  const temporary = saved?.draftFiles?.[item.id];
   const [entries, setEntries] = useInstanceState<UploadEntry[]>(`${STORE_PREFIX}${item.id}`, []);
   const [problems, setProblems] = useInstanceState<string[]>(`upload-problems:${item.id}`, []);
   const limits = useMemo(() => uploadLimits(item), [item]);
@@ -88,7 +92,7 @@ export function useUploads(item: FormQuestionItem, value: FieldValue, onChange: 
   const add = useCallback(
     (files: File[]) => {
       if (!files.length || (!available && !preview)) return;
-      const check = checkFiles({files, limits, held: entries.length, usedBytes: heldBytes(store), maxTotalBytes});
+      const check = checkFiles({files, limits, held: entries.length, usedBytes: heldBytes(store, saved), maxTotalBytes});
       setProblems(check.problems);
       const added = check.accepted.map<UploadEntry>((file) => ({
         key: `upload-${(sequence += 1)}`,
@@ -106,7 +110,7 @@ export function useUploads(item: FormQuestionItem, value: FieldValue, onChange: 
       commit((current) => [...current, ...added]);
       added.forEach(start);
     },
-    [available, commit, entries.length, limits, maxTotalBytes, preview, setProblems, start, store],
+    [available, commit, entries.length, limits, maxTotalBytes, preview, saved, setProblems, start, store],
   );
 
   const retry = useCallback(
@@ -142,18 +146,19 @@ export function useUploads(item: FormQuestionItem, value: FieldValue, onChange: 
     [drop, patch, preview, setProblems, slug, store],
   );
 
-  // The answer was reset around the question (another visitor, a new response, a newer form version): the files it
-  // no longer holds are forgotten here too. Upload ids it holds without an entry (an earlier response loaded for
-  // editing) are listed as kept files.
+  // An upload can become an attachment without a remount of the form store (submit, then edit).
   useEffect(() => {
     const tokens = new Set(Array.isArray(value) ? value : []);
-    if (keptEntries(value, entries).length || entries.some((entry) => !tokens.has(answerToken(entry)))) {
+    const keep = (entry: UploadEntry) => tokens.has(answerToken(entry))
+      && (entry.kept || !attached?.some((file) => file.upload_id === entry.uploadId));
+    const missing = (list: UploadEntry[]) => restoredEntries(value, list, temporary ?? attached, Boolean(temporary));
+    if (!entries.every(keep) || missing(entries).length) {
       setEntries((current) => {
-        const held = current.filter((entry) => tokens.has(answerToken(entry)));
-        return [...held, ...keptEntries(value, held)];
+        const held = current.filter(keep);
+        return [...held, ...missing(held)];
       });
     }
-  }, [entries, setEntries, value]);
+  }, [attached, entries, setEntries, temporary, value]);
 
   return {entries, problems, limits, maxTotalBytes, add, retry, remove};
 }

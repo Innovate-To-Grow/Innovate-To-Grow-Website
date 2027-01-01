@@ -118,7 +118,8 @@ export function decodeValue(
   member: FormMemberContext | null,
   options: DecodeOptions,
 ): FieldValue | undefined {
-  if (raw === undefined || raw === null) return undefined;
+  if (raw === undefined) return undefined; // Only missing answers inherit a configured default.
+  if (raw === null) return isMemberProfile(item) ? undefined : initialValue({...item, default: null}, member);
   if (isMemberProfile(item)) {
     if (item.type !== 'email' && item.type !== 'phone') return undefined;
     const contactId = isRecord(raw) ? raw.contact_id : undefined;

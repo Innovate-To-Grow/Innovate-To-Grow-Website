@@ -64,7 +64,8 @@ describe('FormRenderer saved progress and own responses', () => {
     expect(await screen.findByText(/We couldn't reach the server/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'Save progress'}));
     expect(await screen.findByText('Your progress was saved.')).toBeInTheDocument();
-    expect(api.saveDraft).toHaveBeenLastCalledWith('feedback', {version_id: 'v1', answers: {q1: 'Solar', q2: 12.5}});
+    const saved = {version_id: 'v1', submission_key: expect.any(String), answers: {q1: 'Solar', q2: 12.5}};
+    expect(api.saveDraft).toHaveBeenLastCalledWith('feedback', saved);
   });
 
   it('discards a restored draft', async () => {

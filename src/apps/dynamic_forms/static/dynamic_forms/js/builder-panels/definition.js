@@ -40,6 +40,7 @@
         var limit = NS.util.isPlainObject(settings.submission_limit) ? settings.submission_limit : {};
         return {
             confirmation_type: settings.confirmation_type || confirmation.type || 'message',
+            confirmation_message: settings.confirmation_message || confirmation.message || '',
             allow_save_resume: Boolean(settings.allow_save_resume),
             allow_response_editing: Boolean(settings.allow_response_editing),
             edit_window_hours: numberOr(settings.edit_window_hours, 72),
@@ -64,6 +65,7 @@
         var saved = publicSettings(draftSettings(app));
         return {
             confirmation_type: liveValue('id_confirmation_type', saved.confirmation_type),
+            confirmation_message: liveValue('id_confirmation_message', saved.confirmation_message),
             allow_save_resume: liveChecked('id_allow_save_resume', saved.allow_save_resume),
             allow_response_editing: liveChecked('id_allow_response_editing', saved.allow_response_editing),
             edit_window_hours: liveNumber('id_edit_window_hours', saved.edit_window_hours),

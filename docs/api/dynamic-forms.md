@@ -147,8 +147,11 @@ Answer encodings: text types, `url`, `date` (`YYYY-MM-DD`), `time` (`HH:MM`) and
 Account-linked values are always read from the **current** account at submit; `expected` only detects a change
 (`409 account_value_changed`). Send `expected` for every displayed account value: an omitted one counts as `""`.
 
-Success: `201 {"id", "number", "submitted_at", "confirmation": {"type", "message", "redirect_url"}, "editable_until"}`.
-The same `submission_key` from the same principal returns the same body with `200`. Inside one transaction the
+The server returns `201` with `{"id", "number", "submitted_at", "confirmation": {"type", "message", "redirect_url"}, "form_open", "editable_until"}`.
+The same `submission_key` from the same principal returns the stored response with `200`. The server checks
+`form_open` and `editable_until` after the write and again on replay. When the last slot is taken,
+`form_open` is false and `editable_until` is null. Hide both the edit and submit-another actions in that case.
+Inside one transaction the
 server locks the form row, re-checks status, access, eligibility, version, placement, answers and capacity, consumes
 the verification proofs (rolled back if the submit is refused later, and consumed before the limit check, so a
 forged proof cannot probe whether an address already responded), assigns the per-form number, attaches the uploads
@@ -159,9 +162,10 @@ and deletes the member's draft. Submitting never writes to the account, never se
 Only on Login Required and Restricted forms (responses are linked to the account there).
 
 - `GET /dynamic-forms/<slug>/responses/<uuid>/` → `{"id", "number", "answers", "verified_fields", "files", "version",
-  "editable_until", "can_edit"}`. `answers` uses the submit encoding; an account-linked email/phone maps to the
+  "editable_until", "form_open", "can_edit"}`. `answers` uses the submit encoding. An account-linked email/phone maps to the
   member's current contact with that value. A cleared selection returns `{"contact_id": null}`. A deleted
-  contact is omitted. Leave both blank when editing. `verified_fields` lists previously verified typed contacts
+  contact is omitted. Leave both blank when editing. Check `can_edit` again before opening the editor.
+  `verified_fields` lists previously verified typed contacts
   by question id. The server compares the submitted value to the stored answer before reusing verification.
   `files` is
   `{"<item id>": [{"upload_id", "name", "size", "content_type"}]}` for the files in the current answers, so the
@@ -172,10 +176,17 @@ Only on Login Required and Restricted forms (responses are linked to the account
   current published version, applies the submission limit excluding itself, stores the previous answers as a
   revision and returns the submit body with `200`. An attached file may be kept across versions on the same
   response and question if it passes the current rules. Temporary uploads are bound to the original version.
+- Both drafts and own responses preserve an explicit `null` for a cleared question that supports defaults.
+  Keep it empty when restoring. A missing question, such as one added in a later version, starts at its default.
 - `GET|PUT|DELETE /dynamic-forms/<slug>/draft/` exists only when the current version allows save and resume (`404`
-  otherwise). `PUT {"version_id", "answers"}` keeps known question ids and shapes only; account values, proofs and
-  unfinished upload markers are never stored (account contacts as `{"contact_id"}` only); at most 200 KB. `GET` →
-  `{"answers", "updated_at", "version_id"}`. The SPA reads the draft from `/me/`.
+  otherwise). Send `PUT {"version_id", "submission_key", "answers"}` with the key intended for the eventual
+  submission. A delayed save after that submission receives `409 already_submitted`. Starting another response
+  creates a fresh key. Older clients may omit it. The draft holds up to 200 KB of known answers without account
+  values or proofs. Account contacts use `{"contact_id"}` only. Send only completed uploads.
+- `GET`, `PUT` and the `draft` in `/me/` return `{"answers", "updated_at", "version_id"}` with two optional fields.
+  `files` has the same shape as the own response metadata. It includes only usable temporary uploads for the same
+  member, form, published version and question. `unavailable_file_fields` lists question labels to show when files
+  could not be restored. Saving does not extend the 24-hour lifetime of a temporary upload.
 
 ## Uploads
 

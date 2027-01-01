@@ -222,8 +222,11 @@ holds ever updates a profile.
 
 The builder preview, the CMS per-block preview, page previews and preview links render the form in preview mode:
 synthetic profile ("Alex Example"), simulated codes, files listed locally, and a confirmation that says nothing was
-submitted. No preview sends a code, issues a grant, updates a profile, stores a file, submits a response or starts
-a job. A page shown through a CMS embed widget on another site shows the title, description and an **Open form**
+submitted. The builder uses the current confirmation message, including unsaved edits. The CMS block preview
+uses the saved draft message. Both pass it as `settings.confirmation_message` in the private preview definition.
+The public form supplies the message only after submission. No preview sends a code, issues a grant, updates a
+profile, stores a file, submits a response or starts a job.
+A page shown through a CMS embed widget on another site shows the title, description and an **Open form**
 link to the first-party site, never the live form. Answers typed before a sign-in are kept in `sessionStorage` for
 30 minutes for the same tab and person only (no account values, consent, files or proofs).
 

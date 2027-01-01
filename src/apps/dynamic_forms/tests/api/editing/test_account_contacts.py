@@ -9,7 +9,7 @@ EDITING = {"allow_response_editing": True, "edit_window_hours": 24}
 
 
 class AccountPhoneTests(FormApiTestCase):
-    def test_account_phones_come_back_as_contact_ids_and_blanks_are_omitted(self):
+    def test_account_phones_come_back_as_contact_ids_and_blank_text_stays_blank(self):
         items = [
             question(required=True),
             question("q_note", label="Note"),
@@ -22,7 +22,9 @@ class AccountPhoneTests(FormApiTestCase):
         created = self.submit(form, version, {"q_title": "Bikes", "q_phone": {"contact_id": str(phone.pk)}})
         self.assertEqual(created.status_code, 201, created.data)
         body = self.client.get(self.url(form, f"responses/{created.data['id']}/")).data
-        self.assertEqual(body["answers"], {"q_title": "Bikes", "q_phone": {"contact_id": str(phone.pk)}})
+        self.assertEqual(
+            body["answers"], {"q_title": "Bikes", "q_note": None, "q_phone": {"contact_id": str(phone.pk)}}
+        )
 
     def test_a_typed_phone_matching_a_verified_account_phone_needs_no_code(self):
         form, version = self.publish([phone_question(required=True)])

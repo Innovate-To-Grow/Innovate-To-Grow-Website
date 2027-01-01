@@ -27,7 +27,10 @@ const draftForm = () =>
       question('contact', 'email', {label: 'Contact email', verification: {mode: 'required', accept_account_verified: true}}),
       question('files', 'file_upload', {label: 'Resume', required: true, config: {max_files: 2}}),
     ],
-    settings: {...definition().settings, allow_save_resume: true, confirmation_type: 'redirect'},
+    settings: {
+      ...definition().settings, allow_save_resume: true, confirmation_type: 'redirect',
+      confirmation_message: 'We received your <proposal> & notes.',
+    },
   });
 
 describe('FormRenderer preview', () => {
@@ -52,6 +55,8 @@ describe('FormRenderer preview', () => {
     expect(screen.getByText('resume.pdf')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
     expect(await screen.findByText('Preview — nothing was submitted.')).toBeInTheDocument();
+    expect(screen.getByText('We received your <proposal> & notes.')).toBeInTheDocument();
+    expect(screen.queryByText('Thank you! Your response has been recorded.')).toBeNull();
     expect(screen.getByText('After submitting, visitors are taken to the page this form redirects to.')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/about');
     fireEvent.click(screen.getByRole('button', {name: 'Start over'}));

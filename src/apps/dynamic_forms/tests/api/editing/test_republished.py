@@ -4,7 +4,7 @@ from apps.authn.models import ContactPhone
 from apps.dynamic_forms.models import DynamicFormResponse
 from apps.dynamic_forms.services.lifecycle import publish, save_draft
 from apps.dynamic_forms.tests.api.support import FormApiTestCase, account_question
-from apps.dynamic_forms.tests.helpers import make_member, question
+from apps.dynamic_forms.tests.helpers import choice_options, make_member, question
 
 
 class PublishedChangesTests(FormApiTestCase):
@@ -55,6 +55,30 @@ class PublishedChangesTests(FormApiTestCase):
         self.assertEqual(result.status_code, 201, result.data)
         url = self.url(form, f"responses/{result.data['id']}/")
         self.assertEqual(self.client.get(url).data["answers"], answers)
+
+    def test_cleared_defaults_survive_resume_and_edit_without_filling_new_questions(self):
+        items = [
+            question(required=True),
+            question("q_note", label="Note", default="Default note"),
+            question("q_tags", "checkboxes", "Tags", config={"options": choice_options()}, default=["opt_a"]),
+        ]
+        settings = {"allow_response_editing": True, "allow_save_resume": True}
+        form, version = self.publish(items, access_mode="login_required", settings=settings)
+        cleared = {"q_title": "Idea", "q_note": None, "q_tags": None}
+        data = {"version_id": str(version.pk), "answers": cleared}
+        self.assertEqual(self.client.put(self.url(form, "draft/"), data, format="json").status_code, 200)
+        saved = self.client.get(self.url(form, "me/")).data["draft"]
+        self.assertEqual(saved["answers"], cleared)
+        result = self.submit(form, version, saved["answers"])
+        self.assertEqual(result.status_code, 201, result.data)
+        url = self.url(form, f"responses/{result.data['id']}/")
+        next_version = self.republish(form, [*items, question("q_new", label="New", default="New default")], settings)
+        own = self.client.get(url).data["answers"]
+        self.assertEqual(own, cleared)
+        updated = {**own, "q_title": "New title", "q_new": "New default"}
+        payload = {"version_id": str(next_version.pk), "answers": updated}
+        self.assertEqual(self.client.put(url, payload, format="json").status_code, 200)
+        self.assertEqual(self.client.get(url).data["answers"], updated)
 
     def test_required_middle_name_is_checked_for_typed_and_account_names(self):
         config = {"show_middle": True, "require_middle": True}

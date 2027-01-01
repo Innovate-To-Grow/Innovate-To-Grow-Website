@@ -155,7 +155,7 @@ def submit_response(request, slug, data: dict) -> tuple[dict, int]:
         form = lock_form(form)
         replay = _replay(form, principal, data["submission_key"])
         if replay is not None:
-            return result_body(replay), 200
+            return result_body(form, replay), 200
         require_open(form)
         require_access(form, principal)
         version = require_version(form, data["version_id"])
@@ -177,4 +177,4 @@ def submit_response(request, slug, data: dict) -> tuple[dict, int]:
         key = limit_key(ctx.settings, member=member, values=plan.values)
         check_limit(form, key, principal)
         response = _create(ctx, plan, placement=placement, submission_key=data["submission_key"], key=key)
-    return result_body(response), 201
+        return result_body(form, response), 201

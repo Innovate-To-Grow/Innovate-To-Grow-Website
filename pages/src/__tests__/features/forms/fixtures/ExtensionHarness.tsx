@@ -1,11 +1,12 @@
 import {useState} from 'react';
 import {MemoryRouter} from 'react-router';
-import type {FormMemberContext, FormQuestionItem} from '@/features/forms/api';
+import type {FormMemberContext, FormQuestionItem, OwnResponse} from '@/features/forms/api';
 import {FormExtensionProvider} from '@/features/forms/components/extensions/FormExtensionProvider';
 import {FormQuestion} from '@/features/forms/components/fields/shell/FormQuestion';
 import {initialAnswers} from '@/features/forms/components/state/model/answers';
 import type {FieldValue} from '@/features/forms/components/state/model/formState';
 import {validateQuestion} from '@/features/forms/components/state/rules/validate';
+import {FileAnswersContext} from '@/features/forms/components/uploads/uploadEntries';
 
 export interface ExtensionSetup {
   item: FormQuestionItem;
@@ -18,6 +19,7 @@ export interface ExtensionSetup {
   instanceId?: string;
   /** The answer to start with (default: the question's initial value). */
   value?: FieldValue;
+  attachedFiles?: OwnResponse['files'];
 }
 
 /** One question of a form instance with the E2 provider around it; prints the answer and its validation error. */
@@ -27,7 +29,7 @@ const Question = ({setup, member}: {setup: ExtensionSetup; member: FormMemberCon
     setup.value === undefined ? (initialAnswers([item], member)[item.id] ?? null) : setup.value,
   );
   return (
-    <>
+    <FileAnswersContext.Provider value={{answers: {[item.id]: value}, attachedFiles: setup.attachedFiles}}>
       <FormQuestion
         item={item}
         value={value}
@@ -40,7 +42,7 @@ const Question = ({setup, member}: {setup: ExtensionSetup; member: FormMemberCon
       />
       <output data-testid="value">{JSON.stringify(value)}</output>
       <output data-testid="error">{validateQuestion(item, value, member) ?? ''}</output>
-    </>
+    </FileAnswersContext.Provider>
   );
 };
 

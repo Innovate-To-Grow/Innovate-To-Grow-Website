@@ -107,7 +107,7 @@ def _draft(form, member, settings: dict) -> dict | None:
     if settings.get("allow_save_resume") is not True:
         return None
     draft = find_draft(form, member)
-    return draft_body(draft) if draft is not None else None
+    return draft_body(form, draft) if draft is not None else None
 
 
 def member_context(request, slug) -> dict:

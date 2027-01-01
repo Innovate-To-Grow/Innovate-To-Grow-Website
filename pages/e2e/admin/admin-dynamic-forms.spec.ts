@@ -14,6 +14,7 @@ import {
 } from '../site/forms-live/formsLiveFixtures';
 import {adminLogin, apiBaseUrl, expectLoggedInAdmin} from './adminFixtures';
 import {
+  checkDraftPreview,
   confirmTypedIfRequired,
   csvRecords,
   formPkFromList,
@@ -94,10 +95,7 @@ test.describe.serial('Dynamic Forms admin flow (live backend)', {tag: '@admin'},
     await expect(cards.nth(5)).toHaveAttribute('data-df-card', addedId!);
     await expect(cards.nth(6)).toContainText('Consent');
 
-    await page.locator('[data-df-tab="preview"]').click();
-    const preview = page.frameLocator('iframe.df-preview__iframe');
-    await expect(preview.getByText(newLabel)).toBeVisible({timeout: 20_000});
-
+    await checkDraftPreview(page, newLabel, `Thank you for testing ${run}!`);
     await page.locator('[data-df-tab="questions"]').click();
     await saveAndReload(page);
     await expect(cards).toHaveCount(7);

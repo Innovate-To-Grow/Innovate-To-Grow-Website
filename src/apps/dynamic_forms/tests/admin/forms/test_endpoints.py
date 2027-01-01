@@ -61,7 +61,8 @@ class PreviewDefinitionTests(AdminCase):
     def test_returns_the_draft_as_an_open_definition(self):
         form, _version = make_published_form(owner=self.owner, closed_message="Closed for now")
         items = [*sample_items(), question("q_new")]
-        save_draft(form, items=items, settings={}, expected_revision=form.draft_revision, actor=self.owner)
+        settings = {"confirmation": {"type": "message", "message": "Thank you for your proposal!"}}
+        save_draft(form, items=items, settings=settings, expected_revision=form.draft_revision, actor=self.owner)
         self.login(admin_user("Zoe"))
         response = self.client.get(f"{form_url('preview_definition')}?slug={form.slug}")
         self.assertEqual(response.status_code, 200)
@@ -73,6 +74,7 @@ class PreviewDefinitionTests(AdminCase):
         self.assertEqual(data["items"][-1]["id"], "q_new")
         self.assertEqual(data["closed_message"], "Closed for now")
         self.assertEqual(data["settings"]["submission_limit_mode"], "multiple")
+        self.assertEqual(data["settings"]["confirmation_message"], "Thank you for your proposal!")
         self.assertIsNone(data["standalone_url"])
 
     def test_restricted_domains_and_login(self):

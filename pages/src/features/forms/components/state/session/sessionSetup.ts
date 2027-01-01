@@ -1,11 +1,13 @@
 import type {
   FormDefinition,
+  FormDraft,
   FormMemberContext,
   FormSubmissionSource,
   SubmitResult,
 } from '@/features/forms/api';
 import {decodeAnswers, initialAnswers} from '../model/answers';
 import {createFormState, type FormState} from '../model/formState';
+import {questionsOf} from '../model/items';
 import {readStash} from './stash';
 
 /** Everything one form instance's session needs from the renderer around it. */
@@ -39,6 +41,24 @@ export function newSubmissionKey(): string {
 
 const FRESH = {keepProofs: false, keepFiles: false};
 
+/** Never restore raw upload ids from an old version or a server that did not check the files. */
+function resumeDraft(definition: FormDefinition, member: FormMemberContext, draft: FormDraft, key: string): FormState {
+  const sameVersion = draft.version_id === definition.version.id;
+  const answers = decodeAnswers(definition.items, draft.answers, member, {...FRESH, keepConsent: sameVersion});
+  const missing = new Set(draft.unavailable_file_fields);
+  const draftFiles = sameVersion ? draft.files : undefined;
+  for (const item of questionsOf(definition.items)) {
+    if (item.type !== 'file_upload') continue;
+    const ids = draft.answers[item.id];
+    if (!Array.isArray(ids)) continue;
+    const available = new Set(draftFiles?.[item.id]?.map((file) => file.upload_id));
+    const restored = ids.filter((id) => available.has(id));
+    answers[item.id] = restored;
+    if (restored.length !== ids.length) missing.add(item.label.trim() || 'Untitled question');
+  }
+  return {...createFormState(answers, key, 'draft_restored'), draftFiles, clearedQuestions: [...missing]};
+}
+
 /** A session starts from stashed answers (after a sign-in), else the member's saved draft, else the defaults. */
 export function initSession(setup: SessionSetup): FormState {
   const {definition, member, preview} = setup;
@@ -48,9 +68,7 @@ export function initSession(setup: SessionSetup): FormState {
     if (stashed) return createFormState(decodeAnswers(definition.items, stashed, member, FRESH), key, 'restored');
   }
   if (!preview && definition.settings.allow_save_resume && member?.draft) {
-    const keepConsent = member.draft.version_id === definition.version.id;
-    const answers = decodeAnswers(definition.items, member.draft.answers, member, {...FRESH, keepConsent});
-    return createFormState(answers, key, 'draft_restored');
+    return resumeDraft(definition, member, member.draft, key);
   }
   return createFormState(initialAnswers(definition.items, member), key, null);
 }
@@ -61,7 +79,11 @@ export function previewResult(definition: FormDefinition): SubmitResult {
     id: 'preview',
     number: 0,
     submitted_at: new Date().toISOString(),
-    confirmation: {type: definition.settings.confirmation_type, message: '', redirect_url: ''},
+    confirmation: {
+      type: definition.settings.confirmation_type,
+      message: definition.settings.confirmation_message ?? '',
+      redirect_url: '',
+    },
     editable_until: null,
   };
 }

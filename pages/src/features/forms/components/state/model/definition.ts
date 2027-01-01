@@ -47,6 +47,7 @@ function normalizeSettings(raw: unknown): FormPublicSettings {
   const settings = isRecord(raw) ? raw : {};
   return {
     confirmation_type: settings.confirmation_type === 'redirect' ? 'redirect' : 'message',
+    ...(typeof settings.confirmation_message === 'string' ? {confirmation_message: settings.confirmation_message} : {}),
     allow_save_resume: settings.allow_save_resume === true,
     allow_response_editing: settings.allow_response_editing === true,
     edit_window_hours: typeof settings.edit_window_hours === 'number' ? settings.edit_window_hours : 72,

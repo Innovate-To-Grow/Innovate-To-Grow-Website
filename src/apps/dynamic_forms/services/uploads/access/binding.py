@@ -13,18 +13,40 @@ from apps.dynamic_forms.services.submissions.common.errors import submission_con
 from apps.dynamic_forms.services.submissions.common.principal import owner_lookup
 
 
-def usable_uploads(*, form, version, field_id: str, principal, upload_ids, now, editing=None) -> dict:
-    """``{upload id (str): upload}`` for the ids the answer may use, locked for the submission (others omitted)."""
+def _eligible_uploads(*, form, version, owner, upload_ids, now, editing=None):
     from apps.dynamic_forms.models import DynamicFormUpload
 
-    fresh = Q(status=UploadStatus.TEMPORARY, version=version, expires_at__gt=now, **owner_lookup(form, principal))
-    allowed = fresh
+    allowed = Q(status=UploadStatus.TEMPORARY, version=version, expires_at__gt=now, **owner)
     if editing is not None:
-        allowed = fresh | Q(status=UploadStatus.ATTACHED, response=editing)
+        allowed |= Q(status=UploadStatus.ATTACHED, response=editing)
+    return DynamicFormUpload.objects.filter(allowed, pk__in=upload_ids, form=form).exclude(
+        scan_status=ScanStatus.QUARANTINED
+    )
+
+
+def draft_uploads(*, form, draft, upload_ids, now) -> dict:
+    """Only the draft owner's current temporary uploads. Recheck under lock at submission."""
+    if not upload_ids or draft.member_id is None or draft.version_id != form.published_version_id:
+        return {}
+    queryset = _eligible_uploads(
+        form=form, version=draft.version, owner={"member_id": draft.member_id}, upload_ids=upload_ids, now=now
+    )
+    return {(upload.field_id, str(upload.pk)): upload for upload in queryset}
+
+
+def usable_uploads(*, form, version, field_id: str, principal, upload_ids, now, editing=None) -> dict:
+    """``{upload id (str): upload}`` for the ids the answer may use, locked for the submission (others omitted)."""
     queryset = (
-        DynamicFormUpload.objects.select_for_update()
-        .filter(allowed, pk__in=list(upload_ids), form=form, field_id=field_id)
-        .exclude(scan_status=ScanStatus.QUARANTINED)
+        _eligible_uploads(
+            form=form,
+            version=version,
+            owner=owner_lookup(form, principal),
+            upload_ids=upload_ids,
+            now=now,
+            editing=editing,
+        )
+        .filter(field_id=field_id)
+        .select_for_update()
     )
     return {str(upload.pk): upload for upload in queryset}
 

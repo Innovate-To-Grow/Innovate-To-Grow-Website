@@ -1,7 +1,7 @@
 // Mirrors the dynamic_forms public API (`/dynamic-forms/<slug>/...`): snake_case, UUIDs as strings,
 // timestamps as ISO 8601 strings. Every string the API returns is plain text (never HTML).
 
-import type {FormAnswersPayload} from './submissionTypes';
+import type {FormDraft} from './submissionTypes';
 
 export type * from './submissionTypes';
 
@@ -78,6 +78,8 @@ export type FormSubmissionLimitMode = 'multiple' | 'one_per_account' | 'one_per_
 
 export interface FormPublicSettings {
   confirmation_type: 'message' | 'redirect';
+  /** Only supplied by admin previews. Live forms receive the message after submission. */
+  confirmation_message?: string;
   allow_save_resume: boolean;
   allow_response_editing: boolean;
   edit_window_hours: number;
@@ -143,7 +145,7 @@ export interface FormTrustedChannel {
 export interface FormMemberContext {
   eligibility: {eligible: boolean; code: string; detail: string};
   existing_response: FormExistingResponse | null;
-  draft: {answers: FormAnswersPayload; updated_at: string; version_id?: string} | null;
+  draft: FormDraft | null;
   profile: Partial<Record<FormProfileTextKey, string>>;
   emails?: FormMemberEmail[];
   phones?: FormMemberPhone[];

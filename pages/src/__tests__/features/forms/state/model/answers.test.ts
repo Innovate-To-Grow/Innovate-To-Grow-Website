@@ -109,7 +109,26 @@ describe('decoding stored answers', () => {
     ];
     for (const [item, raw, expected] of cases) expect(decodeValue(item, raw as never, null, both)).toEqual(expected);
     expect(decodeValue(question('f', 'file_upload'), ['u1'], null, none)).toEqual([]);
-    expect(decodeValue(question('f', 'short_text'), null, null, none)).toBeUndefined();
+    expect(decodeValue(question('f', 'short_text'), null, null, none)).toBe('');
+  });
+
+  it('distinguishes explicit clears from new questions, false and zero', () => {
+    const choices = {options: options('A', 'B')};
+    const items = [
+      question('note', 'short_text', {default: 'Starter'}),
+      question('tags', 'checkboxes', {config: choices, default: ['o1']}),
+      question('pick', 'dropdown', {config: choices, default: 'o1'}),
+      question('num', 'number', {default: 12}),
+      question('score', 'rating', {default: 4}),
+      question('flag', 'yes_no', {default: true}),
+      question('zero', 'number', {default: 12}),
+      question('no', 'yes_no', {default: true}),
+      question('new', 'short_text', {default: 'New default'}),
+    ];
+    const saved = {note: null, tags: null, pick: null, num: null, score: null, flag: null, zero: 0, no: false};
+    expect(decodeAnswers(items, saved, null, none)).toEqual({
+      note: '', tags: [], pick: '', num: '', score: null, flag: null, zero: '0', no: false, new: 'New default',
+    });
   });
 
   it('decodes over the starting values', () => {

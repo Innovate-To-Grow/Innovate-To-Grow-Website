@@ -1,5 +1,6 @@
 import type {
   ContactAnswer,
+  FormDraft,
   FullNameAnswer,
   OwnResponse,
   SubmitResult,
@@ -53,8 +54,9 @@ export interface FormState {
   submissionKey: string;
   editingResponseId: string | null;
   attachedFiles?: OwnResponse['files'];
+  draftFiles?: FormDraft['files'];
   notice: FormNoticeKind | null;
-  /** With the `stale` notice: labels of questions whose files or verification must be added again. */
+  /** Questions whose files or verification must be added again after an update or draft restore. */
   clearedQuestions: string[];
   focus: {target: FocusTarget; seq: number} | null;
 }
@@ -80,7 +82,7 @@ export type FormAction =
       attachedFiles?: OwnResponse['files'];
       clearedQuestions?: string[];
     }
-  | {type: 'notice'; notice: FormNoticeKind | null}
+  | {type: 'notice'; notice: FormNoticeKind | null; clearedQuestions?: string[]}
   | {type: 'reset'; answers: FormAnswers; submissionKey: string};
 
 export function createFormState(answers: FormAnswers, submissionKey: string, notice: FormNoticeKind | null): FormState {
@@ -163,7 +165,10 @@ export function formReducer(state: FormState, action: FormAction): FormState {
         focus: action.notice ? focusOn(state, 'notice') : null,
       };
     case 'notice':
-      return {...state, notice: action.notice, clearedQuestions: [], focus: action.notice ? focusOn(state, 'notice') : state.focus};
+      return {
+        ...state, notice: action.notice, clearedQuestions: action.clearedQuestions ?? [],
+        focus: action.notice ? focusOn(state, 'notice') : state.focus,
+      };
     case 'reset':
       return {...createFormState(action.answers, action.submissionKey, null), focus: focusOn(state, 'page')};
   }

@@ -24,26 +24,42 @@ def confirmation(settings: dict) -> dict:
     }
 
 
-def result_body(response) -> dict:
-    """``{"id", "number", "submitted_at", "confirmation", "editable_until"}`` (201 on submit, 200 on replay/edit)."""
+def result_body(form, response) -> dict:
+    """Compute the available actions under the form lock, including the response just saved in the count."""
+    settings = version_settings(response.version)
+    current = settings if response.version_id == form.published_version_id else version_settings(form.published_version)
+    form_open, editable = response_availability(form, response, current)
     return {
         "id": str(response.pk),
         "number": response.number,
         "submitted_at": iso(response.submitted_at),
-        "confirmation": confirmation(version_settings(response.version)),
-        "editable_until": iso(response.edit_until),
+        "confirmation": confirmation(settings),
+        "form_open": form_open,
+        "editable_until": iso(response.edit_until) if editable else None,
     }
+
+
+def _within_edit_window(response, current_settings: dict, now) -> bool:
+    return (
+        response.status == ResponseStatus.SUBMITTED
+        and response.edit_until is not None
+        and now < response.edit_until
+        and current_settings.get("allow_response_editing") is True
+    )
+
+
+def response_availability(form, response, current_settings: dict) -> tuple[bool, bool]:
+    """Read both form and edit availability at the same instant, with one capacity check."""
+    now = timezone.now()
+    form_open = effective_status(form, now=now).is_open
+    return form_open, form_open and _within_edit_window(response, current_settings, now)
 
 
 def can_edit(form, response, current_settings: dict, *, now=None) -> bool:
     """A submitted response can be edited while the CURRENT version allows editing, its window is still open and
     the form is open (DESIGN 5.4)."""
     now = now or timezone.now()
-    if response.status != ResponseStatus.SUBMITTED or response.edit_until is None or now >= response.edit_until:
-        return False
-    if current_settings.get("allow_response_editing") is not True:
-        return False
-    return effective_status(form, now=now).is_open
+    return _within_edit_window(response, current_settings, now) and effective_status(form, now=now).is_open
 
 
 def limit_key(settings: dict, *, member, values: dict) -> str | None:
