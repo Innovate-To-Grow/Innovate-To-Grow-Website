@@ -9,10 +9,16 @@ from django.core.exceptions import PermissionDenied
 
 from apps.dynamic_forms.access import has_capability
 from apps.dynamic_forms.constants import ResponseStatus, ScanStatus, UploadStatus
+from apps.dynamic_forms.models import DynamicFormUpload
 from apps.dynamic_forms.services.answers import snapshot_upload_ids
 
 NOT_ALLOWED = "You do not have access to this file."
 QUARANTINED = "This file is quarantined and cannot be downloaded."
+
+
+def get_upload(upload_id):
+    """The upload with its form and response, or ``None`` when not found."""
+    return DynamicFormUpload.objects.select_related("form", "response").filter(pk=upload_id).first()
 
 
 def can_download(upload, *, user) -> bool:
@@ -25,6 +31,8 @@ def can_download(upload, *, user) -> bool:
 
 
 def _check(upload, user) -> None:
+    if not upload.file.name:
+        raise PermissionDenied(NOT_ALLOWED)
     if not has_capability(user, upload.form, "download_files"):
         raise PermissionDenied(NOT_ALLOWED)
     response = upload.response if upload.response_id else None

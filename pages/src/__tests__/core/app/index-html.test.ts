@@ -72,4 +72,14 @@ describe('index.html page shell', () => {
     expect(getComputedStyle(document.getElementById('menu-root')!).display).not.toBe('none');
     expect(getComputedStyle(document.getElementById('footer-root')!).display).not.toBe('none');
   });
+
+  it('hides a measured-out header date before the bundled stylesheet loads', () => {
+    mountShell({isolated: false});
+    document.getElementById('menu-root')!.innerHTML =
+      '<header class="site-header is-date-hidden"><time class="site-header-date">Thursday 29 October 2026</time></header>';
+
+    const date = document.querySelector('.site-header-date')!;
+    expect(getComputedStyle(date).position).toBe('absolute');
+    expect(getComputedStyle(date).visibility).toBe('hidden');
+  });
 });

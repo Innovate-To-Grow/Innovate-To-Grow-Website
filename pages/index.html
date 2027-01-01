@@ -76,6 +76,14 @@
         }
       }
 
+      @layer itg.components {
+        /* React can mount the header before the bundled stylesheet arrives. */
+        .site-header.is-date-hidden .site-header-date {
+          position: absolute;
+          visibility: hidden;
+        }
+      }
+
       /* The init loader's ring and label side by side, centred like the fallback's. Unlayered, so it wins over
          the bundle's own #root rules (a column); it stops matching as soon as React mounts into #root. */
       #root:empty {

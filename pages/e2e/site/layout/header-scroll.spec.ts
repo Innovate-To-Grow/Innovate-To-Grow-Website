@@ -106,6 +106,8 @@ test('signed out, the date shows wherever it fits beside "Sign in"', async ({pag
 });
 
 test('a first visit decides the date on the real menu, not on the loading skeleton', async ({page}) => {
+  // A short current date can fit at 1130px; keep the long label this case was designed for.
+  await page.clock.setFixedTime(new Date(2026, 9, 29, 12));
   await signInAs(page);
   // Watch every frame for a visible date while the menu is still loading.
   await page.addInitScript(() => {

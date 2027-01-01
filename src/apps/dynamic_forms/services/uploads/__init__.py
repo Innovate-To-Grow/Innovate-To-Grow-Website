@@ -5,7 +5,7 @@ The package holds only subpackages (``intake``, ``access``), so the upkeep can a
 """
 
 from .access.binding import attach_uploads, usable_uploads
-from .access.download import can_download, open_upload_for_download
+from .access.download import can_download, get_upload, open_upload_for_download
 from .intake.store import create_upload, delete_upload, upload_body
 
 __all__ = [
@@ -13,6 +13,7 @@ __all__ = [
     "can_download",
     "create_upload",
     "delete_upload",
+    "get_upload",
     "open_upload_for_download",
     "upload_body",
     "usable_uploads",
