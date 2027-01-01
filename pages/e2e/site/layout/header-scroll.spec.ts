@@ -160,14 +160,16 @@ test('focusing the pinned row does not scroll the page, and Shift+Tab out of it 
   const logo = page.locator('.site-header-menu-logo');
   await logo.focus();
   await expect(logo).toBeFocused();
-  await page.keyboard.press('Tab');
+  // macOS WebKit uses Option+Tab to include links in keyboard navigation.
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
   await expect(page.locator('.site-header-nav .menu-bar-link').first()).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(SCROLLED_Y);
 
   // Back past the logo: the blue bar's last link has scrolled away, so focusing it brings it back on screen.
-  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press(`Shift+${tab}`);
   await expect(logo).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press(`Shift+${tab}`);
   await expect(page.locator('.site-header-bar').getByRole('link', {name: 'Give'})).toBeFocused();
   await expect
     .poll(() =>

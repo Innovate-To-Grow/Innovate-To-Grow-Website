@@ -118,6 +118,29 @@ describe('useHeaderMetrics', () => {
     expect(setProperty).not.toHaveBeenCalled();
   });
 
+  it('publishes the last observed row height even when the menu briefly wraps again before paint', () => {
+    installResizeObserverStub();
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+    const {ref, menu} = makeMeasuredHeader();
+    setHeight(menu, 80);
+    renderHook(() => useHeaderMetrics(ref));
+    const [observer] = ResizeObserverStub.instances;
+    setHeight(menu, 60);
+    observer.notify();
+    setHeight(menu, 40);
+    observer.notify();
+    expect(frames).toHaveLength(1);
+    expect(publishedHeights()).toEqual(['85px', '80px']);
+
+    // The date can temporarily push a link onto another line during this frame.
+    // It disappears before the next delivery, so the observer never reports that transient height.
+    setHeight(menu, 80);
+    act(() => frames[0](0));
+    setHeight(menu, 40);
+    expect(publishedHeights()).toEqual(['85px', '40px']);
+  });
+
   it('falls back to window resize events when ResizeObserver is missing', () => {
     vi.stubGlobal('ResizeObserver', undefined);
     const {ref, menu} = makeMeasuredHeader();

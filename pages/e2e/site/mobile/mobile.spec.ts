@@ -2,6 +2,7 @@
 // (grep /@mobile-only/) and use touch taps. The off-canvas drawer is
 // MobileMenuPanel (#mobile-menu); the hamburger lives in #menu-root.
 import {shellHeaderLinks, shellSite} from '../../helpers/shell';
+import {waitForHeaderMetrics} from '../layout/headerScrollFixtures';
 import {test, expect} from '../../helpers/fixtures';
 import {expectSignedOut, seedAuthenticatedSession} from '../../helpers';
 
@@ -34,13 +35,14 @@ test('phone and tablet header: one blue bar, a cross while open, a one-size-smal
         header_links: shellHeaderLinks,
         menus: [{id: 'menu-e2e', name: 'main', display_name: 'Main', items: [link('Home', '/'), link('Events', '/event', ['Schedule']), link('News', '/news')]}],
         footer: null,
-        homepage_route: '/',
+        header_menu_id: 'menu-e2e',
       }),
     }),
   );
   await page.goto('/login', {waitUntil: 'domcontentloaded'});
 
   const viewport = page.viewportSize()!;
+  await waitForHeaderMetrics(page);
   const bar = await page.locator('.site-header-bar').boundingBox();
   expect(bar).toEqual({x: 0, y: 0, width: viewport.width, height: 61});
   await expect(page.locator('.site-header-band')).toHaveCount(0);

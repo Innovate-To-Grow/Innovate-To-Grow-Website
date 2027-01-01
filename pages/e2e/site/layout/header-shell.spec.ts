@@ -134,6 +134,8 @@ test('empty-state text links are 44px touch targets on phones', async ({page}) =
 
   const link = page.locator('.itg-empty-state-actions').getByRole('link', {name: 'Browse projects'});
   await expect(link).toBeVisible();
+  // WebKit can expose the link before the shell's phone styles have loaded.
+  await waitForHeaderMetrics(page);
   expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
 

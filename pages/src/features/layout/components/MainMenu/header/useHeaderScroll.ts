@@ -96,17 +96,25 @@ export const useHeaderMetrics = (headerRef: RefObject<HTMLElement | null>) => {
     const parts = HEADER_PARTS.map(([selector, property]) => ({
       element: header.querySelector<HTMLElement>(selector),
       property,
+      measured: '',
       published: '',
     }));
 
-    const apply = () => {
+    const measure = () => {
       for (const part of parts) {
-        if (!part.element) continue;
-        const height = `${part.element.getBoundingClientRect().height}px`;
-        if (height === part.published) continue;
-        part.published = height;
-        root.style.setProperty(part.property, height);
+        if (part.element) part.measured = `${part.element.getBoundingClientRect().height}px`;
       }
+    };
+    const publish = () => {
+      for (const part of parts) {
+        if (part.measured === part.published) continue;
+        part.published = part.measured;
+        root.style.setProperty(part.property, part.measured);
+      }
+    };
+    const apply = () => {
+      measure();
+      publish();
     };
     apply();
 
@@ -116,10 +124,13 @@ export const useHeaderMetrics = (headerRef: RefObject<HTMLElement | null>) => {
     }
     let frame = 0;
     const observer = new ResizeObserver(() => {
+      // Capture the observed layout now. The date can temporarily wrap the menu during
+      // the next frame and disappear again before another resize notification.
+      measure();
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        apply();
+        publish();
       });
     });
     for (const {element} of parts) {
