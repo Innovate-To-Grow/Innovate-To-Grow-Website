@@ -2,10 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 
-const WARNING_START = '<!-- video-staleness-warning:start -->';
-const WARNING_END = '<!-- video-staleness-warning:end -->';
 const WARNING_RE = /<!-- video-staleness-warning:start -->[\s\S]*?<!-- video-staleness-warning:end -->[ \t]*\n*/g;
 const PLAYER_RE = /^(https:\/\/github\.com\/user-attachments\/assets\/[^\s]+)$/m;
+const IGNORE_MARKER_RE = /\[(?:wiki:)?no-video-impact\]|\[skip-wiki-staleness\]/i;
 
 export function loadTutorialConfig(url = new URL('./tutorials.json', import.meta.url)) {
   return JSON.parse(readFileSync(url, 'utf8'));
@@ -16,19 +15,25 @@ function git(args, cwd) {
 }
 
 function resolveCommit(ref, cwd) {
-  try {
-    return git(['rev-parse', '--verify', '-q', `${ref}^{commit}`], cwd).trim();
-  } catch {
-    return null;
-  }
+  try { return git(['rev-parse', '--verify', '-q', `${ref}^{commit}`], cwd).trim(); } catch { return null; }
 }
 
-export function isAppSourceChange(path) {
-  const match = path.match(/^src\/apps\/([^/]+)\/(.+)$/);
-  if (!match) return null;
-  const [, app, rest] = match;
-  if (/\.md$/i.test(rest) || /(?:^|\/)(?:tests|__pycache__)(?:\/|$)/.test(rest) || rest === 'tests.py') return null;
-  return app;
+export function isRelevantSourceFile(path) {
+  if (!path.startsWith('src/apps/') && !path.startsWith('src/config/settings/base/integrations/admin/')) return false;
+  return !/\.md$/i.test(path) && !/(?:^|\/)(?:tests|migrations|__pycache__)(?:\/|$)/.test(path) && !path.endsWith('/tests.py');
+}
+
+export function matchesTutorial(changedFiles, tutorial) {
+  const prefixes = tutorial.paths?.length ? tutorial.paths : tutorial.apps.map(app => `src/apps/${app}/`);
+  return changedFiles.some(file => isRelevantSourceFile(file) && prefixes.some(prefix => file.startsWith(prefix)));
+}
+
+export function parseIgnoredPrs(rawEnv = '', configList = []) {
+  const ids = new Set((configList ?? []).map(id => String(id).replace(/^#/, '').trim()).filter(Boolean));
+  const trimmed = String(rawEnv ?? '').trim();
+  const items = !trimmed ? [] : (trimmed.startsWith('[') ? JSON.parse(trimmed) : trimmed.split(/[,\s]+/));
+  for (const item of items) if (String(item).replace(/^#/, '').trim()) ids.add(String(item).replace(/^#/, '').trim());
+  return ids;
 }
 
 function parsePrCommit(sha, date, author, subject, body, repoUrl) {
@@ -40,7 +45,8 @@ function parsePrCommit(sha, date, author, subject, body, repoUrl) {
   const isDependabot = (merge?.[3] ?? '').startsWith('dependabot/') ||
     /dependabot/i.test(author) || /^(?:chore|build)\(deps(?:-dev)?\):/i.test(title);
   return {
-    sha, date, isDependabot,
+    sha, date, number,
+    ignored: isDependabot || IGNORE_MARKER_RE.test(`${subject}\n${body}`),
     label: number ? `#${number}` : sha.slice(0, 7),
     title: title.replaceAll(/[<>]/g, ''),
     url: number ? `${repoUrl}/pull/${number}` : `${repoUrl}/commit/${sha}`,
@@ -48,9 +54,8 @@ function parsePrCommit(sha, date, author, subject, body, repoUrl) {
 }
 
 function readMp4Blobs(cwd) {
-  const out = git(['ls-tree', '-r', '-z', 'HEAD', '--', 'docs/admin-tutorials'], cwd);
   const blobs = new Map();
-  for (const entry of out.split('\0').filter(Boolean)) {
+  for (const entry of git(['ls-tree', '-r', '-z', 'HEAD', '--', 'docs/admin-tutorials'], cwd).split('\0').filter(Boolean)) {
     const [meta, path] = entry.split('\t');
     if (/\.mp4$/i.test(path)) blobs.set(posix.basename(path, '.mp4'), { path, blob: meta.split(' ')[2] });
   }
@@ -78,9 +83,10 @@ function findMp4ContentCommits(mp4Blobs, rankBySha, cwd) {
   return commitBySlug;
 }
 
-function readPrCommitsSince(oldestSha, rankBySha, repoUrl, cwd) {
+function readPrCommitsSince(oldestSha, rankBySha, repoUrl, ignoredPrs, cwd) {
   const format = '%x1e%H%x1f%cd%x1f%an%x1f%s%x1f%b%x1d';
-  const log = git(['log', '--first-parent', '-m', '--no-renames', '--name-only', '--date=short', `--format=${format}`, `${oldestSha}..HEAD`, '--', 'src/apps/'], cwd);
+  const paths = ['src/apps/', 'src/config/settings/base/integrations/admin/'];
+  const log = git(['log', '--first-parent', '-m', '--no-renames', '--name-only', '--date=short', `--format=${format}`, `${oldestSha}..HEAD`, '--', ...paths], cwd);
   const prs = [];
   for (const block of log.split('\x1e')) {
     if (!block.trim()) continue;
@@ -89,14 +95,14 @@ function readPrCommitsSince(oldestSha, rankBySha, repoUrl, cwd) {
     const rank = rankBySha.get(sha);
     if (rank === undefined) continue;
     const pr = parsePrCommit(sha, date, author, subject, body, repoUrl);
-    if (pr.isDependabot) continue;
-    const apps = new Set(filesPart.split('\n').map(l => isAppSourceChange(l.trim())).filter(Boolean));
-    if (apps.size) prs.push({ ...pr, rank, apps });
+    if (pr.ignored || (pr.number && ignoredPrs.has(pr.number))) continue;
+    const files = filesPart.split('\n').map(l => l.trim()).filter(isRelevantSourceFile);
+    if (files.length) prs.push({ ...pr, rank, files });
   }
   return prs;
 }
 
-export function collectTutorialStaleness(repoUrl, { config = loadTutorialConfig(), maxRecent = 5, cwd = process.cwd() } = {}) {
+export function collectTutorialStaleness(repoUrl, { config = loadTutorialConfig(), maxRecent = 5, ignoredPrs: ignoredOpt, cwd = process.cwd() } = {}) {
   const result = new Map();
   if (!resolveCommit('HEAD', cwd)) return result;
   const mp4Blobs = readMp4Blobs(cwd);
@@ -104,6 +110,7 @@ export function collectTutorialStaleness(repoUrl, { config = loadTutorialConfig(
   const chain = git(['log', '--first-parent', '--format=%H', 'HEAD'], cwd).split('\n').filter(Boolean);
   const rankBySha = new Map(chain.map((sha, index) => [sha, index]));
   const mp4Commits = findMp4ContentCommits(mp4Blobs, rankBySha, cwd);
+  const globalIgnored = parseIgnoredPrs(ignoredOpt ?? process.env.WIKI_IGNORED_PRS, config.ignorePrs);
 
   const baselineRanks = new Map();
   let oldestRank = -1;
@@ -114,18 +121,18 @@ export function collectTutorialStaleness(repoUrl, { config = loadTutorialConfig(
       overrideSha = resolveCommit(entry.baseline, cwd);
       if (!overrideSha) throw new Error(`Invalid tutorial baseline commit for ${slug}: ${entry.baseline}`);
     }
-    const ranks = [mp4Commits.get(slug), overrideSha].filter(Boolean)
-      .map(sha => rankBySha.get(sha)).filter(rank => rank !== undefined);
+    const ranks = [mp4Commits.get(slug), overrideSha].filter(Boolean).map(s => rankBySha.get(s)).filter(r => r !== undefined);
     if (!ranks.length) continue;
     const rank = Math.min(...ranks);
     baselineRanks.set(slug, rank);
     if (rank > oldestRank) oldestRank = rank;
   }
-  const prs = oldestRank > 0 ? readPrCommitsSince(chain[oldestRank], rankBySha, repoUrl, cwd) : [];
+  const prs = oldestRank > 0 ? readPrCommitsSince(chain[oldestRank], rankBySha, repoUrl, globalIgnored, cwd) : [];
   for (const [slug, baselineRank] of baselineRanks) {
-    const apps = config.tutorials[slug].apps;
-    const matching = prs.filter(pr => pr.rank < baselineRank && apps.some(app => pr.apps.has(app)));
-    result.set(slug, { apps, totalBehind: matching.length, recentPrs: matching.slice(0, maxRecent) });
+    const entry = config.tutorials[slug];
+    const skip = parseIgnoredPrs('', entry.ignorePrs);
+    const matching = prs.filter(pr => pr.rank < baselineRank && !(pr.number && skip.has(pr.number)) && matchesTutorial(pr.files, entry));
+    result.set(slug, { apps: entry.apps, totalBehind: matching.length, recentPrs: matching.slice(0, maxRecent) });
   }
   return result;
 }
@@ -138,13 +145,11 @@ export function formatWarningBlock(status) {
   const modLabel = apps.length === 1 ? `module (\`${apps[0]}\`)` : `modules (${apps.map(a => `\`${a}\``).join(', ')})`;
   const heading = totalBehind > recentPrs.length ? `Most recent ${recentPrs.length} changes (of ${totalBehind}):` : 'Recent changes:';
   return [
-    WARNING_START,
-    '> [!WARNING]',
+    '<!-- video-staleness-warning:start -->', '> [!WARNING]',
     `> **This video may be out of date** — **${totalBehind} ${noun}** affecting the underlying ${modLabel} ${verb} been merged since this tutorial was recorded.`,
-    '>',
-    `> ${heading}`,
+    '>', `> ${heading}`,
     ...recentPrs.map(pr => `> - [${pr.label}](${pr.url}) — ${pr.title} (${pr.date})`),
-    WARNING_END,
+    '<!-- video-staleness-warning:end -->',
   ].join('\n');
 }
 
@@ -156,12 +161,6 @@ export function applyWarningAbovePlayer(markdown, status) {
   return clean.replace(/^(## Watch\n\n)/m, `$1${warning}\n\n`);
 }
 
-function splitTableRow(line) {
-  const trimmed = line.trim();
-  if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) return null;
-  return trimmed.slice(1, -1).split(/(?<!\\)\|/).map(cell => cell.trim());
-}
-
 export function annotateTutorialTables(markdown, stalenessBySlug) {
   if (!stalenessBySlug?.size) return markdown;
   const lines = markdown.split('\n');
@@ -169,14 +168,14 @@ export function annotateTutorialTables(markdown, stalenessBySlug) {
     if (!lines[start].trim().startsWith('|')) continue;
     let end = start;
     while (end < lines.length && lines[end].trim().startsWith('|')) end++;
-    const rows = lines.slice(start, end).map(splitTableRow);
+    const rows = lines.slice(start, end).map(l => (l.trim().startsWith('|') && l.trim().endsWith('|') ? l.trim().slice(1, -1).split(/(?<!\\)\|/).map(c => c.trim()) : null));
     if (rows.length >= 3 && !rows.some(r => r === null) && rows.slice(2).some(r => /Admin-Tutorial--[a-z0-9-]+/i.test(r[0]))) {
       const hasStatus = rows[0][2]?.toLowerCase() === 'status';
       if (!hasStatus) { rows[0].splice(2, 0, 'Status'); rows[1].splice(2, 0, '---'); }
       for (let i = 2; i < rows.length; i++) {
         const slug = rows[i][0].match(/Admin-Tutorial--([a-z0-9-]+)/i)?.[1];
         const status = slug && stalenessBySlug.get(slug);
-        const badge = status ? (status.totalBehind ? `⚠️ ${status.totalBehind} PR${status.totalBehind === 1 ? '' : 's'} behind` : 'Up to date') : (hasStatus ? rows[i][2] : '—');
+        const badge = status ? (status.totalBehind ? `⚠️ ${status.totalBehind} PR${status.totalBehind === 1 ? '' : 's'}` : 'Up to date') : (hasStatus ? rows[i][2] : '—');
         if (hasStatus) rows[i][2] = badge;
         else rows[i].splice(2, 0, badge);
       }
