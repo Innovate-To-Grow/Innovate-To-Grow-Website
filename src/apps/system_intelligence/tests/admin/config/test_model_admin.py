@@ -130,6 +130,19 @@ class ConfigFormValidationTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data["model_id"], "claude-2")
 
+    def test_starter_questions_require_an_array_of_strings(self):
+        for value in ({"question": "Hello"}, ["Hello", None], [12], ["Question", {}], "one question"):
+            with self.subTest(value=value):
+                form = self._form(public_assistant_starter_questions=json.dumps(value))
+                self.assertEqual(list(form.errors), ["public_assistant_starter_questions"])
+
+    def test_starter_questions_can_be_cleared_or_contain_placeholders(self):
+        for raw, expected in (("", []), ("[]", []), ('["What is {site_name}?"]', ["What is {site_name}?"])):
+            with self.subTest(raw=raw):
+                form = self._form(public_assistant_starter_questions=raw)
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertEqual(form.save().public_assistant_starter_questions, expected)
+
     def test_unknown_bedrock_id_is_rejected_when_catalog_is_readable_and_value_changed(self):
         form = self._form(model_id="not-a-bedrock-model")
         self.assertEqual(form.errors["model_id"], [NOT_IN_BEDROCK])

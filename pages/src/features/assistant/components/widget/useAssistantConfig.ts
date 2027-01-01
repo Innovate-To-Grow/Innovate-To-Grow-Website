@@ -50,10 +50,13 @@ export function useAssistantConfig(): AssistantConfig {
 
   return useMemo(() => {
     const expand = (text: string) => text.replaceAll('{site_name}', () => siteName);
+    const welcome = typeof config.welcome_message === 'string'
+      ? config.welcome_message : DEFAULT_ASSISTANT_CONFIG.welcome_message;
+    const questions = Array.isArray(config.starter_questions) ? config.starter_questions : [];
     return {
       ...config,
-      welcome_message: expand(config.welcome_message),
-      starter_questions: config.starter_questions.map(expand),
+      welcome_message: expand(welcome),
+      starter_questions: questions.filter(question => typeof question === 'string').map(expand),
     };
   }, [config, siteName]);
 }

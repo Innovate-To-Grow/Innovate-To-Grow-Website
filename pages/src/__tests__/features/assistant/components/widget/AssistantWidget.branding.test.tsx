@@ -14,6 +14,29 @@ vi.mock('@/features/assistant/api', async importOriginal => ({
 describe('AssistantWidget branding', () => {
   afterEach(cleanup);
 
+  it('keeps valid questions and ignores malformed entries from older servers', async () => {
+    vi.mocked(fetchAssistantConfig).mockResolvedValue({
+      ...DEFAULT_ASSISTANT_CONFIG,
+      starter_questions: JSON.parse('["About {site_name}", null, 12, {}, "Another question"]'),
+    });
+    render(<AssistantWidget />);
+    fireEvent.click(screen.getByRole('button', {name: /open chat assistant/i}));
+    expect(await screen.findByRole('button', {name: 'About Innovate to Grow'})).toBeVisible();
+    expect(screen.getByRole('button', {name: 'Another question'})).toBeVisible();
+    expect(screen.queryByRole('button', {name: '12'})).not.toBeInTheDocument();
+  });
+
+  it('still opens when the server sends null instead of the greeting and questions', async () => {
+    vi.mocked(fetchAssistantConfig).mockResolvedValue({
+      ...DEFAULT_ASSISTANT_CONFIG,
+      ...JSON.parse('{"welcome_message":null,"starter_questions":null}'),
+    });
+    render(<AssistantWidget />);
+    fireEvent.click(screen.getByRole('button', {name: /open chat assistant/i}));
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(screen.queryByRole('button', {name: 'What is Innovate to Grow?'})).not.toBeInTheDocument();
+  });
+
   it('uses the CMS name in the heading and expands only explicit placeholders in assistant settings', async () => {
     const site = {...testSite, site_name: 'Design $& Build'};
     vi.mocked(fetchAssistantConfig).mockResolvedValue({

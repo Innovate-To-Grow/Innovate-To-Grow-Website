@@ -66,6 +66,14 @@ class SystemIntelligenceConfigForm(forms.ModelForm):
                     entries.append((name, f"{provider.name} · {name}"))
         return entries
 
+    def clean_public_assistant_starter_questions(self):
+        questions = self.cleaned_data["public_assistant_starter_questions"]
+        if questions is None:
+            return []
+        if not isinstance(questions, list) or not all(isinstance(question, str) for question in questions):
+            raise forms.ValidationError('Enter a JSON list of questions, for example ["When is the next event?"].')
+        return questions
+
     def clean(self):
         cleaned = super().clean()
         provider = cleaned.get("provider") if "provider" in self.fields else self.instance.provider

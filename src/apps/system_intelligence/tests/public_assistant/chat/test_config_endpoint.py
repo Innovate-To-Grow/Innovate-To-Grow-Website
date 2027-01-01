@@ -40,6 +40,13 @@ class ConfigEndpointTests(PublicAssistantChatTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["starter_questions"], [])
 
+    def test_config_keeps_valid_starter_questions_from_older_mixed_lists(self):
+        self.config.public_assistant_starter_questions = ["First", None, 12, {}, "About {site_name}"]
+        self.config.save()
+        response = self.client.get(self.config_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["starter_questions"], ["First", "About {site_name}"])
+
     def test_config_issues_a_signed_visitor_identity(self):
         response = self.client.get(self.config_url)
 

@@ -34,8 +34,12 @@ class PublicAssistantConfigView(APIView):
     def get(self, request, *args, **kwargs):
         config = SystemIntelligenceConfig.load()
         starter_questions = config.public_assistant_starter_questions
-        if not isinstance(starter_questions, list):
-            starter_questions = []
+        # Older configurations may contain non-text entries inside a valid JSON list.
+        starter_questions = (
+            [question for question in starter_questions if isinstance(question, str)]
+            if isinstance(starter_questions, list)
+            else []
+        )
         enabled = config.public_assistant_enabled and not route_problem(resolve_route(config))
         payload = {
             "enabled": enabled,
