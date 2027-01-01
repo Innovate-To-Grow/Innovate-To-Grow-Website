@@ -6,7 +6,7 @@ Run `--check` in CI. See [the operator guide](mcp-server.md) for authentication 
 The registry contains 78 models, 15 inline relationships, 149 changelist actions, 170 named pages and 7 editable lists.
 Model rows show the staff baseline. Object permissions, singleton state, per-form grants and OAuth consent can narrow access. Use the discovery tools with the record ID before making a change.
 
-The matrix groups 1147 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 313 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
+The matrix groups 1147 entries, including 30 custom filters and 16 registered background job kinds. The adapter catalog lists 314 workflows. Keys are case-sensitive. Permission names are the initial checks. The same Admin querysets, record hooks and application grants still govern each request.
 
 Of these entries, 1090 map to MCP tools or named workflows and 57 require a signed-in continuation. The entries include repeated routes to the same operation. Of the named workflows, 0 let MCP prepare the request and require the owner to apply it in Admin. Standard approvals and protected downloads can also require a browser.
 
@@ -40,10 +40,10 @@ For this server version, compare the authenticated `tools/list` response with `w
 | --- | --- | --- | --- | --- |
 | read | no | no | 28 | 70 |
 | write | no | no | 40 | 70 |
-| full | no | no | 46 | 265 |
-| full | yes | no | 51 | 302 |
-| full | no | yes | 50 | 276 |
-| full | yes | yes | 55 | 313 |
+| full | no | no | 46 | 266 |
+| full | yes | no | 51 | 303 |
+| full | no | yes | 50 | 277 |
+| full | yes | yes | 55 | 314 |
 
 ## Admin implementation index
 
@@ -1090,7 +1090,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_request` | `forms.export` |
 | page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_retry` | `forms.retry_export` |
 | page | dynamic_forms.DynamicFormExport | `dynamic_forms_dynamicformexport_status` | `forms.export_status` |
-| page | dynamic_forms.DynamicFormResponse | `dynamic_forms_dynamicformresponse_attachment` | `forms.answers` |
+| page | dynamic_forms.DynamicFormResponse | `dynamic_forms_dynamicformresponse_attachment` | `forms.answers, forms.download_upload` |
 | page | dynamic_forms.DynamicFormResponse | `dynamic_forms_dynamicformresponse_upload_quarantine` | `forms.moderate` |
 | page | dynamic_forms.DynamicFormResponse | `dynamic_forms_dynamicformresponse_upload_release` | `forms.moderate` |
 | page | event.CheckIn | `event_checkin_export` | `checkin.export` |
@@ -1485,6 +1485,7 @@ Separate operations handle form answers and grants, export progress, ticket thre
 | `forms.delete_responses` | dynamic_forms.DynamicFormResponse | delete | full | — | Approved MCP call |
 | `forms.design` | dynamic_forms.DynamicForm | view | read | — | Read |
 | `forms.download_export` | dynamic_forms.DynamicFormExport | view | full | — | Approved MCP call |
+| `forms.download_upload` | dynamic_forms.DynamicFormResponse | view | full | — | Approved MCP call |
 | `forms.duplicate` | dynamic_forms.DynamicForm | view | full | — | Approved MCP call |
 | `forms.export` | dynamic_forms.DynamicFormResponse | view | full | — | Approved MCP call |
 | `forms.export_status` | dynamic_forms.DynamicFormExport | view | read | — | Read |

@@ -530,6 +530,14 @@ registration Sheet, member Sheet and Amplify redirect syncs. Restoring a row can
 Member lookups return at most 50. Other workflows indicate their own page boundaries with `next_offset`.
 Use an approved export for bulk data. Retrieve the file on the same OAuth connection or in signed-in Admin.
 
+For one Dynamic Form attachment, call `forms.download_upload` with the `upload_id` returned by `forms.answers`.
+This full-access operation needs the form's `view_responses` and `download_files` grants and the usual approval.
+It returns an `execution_call_id` and a `download_url` for that single file, without creating an archive.
+`files.read_export` returns only metadata for these streaming attachments (`download_url`, `content_type` and
+`disposition`), not their bytes. Retrieve the content with an authenticated GET on `download_url` from the same OAuth
+connection, or open `admin_url` as the signed-in owner. Only current attachments of submitted responses are served;
+temporary, replaced and quarantined uploads are refused. Every actual file read is re-authorized and audited.
+
 **Resuming paused campaign recipients** queues the reviewed paused selection. The server rechecks the audience before replay.
 
 **Arguments and response limits.** Tool schemas reject undeclared keys before a call can change anything.

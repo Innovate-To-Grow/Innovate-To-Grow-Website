@@ -51,7 +51,7 @@ def attachment_view(request, upload_id):
         raise PermissionDenied(problem)
     try:
         handle = open_upload_for_download(upload, user=request.user)
-    except FileNotFoundError as exc:
+    except (ValueError, OSError) as exc:
         raise Http404(MISSING) from exc
     inline_type = sniff(handle) if request.GET.get("inline") == "1" else ""
     record(
