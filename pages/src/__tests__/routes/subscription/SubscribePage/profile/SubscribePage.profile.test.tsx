@@ -184,7 +184,7 @@ describe('SubscribePage — the profile step', () => {
       });
     });
 
-    expect(await screen.findByText('Manage your email and text message subscription preferences below.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: 'Email Newsletters'})).toBeVisible();
     expect(baseAuth.clearProfileCompletionRequirement).toHaveBeenCalledWith({
       generation: 'generation-a',
     });

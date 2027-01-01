@@ -1,6 +1,10 @@
 
-import {cleanup, fireEvent, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {defaultLayoutContext, LayoutContext, type LayoutContextValue} from '@/hooks/useLayout';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
+import {PastProjectsPage} from '@/routes/projects/PastProjectsPage/PastProjectsPage';
 import {createPastProjectShare, fetchPastProjectShare, updatePastProjectShare} from '@/features/projects/api';
 import {allGridState, authState, currentRow, gridState, mockNavigate, mockRetryShare, sampleRow, sharedState} from '@/__tests__/routes/projects/PastProjectsPage/fixtures/pastProjectsPageState';
 import {renderPage} from '@/__tests__/routes/projects/PastProjectsPage/fixtures/pastProjectsPageFixtures';
@@ -46,6 +50,27 @@ describe('PastProjectsPage', () => {
 
     afterEach(() => {
         cleanup();
+    });
+
+    it.each([
+        [404, 'Curation not available'],
+        [500, 'Curation could not be loaded'],
+    ] as const)('keeps the %i title when edited layout data arrives late', (status, expected) => {
+        sharedState.shareError = 'Request failed';
+        sharedState.shareNotFound = status === 404;
+        const page = (layout: LayoutContextValue) => (
+            <MemoryRouter>
+                <LayoutContext.Provider value={layout}><PastProjectsPage /></LayoutContext.Provider>
+            </MemoryRouter>
+        );
+        const {rerender} = render(page(defaultLayoutContext));
+        expect(document.title).toBe(expected + ' | Innovate to Grow');
+        const layout = pageLayout('/past-projects', 'Earlier work', '');
+        rerender(page(layout));
+        expect(document.title).toBe(expected + ' | Innovate to Grow');
+        rerender(page({...layout, site: {...layout.site, site_name: 'Campus Lab'}}));
+        expect(document.title).toBe(expected + ' | Campus Lab');
+        expect(document.querySelector('meta[property="og:title"]')).toHaveAttribute('content', expected);
     });
 
     it('explains a shared list that does not exist', () => {

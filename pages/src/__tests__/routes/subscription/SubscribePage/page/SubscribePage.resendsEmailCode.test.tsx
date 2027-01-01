@@ -3,6 +3,8 @@ import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {SubscribePage} from '@/routes/subscription/SubscribePage/page/SubscribePage';
+import {defaultLayoutContext, LayoutContext, type LayoutContextValue} from '@/hooks/useLayout';
+import {pageLayout} from '@/__tests__/features/layout/components/fixtures/siteFixture';
 import {emailSignIn, phoneSignIn, profileData} from '@/__tests__/routes/subscription/SubscribePage/fixtures/subscribePageFixtures';
 
 const mockUseAuth = vi.fn();
@@ -151,6 +153,26 @@ describe('SubscribePage', () => {
     expect(screen.getByLabelText('Email or Phone')).toBeInTheDocument();
   });
 
+  it('waits for the CMS manage introduction and respects a deliberately empty one', async () => {
+    mockUseAuth.mockReturnValue({
+      ...baseAuth,
+      user: {member_uuid: 'uuid-1', email: 'member@example.com'},
+      isAuthenticated: true,
+    });
+    const page = (layout: LayoutContextValue) => (
+      <MemoryRouter>
+        <LayoutContext.Provider value={layout}><SubscribePage /></LayoutContext.Provider>
+      </MemoryRouter>
+    );
+    const {container, rerender} = render(page(defaultLayoutContext));
+    expect(await screen.findByRole('heading', {name: 'Email Newsletters'})).toBeVisible();
+    expect(container.querySelector('.subscribe-lead')).toBeNull();
+    rerender(page(pageLayout('/subscribe', 'Updates', 'Sign in', {section_intro: ''})));
+    expect(container.querySelector('.subscribe-lead')).toBeNull();
+    rerender(page(pageLayout('/subscribe', 'Updates', 'Sign in', {section_intro: 'Choose your channels.'})));
+    expect(screen.getByText('Choose your channels.')).toBeVisible();
+  });
+
   it('advances to manage when auth completes while on the email step', async () => {
     mockUseAuth.mockReturnValue({...baseAuth});
     const {rerender} = render(
@@ -171,8 +193,6 @@ describe('SubscribePage', () => {
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByText('Manage your email and text message subscription preferences below.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: 'Email Newsletters'})).toBeVisible();
   });
 });

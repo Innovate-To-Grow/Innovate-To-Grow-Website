@@ -129,11 +129,10 @@ describe('SubscribePage', () => {
   });
 
   it('lands on manage when the verified account already has a complete profile', async () => {
-    baseAuth.verifyEmailAuthCode.mockResolvedValueOnce({
-      access: 'jwt',
-      refresh: 'jwt-r',
-      user: {member_uuid: 'uuid-1', email: 'test@example.com'},
-      requires_profile_completion: false,
+    const user = {member_uuid: 'uuid-1', email: 'test@example.com'};
+    baseAuth.verifyEmailAuthCode.mockImplementationOnce(async () => {
+      mockUseAuth.mockReturnValue({...baseAuth, user, isAuthenticated: true});
+      return {access: 'jwt', refresh: 'jwt-r', user, requires_profile_completion: false};
     });
 
     render(
@@ -148,9 +147,7 @@ describe('SubscribePage', () => {
     fireEvent.change(codeInput, {target: {value: '123456'}});
     fireEvent.submit(codeInput.closest('form')!);
 
-    expect(
-      await screen.findByText('Manage your email and text message subscription preferences below.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', {name: 'Email Newsletters'})).toBeVisible();
   });
 
   it('shows a verify error from the code submit', async () => {

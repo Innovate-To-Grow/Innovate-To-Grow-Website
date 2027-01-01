@@ -135,11 +135,7 @@ describe('SubscribePage — the profile step', () => {
         generation: 'generation-a',
       }),
     );
-    expect(
-      screen.queryByText(
-        'Manage your email and text message subscription preferences below.',
-      ),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', {name: 'Email Newsletters'})).not.toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
   });
 
@@ -173,11 +169,7 @@ describe('SubscribePage — the profile step', () => {
       }),
     );
     expect(baseAuth.clearProfileCompletionRequirement).not.toHaveBeenCalled();
-    expect(
-      screen.queryByText(
-        'Manage your email and text message subscription preferences below.',
-      ),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', {name: 'Email Newsletters'})).not.toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
   });
 });

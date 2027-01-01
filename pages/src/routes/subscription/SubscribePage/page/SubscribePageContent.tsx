@@ -17,9 +17,7 @@ import {useSubscriptionPreferences} from '../subscription/useSubscriptionPrefere
 /** The lead line, and on the manage step what these settings do not cover. */
 const SubscribeIntro = ({step}: {step: SubscribeWizardStep}) => {
   const {intro, section_intro, section_note} = useAppPage('/subscribe');
-  const lead = step === 'manage'
-    ? section_intro ?? 'Manage your email and text message subscription preferences below.'
-    : intro;
+  const lead = step === 'manage' ? section_intro : intro;
   const note = step === 'manage' && section_note;
   if (!lead && !note) return null;
   return (
