@@ -2,6 +2,9 @@ import type {Page} from '@playwright/test';
 
 export const shellSite = {
   site_name: 'Innovate to Grow',
+  site_short_name: 'I2G',
+  privacy_route: '/privacy',
+  organization_privacy_url: 'https://www.ucmerced.edu/privacy-statement',
   organization_name: 'UC Merced',
   organization_url: 'https://www.ucmerced.edu',
   meta_description: '',
@@ -12,6 +15,15 @@ export const shellSite = {
   show_header_date: true,
   event_archive_index: null,
   app_pages: {
+    '/news': {title: 'News', intro: '', meta_description: ''},
+    '/event-registration': {title: 'Event Registration', intro: '', meta_description: ''},
+    '/schedule': {title: 'Event Schedule', intro: '', meta_description: ''},
+    '/past-projects': {title: 'Past Projects', intro: '', meta_description: ''},
+    '/subscribe': {
+      title: 'Subscriptions', intro: '', meta_description: '',
+      section_intro: 'Manage your email and text message subscription preferences below.',
+      section_note: '',
+    },
     '/current-projects': {
       title: 'Current Projects', intro: '', meta_description: '',
       empty_heading: 'No current projects yet',

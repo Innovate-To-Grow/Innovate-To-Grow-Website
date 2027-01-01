@@ -35,7 +35,13 @@ class PreserveContentTests(TestCase):
             page=page, block_type="proposal_cards", data={"proposals": [], "problem_label": "", "open_first": False}
         )
         wall = CMSBlock.objects.create(page=page, block_type="sponsor_wall", sort_order=1, data={"heading": "Thanks"})
-        keys = ["cms:page:/partners", "cms:homepage", "layout:data", "layout.footer_content.active"]
+        keys = [
+            "cms:page:/partners",
+            "cms:homepage",
+            "layout:data",
+            "layout.footer_content.active",
+            "layout.footer_content.active:v2",
+        ]
         cache.set_many(dict.fromkeys(keys, "stale"))
         self.addCleanup(cache.delete_many, keys)
         with self.captureOnCommitCallbacks(execute=True):

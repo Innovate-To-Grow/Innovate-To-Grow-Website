@@ -80,10 +80,10 @@ describe('useMenu', () => {
     expect(result.current.menu?.name).toBe('main-nav');
   });
 
-  it('uses the first menu with older layout data', () => {
+  it('recognizes the old primary menu even when the footer sorts first', () => {
     const value: LayoutContextValue = {
       ...defaultLayoutContext,
-      menus: [makeMenu('main_nav'), makeMenu('main')],
+      menus: [makeMenu('alumni-footer'), makeMenu('main_nav'), makeMenu('main')],
     };
     const {result} = renderHook(() => useMenu(), {wrapper: withValue(value)});
     expect(result.current.menu?.name).toBe('main_nav');

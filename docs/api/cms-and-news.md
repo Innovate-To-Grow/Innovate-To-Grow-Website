@@ -299,6 +299,7 @@ single app page entry for brevity.
 ```
 
 - The server expands `{site_name}`, `{site_short_name}`, `{organization_name}` and `{past_projects_title}` in app page text except for the title.
+  A blank organization name uses the model default for placeholder expansion. The original field stays blank.
   Each entry includes only the extra fields relevant to [that page](../cms-admin/content-management.md#interactive-pages).
   These can include `empty_heading`, `empty_message`, `search_placeholder`, `section_heading`, `section_intro` and `section_note`.
 - Site artwork uses CMS asset URLs.
@@ -316,7 +317,8 @@ single app page entry for brevity.
   `{year}` in `content.copyright`.
 - Django caches the layout for up to 600 seconds and clears it after relevant edits commit. The HTTP response
   includes an `ETag`, `max-age=60` and `stale-while-revalidate=300`. `LayoutProvider` reads `itg-layout-v4`
-  from `sessionStorage` and requests fresh layout data on mount. The theme remains separate at `/layout/theme.css`.
+  from `sessionStorage` and requests the layout on mount. The browser can satisfy this request from its HTTP cache.
+  If the request fails, the last cached layout remains visible. The theme remains separate at `/layout/theme.css`.
 
 ## Related pages
 

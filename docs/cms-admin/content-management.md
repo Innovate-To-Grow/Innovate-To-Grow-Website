@@ -259,7 +259,9 @@ News sync resolves relative image paths using the article URL, including its fin
 | Header menu and Show header date | One menu for desktop and mobile. The date is shown only when enabled and space permits. |
 | Event archive index | A published CMS page for the return link and menu highlight on interactive past events. An empty or unpublished selection falls back to `/past-events`. |
 
-The public assistant keeps its own welcome message and starter questions in System Intelligence. Use `{site_name}` in either to reflect the current site name.
+To replace a logo or icon with a document, first clear or reassign it in Site Settings. If an older selection already points to a document, the public site uses the fallback image. Saving other settings keeps that selection until you change it.
+
+The public assistant keeps its own welcome message and starter questions in System Intelligence. Enter questions as a JSON list of strings, such as `["When is the next event?", "What is {site_name}?"]`. Clear the list to hide suggestions. The welcome message also supports `{site_name}`.
 
 The theme and custom CSS stay in [Site Settings](theme-and-custom-css.md).
 
@@ -267,7 +269,7 @@ The theme and custom CSS stay in [Site Settings](theme-and-custom-css.md).
 
 **Page Content → App Pages** (`/admin/cms/apppagecontent/`) edits the heading, opening paragraph and search description of News, Current Projects, Presenting Teams, Past Projects, All Projects, Event Registration, Event Schedule and Subscriptions. Each row belongs to a fixed application URL. The form saves directly to the public site. Search, registration and subscription controls keep their existing behavior.
 
-Use `{site_name}`, `{site_short_name}` and `{organization_name}` below the page title to follow Site Settings. Clear the introduction to omit it. A blank search description uses the site default. The active schedule's event name and description take precedence on its page. The registration form at `/membership/events` shares the `/event-registration` copy.
+Use `{site_name}`, `{site_short_name}` and `{organization_name}` below the page title to follow Site Settings. If the organization name is blank, its placeholder uses the default name, UC Merced. Remove the placeholder to omit the name. Clear the introduction to omit it. A blank search description uses the site default. The active schedule's event name and description take precedence on its page. The registration form at `/membership/events` shares the `/event-registration` copy.
 
 Open an existing row to edit the additional fields for that page. When restoring a deleted row, first select its URL and save it, then open the row again.
 
@@ -304,9 +306,9 @@ Open **Page Content → Event Archives** (`/admin/cms/eventarchive/`) for intera
 
 ### Upgrade and caching
 
-Apply CMS migrations `0038`–`0046` before switching the SPA to the new archive API. They preserve the previous header selection, contact introduction, proposal labels, sponsor headings and footer placement. They seed 11 terms with 29 presentation classes and the original eight app pages, including their secondary sections and empty list messages. They retain the existing sign-in name and privacy links. Project records and existing page URLs stay intact.
+Apply CMS migrations `0038`–`0046` and deploy the updated API before publishing the SPA. The migrations preserve the previous header selection, contact introduction, proposal labels, sponsor headings and footer placement. They seed 11 terms with 29 presentation classes and the original eight app pages, including their secondary sections and empty list messages. They retain the existing sign-in name and privacy links. Project records and existing page URLs stay intact.
 
-The public page, menu, footer and assistant share [the layout response](../api/cms-and-news.md#get-layout). They reuse a session cache on navigation and refresh when the layout mounts. Reload an open tab after saving changes in admin.
+The public page, menu, footer and assistant share [the layout response](../api/cms-and-news.md#get-layout). They reuse a session cache on navigation and request the layout when it mounts. Reload an open tab after saving. If the browser still shows cached content, try a hard refresh.
 
 ## Media assets
 

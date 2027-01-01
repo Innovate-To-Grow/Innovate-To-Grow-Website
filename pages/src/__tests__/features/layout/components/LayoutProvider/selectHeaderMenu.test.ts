@@ -14,10 +14,20 @@ describe('selectHeaderMenu', () => {
     expect(selectHeaderMenu([...menus].reverse(), chosen.id)).toBe(chosen);
   });
 
-  it('defers to the server order without a matching id', () => {
+  it('defers to server order for an explicitly empty or inactive selection', () => {
     const menus = [menu('alumni-footer', 'Alumni'), menu('default', 'Default')];
     expect(selectHeaderMenu(menus, 'missing')).toBe(menus[0]);
-    expect(selectHeaderMenu(menus)).toBe(menus[0]);
+    expect(selectHeaderMenu(menus, null)).toBe(menus[0]);
+  });
+
+  it('uses the pre-migration naming rules only when the old response omits the selection', () => {
+    const menus = [menu('alumni-footer', 'Alumni'), menu('default', 'Default'), menu('Main-Nav', 'Main')];
+    expect(selectHeaderMenu(menus)).toBe(menus[2]);
+    expect(selectHeaderMenu(menus, menus[0].id)).toBe(menus[0]);
+    const other = [menu('college-sidebar', 'A'), menu('z-nav', 'B'), menu('program', 'C')];
+    expect(selectHeaderMenu(other)).toBe(other[2]);
+    expect(other.map(entry => entry.name)).toEqual(['college-sidebar', 'z-nav', 'program']);
+    expect(selectHeaderMenu([menus[0]])).toBe(menus[0]);
   });
 
   it('returns null for no menus', () => {

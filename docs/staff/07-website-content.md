@@ -166,6 +166,6 @@ Open **Content Management System → Page Content**. If a tab is missing on a na
 
 For an app page, use `{site_name}`, `{site_short_name}` and `{organization_name}` below the title to follow site
 settings. Use `{past_projects_title}` for the name of the archive. You can clear the opening paragraph.
-Changes to the site settings, app pages and active archives go live
-when saved. Reload the public page to check your change. See [Content management](../cms-admin/content-management.md)
+After saving site settings, app pages or active archives, reload the public page to check your change.
+If the browser still shows a cached version, try a hard refresh. See [Content management](../cms-admin/content-management.md)
 for the archive fields and how to assign track numbers.

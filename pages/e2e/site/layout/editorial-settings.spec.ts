@@ -6,6 +6,30 @@ import {mockNews} from '../../mocks/content';
 import {mockSchedule} from '../../mocks/events';
 import {item} from './headerScrollFixtures';
 
+test('an older layout keeps the main menu and the address column together', {tag: '@core'}, async ({page}) => {
+  await mockNews(page);
+  await page.route('**/layout/', route => route.fulfill({json: {
+    menus: [
+      {id: 'first', name: 'alumni-footer', display_name: 'Alumni', items: [item('Alumni links', '/alumni')]},
+      {id: 'second', name: 'main-nav', display_name: 'Main', items: [item('Student news', '/news')]},
+    ],
+    header_links: [],
+    footer: {content: {
+      columns: [{title: 'Resources'}, {title: 'Contact office'}],
+      social_links: [{aria_label: 'Network', href: 'https://example.org/', icon_class: ''}],
+    }},
+  }}));
+  await page.goto('/news');
+  const address = page.locator('.footer-column').last();
+  await expect(address.getByText('Contact office')).toHaveClass(/sr-only/);
+  await expect(address.getByRole('link', {name: 'Network'})).toBeVisible();
+  const header = page.locator('#menu-root');
+  const toggle = header.getByRole('button', {name: 'Toggle menu'});
+  if (await toggle.isVisible()) await toggle.click();
+  await expect(header.getByRole('link', {name: 'Student news'})).toBeVisible();
+  await expect(header.getByRole('link', {name: 'Alumni links'})).toHaveCount(0);
+});
+
 test('the selected menu and edited copy survive cached navigation without restoring deleted links', async ({page}) => {
   await mockNews(page);
   await page.route('**/layout/', route => route.fulfill({json: {
@@ -27,6 +51,10 @@ test('the selected menu and edited copy survive cached navigation without restor
   }}));
   await page.goto('/news');
   await expect(page.getByRole('heading', {name: 'Press room'})).toBeVisible();
+  const cached = await page.evaluate(() => JSON.parse(sessionStorage.getItem('itg-layout-v4') ?? 'null'));
+  expect(cached.data).toMatchObject({header_menu_id: 'second', header_links: []});
+  // A second successful response would hide a broken cache read.
+  await page.route('**/layout/', route => route.abort());
   await page.reload();
   await expect(page).toHaveTitle('Press room | Campus Lab');
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content', 'Campus news');

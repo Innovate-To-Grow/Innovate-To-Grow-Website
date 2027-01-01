@@ -44,7 +44,7 @@ export async function mockMainMenu(page: Page, items = MAIN_MENU, delayMs = 0) {
         header_links: shellHeaderLinks,
         menus: [{id: 'menu-e2e', name: 'main', display_name: 'Main', items}],
         footer: null,
-        homepage_route: '/',
+        header_menu_id: 'menu-e2e',
       }),
     });
   });

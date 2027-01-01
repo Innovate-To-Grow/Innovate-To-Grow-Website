@@ -37,7 +37,7 @@ export function readLayoutCache(): LayoutData | null {
     if (payload.v !== LAYOUT_CACHE_VERSION || !isLayoutDataShape(payload.data)) {
       return null;
     }
-    return payload.data;
+    return publicLayout(payload.data);
   } catch {
     return null;
   }
@@ -58,6 +58,14 @@ export function writeLayoutCache(data: LayoutData): void {
 }
 
 function publicLayout({menus, header_links, footer, site, header_menu_id}: LayoutData): LayoutData {
+  // Older layouts always put the address and social links in the final column.
+  // Current editors can intentionally leave every column option off.
+  const columns = footer?.content?.columns;
+  if (!site && header_menu_id === undefined && footer && columns?.length &&
+      !columns.some(column => column.hide_title !== undefined || column.show_social_links !== undefined)) {
+    const last = {...columns[columns.length - 1], hide_title: true, show_social_links: true};
+    footer = {...footer, content: {...footer.content, columns: [...columns.slice(0, -1), last]}};
+  }
   return {menus, header_links, footer, site, header_menu_id};
 }
 

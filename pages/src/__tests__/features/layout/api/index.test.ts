@@ -1,4 +1,5 @@
 import {testSite} from '../components/fixtures/siteFixture';
+import {makeFooter} from '../components/Footer/footerFixtures';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -127,6 +128,30 @@ describe('layout api', () => {
   });
 
   describe('fetchLayoutData', () => {
+    it('restores the address column for both network and cached pre-migration layouts', async () => {
+      const columns = [{title: 'Resources'}, {title: 'Contact'}];
+      const data = {menus: [], footer: makeFooter({columns})};
+      const expected = [columns[0], {...columns[1], hide_title: true, show_social_links: true}];
+      mocks.get.mockResolvedValueOnce({data});
+      expect((await fetchLayoutData()).footer?.content.columns).toEqual(expected);
+      sessionStorage.setItem(KEY, JSON.stringify({v: LAYOUT_CACHE_VERSION, data}));
+      expect(readLayoutCache()?.footer?.content.columns).toEqual(expected);
+      expect(columns[1]).toEqual({title: 'Contact'});
+    });
+
+    it('never infers placement for a current layout or overrides explicit column options', async () => {
+      const footer = makeFooter({columns: [{title: 'Links'}]});
+      const edited = makeFooter({columns: [{title: 'Connect', show_social_links: true}, {hide_title: false}]});
+      for (const data of [
+        {menus: [], footer, header_menu_id: null},
+        {menus: [], footer, site: testSite},
+        {menus: [], footer: edited},
+      ]) {
+        mocks.get.mockResolvedValueOnce({data});
+        expect((await fetchLayoutData()).footer).toEqual(data.footer);
+      }
+    });
+
     it('fetches and normalizes the layout', async () => {
       const data = {menus: [{id: 'm1'}], footer: {id: 'f1'}};
       mocks.get.mockResolvedValue({data: {...data, extra: true}});
