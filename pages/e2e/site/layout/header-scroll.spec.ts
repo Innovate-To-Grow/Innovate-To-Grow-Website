@@ -12,6 +12,16 @@ import {
   waitForPinnedRow,
 } from './headerScrollFixtures';
 
+// Pin the clock to a fixed UTC date so the rendered header date label ("Wednesday 30 December 2026")
+// has a constant width and the viewport-fit checks below do not drift as the calendar changes.
+const FIXED_HEADER_DATE = new Date('2026-12-30T12:00:00Z');
+
+test.use({timezoneId: 'UTC'});
+
+test.beforeEach(async ({page}) => {
+  await page.clock.setFixedTime(FIXED_HEADER_DATE);
+});
+
 test('scrolling pins only the white menu row, with the round i2G logo at its front', async ({page}) => {
   await openPage(page, 1440);
 
@@ -107,15 +117,22 @@ test('signed out, the date shows wherever it fits beside "Sign in"', async ({pag
 
 test('a first visit decides the date on the real menu, not on the loading skeleton', async ({page}) => {
   await signInAs(page);
-  // Watch every frame for a visible date while the menu is still loading.
+  // Watch every frame for a visible date while the menu is still loading (and after it arrives).
   await page.addInitScript(() => {
-    const flags = window as unknown as {dateWasShown: boolean};
+    const flags = window as unknown as {sawSkeleton: boolean; dateWasShownOnSkeleton: boolean; dateWasShown: boolean};
+    flags.sawSkeleton = false;
+    flags.dateWasShownOnSkeleton = false;
     flags.dateWasShown = false;
     const watch = () => {
       const date = document.querySelector('.site-header-date');
-      if (date && getComputedStyle(date).visibility !== 'hidden' && getComputedStyle(date).position !== 'absolute') {
-        flags.dateWasShown = true;
+      const isDateShown = Boolean(
+        date && getComputedStyle(date).visibility !== 'hidden' && getComputedStyle(date).position !== 'absolute',
+      );
+      if (document.querySelector('.menu-bar-list--skeleton')) {
+        flags.sawSkeleton = true;
+        if (isDateShown) flags.dateWasShownOnSkeleton = true;
       }
+      if (isDateShown) flags.dateWasShown = true;
       requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
@@ -125,7 +142,17 @@ test('a first visit decides the date on the real menu, not on the loading skelet
   await page.goto('/login', {waitUntil: 'domcontentloaded'});
   await expect(page.locator('.site-header-nav .menu-bar-item')).toHaveCount(8);
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => (window as unknown as {dateWasShown: boolean}).dateWasShown)).toBe(false);
+  const result = await page.evaluate(() => {
+    const flags = window as unknown as {sawSkeleton: boolean; dateWasShownOnSkeleton: boolean; dateWasShown: boolean};
+    return {
+      sawSkeleton: flags.sawSkeleton,
+      dateWasShownOnSkeleton: flags.dateWasShownOnSkeleton,
+      dateWasShown: flags.dateWasShown,
+    };
+  });
+  expect(result.sawSkeleton).toBe(true);
+  expect(result.dateWasShownOnSkeleton).toBe(false);
+  expect(result.dateWasShown).toBe(false);
 });
 
 test('a longer CMS menu shortens the member name before it wraps, the same way at the top and pinned', async ({page}) => {
