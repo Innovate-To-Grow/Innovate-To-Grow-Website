@@ -10,6 +10,18 @@ from .base import LayoutTestCase
 
 
 class AppPageTests(LayoutTestCase):
+    def test_blank_organization_preserves_the_seeded_project_descriptions(self):
+        site = SiteSettings.load()
+        site.organization_name = ""
+        site.save()
+        public = self.layout()["site"]
+        self.assertEqual(public["organization_name"], "")
+        for route in ("/current-projects", "/presenting-teams", "/past-projects", "/all-projects"):
+            with self.subTest(route=route):
+                description = public["app_pages"][route]["meta_description"]
+                self.assertIn("at UC Merced", description)
+                self.assertNotIn("{organization_name}", description)
+
     def test_app_page_edits_refresh_layout_placeholders_and_the_menu_picker(self):
         copy, _ = AppPageContent.objects.update_or_create(
             route="/news",

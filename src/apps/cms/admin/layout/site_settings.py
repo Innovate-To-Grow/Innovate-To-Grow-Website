@@ -6,11 +6,12 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils.html import format_html
 
+from apps.cms.models.media import image_assets
 from apps.cms.services.styles.custom_css import custom_css_errors
 from apps.cms.services.styles.revisions import record_custom_css
 from apps.core.admin import BaseModelAdmin
 
-from ...models import CMSPage, SiteSettings
+from ...models import CMSAsset, CMSPage, SiteSettings
 from .site_settings_tokens import DesignTokenFormMixin, token_fieldsets, token_form_fields, unknown_tokens
 
 SITE_IDENTITY_FIELDS = (
@@ -56,6 +57,7 @@ class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._retained_documents = self._keep_existing_documents()
         for field in ("homepage_page", "event_archive_index", "privacy_page"):
             pages = CMSPage.objects.filter(status="published")
             # Keep an existing reference visible if the page was temporarily taken offline.
@@ -80,6 +82,27 @@ class SiteSettingsBaseForm(DesignTokenFormMixin, forms.ModelForm):
             }
         )
         self.init_token_fields()
+
+    def _keep_existing_documents(self):
+        """Keep an old logo visible in the picker if its file was replaced before the image check."""
+        if self.instance._state.adding:
+            return set()
+        current = {name: getattr(self.instance, f"{name}_id") for name in SiteSettings.IMAGE_FIELDS}
+        documents = set(
+            CMSAsset.objects.filter(pk__in=current.values()).exclude(image_assets()).values_list("pk", flat=True)
+        )
+        retained = {name for name, pk in current.items() if pk in documents}
+        for name in retained:
+            field = self.fields[name]
+            field.queryset = field.queryset | CMSAsset.objects.filter(pk=current[name])
+            field.help_text = "This asset is no longer an image. Select another image or clear the selection."
+            if self.is_bound and self.add_prefix(name) not in self.data:
+                field.disabled = True
+        return retained
+
+    def _get_validation_exclusions(self):
+        # Django rechecks limit_choices_to on the model. Only grandfather the original, unmodified reference.
+        return super()._get_validation_exclusions() | self._retained_documents.difference(self.changed_data)
 
     def clean_custom_css(self):
         css = self.cleaned_data.get("custom_css") or ""
@@ -111,7 +134,7 @@ class SiteSettingsAdmin(BaseModelAdmin):
     change_form_template = "admin/cms/sitesettings/change_form.html"
     list_display = ("__str__", "homepage_page_display", "homepage_route_display")
     readonly_fields = ("homepage_route_display", "other_design_tokens")
-    autocomplete_fields = ("organization_logo", "site_logo", "compact_logo", "site_icon")
+    autocomplete_fields = SiteSettings.IMAGE_FIELDS
 
     header_fieldset = (
         "Site identity and navigation",

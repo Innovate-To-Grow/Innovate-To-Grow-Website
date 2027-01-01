@@ -5,9 +5,26 @@ from django.test import TestCase
 from apps.cms.models import NewsFeedSource
 from apps.cms.services.news.feed_parser import fetch_feed
 from apps.cms.services.news.scraper import article_image_url, scrape_article
+from apps.cms.services.news.sync import sync_news
 
 
 class ConfiguredSourceTests(TestCase):
+    @patch("apps.cms.services.news.feed_parser.safe_urlopen")
+    def test_blank_sync_url_uses_the_selected_active_source(self, open_url):
+        source = NewsFeedSource.objects.create(name="College", feed_url="https://example.org/rss", source_key="college")
+        open_url.return_value.__enter__.return_value.read.return_value = b"<rss><channel /></rss>"
+        for url in ("", "   "):
+            with self.subTest(url=url):
+                open_url.reset_mock()
+                sync_news(feed_url=url, source_key=source.source_key)
+                self.assertEqual(open_url.call_args.args, (source.feed_url,))
+        source.is_active = False
+        source.save()
+        open_url.reset_mock()
+        with self.assertRaisesMessage(ValueError, "No active news feed"):
+            fetch_feed("", source_key=source.source_key)
+        open_url.assert_not_called()
+
     @patch("apps.cms.services.news.feed_parser.safe_urlopen")
     def test_direct_sync_uses_only_the_matching_active_source(self, open_url):
         source = NewsFeedSource.objects.create(

@@ -4,7 +4,7 @@ from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
 
-from apps.cms.models import CMSAsset
+from apps.cms.models import CMSAsset, SiteSettings
 from apps.cms.models.media import ALLOWED_ASSET_EXTENSIONS, IMAGE_ASSET_EXTENSIONS
 from apps.core.admin import BaseModelAdmin
 
@@ -19,6 +19,18 @@ class CMSAssetAdminForm(forms.ModelForm):
         widgets = {
             "file": forms.ClearableFileInput(attrs={"accept": _ACCEPT_EXTENSIONS}),
         }
+
+    def clean_file(self):
+        file = self.cleaned_data["file"]
+        if self.instance._state.adding or "file" not in self.changed_data:
+            return file
+        if os.path.splitext(file.name)[1].lower() not in _IMAGE_EXTENSIONS:
+            images = SiteSettings.objects.values_list(*SiteSettings.IMAGE_FIELDS).first()
+            if images and self.instance.pk in images:
+                raise forms.ValidationError(
+                    "This asset is used as a logo or icon. Choose an image, or remove it from Site Settings first."
+                )
+        return file
 
 
 @admin.register(CMSAsset)

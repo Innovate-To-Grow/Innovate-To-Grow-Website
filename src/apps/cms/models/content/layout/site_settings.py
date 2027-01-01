@@ -15,6 +15,8 @@ class SiteSettings(models.Model):
     A single-row settings table does not need those features.
     """
 
+    IMAGE_FIELDS = ("organization_logo", "site_logo", "compact_logo", "site_icon")
+
     site_name = models.CharField(
         max_length=120,
         blank=True,

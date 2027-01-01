@@ -37,7 +37,8 @@ class PublicSiteSerializer(serializers.ModelSerializer):
         names = {
             "site_name": site_name,
             "site_short_name": site.site_short_name or site_name,
-            "organization_name": site.organization_name,
+            "organization_name": site.organization_name.strip()
+            or SiteSettings._meta.get_field("organization_name").get_default(),
             "past_projects_title": archive.title if archive else defaults["/past-projects"],
         }
 

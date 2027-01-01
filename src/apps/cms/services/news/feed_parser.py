@@ -36,7 +36,7 @@ def _wait_before_retry(attempt: int) -> None:
 
 
 def fetch_feed(url: str | None = None, *, source_key: str = DEFAULT_SOURCE_KEY) -> bytes:
-    if url is None:
+    if not url or not url.strip():
         url = (
             NewsFeedSource.objects.filter(source_key=source_key, is_active=True)
             .values_list("feed_url", flat=True)

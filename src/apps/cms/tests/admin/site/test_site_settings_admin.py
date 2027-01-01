@@ -6,7 +6,7 @@ from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory, TestCase
 
 from apps.cms.admin.layout.site_settings import SiteSettingsAdmin, SiteSettingsForm
-from apps.cms.models import CMSPage, SiteSettings
+from apps.cms.models import CMSAsset, CMSPage, SiteSettings
 from apps.event.tests.helpers import make_admin, make_member
 
 
@@ -22,6 +22,32 @@ class SiteSettingsFormTests(TestCase):
         self.assertNotIn(self.draft, qs)
         # The styling class for Unfold controls is applied.
         self.assertIn("border-base-200", form.fields["homepage_page"].widget.attrs["class"])
+
+    def test_existing_non_image_can_be_retained_or_cleared_but_not_newly_selected(self):
+        logo = CMSAsset.objects.create(name="Original badge", file="cms/assets/badge.png")
+        settings = SiteSettings.load()
+        settings.site_logo = logo
+        settings.save()
+        CMSAsset.objects.filter(pk=logo.pk).update(file="cms/assets/guide.pdf")
+        settings.refresh_from_db()
+        self.assertIn("Original badge", str(SiteSettingsForm(instance=settings)["site_logo"]))
+        data = {"site_name": "New name", "site_logo": str(logo.pk)}
+        form = SiteSettingsForm(data=data, instance=settings)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        settings.refresh_from_db()
+        self.assertEqual(settings.site_name, "New name")
+        self.assertEqual(settings.site_logo_id, logo.pk)
+        self.assertEqual(settings.site_logo.image_url, "")
+        partial = SiteSettingsForm(data={"site_name": "Renamed again"}, instance=settings)
+        self.assertTrue(partial.is_valid(), partial.errors)
+        self.assertEqual(partial.save().site_logo_id, logo.pk)
+        invalid = SiteSettingsForm(data={**data, "site_icon": str(logo.pk)}, instance=settings)
+        self.assertEqual(set(invalid.errors), {"site_icon"})
+        form = SiteSettingsForm(data={**data, "site_logo": ""}, instance=settings)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.save().site_logo_id)
+        self.assertIn("site_logo", SiteSettingsForm(data=data, instance=settings).errors)
 
     def test_queryset_includes_current_selection_even_if_unpublished(self):
         settings_obj = SiteSettings.load()

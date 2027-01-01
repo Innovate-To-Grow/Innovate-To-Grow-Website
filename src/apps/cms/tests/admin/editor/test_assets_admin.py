@@ -9,7 +9,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.authn.models import ContactEmail
-from apps.cms.models import CMSAsset
+from apps.cms.admin.cms.cms_asset import CMSAssetAdminForm
+from apps.cms.models import CMSAsset, SiteSettings
 from apps.cms.models.media import MAX_ASSET_UPLOAD_BYTES
 
 Member = get_user_model()
@@ -38,6 +39,26 @@ class CMSAssetAdminTests(TestCase):
     def tearDown(self):
         self.media_override.disable()
         shutil.rmtree(self.temp_media_root, ignore_errors=True)
+
+    def test_document_cannot_replace_an_image_in_use_by_site_settings(self):
+        logo = CMSAsset.objects.create(name="Logo", file="cms/assets/logo.png")
+        settings = SiteSettings.load()
+
+        def replacement(name="file.pdf", content=b"%PDF-1.7\n"):
+            return CMSAssetAdminForm(
+                data={"name": logo.name}, files={"file": SimpleUploadedFile(name, content)}, instance=logo
+            )
+
+        for field in ("organization_logo", "site_logo", "compact_logo", "site_icon"):
+            with self.subTest(field=field):
+                setattr(settings, field, logo)
+                settings.save()
+                form = replacement()
+                self.assertIn("Site Settings", str(form.errors["file"]))
+                self.assertTrue(replacement("logo.PNG", b"\x89PNG\r\n").is_valid())
+                setattr(settings, field, None)
+        settings.save()
+        self.assertTrue(replacement().is_valid())
 
     def test_asset_admin_change_view_shows_public_url_and_preview(self):
         asset = CMSAsset.objects.create(
